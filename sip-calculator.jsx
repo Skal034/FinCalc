@@ -103,7 +103,7 @@ function SInput({ label, value, onChange, prefix = "₹", suffix, hint }) {
 function SSlider({ label, value, onChange, min, max, step, suffix = "%" }) {
   return (
     <div style={{ marginBottom: 20 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 7 }}>
+      <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginBottom: 7 }}>
         <label style={{ color: "#94a3b8", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase" }}>{label}</label>
         <span style={{ color: G1, fontWeight: 800, fontSize: 14 }}>{value}{suffix}</span>
       </div>
@@ -111,7 +111,7 @@ function SSlider({ label, value, onChange, min, max, step, suffix = "%" }) {
         onChange={e => onChange(parseFloat(e.target.value))}
         style={{ width: "100%", accentColor: G1, cursor: "pointer", height: 4 }}
       />
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
+      <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
         <span style={{ color: "#475569", fontSize: 10 }}>{min}{suffix}</span>
         <span style={{ color: "#475569", fontSize: 10 }}>{max}{suffix}</span>
       </div>
@@ -140,7 +140,7 @@ function ChartTip({ active, payload, label }) {
     <div style={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "12px 16px", minWidth: 200 }}>
       <div style={{ color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Year {label}</div>
       {payload.map((p, i) => (
-        <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 16, marginBottom: 4 }}>
+        <div key={i} className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", gap: 16, marginBottom: 4 }}>
           <span style={{ color: p.color, fontSize: 12 }}>{p.name}</span>
           <span style={{ color: "#f1f5f9", fontWeight: 700, fontSize: 12 }}>{lakh(p.value)}</span>
         </div>
@@ -187,7 +187,7 @@ function SIPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
           <div style={{ fontSize: 16, fontWeight: 800 }}>Investment Calculator</div>
           <div style={{ fontSize: 11, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Step-up SIP + Lumpsum</div>
         </div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div className="flex-row-lock" style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
           {[
             ["Final Corpus",   lakh(finalValue),    G1],
             ["Total Invested", lakh(totalInvested),  BLUE],

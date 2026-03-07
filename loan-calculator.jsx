@@ -102,14 +102,14 @@ function LInput({ label, value, onChange, prefix="₹", suffix, hint }) {
 function LSlider({ label, value, onChange, min, max, step, suffix="%" }) {
   return (
     <div style={{ marginBottom:20 }}>
-      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:7, flexShrink:1 }}>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:7 }}>
         <label style={{ color:"#94a3b8", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
         <span style={{ color:C_RED, fontWeight:800, fontSize:14 }}>{value}{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
         style={{ width:"100%", accentColor:C_RED, cursor:"pointer", height:4 }} />
-      <div style={{ display:"flex", justifyContent:"space-between", marginTop:3, flexShrink:1}}>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginTop:3 }}>
         <span style={{ color:"#475569", fontSize:10 }}>{min}{suffix}</span>
         <span style={{ color:"#475569", fontSize:10 }}>{max}{suffix}</span>
       </div>
@@ -170,7 +170,7 @@ function LChartTip({ active, payload, label }) {
     <div style={{ background:"#1e293b", border:"1px solid rgba(255,255,255,0.1)", borderRadius:12, padding:"12px 16px", minWidth:200 }}>
       <div style={{ color:"#94a3b8", fontSize:12, fontWeight:700, marginBottom:8 }}>{label}</div>
       {payload.map((p,i) => (
-        <div key={i} style={{ display:"flex", justifyContent:"space-between", gap:16, marginBottom:4 }}>
+        <div key={i} className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", gap:16, marginBottom:4 }}>
           <span style={{ color:p.color, fontSize:12 }}>{p.name}</span>
           <span style={{ color:"#f1f5f9", fontWeight:700, fontSize:12 }}>{lakh(p.value)}</span>
         </div>
@@ -201,14 +201,14 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
     <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50, flexShrink:1 }}>
+      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
         <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.home}</div>
         <div>
           <div style={{ fontSize:16, fontWeight:800 }}>Loan & EMI Calculator</div>
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Amortisation Schedule · {s.years * 12} EMIs</div>
         </div>
-        <div style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
+        <div className="flex-row-lock" style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
           {[["Monthly EMI", cur(emi), C_RED], ["Total Paid", lakh(totalPaid), C_AMB], ["Total Interest", lakh(totalInterest), C_ORG]].map(([lbl,val,col])=>(
             <div key={lbl} style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
               <div style={{ fontSize:9, color:"#64748b", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
@@ -284,8 +284,8 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                   <Cell fill={C_BLUE} />
                   <Cell fill={C_ORG} />
                 </Pie>
-                <Tooltip formatter={v => lakh(v)} />
-                <Legend wrapperStyle={{ paddingTop: "20px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 12 }}>{val}</span>} />
+                <Tooltip content={<LChartTip />} />
+                <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
           </LCard>
@@ -309,7 +309,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
 
         {/* EMI Schedule Table */}
         <LCard>
-          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16, flexWrap:"wrap", gap:10 }}>
+          <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16, flexWrap:"wrap", gap:10 }}>
             <LTitle>Full Amortisation Schedule</LTitle>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
               <button onClick={()=>setActivePage(p=>Math.max(1,p-1))} disabled={activePage===1}

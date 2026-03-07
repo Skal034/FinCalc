@@ -141,14 +141,14 @@ function RInput({ label, value, onChange, prefix="₹", suffix, hint }) {
 function RSlider({ label, value, onChange, min, max, step, suffix="" }) {
   return (
     <div style={{ marginBottom:18 }}>
-      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
         <label style={{ color:"#94a3b8", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
         <span style={{ color:C_PINK, fontWeight:800, fontSize:14 }}>{value}{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
         style={{ width:"100%", accentColor:C_PINK, cursor:"pointer", height:4 }} />
-      <div style={{ display:"flex", justifyContent:"space-between", marginTop:3 }}>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginTop:3 }}>
         <span style={{ color:"#475569", fontSize:10 }}>{min}{suffix}</span>
         <span style={{ color:"#475569", fontSize:10 }}>{max}{suffix}</span>
       </div>
@@ -224,7 +224,7 @@ function RChartTip({ active, payload, label }) {
     <div style={{ background:"#1e293b", border:"1px solid rgba(255,255,255,0.1)", borderRadius:12, padding:"10px 14px", minWidth:190 }}>
       <div style={{ color:"#94a3b8", fontSize:11, fontWeight:700, marginBottom:7 }}>{label}</div>
       {payload.map((p,i)=>(
-        <div key={i} style={{ display:"flex", justifyContent:"space-between", gap:14, marginBottom:3 }}>
+        <div key={i} className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", gap:14, marginBottom:3 }}>
           <span style={{ color:p.color, fontSize:11 }}>{p.name}</span>
           <span style={{ color:"#f1f5f9", fontWeight:700, fontSize:11 }}>{lakh(p.value)}</span>
         </div>
@@ -323,7 +323,7 @@ function ReturnsCalculator({ state, setState, onBack, font = "'Lora', serif" }) 
           <div style={{ fontSize:16, fontWeight:800 }}>Returns Calculator</div>
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>XIRR · Absolute & Annualised Returns</div>
         </div>
-        <div style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
+        <div className="flex-row-lock" style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
           {[
             ["XIRR", xirr !== null ? `${xirr.toFixed(2)}%` : "—", xirrColor],
             ["Total Invested", lakh(totalInvested), C_PINK],
@@ -420,7 +420,7 @@ function ReturnsCalculator({ state, setState, onBack, font = "'Lora', serif" }) 
                 ...(lastWithDate ? [["First withdrawal", fmtMonth(s.withStartM, s.withStartY), C_GRN], ["Last withdrawal", fmtMonth(lastWithDate.month, lastWithDate.year), C_GRN]] : []),
                 ["Maturity date",      fmtMonth(calculatedMaturityDate.month,  calculatedMaturityDate.year),  C_AMB],
               ].map(([lbl,val,col])=>(
-                <div key={lbl} style={{ display:"flex", justifyContent:"space-between", padding:"8px 0", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
+                <div key={lbl} className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", padding:"8px 0", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
                   <span style={{ color:"#94a3b8", fontSize:13 }}>{lbl}</span>
                   <span style={{ color:col, fontWeight:700, fontSize:13 }}>{val}</span>
                 </div>

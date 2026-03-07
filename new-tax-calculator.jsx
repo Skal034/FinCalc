@@ -111,7 +111,7 @@ const ReadOnlyField = ({ label, value, formulaHint }) => (
       {label}
       <span style={{ marginLeft: 8, background: "rgba(14,165,233,0.15)", color: "#0ea5e9", fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 999, letterSpacing: 0.5 }}>AUTO</span>
     </label>
-    <div style={{ ...inputBase, padding: "12px 14px", background: "rgba(14,165,233,0.06)", border: "1.5px solid rgba(14,165,233,0.2)", color: "#38bdf8", cursor: "not-allowed", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+    <div className="flex-row-lock" style={{ ...inputBase, padding: "12px 14px", background: "rgba(14,165,233,0.06)", border: "1.5px solid rgba(14,165,233,0.2)", color: "#38bdf8", cursor: "not-allowed", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
       <span style={{ fontWeight: 700, fontSize: 16 }}>{value}</span>
       <span style={{ fontSize: 11, color: "#0369a1", background: "rgba(14,165,233,0.12)", padding: "3px 10px", borderRadius: 6, whiteSpace: "nowrap" }}>
         {formulaHint}
@@ -143,7 +143,7 @@ const EPFDropdown = ({ value, onChange }) => (
 );
 
 const Row = ({ label, value, bold, highlight, muted }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", opacity: muted ? 0.5 : 1 }}>
+  <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", opacity: muted ? 0.5 : 1 }}>
     <span style={{ color: bold ? "#e2e8f0" : "#94a3b8", fontSize: 13, fontWeight: bold ? 700 : 400 }}>{label}</span>
     <span style={{ color: highlight === "green" ? "#10b981" : highlight === "red" ? "#ef4444" : "#f1f5f9", fontSize: 13, fontWeight: bold ? 700 : 600, background: highlight ? (highlight === "green" ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)") : "transparent", padding: highlight ? "2px 8px" : "0", borderRadius: 6 }}>{value}</span>
   </div>
@@ -200,7 +200,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
           <div style={{ fontSize: 16, fontWeight: 800 }}>Salary Calculator</div>
           <div style={{ fontSize: 11, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>New Tax Regime · FY 2025–26</div>
         </div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div className="flex-row-lock" style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
           {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl, val, col]) => (
             <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
               <div style={{ fontSize: 9, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
@@ -211,7 +211,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
       </div>
 
       {/* Step Nav */}
-      <div style={{ display: "flex", padding: "20px 24px 0", maxWidth: 900, margin: "0 auto" }}>
+      <div className="flex-row-lock" style={{ display: "flex", padding: "20px 24px 0", maxWidth: 900, margin: "0 auto" }}>
         {STEPS.map((st, i) => (
           <div key={st} onClick={() => setStep(i)} style={{ flex: 1, cursor: "pointer", textAlign: "center", position: "relative" }}>
             <div style={{ width: 32, height: 32, borderRadius: "50%", margin: "0 auto 6px", background: i <= step ? GRAD : "rgba(255,255,255,0.07)", border: `2px solid ${i <= step ? "transparent" : "rgba(255,255,255,0.1)"}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: i <= step ? "#fff" : "#475569", transition: "all 0.3s" }}>{i < step ? "✓" : i + 1}</div>
@@ -399,7 +399,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
         )}
 
         {/* Navigation */}
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}>
+        <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}>
           <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}
             style={{ padding: "12px 28px", borderRadius: 10, border: "1.5px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: step === 0 ? "#334155" : "#94a3b8", fontWeight: 700, fontSize: 14, cursor: step === 0 ? "not-allowed" : "pointer" }}>
             ← Back

@@ -186,8 +186,8 @@
             }
 
             /* Flexbox adjustments for mobile - but NOT for headers */
-            div[style*="display: flex"]:not([style*="position: sticky"]),
-            div[style*="display:flex"]:not([style*="position: sticky"]) {
+            div[style*="display: flex"]:not([style*="position: sticky"]):not(.flex-row-lock),
+            div[style*="display:flex"]:not([style*="position: sticky"]):not(.flex-row-lock) {
                 flex-direction: column !important;
                 gap: 10px !important;
             }
