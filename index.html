@@ -14,6 +14,141 @@
         body {
             font-family: 'Lora', serif;
         }
+
+        /* ─────────────────────────────────────────────────────────────────────────── */
+        /* MOBILE RESPONSIVE DESIGN (Tablets & Below < 768px) */
+        /* ─────────────────────────────────────────────────────────────────────────── */
+        @media (max-width: 768px) {
+            /* Responsive Typography */
+            h1, h2, h3, h4, h5, h6 {
+                font-size: clamp(1rem, 4vw, 2rem) !important;
+            }
+
+            button, input, select, textarea, label, div, span, p {
+                font-size: clamp(0.85rem, 2.5vw, 1rem) !important;
+            }
+
+            /* All buttons - Better touch targets (min 44px) */
+            button {
+                min-height: 44px !important;
+                padding: 10px 16px !important;
+            }
+
+            /* Input Fields - Better mobile sizing & readability */
+            input, select, textarea {
+                min-height: 44px !important;
+                font-size: 16px !important; /* Prevents auto-zoom on iOS */
+                padding: 10px 14px !important;
+            }
+
+            /* Reduce all excessive padding for mobile space efficiency */
+            div[style*="padding"] {
+                padding: 14px 16px !important;
+            }
+
+            /* Grid Layouts - Stack to single column on mobile */
+            div[style*="gridTemplate"] {
+                grid-template-columns: 1fr !important;
+                gap: 12px !important;
+            }
+
+            /* Flexbox adjustments for mobile */
+            div[style*="display: \"flex\""] {
+                flex-direction: column !important;
+                gap: 10px !important;
+                flex-wrap: wrap !important;
+            }
+
+            /* Reduce margins */
+            div[style*="margin"] {
+                margin: 8px auto !important;
+            }
+
+            /* Charts - Appropriate height for mobile */
+            svg[style*="height"],
+            div[style*="height: \"2"] {
+                height: 200px !important;
+            }
+
+            /* Max-width responsive */
+            div[style*="maxWidth"] {
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+
+            /* Header stat cards - Better mobile display */
+            div[style*="padding: \"5px"] {
+                padding: 4px 8px !important;
+                font-size: 11px !important;
+            }
+
+            /* Reduce gaps in header metrics */
+            div[style*="gap: 10"],
+            div[style*="gap: 12"],
+            div[style*="gap: 14"] {
+                gap: 6px !important;
+            }
+
+            /* Better text readability on mobile */
+            div[style*="color: \"#94a3b8\", fontSize: 1"] {
+                font-size: 12px !important;
+            }
+        }
+
+        /* ─────────────────────────────────────────────────────────────────────────── */
+        /* MOBILE PHONES (< 480px) */
+        /* ─────────────────────────────────────────────────────────────────────────── */
+        @media (max-width: 480px) {
+            /* Extra aggressive optimization for very small screens */
+            body {
+                font-size: 14px !important;
+            }
+
+            h1 {
+                font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
+            }
+
+            h2, h3 {
+                font-size: clamp(1rem, 4vw, 1.25rem) !important;
+            }
+
+            button {
+                padding: 8px 12px !important;
+                font-size: 13px !important;
+            }
+
+            input, select, textarea {
+                font-size: 16px !important;
+                padding: 8px 12px !important;
+            }
+
+            /* Minimum padding to conserve space */
+            div[style*="padding: \"2"] {
+                padding: 8px 10px !important;
+            }
+
+            /* Stack all layouts vertically */
+            div[style*="display: \"grid\""] {
+                grid-template-columns: 1fr !important;
+            }
+
+            /* Minimal gaps */
+            div[style*="gap"] {
+                gap: 8px !important;
+            }
+
+            /* Horizontal scroll prevention */
+            div[style*="maxWidth"] {
+                width: 100vw !important;
+                margin-left: calc(-50vw + 50%) !important;
+            }
+
+            /* Reduce chart heights further */
+            svg[style*="height"],
+            div[style*="height: \"2"] {
+                height: 160px !important;
+            }
+        }
     </style>
 </head>
 <body>
