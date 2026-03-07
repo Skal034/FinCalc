@@ -102,14 +102,14 @@ function LInput({ label, value, onChange, prefix="₹", suffix, hint }) {
 function LSlider({ label, value, onChange, min, max, step, suffix="%" }) {
   return (
     <div style={{ marginBottom:20 }}>
-      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:7 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:7, flexShrink:1 }}>
         <label style={{ color:"#94a3b8", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
         <span style={{ color:C_RED, fontWeight:800, fontSize:14 }}>{value}{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
         style={{ width:"100%", accentColor:C_RED, cursor:"pointer", height:4 }} />
-      <div style={{ display:"flex", justifyContent:"space-between", marginTop:3 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", marginTop:3, flexShrink:1}}>
         <span style={{ color:"#475569", fontSize:10 }}>{min}{suffix}</span>
         <span style={{ color:"#475569", fontSize:10 }}>{max}{suffix}</span>
       </div>
@@ -201,7 +201,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
     <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50, flexShrink:1 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
         <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.home}</div>
         <div>
@@ -284,8 +284,8 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                   <Cell fill={C_BLUE} />
                   <Cell fill={C_ORG} />
                 </Pie>
-                <Tooltip content={<LChartTip />} />
-                <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
+                <Tooltip formatter={v => lakh(v)} />
+                <Legend wrapperStyle={{ paddingTop: "20px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 12 }}>{val}</span>} />
               </PieChart>
             </ResponsiveContainer>
           </LCard>
