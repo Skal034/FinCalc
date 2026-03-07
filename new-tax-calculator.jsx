@@ -337,13 +337,13 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
               <Card>
                 <SectionTitle>Income Breakdown</SectionTitle>
-                <ResponsiveContainer width="100%" height={300} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+                <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
-                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={45} outerRadius={75} paddingAngle={3} dataKey="value">
+                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
                       {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i]} />)}
                     </Pie>
                     <Tooltip content={<CustomTooltip />} />
-                    <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 12 }}>{val}</span>} />
+                    <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 11 }}>{val}</span>} />
                   </PieChart>
                 </ResponsiveContainer>
               </Card>

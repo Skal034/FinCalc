@@ -485,7 +485,6 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
               <div style={{ marginTop:16, background:"rgba(245,158,11,0.07)", border:"1px solid rgba(245,158,11,0.2)", borderRadius:10, padding:"11px 14px" }}>
                 <div style={{ color:"#f59e0b", fontSize:12, fontWeight:700, marginBottom:6 }}>📌 Auto-applied Deductions</div>
                 <ORow label="Standard Deduction"  value={cur(r.stdDed)} sub />
-                <ORow label="Professional Tax"    value={cur(s.profTax)} sub />
                 {r.hraExempt > 0 && <ORow label="HRA Exemption" value={cur(r.hraExempt)} sub />}
               </div>
             </OCard>

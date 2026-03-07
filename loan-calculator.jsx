@@ -164,6 +164,18 @@ const ICONS = {
   home: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
 };
 
+const LOAN_PIE_COLORS = ["#38bdf8", "#f97316"];
+
+const LPieTooltip = ({ active, payload }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background:"#1e293b", border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, padding:"10px 16px" }}>
+      <div style={{ color:"#94a3b8", fontSize:12, marginBottom:4 }}>{payload[0].name}</div>
+      <div style={{ color:"#f1f5f9", fontWeight:700 }}>{cur(payload[0].value)}</div>
+    </div>
+  );
+};
+
 function LChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
@@ -278,13 +290,12 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
           {/* Pie chart */}
           <LCard>
             <LTitle>Principal vs Interest Split</LTitle>
-            <ResponsiveContainer width="100%" height={240}>
+            <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
-                  <Cell fill={C_BLUE} />
-                  <Cell fill={C_ORG} />
+                  {pieData.map((_, i) => <Cell key={i} fill={LOAN_PIE_COLORS[i]} />)}
                 </Pie>
-                <Tooltip content={<LChartTip />} />
+                <Tooltip content={<LPieTooltip />} />
                 <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
