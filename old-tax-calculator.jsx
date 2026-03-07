@@ -316,7 +316,7 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
     <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* ── Header ── */}
-      <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
         <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.calculator}</div>
         <div>
@@ -534,13 +534,13 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18, marginBottom:18 }}>
               <OCard>
                 <OTitle>Income Breakdown</OTitle>
-                <ResponsiveContainer width="100%" height={200}>
+                <ResponsiveContainer width="100%" height={300} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
                   <PieChart>
-                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
+                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={40} outerRadius={70} paddingAngle={3} dataKey="value">
                       {pieData.map((_,i)=><Cell key={i} fill={COLORS[i]} />)}
                     </Pie>
                     <Tooltip content={<OTooltip />} />
-                    <Legend formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
+                    <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
                   </PieChart>
                 </ResponsiveContainer>
               </OCard>

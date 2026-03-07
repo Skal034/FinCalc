@@ -201,7 +201,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
     <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
         <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.home}</div>
         <div>
@@ -278,28 +278,16 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
           {/* Pie chart */}
           <LCard>
             <LTitle>Principal vs Interest Split</LTitle>
-            <div style={{ display:"flex", alignItems:"center", gap:20 }}>
-              <ResponsiveContainer width="55%" height={200}>
-                <PieChart>
-                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
-                    <Cell fill={C_BLUE} />
-                    <Cell fill={C_ORG} />
-                  </Pie>
-                  <Tooltip formatter={v => lakh(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div>
-                {[["Principal", lakh(s.loanAmount), C_BLUE], ["Interest", lakh(totalInterest), C_ORG], ["Total Paid", lakh(totalPaid), C_AMB]].map(([l,v,c])=>(
-                  <div key={l} style={{ marginBottom:12 }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:2 }}>
-                      <span style={{ width:10, height:10, borderRadius:"50%", background:c, display:"inline-block" }} />
-                      <span style={{ color:"#94a3b8", fontSize:12 }}>{l}</span>
-                    </div>
-                    <div style={{ color:c, fontWeight:700, fontSize:15, paddingLeft:17 }}>{v}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ResponsiveContainer width="100%" height={240}>
+              <PieChart>
+                <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
+                  <Cell fill={C_BLUE} />
+                  <Cell fill={C_ORG} />
+                </Pie>
+                <Tooltip formatter={v => lakh(v)} />
+                <Legend wrapperStyle={{ paddingTop: "20px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 12 }}>{val}</span>} />
+              </PieChart>
+            </ResponsiveContainer>
           </LCard>
         </div>
 
