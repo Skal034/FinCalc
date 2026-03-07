@@ -628,5 +628,5 @@ function OldTaxCalculator({ onBack }) {
     </div>
   );
 }
--e 
-export default function App() { return <OldTaxCalculator />; }
+
+export default OldTaxCalculator;

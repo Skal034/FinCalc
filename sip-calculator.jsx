@@ -328,5 +328,5 @@ function SIPCalculator({ onBack }) {
     </div>
   );
 }
--e 
-export default function App() { return <SIPCalculator />; }
+
+export default SIPCalculator;

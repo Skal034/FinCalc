@@ -170,7 +170,7 @@ const CustomTooltip = ({ active, payload }) => {
   );
 };
 
-export default function App() {
+function NewTaxCalculator({ onBack }) {
   const [step, setStep] = useState(0);
   const [s, setS] = useState({
     ctc: 8000000, baseP: 42, hraP: 21, empEPFp: 12, bonus: 0,
@@ -193,6 +193,7 @@ export default function App() {
 
       {/* Header */}
       <div style={{ background: "rgba(0,0,0,0.3)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "16px 24px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <button onClick={onBack} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
         <div style={{ width: 42, height: 42, borderRadius: 12, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, boxShadow: "0 4px 16px rgba(14,165,233,0.4)" }}>💼</div>
         <div>
           <div style={{ fontSize: 17, fontWeight: 800 }}>Salary Calculator</div>
@@ -411,3 +412,5 @@ export default function App() {
     </div>
   );
 }
+
+export default NewTaxCalculator;

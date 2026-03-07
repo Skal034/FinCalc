@@ -363,5 +363,5 @@ function LoanCalculator({ onBack }) {
     </div>
   );
 }
--e 
-export default function App() { return <LoanCalculator />; }
+
+export default LoanCalculator;

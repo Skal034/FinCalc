@@ -475,5 +475,5 @@ function ReturnsCalculator({ onBack }) {
     </div>
   );
 }
--e 
-export default function App() { return <ReturnsCalculator />; }
+
+export default ReturnsCalculator;

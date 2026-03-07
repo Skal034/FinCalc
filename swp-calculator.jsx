@@ -311,5 +311,5 @@ function SWPCalculator({ onBack }) {
     </div>
   );
 }
--e 
-export default function App() { return <SWPCalculator />; }
+
+export default SWPCalculator;
