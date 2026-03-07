@@ -8,7 +8,7 @@ import ReturnsCalculator from "./returns-calculator";
 
 // ── Global Font Configuration ─────────────────────────────────────────────────
 // Change this value to update the font across the entire website
-const FONT = "'Segoe UI', system-ui, sans-serif";
+const FONT = "'Lora', serif";
 
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE

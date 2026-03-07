@@ -234,7 +234,7 @@ function RChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function ReturnsCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
+function ReturnsCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
   const s = { ...state };
   const set    = k => v => setState(p => ({ ...p, [k]: v }));
   const setMY  = k => v => { const [m,y] = v.split("-").map(Number); setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y })); };

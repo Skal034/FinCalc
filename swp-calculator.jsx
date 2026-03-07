@@ -146,7 +146,7 @@ function ChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
+function SWPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear } = useMemo(() => calcSWP(s), [s]);

@@ -174,7 +174,7 @@ const ICONS = {
   calculator: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
 };
 
-function NewTaxCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
+function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
