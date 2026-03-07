@@ -213,6 +213,11 @@ function RStatCard({ icon, label, value, sub, col, bg, border }) {
     </div>
   );
 }
+// SVG Icons
+const ICONS = {
+  percent: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/></svg>,
+};
+
 function RChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
@@ -229,24 +234,10 @@ function RChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function ReturnsCalculator({ onBack }) {
-  const [s, setS] = useState({
-    investAmount: 10000,
-    invStartM:    0,  // Jan
-    invStartY:    2024,
-    invCount:     11,
-    frequency:    "Yearly",
-    withAmount:   0,
-    withStartM:   0,
-    withStartY:   2035,
-    withCount:    10,
-    maturityAmount: 200000,
-    matStartM:    0,
-    matStartY:    2045,
-  });
-
-  const set    = k => v => setS(p => ({ ...p, [k]: v }));
-  const setMY  = k => v => { const [m,y] = v.split("-").map(Number); setS(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y })); };
+function ReturnsCalculator({ state, setState, onBack }) {
+  const s = { ...state };
+  const set    = k => v => setState(p => ({ ...p, [k]: v }));
+  const setMY  = k => v => { const [m,y] = v.split("-").map(Number); setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y })); };
 
   const { rows, totalInvested, totalReceived, netReturn, xirr } = useMemo(() => buildCashFlows(s), [s]);
 
@@ -277,9 +268,9 @@ function ReturnsCalculator({ onBack }) {
     <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", color:"#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background:"rgba(0,0,0,0.3)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap" }}>
+      <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
-        <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>💹</div>
+        <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.percent}</div>
         <div>
           <div style={{ fontSize:16, fontWeight:800 }}>Returns Calculator</div>
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>XIRR · Absolute & Annualised Returns</div>

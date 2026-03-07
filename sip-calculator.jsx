@@ -129,6 +129,11 @@ const STitle = ({ children }) => (
   </h3>
 );
 
+// SVG Icons
+const ICONS = {
+  "trending-up": <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>,
+};
+
 // Custom chart tooltip
 function ChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -158,16 +163,9 @@ function StatCard({ icon, label, value, sub, col, bg, border }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function SIPCalculator({ onBack }) {
-  const [s, setS] = useState({
-    monthlySIP:   67200,
-    stepUp:       10,
-    returnRate:   10,
-    inflationRate: 6,
-    lumpsum:      2100000,
-    years:        20,
-  });
-  const set = k => v => setS(p => ({ ...p, [k]: v }));
+function SIPCalculator({ state, setState, onBack }) {
+  const s = { ...state };
+  const set = k => v => setState(p => ({ ...p, [k]: v }));
 
   const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, cagr } = useMemo(() => calcSIP(s), [s]);
 
@@ -183,9 +181,9 @@ function SIPCalculator({ onBack }) {
     <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: "'Segoe UI', system-ui, sans-serif", color: "#f1f5f9" }}>
 
       {/* ── Header ── */}
-      <div style={{ background: "rgba(0,0,0,0.3)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap" }}>
+      <div style={{ background: "rgba(0,0,0,0.8)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
         <button onClick={()=>onBack?.()} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
-        <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>📈</div>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>{ICONS["trending-up"]}</div>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Investment Calculator</div>
           <div style={{ fontSize: 11, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Step-up SIP + Lumpsum</div>

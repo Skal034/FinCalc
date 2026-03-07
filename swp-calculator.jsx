@@ -125,6 +125,11 @@ function WStatCard({ icon, label, value, sub, col, bg, border }) {
   );
 }
 
+// SVG Icons
+const ICONS = {
+  wallet: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><path d="M1 10h22"/><circle cx="17" cy="15" r="1"/></svg>,
+};
+
 function ChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
@@ -141,16 +146,9 @@ function ChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function SWPCalculator({ onBack }) {
-  const [s, setS] = useState({
-    lumpsum:          10000000,
-    monthlyWithdrawal: 60000,
-    stepUp:            7,
-    returnRate:        12,
-    inflationRate:     6,
-    years:             30,
-  });
-  const set = k => v => setS(p => ({ ...p, [k]: v }));
+function SWPCalculator({ state, setState, onBack }) {
+  const s = { ...state };
+  const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear } = useMemo(() => calcSWP(s), [s]);
 
   const corpusHealthy = finalValue > 0;
@@ -171,9 +169,9 @@ function SWPCalculator({ onBack }) {
     <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: "'Segoe UI', system-ui, sans-serif", color: "#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background: "rgba(0,0,0,0.3)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap" }}>
+      <div style={{ background: "rgba(0,0,0,0.8)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
         <button onClick={()=>onBack?.()} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
-        <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>💰</div>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>{ICONS.wallet}</div>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Investment Calculator</div>
           <div style={{ fontSize: 11, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Systematic Withdrawal Plan (SWP)</div>

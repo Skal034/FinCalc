@@ -221,6 +221,10 @@ const ORow = ({ label, value, bold, highlight, muted, sub }) => (
     <span style={{ color:highlight==="green"?"#10b981":highlight==="red"?"#ef4444":highlight==="yellow"?"#f59e0b":"#f1f5f9", fontSize:13, fontWeight:bold?700:600, background:highlight?(highlight==="green"?"rgba(16,185,129,0.1)":highlight==="red"?"rgba(239,68,68,0.1)":"rgba(245,158,11,0.1)"):"transparent", padding:highlight?"2px 8px":0, borderRadius:6 }}>{value}</span>
   </div>
 );
+const ICONS = {
+  calculator: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
+};
+
 const OTooltip = ({ active, payload }) => {
   if (!active||!payload?.length) return null;
   return <div style={{ background:"#1e293b", border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, padding:"10px 16px" }}><div style={{ color:"#94a3b8", fontSize:12, marginBottom:4 }}>{payload[0].name}</div><div style={{ color:"#f1f5f9", fontWeight:700 }}>{cur(payload[0].value)}</div></div>;
@@ -287,31 +291,18 @@ function FlexBar({ used, total }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ══════════════════════════════════════════════════════════════════════════════
-function OldTaxCalculator({ onBack }) {
-  const [step, setStep] = useState(0);
-  const [s, setS] = useState({
-    ctc:1000000, baseP:40, hraP:20, empEPFp:12, bonus:0,
-    rentPaid:0, isMetro:false,
-    sec80C:0, sec80CCD:0,
-    sec80D:0, selfSenior:false, parentAge:"none", parentSenior:false,
-    sec80DD:0, ddSevere:false,
-    sec80DDB:0, ddbSenior:false,
-    sec80E:0,
-    sec80U:0, uSevere:false,
-    sec80TTA:0, sec80EEB:0, sec80GGA:0, sec80GGC:0,
-    sec24B:0, loanType:"selfoccupied",
-    sec80EE:0, sec80EEA:0,
-    lta:0, carEMI:0, carIns:0, fuel:0, addDed:0,
-    empPFp:12, profTax:2400, otherCharges:0, optDedBaseP:0, optDedActualP:0,
-  });
+function OldTaxCalculator({ state, setState, onBack }) {
+  const s = { ...state };
+  const set = k => v => setState(p => ({ ...p, [k]: v }));
+  const setStep = v => setState(p => ({ ...p, step: v }));
+  const step = state.step || 0;
 
   const r   = useMemo(() => calcOldTax(s), [s]);
-  const set = k => v => setS(p => ({ ...p, [k]: v }));
 
   // flex-capped setters
   const setFlex = (field) => v => {
     const others = ["lta","carEMI","carIns","fuel","addDed"].filter(f=>f!==field).reduce((a,f)=>a+s[f],0);
-    setS(p => ({ ...p, [field]: Math.min(v, Math.max(0, r.flex - others)) }));
+    setState(p => ({ ...p, [field]: Math.min(v, Math.max(0, r.flex - others)) }));
   };
 
   const pieData = [
@@ -325,9 +316,9 @@ function OldTaxCalculator({ onBack }) {
     <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", color:"#f1f5f9" }}>
 
       {/* ── Header ── */}
-      <div style={{ background:"rgba(0,0,0,0.3)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap" }}>
+      <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
-        <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>🧾</div>
+        <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.calculator}</div>
         <div>
           <div style={{ fontSize:16, fontWeight:800 }}>Salary Calculator</div>
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Old Tax Regime · FY 2025–26</div>

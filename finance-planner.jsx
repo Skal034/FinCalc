@@ -10,21 +10,20 @@ import ReturnsCalculator from "./returns-calculator";
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 const CALCULATORS = [
-  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)",  tag:"Tax Planning", tagColor:"#e0f2fe", tagText:"#0369a1", icon:"layers"      },
-  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", tag:"Tax Planning", tagColor:"#ede9fe", tagText:"#6d28d9", icon:"monitor"     },
+  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)",  tag:"Tax Planning", tagColor:"#e0f2fe", tagText:"#0369a1", icon:"calculator"  },
+  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", tag:"Tax Planning", tagColor:"#ede9fe", tagText:"#6d28d9", icon:"calculator"  },
   { id:"sip",      title:"Investment Calculator", subtitle:"SIP",             description:"Project the future value of your Systematic Investment Plan with compounding growth over time.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", tag:"Investments",  tagColor:"#d1fae5", tagText:"#065f46", icon:"trending-up" },
-  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", tag:"Investments",  tagColor:"#fef3c7", tagText:"#92400e", icon:"clock"       },
-  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  tag:"Loans",        tagColor:"#fee2e2", tagText:"#991b1b", icon:"credit-card" },
-  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", tag:"Returns",      tagColor:"#fce7f3", tagText:"#9d174d", icon:"dollar-sign" },
+  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", tag:"Investments",  tagColor:"#fef3c7", tagText:"#92400e", icon:"wallet"     },
+  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  tag:"Loans",        tagColor:"#fee2e2", tagText:"#991b1b", icon:"home"       },
+  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", tag:"Returns",      tagColor:"#fce7f3", tagText:"#9d174d", icon:"percent" },
 ];
 
 const LP_ICONS = {
-  "layers":      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>,
-  "monitor":     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>,
+  "calculator":  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
   "trending-up": <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>,
-  "clock":       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
-  "credit-card": <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 15h2m4 0h4"/></svg>,
-  "dollar-sign": <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
+  "wallet":      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><path d="M1 10h22"/><circle cx="17" cy="15" r="1"/></svg>,
+  "home":        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+  "percent":     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/></svg>,
 };
 
 function LandingPage({ onNavigate }) {
@@ -41,16 +40,8 @@ function LandingPage({ onNavigate }) {
           <span style={{ background:"linear-gradient(90deg, #818cf8, #c084fc, #f472b6)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>All in One Place</span>
         </h1>
         <p style={{ color:"#94a3b8", fontSize:"clamp(0.95rem,2vw,1.1rem)", maxWidth:520, margin:"0 auto", lineHeight:1.7 }}>
-          Six powerful calculators to help you plan taxes, investments, loans, and returns — with live results and beautiful charts.
+          Powerful calculators to help you plan taxes, investments, loans, and returns — with live results and informative graphs.
         </p>
-      </div>
-      <div style={{ display:"flex", justifyContent:"center", gap:"clamp(24px,5vw,64px)", flexWrap:"wrap", padding:"0 24px 48px" }}>
-        {[["6","Calculators"],["100%","Free to Use"],["Live","Results"]].map(([val,label])=>(
-          <div key={label} style={{ textAlign:"center" }}>
-            <div style={{ fontSize:"clamp(1.5rem,4vw,2rem)", fontWeight:800, color:"#fff" }}>{val}</div>
-            <div style={{ fontSize:13, color:"#64748b", fontWeight:500, marginTop:2 }}>{label}</div>
-          </div>
-        ))}
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap:24, maxWidth:1100, margin:"0 auto", padding:"0 24px" }}>
         {CALCULATORS.map(calc => {
@@ -67,7 +58,6 @@ function LandingPage({ onNavigate }) {
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:10 }}>
                 <div style={{ background:calc.tagColor, color:calc.tagText, fontSize:11, fontWeight:700, letterSpacing:0.8, padding:"3px 10px", borderRadius:999, textTransform:"uppercase" }}>{calc.tag}</div>
-                <div style={{ background:"rgba(16,185,129,0.15)", color:"#10b981", fontSize:10, fontWeight:700, padding:"3px 8px", borderRadius:999, letterSpacing:0.5 }}>✓ LIVE</div>
               </div>
               <h2 style={{ margin:"0 0 2px", color:"#f1f5f9", fontSize:"1.15rem", fontWeight:700 }}>{calc.title}</h2>
               {calc.subtitle && <div style={{ background:calc.gradient, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", fontWeight:700, fontSize:"0.95rem", marginBottom:6 }}>{calc.subtitle}</div>}
@@ -92,11 +82,82 @@ function LandingPage({ onNavigate }) {
 export default function App() {
   const [page, setPage] = useState("home");
   const goHome = () => setPage("home");
-  if (page === "new-tax") return <NewTaxCalculator  onBack={goHome} />;
-  if (page === "old-tax") return <OldTaxCalculator  onBack={goHome} />;
-  if (page === "sip")     return <SIPCalculator     onBack={goHome} />;
-  if (page === "swp")     return <SWPCalculator     onBack={goHome} />;
-  if (page === "loan")    return <LoanCalculator    onBack={goHome} />;
-  if (page === "returns") return <ReturnsCalculator onBack={goHome} />;
+
+  // ─ NEW TAX CALCULATOR STATE
+  const [newTaxState, setNewTaxState] = useState({
+    ctc: 8000000, baseP: 42, hraP: 21, empEPFp: 12, bonus: 0,
+    nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
+    empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
+    step: 0,
+  });
+
+  // ─ OLD TAX CALCULATOR STATE
+  const [oldTaxState, setOldTaxState] = useState({
+    ctc:1000000, baseP:40, hraP:20, empEPFp:12, bonus:0,
+    rentPaid:0, isMetro:false,
+    sec80C:0, sec80CCD:0,
+    sec80D:0, selfSenior:false, parentAge:"none", parentSenior:false,
+    sec80DD:0, ddSevere:false,
+    sec80DDB:0, ddbSenior:false,
+    sec80E:0,
+    sec80U:0, uSevere:false,
+    sec80TTA:0, sec80EEB:0, sec80GGA:0, sec80GGC:0,
+    sec24B:0, loanType:"selfoccupied",
+    sec80EE:0, sec80EEA:0,
+    lta:0, carEMI:0, carIns:0, fuel:0, addDed:0,
+    empPFp:12, profTax:2400, otherCharges:0, optDedBaseP:0, optDedActualP:0,
+    step: 0,
+  });
+
+  // ─ SIP CALCULATOR STATE
+  const [sipState, setSipState] = useState({
+    monthlySIP:   67200,
+    stepUp:       10,
+    returnRate:   10,
+    inflationRate: 6,
+    lumpsum:      2100000,
+    years:        20,
+  });
+
+  // ─ SWP CALCULATOR STATE
+  const [swpState, setSwpState] = useState({
+    lumpsum:          10000000,
+    monthlyWithdrawal: 60000,
+    stepUp:            7,
+    returnRate:        12,
+    inflationRate:     6,
+    years:             30,
+  });
+
+  // ─ LOAN CALCULATOR STATE
+  const [loanState, setLoanState] = useState({
+    loanAmount: 3000000,
+    years: 5,
+    annualRate: 9,
+    startDate: "0-2024",
+  });
+
+  // ─ RETURNS CALCULATOR STATE
+  const [returnsState, setReturnsState] = useState({
+    invStartM: 0,
+    invStartY: 2024,
+    invCount: 12,
+    frequency: "Monthly",
+    invAmount: 50000,
+    withStartM: 0,
+    withStartY: 2025,
+    withFrequency: "Monthly",
+    withAmount: 0,
+    maturityAmount: 0,
+    maturityM: 0,
+    maturityY: 2026,
+  });
+
+  if (page === "new-tax") return <NewTaxCalculator state={newTaxState} setState={setNewTaxState} onBack={goHome} />;
+  if (page === "old-tax") return <OldTaxCalculator state={oldTaxState} setState={setOldTaxState} onBack={goHome} />;
+  if (page === "sip")     return <SIPCalculator state={sipState} setState={setSipState} onBack={goHome} />;
+  if (page === "swp")     return <SWPCalculator state={swpState} setState={setSwpState} onBack={goHome} />;
+  if (page === "loan")    return <LoanCalculator state={loanState} setState={setLoanState} onBack={goHome} />;
+  if (page === "returns") return <ReturnsCalculator state={returnsState} setState={setReturnsState} onBack={goHome} />;
   return <LandingPage onNavigate={id => setPage(id)} />;
 }

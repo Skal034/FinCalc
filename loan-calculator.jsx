@@ -159,6 +159,11 @@ function LStatCard({ icon, label, value, sub, col, bg, border }) {
     </div>
   );
 }
+// SVG Icons
+const ICONS = {
+  home: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+};
+
 function LChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
@@ -175,9 +180,9 @@ function LChartTip({ active, payload, label }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-function LoanCalculator({ onBack }) {
-  const [s, setS] = useState({ loanAmount:3000000, years:5, annualRate:9, startDate:"0-2024" });
-  const set = k => v => setS(p => ({ ...p, [k]:v }));
+function LoanCalculator({ state, setState, onBack }) {
+  const s = { ...state };
+  const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { emi, rows, totalPaid, totalInterest, paidOffMonth, yearly } = useMemo(() => calcEMI(s), [s]);
 
   const [activePage, setActivePage] = useState(1); // for table pagination
@@ -196,9 +201,9 @@ function LoanCalculator({ onBack }) {
     <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", color:"#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background:"rgba(0,0,0,0.3)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap" }}>
+      <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
         <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
-        <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>🏦</div>
+        <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.home}</div>
         <div>
           <div style={{ fontSize:16, fontWeight:800 }}>Loan & EMI Calculator</div>
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Amortisation Schedule · {s.years * 12} EMIs</div>

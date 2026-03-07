@@ -170,16 +170,17 @@ const CustomTooltip = ({ active, payload }) => {
   );
 };
 
-function NewTaxCalculator({ onBack }) {
-  const [step, setStep] = useState(0);
-  const [s, setS] = useState({
-    ctc: 8000000, baseP: 42, hraP: 21, empEPFp: 12, bonus: 0,
-    nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
-    empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
-  });
+const ICONS = {
+  calculator: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
+};
+
+function NewTaxCalculator({ state, setState, onBack }) {
+  const s = { ...state };
+  const set = k => v => setState(p => ({ ...p, [k]: v }));
+  const setStep = v => setState(p => ({ ...p, step: v }));
+  const step = state.step || 0;
 
   const r = useMemo(() => calc(s), [s]);
-  const set = k => v => setS(p => ({ ...p, [k]: v }));
 
   const pieData = [
     { name: "Take-Home",          value: Math.round(r.finalInHand) },
@@ -192,9 +193,9 @@ function NewTaxCalculator({ onBack }) {
     <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: "'Segoe UI', system-ui, sans-serif", color: "#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background: "rgba(0,0,0,0.3)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "16px 24px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+      <div style={{ background: "rgba(0,0,0,0.8)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "16px 24px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
         <button onClick={onBack} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
-        <div style={{ width: 42, height: 42, borderRadius: 12, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, boxShadow: "0 4px 16px rgba(14,165,233,0.4)" }}>💼</div>
+        <div style={{ width: 42, height: 42, borderRadius: 12, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", boxShadow: "0 4px 16px rgba(14,165,233,0.4)" }}>{ICONS.calculator}</div>
         <div>
           <div style={{ fontSize: 17, fontWeight: 800 }}>Salary Calculator</div>
           <div style={{ fontSize: 12, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>New Tax Regime · FY 2025–26</div>
