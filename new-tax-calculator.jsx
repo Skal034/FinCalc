@@ -87,23 +87,29 @@ const inputBase = {
   borderRadius: 10, color: "#f1f5f9", fontSize: 15, fontWeight: 600, outline: "none",
   transition: "border-color 0.2s",
 };
+const FOCUS = "#0ea5e9";
 
-const Input = ({ label, value, onChange, prefix = "₹", suffix, hint, step: st = 1, min = 0 }) => (
-  <div style={{ marginBottom: 18 }}>
-    <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
-      {label}{hint && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
-    </label>
-    <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-      {prefix && <span style={{ position: "absolute", left: 13, color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
-      <input type="number" value={value} min={min} step={st} onChange={e => onChange(parseFloat(e.target.value) || 0)}
-        style={{ ...inputBase, padding: `12px ${suffix ? "44px" : "14px"} 12px ${prefix ? "30px" : "14px"}` }}
-        onFocus={e => e.target.style.borderColor = "#0ea5e9"}
-        onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.1)"}
-      />
-      {suffix && <span style={{ position: "absolute", right: 13, color: "#64748b", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
+function Input({ label, value, onChange, prefix = "₹", suffix, hint, disabled }) {
+  const [raw, setRaw] = useState(value === 0 ? "" : String(value));
+  useMemo(() => { setRaw(value === 0 ? "" : String(value)); }, [value]);
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>
+        {label}{hint && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
+      </label>
+      <div style={{ position: "relative" }}>
+        {prefix && <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
+        <input type="text" inputMode="decimal" value={raw} placeholder="0" disabled={disabled}
+          onChange={e => { setRaw(e.target.value); onChange(parseFloat(e.target.value) || 0); }}
+          onFocus={e => !disabled && (e.target.style.borderColor = FOCUS)}
+          onBlur={e => { e.target.style.borderColor = "rgba(255,255,255,0.1)"; if (!raw || raw === "-") { setRaw(""); onChange(0); } else setRaw(String(parseFloat(raw) || 0)); }}
+          style={{ ...inputBase, padding: `11px ${suffix ? "42px" : "13px"} 11px ${prefix ? "28px" : "13px"}`, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "text" }}
+        />
+        {suffix && <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
+      </div>
     </div>
-  </div>
-);
+  );
+}
 
 const ReadOnlyField = ({ label, value, formulaHint }) => (
   <div style={{ marginBottom: 18 }}>
