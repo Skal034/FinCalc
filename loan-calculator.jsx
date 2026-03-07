@@ -284,8 +284,8 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                   <Cell fill={C_BLUE} />
                   <Cell fill={C_ORG} />
                 </Pie>
-                <Tooltip formatter={v => lakh(v)} />
-                <Legend wrapperStyle={{ paddingTop: "20px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 12 }}>{val}</span>} />
+                <Tooltip content={<LChartTip />} />
+                <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
           </LCard>
