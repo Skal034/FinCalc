@@ -534,9 +534,9 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18, marginBottom:18 }}>
               <OCard>
                 <OTitle>Income Breakdown</OTitle>
-                <ResponsiveContainer width="100%" height={300} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+                <ResponsiveContainer width="100%" height={300} >
                   <PieChart>
-                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={40} outerRadius={70} paddingAngle={3} dataKey="value">
+                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
                       {pieData.map((_,i)=><Cell key={i} fill={COLORS[i]} />)}
                     </Pie>
                     <Tooltip content={<OTooltip />} />

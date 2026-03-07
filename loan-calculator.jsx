@@ -294,7 +294,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
         {/* Bar chart — yearly principal vs interest */}
         <LCard style={{ marginBottom:20 }}>
           <LTitle>Yearly Principal vs Interest Paid</LTitle>
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={250}>
             <BarChart data={yearly} margin={{ top:5, right:20, left:10, bottom:0 }} barCategoryGap="25%">
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
               <XAxis dataKey="year" tick={{ fill:"#64748b", fontSize:10 }} />
