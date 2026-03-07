@@ -76,7 +76,7 @@ function buildCashFlows(s) {
   // Investments (outflows = negative)
   const invDates = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency);
   for (const d of invDates) {
-    rows.push({ label: "Investment", month: d.month, year: d.year, amount: -s.investAmount, decYear: dateToDecimalYear(d.month, d.year) });
+    rows.push({ label: "Investment", month: d.month, year: d.year, amount: -s.invAmount, decYear: dateToDecimalYear(d.month, d.year) });
   }
 
   // Withdrawals (inflows = positive)
@@ -239,12 +239,60 @@ function ReturnsCalculator({ state, setState, onBack }) {
   const set    = k => v => setState(p => ({ ...p, [k]: v }));
   const setMY  = k => v => { const [m,y] = v.split("-").map(Number); setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y })); };
 
-  const { rows, totalInvested, totalReceived, netReturn, xirr } = useMemo(() => buildCashFlows(s), [s]);
-
   const lastInvDate  = (() => { const d = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency); return d[d.length-1]; })();
   const lastWithDate = s.withAmount > 0 && s.withCount > 0
-    ? (() => { const d = addPeriods(s.withStartM, s.withStartY, s.withCount, s.frequency); return d[d.length-1]; })()
+    ? (() => { const d = addPeriods(s.withStartM, s.withStartY, s.withCount, s.withFrequency); return d[d.length-1]; })()
     : null;
+
+  // Auto-calculate maturity date as 1 month after the max of last investment or last withdrawal
+  const calculatedMaturityDate = (() => {
+    const invDecYear = dateToDecimalYear(lastInvDate.month, lastInvDate.year);
+    const withDecYear = lastWithDate ? dateToDecimalYear(lastWithDate.month, lastWithDate.year) : invDecYear;
+    const maxDecYear = Math.max(invDecYear, withDecYear);
+    let m = Math.floor((maxDecYear % 1) * 12) + 1;
+    let y = Math.floor(maxDecYear);
+    if (m >= 12) { m = 0; y++; }
+    return { month: m, year: y };
+  })();
+
+  const { rows, totalInvested, totalReceived, netReturn, xirr } = useMemo(() => {
+    const rows = [];
+
+    // Investments (outflows = negative)
+    const invDates = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency);
+    for (const d of invDates) {
+      rows.push({ label: "Investment", month: d.month, year: d.year, amount: -s.invAmount, decYear: dateToDecimalYear(d.month, d.year) });
+    }
+
+    // Withdrawals (inflows = positive)
+    if (s.withAmount > 0 && s.withCount > 0) {
+      const wDates = addPeriods(s.withStartM, s.withStartY, s.withCount, s.withFrequency);
+      for (const d of wDates) {
+        rows.push({ label: "Withdrawal", month: d.month, year: d.year, amount: +s.withAmount, decYear: dateToDecimalYear(d.month, d.year) });
+      }
+    }
+
+    // Maturity (inflow) — use auto-calculated date
+    if (s.maturityAmount > 0) {
+      rows.push({ label: "Maturity", month: calculatedMaturityDate.month, year: calculatedMaturityDate.year, amount: +s.maturityAmount, decYear: dateToDecimalYear(calculatedMaturityDate.month, calculatedMaturityDate.year) });
+    }
+
+    // Sort by date
+    rows.sort((a, b) => a.decYear - b.decYear);
+
+    // Running total invested / received
+    let totalInvested = 0, totalReceived = 0, idx = 0;
+    const numbered = rows.map(r => {
+      if (r.amount < 0) totalInvested += Math.abs(r.amount);
+      else              totalReceived += r.amount;
+      return { ...r, idx: ++idx, totalInvested, totalReceived };
+    });
+
+    const xirr = calcXIRR(numbered.map(r => ({ amount: r.amount, decYear: r.decYear })));
+    const netReturn = totalReceived - totalInvested;
+
+    return { rows: numbered, totalInvested, totalReceived, netReturn, xirr };
+  }, [s, calculatedMaturityDate]);
 
   // Chart data — cumulative invested & received over time
   const chartData = rows.map(r => ({
@@ -299,7 +347,7 @@ function ReturnsCalculator({ state, setState, onBack }) {
             {/* Investment */}
             <RCard>
               <RTitle>💸 Investment (Outflow)</RTitle>
-              <RInput label="Periodic Investment Amount" value={s.investAmount} onChange={set("investAmount")} />
+              <RInput label="Periodic Investment Amount" value={s.invAmount} onChange={set("invAmount")} />
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                 <RMonthPicker label="Start Date" value={`${s.invStartM}-${s.invStartY}`} onChange={setMY("invStart")} />
                 <RSlider label="No. of Payments" value={s.invCount} onChange={set("invCount")} min={1} max={50} step={1} suffix="" />
@@ -310,7 +358,7 @@ function ReturnsCalculator({ state, setState, onBack }) {
                 <span style={{ color:"#94a3b8" }}>Last payment: </span>
                 <span style={{ color:C_PINK, fontWeight:700 }}>{fmtMonth(lastInvDate.month, lastInvDate.year)}</span>
                 <span style={{ color:"#475569", marginLeft:12 }}>Total: </span>
-                <span style={{ color:"#f1f5f9", fontWeight:700 }}>{lakh(s.investAmount * s.invCount)}</span>
+                <span style={{ color:"#f1f5f9", fontWeight:700 }}>{lakh(s.invAmount * s.invCount)}</span>
               </div>
             </RCard>
 
@@ -318,21 +366,19 @@ function ReturnsCalculator({ state, setState, onBack }) {
             <RCard>
               <RTitle>💰 Withdrawal (Inflow)</RTitle>
               <RInput label="Periodic Withdrawal Amount" value={s.withAmount} onChange={set("withAmount")} hint="0 = no withdrawals" />
-              {s.withAmount > 0 && (
-                <>
-                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
-                    <RMonthPicker label="Start Date" value={`${s.withStartM}-${s.withStartY}`} onChange={setMY("withStart")} />
-                    <RSlider label="No. of Withdrawals" value={s.withCount} onChange={set("withCount")} min={1} max={50} step={1} suffix="" />
-                  </div>
-                  {lastWithDate && (
-                    <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
-                      <span style={{ color:"#94a3b8" }}>Last withdrawal: </span>
-                      <span style={{ color:C_GRN, fontWeight:700 }}>{fmtMonth(lastWithDate.month, lastWithDate.year)}</span>
-                      <span style={{ color:"#475569", marginLeft:12 }}>Total: </span>
-                      <span style={{ color:"#f1f5f9", fontWeight:700 }}>{lakh(s.withAmount * s.withCount)}</span>
-                    </div>
-                  )}
-                </>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                <RMonthPicker label="Start Date" value={`${s.withStartM}-${s.withStartY}`} onChange={setMY("withStart")} />
+                <RSlider label="No. of Withdrawals" value={s.withCount} onChange={set("withCount")} min={0} max={50} step={1} suffix="" />
+              </div>
+              <RSelect label="Frequency" value={s.withFrequency} onChange={set("withFrequency")}
+                options={[["Yearly","Yearly"],["Half-yearly","Half-yearly"],["Quarterly","Quarterly"],["Monthly","Monthly"]]} />
+              {s.withAmount > 0 && s.withCount > 0 && lastWithDate && (
+                <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
+                  <span style={{ color:"#94a3b8" }}>Last withdrawal: </span>
+                  <span style={{ color:C_GRN, fontWeight:700 }}>{fmtMonth(lastWithDate.month, lastWithDate.year)}</span>
+                  <span style={{ color:"#475569", marginLeft:12 }}>Total: </span>
+                  <span style={{ color:"#f1f5f9", fontWeight:700 }}>{lakh(s.withAmount * s.withCount)}</span>
+                </div>
               )}
             </RCard>
 
@@ -340,7 +386,10 @@ function ReturnsCalculator({ state, setState, onBack }) {
             <RCard>
               <RTitle>🏁 Maturity / Final Value</RTitle>
               <RInput label="Maturity / Final Amount" value={s.maturityAmount} onChange={set("maturityAmount")} />
-              <RMonthPicker label="Maturity Date" value={`${s.matStartM}-${s.matStartY}`} onChange={setMY("matStart")} />
+              <div style={{ background:"rgba(245,158,11,0.07)", border:"1px solid rgba(245,158,11,0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
+                <span style={{ color:"#94a3b8" }}>Auto-calculated date: </span>
+                <span style={{ color:C_AMB, fontWeight:700 }}>{fmtMonth(calculatedMaturityDate.month, calculatedMaturityDate.year)}</span>
+              </div>
             </RCard>
           </div>
 
@@ -369,7 +418,7 @@ function ReturnsCalculator({ state, setState, onBack }) {
                 ["Investment starts",  fmtMonth(s.invStartM,  s.invStartY),  C_PINK],
                 ["Last payment",       fmtMonth(lastInvDate.month, lastInvDate.year), C_PUR],
                 ...(lastWithDate ? [["First withdrawal", fmtMonth(s.withStartM, s.withStartY), C_GRN], ["Last withdrawal", fmtMonth(lastWithDate.month, lastWithDate.year), C_GRN]] : []),
-                ["Maturity date",      fmtMonth(s.matStartM,  s.matStartY),  C_AMB],
+                ["Maturity date",      fmtMonth(calculatedMaturityDate.month,  calculatedMaturityDate.year),  C_AMB],
               ].map(([lbl,val,col])=>(
                 <div key={lbl} style={{ display:"flex", justifyContent:"space-between", padding:"8px 0", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
                   <span style={{ color:"#94a3b8", fontSize:13 }}>{lbl}</span>

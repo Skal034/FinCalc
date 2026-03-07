@@ -85,7 +85,7 @@ export default function App() {
 
   // ─ NEW TAX CALCULATOR STATE
   const [newTaxState, setNewTaxState] = useState({
-    ctc: 8000000, baseP: 42, hraP: 21, empEPFp: 12, bonus: 0,
+    ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12, bonus: 0,
     nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
     step: 0,
@@ -93,7 +93,7 @@ export default function App() {
 
   // ─ OLD TAX CALCULATOR STATE
   const [oldTaxState, setOldTaxState] = useState({
-    ctc:1000000, baseP:40, hraP:20, empEPFp:12, bonus:0,
+    ctc:1000000, baseP:50, hraP:20, empEPFp:12, bonus:0,
     rentPaid:0, isMetro:false,
     sec80C:0, sec80CCD:0,
     sec80D:0, selfSenior:false, parentAge:"none", parentSenior:false,
@@ -111,46 +111,45 @@ export default function App() {
 
   // ─ SIP CALCULATOR STATE
   const [sipState, setSipState] = useState({
-    monthlySIP:   67200,
-    stepUp:       10,
+    monthlySIP:   10000,
+    stepUp:       0,
     returnRate:   10,
-    inflationRate: 6,
-    lumpsum:      2100000,
-    years:        20,
+    inflationRate: 5,
+    lumpsum:      0,
+    years:        30,
   });
 
   // ─ SWP CALCULATOR STATE
   const [swpState, setSwpState] = useState({
     lumpsum:          10000000,
-    monthlyWithdrawal: 60000,
-    stepUp:            7,
-    returnRate:        12,
-    inflationRate:     6,
+    monthlyWithdrawal: 50000,
+    stepUp:            10,
+    returnRate:        10,
+    inflationRate:     5,
     years:             30,
   });
 
   // ─ LOAN CALCULATOR STATE
   const [loanState, setLoanState] = useState({
-    loanAmount: 3000000,
-    years: 5,
-    annualRate: 9,
-    startDate: "0-2024",
+    loanAmount: 5000000,
+    years: 10,
+    annualRate: 10,
+    startDate: "0-2026",
   });
 
   // ─ RETURNS CALCULATOR STATE
   const [returnsState, setReturnsState] = useState({
     invStartM: 0,
-    invStartY: 2024,
-    invCount: 12,
-    frequency: "Monthly",
-    invAmount: 50000,
+    invStartY: 2026,
+    invCount: 10,
+    frequency: "Yearly",
+    invAmount: 10000,
     withStartM: 0,
     withStartY: 2025,
-    withFrequency: "Monthly",
+    withFrequency: "Yearly",
+    withCount: 0,
     withAmount: 0,
-    maturityAmount: 0,
-    maturityM: 0,
-    maturityY: 2026,
+    maturityAmount: 1200000,
   });
 
   // ─ WARN ON PAGE RELOAD
