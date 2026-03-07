@@ -1,0 +1,413 @@
+
+import { useState, useMemo } from "react";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
+
+const GRAD = "linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)";
+const STEPS = ["Salary Structure", "Tax Deductions", "Salary Deductions", "Results"];
+const PIE_COLORS = ["#10b981", "#ef4444", "#f59e0b", "#8b5cf6", "#06b6d4"];
+
+const inr = n => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Math.round(n));
+const cur = n => `₹${inr(n)}`;
+const lakh = n => {
+  if (Math.abs(n) >= 10000000) return `₹${(n / 10000000).toFixed(2)} Cr`;
+  if (Math.abs(n) >= 100000) return `₹${(n / 100000).toFixed(2)} L`;
+  return cur(n);
+};
+
+function calc(s) {
+  const flexP = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
+  const actualBase = s.ctc * s.baseP / 100;
+  const hra = s.ctc * s.hraP / 100;
+  const flex = s.ctc * flexP / 100;
+  const empEPF = actualBase * s.empEPFp / 100;
+  const beforeTax = s.ctc - empEPF + s.bonus;
+  const stdDed = 75000;
+  const totalExempt = stdDed + s.nps + s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
+  const taxableIncome = Math.max(0, beforeTax - totalExempt);
+
+  const slabs = [
+    { min: 0,        max: 400000,   rate: 0,    label: "₹0–4L"    },
+    { min: 400000,   max: 800000,   rate: 0.05, label: "₹4L–8L"   },
+    { min: 800000,   max: 1200000,  rate: 0.10, label: "₹8L–12L"  },
+    { min: 1200000,  max: 1600000,  rate: 0.15, label: "₹12L–16L" },
+    { min: 1600000,  max: 2000000,  rate: 0.20, label: "₹16L–20L" },
+    { min: 2000000,  max: 2400000,  rate: 0.25, label: "₹20L–24L" },
+    { min: 2400000,  max: Infinity, rate: 0.30, label: ">₹24L"    },
+  ];
+
+  let baseTax = 0;
+  const slabBreakdown = [];
+  for (const sl of slabs) {
+    if (taxableIncome > sl.min) {
+      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
+      const portion = upper - sl.min;
+      const tax = portion * sl.rate;
+      baseTax += tax;
+      slabBreakdown.push({ name: `${sl.label}\n(${sl.rate * 100}%)`, tax: Math.round(tax), rate: sl.rate * 100 });
+    }
+  }
+
+  let rebate = 0;
+  if (taxableIncome <= 700000) rebate = Math.min(baseTax, 25000);
+  const taxAfterRebate = baseTax - rebate;
+
+  const surchargeSlabs = [
+    { min: 0,         max: 5000000,   rate: 0    },
+    { min: 5000000,   max: 10000000,  rate: 0.10 },
+    { min: 10000000,  max: 20000000,  rate: 0.15 },
+    { min: 20000000,  max: Infinity,  rate: 0.25 },
+  ];
+  let surcharge = 0;
+  for (const ss of surchargeSlabs) {
+    if (taxableIncome > ss.min) {
+      surcharge += (Math.min(taxableIncome, ss.max === Infinity ? taxableIncome : ss.max) - ss.min) * ss.rate;
+    }
+  }
+
+  const cess = (taxAfterRebate + surcharge) * 0.04;
+  const totalTax = taxAfterRebate + surcharge + cess;
+  const incomeAfterTax = beforeTax - totalTax;
+  const empPF = actualBase * s.empPFp / 100;
+  const optBase = s.ctc * s.optDedBaseP / 100;
+  const optActual = actualBase * s.optDedActualP / 100;
+  const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
+  const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
+
+  return {
+    actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
+    taxableIncome, baseTax, rebate, surcharge, cess, totalTax,
+    incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
+    monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12, empPF: empPF / 12 }
+  };
+}
+
+const inputBase = {
+  width: "100%", boxSizing: "border-box",
+  background: "rgba(255,255,255,0.06)", border: "1.5px solid rgba(255,255,255,0.1)",
+  borderRadius: 10, color: "#f1f5f9", fontSize: 15, fontWeight: 600, outline: "none",
+  transition: "border-color 0.2s",
+};
+
+const Input = ({ label, value, onChange, prefix = "₹", suffix, hint, step: st = 1, min = 0 }) => (
+  <div style={{ marginBottom: 18 }}>
+    <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
+      {label}{hint && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
+    </label>
+    <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+      {prefix && <span style={{ position: "absolute", left: 13, color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
+      <input type="number" value={value} min={min} step={st} onChange={e => onChange(parseFloat(e.target.value) || 0)}
+        style={{ ...inputBase, padding: `12px ${suffix ? "44px" : "14px"} 12px ${prefix ? "30px" : "14px"}` }}
+        onFocus={e => e.target.style.borderColor = "#0ea5e9"}
+        onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.1)"}
+      />
+      {suffix && <span style={{ position: "absolute", right: 13, color: "#64748b", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
+    </div>
+  </div>
+);
+
+const ReadOnlyField = ({ label, value, formulaHint }) => (
+  <div style={{ marginBottom: 18 }}>
+    <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
+      {label}
+      <span style={{ marginLeft: 8, background: "rgba(14,165,233,0.15)", color: "#0ea5e9", fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 999, letterSpacing: 0.5 }}>AUTO</span>
+    </label>
+    <div style={{ ...inputBase, padding: "12px 14px", background: "rgba(14,165,233,0.06)", border: "1.5px solid rgba(14,165,233,0.2)", color: "#38bdf8", cursor: "not-allowed", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <span style={{ fontWeight: 700, fontSize: 16 }}>{value}</span>
+      <span style={{ fontSize: 11, color: "#0369a1", background: "rgba(14,165,233,0.12)", padding: "3px 10px", borderRadius: 6, whiteSpace: "nowrap" }}>
+        {formulaHint}
+      </span>
+    </div>
+  </div>
+);
+
+const EPFDropdown = ({ value, onChange }) => (
+  <div style={{ marginBottom: 18 }}>
+    <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
+      Employer EPF % of Basic (PF)
+    </label>
+    <div style={{ position: "relative" }}>
+      <select value={value} onChange={e => onChange(parseFloat(e.target.value))}
+        style={{ ...inputBase, padding: "12px 40px 12px 14px", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}
+        onFocus={e => e.target.style.borderColor = "#0ea5e9"}
+        onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.1)"}
+      >
+        {Array.from({ length: 13 }, (_, i) => i).map(v => (
+          <option key={v} value={v} style={{ background: "#1e293b", color: "#f1f5f9" }}>
+            {v}%{v === 12 ? " (Standard)" : v === 0 ? " (No EPF)" : ""}
+          </option>
+        ))}
+      </select>
+      <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#64748b", fontSize: 13 }}>▾</span>
+    </div>
+  </div>
+);
+
+const Row = ({ label, value, bold, highlight, muted }) => (
+  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", opacity: muted ? 0.5 : 1 }}>
+    <span style={{ color: bold ? "#e2e8f0" : "#94a3b8", fontSize: 13, fontWeight: bold ? 700 : 400 }}>{label}</span>
+    <span style={{ color: highlight === "green" ? "#10b981" : highlight === "red" ? "#ef4444" : "#f1f5f9", fontSize: 13, fontWeight: bold ? 700 : 600, background: highlight ? (highlight === "green" ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)") : "transparent", padding: highlight ? "2px 8px" : "0", borderRadius: 6 }}>{value}</span>
+  </div>
+);
+
+const Card = ({ children, style }) => (
+  <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: "24px", ...style }}>{children}</div>
+);
+
+const SectionTitle = ({ children }) => (
+  <h3 style={{ margin: "0 0 16px", color: "#f1f5f9", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+    <span style={{ width: 3, height: 18, background: "#0ea5e9", borderRadius: 2, display: "inline-block" }} />
+    {children}
+  </h3>
+);
+
+const CustomTooltip = ({ active, payload }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, padding: "10px 16px" }}>
+      <div style={{ color: "#94a3b8", fontSize: 12, marginBottom: 4 }}>{payload[0].name}</div>
+      <div style={{ color: "#f1f5f9", fontWeight: 700 }}>{cur(payload[0].value)}</div>
+    </div>
+  );
+};
+
+export default function App() {
+  const [step, setStep] = useState(0);
+  const [s, setS] = useState({
+    ctc: 8000000, baseP: 42, hraP: 21, empEPFp: 12, bonus: 0,
+    nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
+    empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
+  });
+
+  const r = useMemo(() => calc(s), [s]);
+  const set = k => v => setS(p => ({ ...p, [k]: v }));
+
+  const pieData = [
+    { name: "Take-Home",          value: Math.round(r.finalInHand) },
+    { name: "Income Tax",         value: Math.round(r.totalTax) },
+    { name: "Employee PF",        value: Math.round(r.empPF) },
+    { name: "Prof. Tax & Others", value: Math.round(s.profTax + s.otherCharges) },
+  ].filter(d => d.value > 0);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: "'Segoe UI', system-ui, sans-serif", color: "#f1f5f9" }}>
+
+      {/* Header */}
+      <div style={{ background: "rgba(0,0,0,0.3)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "16px 24px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <div style={{ width: 42, height: 42, borderRadius: 12, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, boxShadow: "0 4px 16px rgba(14,165,233,0.4)" }}>💼</div>
+        <div>
+          <div style={{ fontSize: 17, fontWeight: 800 }}>Salary Calculator</div>
+          <div style={{ fontSize: 12, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>New Tax Regime · FY 2025–26</div>
+        </div>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 12, flexWrap: "wrap" }}>
+          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Annual Tax", lakh(r.totalTax), "#ef4444"], ["Eff. Tax Rate", `${r.effectiveTaxRate.toFixed(1)}%`, "#f59e0b"]].map(([lbl, val, col]) => (
+            <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "6px 14px", textAlign: "center" }}>
+              <div style={{ fontSize: 10, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: col }}>{val}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Step Nav */}
+      <div style={{ display: "flex", padding: "20px 24px 0", maxWidth: 900, margin: "0 auto" }}>
+        {STEPS.map((st, i) => (
+          <div key={st} onClick={() => setStep(i)} style={{ flex: 1, cursor: "pointer", textAlign: "center", position: "relative" }}>
+            <div style={{ width: 32, height: 32, borderRadius: "50%", margin: "0 auto 6px", background: i <= step ? GRAD : "rgba(255,255,255,0.07)", border: `2px solid ${i <= step ? "transparent" : "rgba(255,255,255,0.1)"}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: i <= step ? "#fff" : "#475569", transition: "all 0.3s" }}>{i < step ? "✓" : i + 1}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: i === step ? "#0ea5e9" : "#475569" }}>{st}</div>
+            {i < STEPS.length - 1 && <div style={{ position: "absolute", top: 15, left: "55%", width: "90%", height: 2, backgroundColor: i < step ? "#0ea5e9" : "rgba(255,255,255,0.07)" }} />}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ maxWidth: 900, margin: "24px auto", padding: "0 24px 40px" }}>
+
+        {/* STEP 0 */}
+        {step === 0 && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+            <Card style={{ gridColumn: "1 / -1" }}>
+              <SectionTitle>Annual CTC</SectionTitle>
+              <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} step={100000} />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0 20px" }}>
+                {[["Actual Base (incl. DA)", r.actualBase], ["HRA Component", r.hra], ["Flexible Benefits", r.flex]].map(([label, val]) => (
+                  <div key={label}>
+                    <div style={{ color: "#64748b", fontSize: 12, marginBottom: 4 }}>{label}</div>
+                    <div style={{ color: "#10b981", fontWeight: 700, fontSize: 15 }}>{cur(val)} <span style={{ color: "#64748b", fontSize: 11 }}>/yr</span></div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+            <Card>
+              <SectionTitle>Component Percentages</SectionTitle>
+              <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={set("baseP")} prefix="" suffix="%" step={0.5} hint="~40–50%" />
+              <Input label="HRA % of CTC (H)" value={s.hraP} onChange={set("hraP")} prefix="" suffix="%" step={0.5} />
+              <ReadOnlyField
+                label="Flexible Benefits % of CTC"
+                value={`${r.flexP.toFixed(2)}%`}
+                formulaHint={`100 − B − H − (B×PF%)`}
+              />
+            </Card>
+            <Card>
+              <SectionTitle>EPF & Bonus</SectionTitle>
+              <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} />
+              <Input label="Additional Bonus Income" value={s.bonus} onChange={set("bonus")} hint="annual" />
+              <div style={{ background: "rgba(14,165,233,0.08)", border: "1px solid rgba(14,165,233,0.2)", borderRadius: 10, padding: "12px 14px", marginTop: 8 }}>
+                <div style={{ color: "#0ea5e9", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>💡 Before-Tax Gross</div>
+                <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 18 }}>{lakh(r.beforeTax)}</div>
+                <div style={{ color: "#64748b", fontSize: 12 }}>CTC – Employer EPF + Bonus</div>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* STEP 1 */}
+        {step === 1 && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+            <Card>
+              <SectionTitle>Allowable Deductions (New Regime)</SectionTitle>
+              <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "10px 14px", marginBottom: 18 }}>
+                <span style={{ color: "#f59e0b", fontSize: 12, fontWeight: 700 }}>📌 Standard Deduction: </span>
+                <span style={{ color: "#fef3c7", fontWeight: 700 }}>₹75,000 (auto-applied)</span>
+              </div>
+              <Input label="NPS 80CCD(2) — Employer Contribution" value={s.nps} onChange={set("nps")} hint={`max ₹${cur(r.actualBase * 0.14)}`} />
+              <Input label="Leave Travel Allowance" value={s.lta} onChange={set("lta")} hint="up to flex component" />
+              <Input label="Car EMI" value={s.carEMI} onChange={set("carEMI")} hint="up to flex component" />
+            </Card>
+            <Card>
+              <SectionTitle>Additional Deductions</SectionTitle>
+              <Input label="Car Insurance" value={s.carIns} onChange={set("carIns")} hint="up to flex component" />
+              <Input label="Fuel & Maintenance" value={s.fuel} onChange={set("fuel")} hint="as per company policy" />
+              <Input label="Other Deductions" value={s.addDed} onChange={set("addDed")} />
+              <div style={{ marginTop: 8 }}>
+                <Row label="Standard Deduction" value={cur(r.stdDed)} />
+                <Row label="Total Exemptions" value={cur(r.totalExempt)} bold />
+                <Row label="Taxable Income" value={lakh(r.taxableIncome)} bold highlight="red" />
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* STEP 2 */}
+        {step === 2 && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+            <Card>
+              <SectionTitle>Employee Deductions</SectionTitle>
+              <Input label="Employee PF % of Basic" value={s.empPFp} onChange={set("empPFp")} prefix="" suffix="%" step={0.5} />
+              <Input label="Professional Tax (Annual)" value={s.profTax} onChange={set("profTax")} />
+              <Input label="Other Charges (Annual)" value={s.otherCharges} onChange={set("otherCharges")} />
+            </Card>
+            <Card>
+              <SectionTitle>Optional Deductions</SectionTitle>
+              <Input label="Optional Deductions (% of CTC)" value={s.optDedBaseP} onChange={set("optDedBaseP")} prefix="" suffix="%" step={0.5} />
+              <Input label="Optional Deductions (% of Basic)" value={s.optDedActualP} onChange={set("optDedActualP")} prefix="" suffix="%" step={0.5} />
+              <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "12px 14px", marginTop: 12 }}>
+                <div style={{ color: "#10b981", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>💰 Estimated Monthly In-Hand</div>
+                <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 24 }}>{lakh(r.monthly.finalInHand)}</div>
+                <div style={{ color: "#64748b", fontSize: 12 }}>After all deductions & taxes</div>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* STEP 3 */}
+        {step === 3 && (
+          <div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 20 }}>
+              {[
+                { label: "Annual In-Hand",  val: lakh(r.finalInHand),            col: "#10b981", bg: "rgba(16,185,129,0.1)",  border: "rgba(16,185,129,0.2)",  icon: "💰" },
+                { label: "Monthly In-Hand", val: lakh(r.monthly.finalInHand),    col: "#0ea5e9", bg: "rgba(14,165,233,0.1)",  border: "rgba(14,165,233,0.2)",  icon: "📅" },
+                { label: "Total Tax",       val: lakh(r.totalTax),               col: "#ef4444", bg: "rgba(239,68,68,0.1)",   border: "rgba(239,68,68,0.2)",   icon: "🧾" },
+                { label: "Eff. Tax Rate",   val: `${r.effectiveTaxRate.toFixed(2)}%`, col: "#f59e0b", bg: "rgba(245,158,11,0.1)", border: "rgba(245,158,11,0.2)", icon: "📊" },
+              ].map(({ label, val, col, bg, border, icon }) => (
+                <div key={label} style={{ background: bg, border: `1px solid ${border}`, borderRadius: 14, padding: "16px 18px" }}>
+                  <div style={{ fontSize: 20, marginBottom: 6 }}>{icon}</div>
+                  <div style={{ color: col, fontWeight: 800, fontSize: 20 }}>{val}</div>
+                  <div style={{ color: "#64748b", fontSize: 12, fontWeight: 600 }}>{label}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
+              <Card>
+                <SectionTitle>Income Breakdown</SectionTitle>
+                <ResponsiveContainer width="100%" height={220}>
+                  <PieChart>
+                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={90} paddingAngle={3} dataKey="value">
+                      {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i]} />)}
+                    </Pie>
+                    <Tooltip content={<CustomTooltip />} />
+                    <Legend formatter={val => <span style={{ color: "#94a3b8", fontSize: 12 }}>{val}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </Card>
+              <Card>
+                <SectionTitle>Tax Slab Breakdown</SectionTitle>
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={r.slabBreakdown} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                    <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 10 }} />
+                    <YAxis tickFormatter={v => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : v} tick={{ fill: "#64748b", fontSize: 10 }} />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="tax" name="Tax" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </Card>
+            </div>
+
+            <Card>
+              <SectionTitle>Full Salary Breakdown</SectionTitle>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 40px" }}>
+                <div>
+                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Salary Structure</div>
+                  <Row label="Total CTC"                       value={lakh(s.ctc)} />
+                  <Row label="Actual Base (Basic + DA)"        value={cur(r.actualBase)} />
+                  <Row label="HRA Component"                   value={cur(r.hra)} />
+                  <Row label={`Flexible Benefits (${r.flexP.toFixed(2)}%)`} value={cur(r.flex)} />
+                  <Row label="Employer EPF (deducted)"         value={`– ${cur(r.empEPF)}`} />
+                  <Row label="Additional Bonus"                value={cur(s.bonus)} muted={s.bonus === 0} />
+                  <Row label="Before-Tax Gross"                value={lakh(r.beforeTax)} bold />
+                  <div style={{ height: 16 }} />
+                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Tax Deductions</div>
+                  <Row label="Standard Deduction"              value={cur(r.stdDed)} />
+                  <Row label="NPS 80CCD(2)"                    value={cur(s.nps)} muted={s.nps === 0} />
+                  <Row label="LTA + Car + Fuel + Others"       value={cur(s.lta + s.carEMI + s.carIns + s.fuel + s.addDed)} />
+                  <Row label="Total Exemptions"                value={cur(r.totalExempt)} bold />
+                  <Row label="Taxable Income"                  value={lakh(r.taxableIncome)} bold highlight="red" />
+                </div>
+                <div>
+                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Tax Computation</div>
+                  {r.slabBreakdown.filter(sb => sb.tax > 0).map((sb, i) => (
+                    <Row key={i} label={`Slab tax @ ${sb.rate}%`} value={cur(sb.tax)} />
+                  ))}
+                  <Row label="Rebate u/s 87A"                  value={r.rebate > 0 ? `– ${cur(r.rebate)}` : "Nil"} muted={r.rebate === 0} />
+                  <Row label="Surcharge"                       value={r.surcharge > 0 ? cur(r.surcharge) : "Nil"} muted={r.surcharge === 0} />
+                  <Row label="Health & Education Cess (4%)"    value={cur(r.cess)} />
+                  <Row label="Total Tax"                       value={lakh(r.totalTax)} bold highlight="red" />
+                  <div style={{ height: 16 }} />
+                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Take-Home Computation</div>
+                  <Row label="Income After Tax"                value={lakh(r.incomeAfterTax)} />
+                  <Row label="Employee PF"                     value={`– ${cur(r.empPF)}`} />
+                  <Row label="Professional Tax"                value={`– ${cur(s.profTax)}`} />
+                  <Row label="Other Charges"                   value={`– ${cur(s.otherCharges)}`} muted={s.otherCharges === 0} />
+                  <Row label="Annual In-Hand"                  value={lakh(r.finalInHand)} bold highlight="green" />
+                  <Row label="Monthly In-Hand"                 value={lakh(r.monthly.finalInHand)} bold highlight="green" />
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Navigation */}
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}>
+          <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}
+            style={{ padding: "12px 28px", borderRadius: 10, border: "1.5px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: step === 0 ? "#334155" : "#94a3b8", fontWeight: 700, fontSize: 14, cursor: step === 0 ? "not-allowed" : "pointer" }}>
+            ← Back
+          </button>
+          {step < 3
+            ? <button onClick={() => setStep(step + 1)} style={{ padding: "12px 32px", borderRadius: 10, border: "none", background: GRAD, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", boxShadow: "0 4px 16px rgba(14,165,233,0.4)" }}>Next →</button>
+            : <button onClick={() => setStep(0)} style={{ padding: "12px 28px", borderRadius: 10, border: "none", background: GRAD, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>Edit Inputs ✏️</button>
+          }
+        </div>
+      </div>
+    </div>
+  );
+}
