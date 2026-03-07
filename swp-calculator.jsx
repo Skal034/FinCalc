@@ -146,7 +146,7 @@ function ChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onBack }) {
+function SWPCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear } = useMemo(() => calcSWP(s), [s]);
@@ -166,7 +166,7 @@ function SWPCalculator({ state, setState, onBack }) {
   const zeroYear = rows.find(r => r.endValue <= 0)?.year;
 
   return (
-    <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: "'Segoe UI', system-ui, sans-serif", color: "#f1f5f9" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: font, color: "#f1f5f9" }}>
 
       {/* Header */}
       <div style={{ background: "rgba(0,0,0,0.8)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
@@ -181,6 +181,7 @@ function SWPCalculator({ state, setState, onBack }) {
             ["Starting Corpus", lakh(s.lumpsum), C_AMB],
             ["Total Withdrawn", lakh(totalWithdrawn), C_GRN],
             ["Final Balance",   lakh(finalValue), corpusHealthy ? C_BLUE : C_RED],
+            ["Monthly Withdrawal", lakh(s.monthlyWithdrawal), C_ORG],
           ].map(([lbl, val, col]) => (
             <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
               <div style={{ fontSize: 9, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
@@ -190,7 +191,7 @@ function SWPCalculator({ state, setState, onBack }) {
         </div>
       </div>
 
-      <div style={{ maxWidth: 1060, margin: "0 auto", padding: "22px 24px 48px" }}>
+      <div style={{ maxWidth: 1060, margin: "0 auto", padding: "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column" }}>
 
         {/* Depletion banner */}
         <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)", border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`, borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>

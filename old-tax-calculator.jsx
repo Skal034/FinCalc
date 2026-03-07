@@ -291,7 +291,7 @@ function FlexBar({ used, total }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ══════════════════════════════════════════════════════════════════════════════
-function OldTaxCalculator({ state, setState, onBack }) {
+function OldTaxCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
@@ -313,7 +313,7 @@ function OldTaxCalculator({ state, setState, onBack }) {
   ].filter(d=>d.value>0);
 
   return (
-    <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", color:"#f1f5f9" }}>
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* ── Header ── */}
       <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
@@ -324,7 +324,7 @@ function OldTaxCalculator({ state, setState, onBack }) {
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Old Tax Regime · FY 2025–26</div>
         </div>
         <div style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
-          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],["Annual Tax", lakh(r.totalTax), "#ef4444"],["Eff. Tax Rate", `${r.effectiveTaxRate.toFixed(1)}%`, "#f59e0b"]].map(([lbl,val,col])=>(
+          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl,val,col])=>(
             <div key={lbl} style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
               <div style={{ fontSize:9, color:"#64748b", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
               <div style={{ fontSize:13, fontWeight:800, color:col }}>{val}</div>
@@ -344,7 +344,7 @@ function OldTaxCalculator({ state, setState, onBack }) {
         ))}
       </div>
 
-      <div style={{ maxWidth:960, margin:"18px auto", padding:"0 24px 40px" }}>
+      <div style={{ maxWidth:960, margin:"18px auto", padding:"0 24px 40px", flex:1, display:"flex", flexDirection:"column" }}>
 
         {/* ══ STEP 0: Salary Structure + HRA inputs ══ */}
         {step===0 && (

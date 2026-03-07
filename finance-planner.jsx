@@ -6,6 +6,10 @@ import SWPCalculator from "./swp-calculator";
 import LoanCalculator from "./loan-calculator";
 import ReturnsCalculator from "./returns-calculator";
 
+// ── Global Font Configuration ─────────────────────────────────────────────────
+// Change this value to update the font across the entire website
+const FONT = "'Segoe UI', system-ui, sans-serif";
+
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
@@ -29,7 +33,7 @@ const LP_ICONS = {
 function LandingPage({ onNavigate }) {
   const [hovered, setHovered] = useState(null);
   return (
-    <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", padding:"0 0 60px" }}>
+    <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:FONT, padding:"0 0 60px" }}>
       <div style={{ textAlign:"center", padding:"60px 24px 40px" }}>
         <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:999, padding:"6px 18px", marginBottom:24 }}>
           <span style={{ fontSize:18 }}>💰</span>
@@ -145,11 +149,11 @@ export default function App() {
     frequency: "Yearly",
     invAmount: 10000,
     withStartM: 0,
-    withStartY: 2025,
+    withStartY: 2027,
     withFrequency: "Yearly",
     withCount: 0,
     withAmount: 0,
-    maturityAmount: 1200000,
+    maturityAmount: 120000,
   });
 
   // ─ WARN ON PAGE RELOAD
@@ -164,11 +168,11 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
-  if (page === "new-tax") return <NewTaxCalculator state={newTaxState} setState={setNewTaxState} onBack={goHome} />;
-  if (page === "old-tax") return <OldTaxCalculator state={oldTaxState} setState={setOldTaxState} onBack={goHome} />;
-  if (page === "sip")     return <SIPCalculator state={sipState} setState={setSipState} onBack={goHome} />;
-  if (page === "swp")     return <SWPCalculator state={swpState} setState={setSwpState} onBack={goHome} />;
-  if (page === "loan")    return <LoanCalculator state={loanState} setState={setLoanState} onBack={goHome} />;
-  if (page === "returns") return <ReturnsCalculator state={returnsState} setState={setReturnsState} onBack={goHome} />;
+  if (page === "new-tax") return <NewTaxCalculator state={newTaxState} setState={setNewTaxState} onBack={goHome} font={FONT} />;
+  if (page === "old-tax") return <OldTaxCalculator state={oldTaxState} setState={setOldTaxState} onBack={goHome} font={FONT} />;
+  if (page === "sip")     return <SIPCalculator state={sipState} setState={setSipState} onBack={goHome} font={FONT} />;
+  if (page === "swp")     return <SWPCalculator state={swpState} setState={setSwpState} onBack={goHome} font={FONT} />;
+  if (page === "loan")    return <LoanCalculator state={loanState} setState={setLoanState} onBack={goHome} font={FONT} />;
+  if (page === "returns") return <ReturnsCalculator state={returnsState} setState={setReturnsState} onBack={goHome} font={FONT} />;
   return <LandingPage onNavigate={id => setPage(id)} />;
 }

@@ -234,7 +234,7 @@ function RChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function ReturnsCalculator({ state, setState, onBack }) {
+function ReturnsCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
   const s = { ...state };
   const set    = k => v => setState(p => ({ ...p, [k]: v }));
   const setMY  = k => v => { const [m,y] = v.split("-").map(Number); setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y })); };
@@ -313,7 +313,7 @@ function ReturnsCalculator({ state, setState, onBack }) {
   const netColor  = netReturn >= 0 ? C_GRN : C_RED;
 
   return (
-    <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", color:"#f1f5f9" }}>
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* Header */}
       <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
@@ -337,7 +337,7 @@ function ReturnsCalculator({ state, setState, onBack }) {
         </div>
       </div>
 
-      <div style={{ maxWidth:1060, margin:"0 auto", padding:"22px 24px 48px" }}>
+      <div style={{ maxWidth:1060, margin:"0 auto", padding:"22px 24px 48px", flex:1, display:"flex", flexDirection:"column" }}>
 
         {/* Inputs + Stats grid */}
         <div style={{ display:"grid", gridTemplateColumns:"360px 1fr", gap:20, marginBottom:20 }}>

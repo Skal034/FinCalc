@@ -174,7 +174,7 @@ const ICONS = {
   calculator: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
 };
 
-function NewTaxCalculator({ state, setState, onBack }) {
+function NewTaxCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
@@ -190,21 +190,21 @@ function NewTaxCalculator({ state, setState, onBack }) {
   ].filter(d => d.value > 0);
 
   return (
-    <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: "'Segoe UI', system-ui, sans-serif", color: "#f1f5f9" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: font, color: "#f1f5f9" }}>
 
       {/* Header */}
-      <div style={{ background: "rgba(0,0,0,0.8)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "16px 24px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
+      <div style={{ background: "rgba(0,0,0,0.8)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
         <button onClick={onBack} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
-        <div style={{ width: 42, height: 42, borderRadius: 12, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", boxShadow: "0 4px 16px rgba(14,165,233,0.4)" }}>{ICONS.calculator}</div>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>{ICONS.calculator}</div>
         <div>
-          <div style={{ fontSize: 17, fontWeight: 800 }}>Salary Calculator</div>
-          <div style={{ fontSize: 12, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>New Tax Regime · FY 2025–26</div>
+          <div style={{ fontSize: 16, fontWeight: 800 }}>Salary Calculator</div>
+          <div style={{ fontSize: 11, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>New Tax Regime · FY 2025–26</div>
         </div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 12, flexWrap: "wrap" }}>
-          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Annual Tax", lakh(r.totalTax), "#ef4444"], ["Eff. Tax Rate", `${r.effectiveTaxRate.toFixed(1)}%`, "#f59e0b"]].map(([lbl, val, col]) => (
-            <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "6px 14px", textAlign: "center" }}>
-              <div style={{ fontSize: 10, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: col }}>{val}</div>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl, val, col]) => (
+            <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
+              <div style={{ fontSize: 9, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: col }}>{val}</div>
             </div>
           ))}
         </div>
@@ -221,7 +221,7 @@ function NewTaxCalculator({ state, setState, onBack }) {
         ))}
       </div>
 
-      <div style={{ maxWidth: 900, margin: "24px auto", padding: "0 24px 40px" }}>
+      <div style={{ maxWidth: 900, margin: "24px auto", padding: "0 24px 40px", flex: 1, display: "flex", flexDirection: "column" }}>
 
         {/* STEP 0 */}
         {step === 0 && (

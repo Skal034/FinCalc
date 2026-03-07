@@ -180,7 +180,7 @@ function LChartTip({ active, payload, label }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-function LoanCalculator({ state, setState, onBack }) {
+function LoanCalculator({ state, setState, onBack, font = "'Segoe UI', system-ui, sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { emi, rows, totalPaid, totalInterest, paidOffMonth, yearly } = useMemo(() => calcEMI(s), [s]);
@@ -198,7 +198,7 @@ function LoanCalculator({ state, setState, onBack }) {
   const interestPct = totalPaid > 0 ? (totalInterest / totalPaid * 100).toFixed(1) : 0;
 
   return (
-    <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:"'Segoe UI', system-ui, sans-serif", color:"#f1f5f9" }}>
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
 
       {/* Header */}
       <div style={{ background:"rgba(0,0,0,0.8)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
@@ -218,7 +218,7 @@ function LoanCalculator({ state, setState, onBack }) {
         </div>
       </div>
 
-      <div style={{ maxWidth:1060, margin:"0 auto", padding:"22px 24px 48px" }}>
+      <div style={{ maxWidth:1060, margin:"0 auto", padding:"22px 24px 48px", flex:1, display:"flex", flexDirection:"column" }}>
 
         {/* Inputs + Stats */}
         <div style={{ display:"grid", gridTemplateColumns:"320px 1fr", gap:20, marginBottom:20 }}>
