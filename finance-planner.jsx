@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import NewTaxCalculator from "./new-tax-calculator";
 import OldTaxCalculator from "./old-tax-calculator";
 import SIPCalculator from "./sip-calculator";
@@ -152,6 +152,18 @@ export default function App() {
     maturityM: 0,
     maturityY: 2026,
   });
+
+  // ─ WARN ON PAGE RELOAD
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "Your calculations will be lost. Are you sure you want to leave?";
+      return "Your calculations will be lost. Are you sure you want to leave?";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
 
   if (page === "new-tax") return <NewTaxCalculator state={newTaxState} setState={setNewTaxState} onBack={goHome} />;
   if (page === "old-tax") return <OldTaxCalculator state={oldTaxState} setState={setOldTaxState} onBack={goHome} />;
