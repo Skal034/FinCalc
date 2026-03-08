@@ -36,8 +36,7 @@ export function calcOldTax(s) {
 
   // Dynamic limits
   const selfLimit   = s.selfSenior   ? 50000  : 25000;
-  const parentLimit = s.parentAge === "none" ? 0 : (s.parentSenior ? 50000 : 25000);
-  const d80DLimit   = selfLimit + parentLimit;
+  const parentLimit = s.parentAge === "none" ? 0 : (s.parentAge === "senior" ? 50000 : 25000);
   const d80DDLimit  = s.ddSevere  ? 125000 : 75000;
   const d80DDBLimit = s.ddbSenior ? 100000 : 40000;
   const d80ULimit   = s.uSevere   ? 125000 : 75000;
@@ -48,7 +47,8 @@ export function calcOldTax(s) {
   const c80C   = Math.min(s.sec80C,   150000);
   const c80CCD = Math.min(s.sec80CCD, 50000);
   const c80CCD2 = Math.min(s.sec80CCD2, d80CCD2Limit);
-  const c80D   = Math.min(s.sec80D,   d80DLimit);
+  const c80DSelf   = Math.min(s.sec80DSelf,   selfLimit);
+  const c80DParent = Math.min(s.sec80DParent, parentLimit);
   const c80DD  = Math.min(s.sec80DD,  d80DDLimit);
   const c80DDB = Math.min(s.sec80DDB, d80DDBLimit);
   const c80E   = s.sec80E;
@@ -65,7 +65,7 @@ export function calcOldTax(s) {
   const stdDed   = 50000;
 
   const totalExempt =
-    c80C + c80CCD + c80CCD2 + c80D + c80DD + c80DDB + c80E + c80U +
+    c80C + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
     c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
     flexUsed + stdDed + s.profTax + hraExempt;
 
@@ -137,8 +137,8 @@ export function calcOldTax(s) {
     base, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
     taxableIncome, baseTax, rebate, surcharge, cess, totalTax, hraExempt, flexUsed,
     incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
-    d80DLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
-    c80C, c80CCD, c80CCD2,c80D, c80DD, c80DDB, c80E, c80U, c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
+    selfLimit, parentLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
+    c80C, c80CCD, c80CCD2,c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U, c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
     monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
   };
 }
@@ -436,11 +436,12 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
               {/* 80D — dynamic limit */}
               <div style={{ background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)", borderRadius:12, padding:"14px", marginBottom:16 }}>
                 <div style={{ color:"#94a3b8", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80D — Mediclaim</div>
-                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 12px", marginBottom:10 }}>
+                <div style={{ display:"grid", gridTemplateColumns:"2fr 2fr", gap:"0 12px", marginBottom:10 }}>
                   <OSelect label="Self/Family age" value={s.selfSenior?"senior":"below60"} onChange={v=>set("selfSenior")(v==="senior")} options={[["below60","Below 60"],["senior","Senior (60+)"]]} />
+                  <CappedInput label="" value={s.sec80DSelf} onChange={set("sec80DSelf")} limit={r.selfLimit} hint={`limit ${cur(r.selfLimit)}`} />
                   <OSelect label="Parents" value={s.parentAge} onChange={set("parentAge")} options={[["none","No parents"],["below60","Below 60"],["senior","Senior (60+)"]]} />
+                  <CappedInput label="" value={s.sec80DParent} onChange={set("sec80DParent")} limit={r.parentLimit} hint={`limit ${cur(r.parentLimit)}`} />
                 </div>
-                <CappedInput label="" value={s.sec80D} onChange={set("sec80D")} limit={r.d80DLimit} hint={`limit ${cur(r.d80DLimit)}`} />
               </div>
 
               {/* 80DD */}
@@ -597,7 +598,7 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                   <ORow label="Standard Deduction"                 value={cur(r.stdDed)} />
                   <ORow label="HRA Exemption"                      value={cur(r.hraExempt)} muted={r.hraExempt===0} />
                   <ORow label="80C"                                value={cur(r.c80C)} muted={r.c80C===0} sub />
-                  <ORow label="80CCD + 80CCD2 + 80D + 80DD + 80DDB + 80E + 80U" value={cur(r.c80CCD+r.c80CCD2+r.c80D+r.c80DD+r.c80DDB+r.c80E+r.c80U)} muted={r.c80CCD+r.c80D===0} sub />
+                  <ORow label="80CCD + 80CCD2 + 80D + 80DD + 80DDB + 80E + 80U" value={cur(r.c80CCD+r.c80CCD2+r.c80DSelf+r.c80DParent+r.c80DD+r.c80DDB+r.c80E+r.c80U)} muted={r.c80CCD+r.c80CCD2+r.c80DSelf+r.c80DParent+r.c80DD+r.c80DDB+r.c80E+r.c80U===0} sub />
                   <ORow label="80TTA + 80EEB + 80GGA + 80GGC"     value={cur(r.c80TTA+r.c80EEB+r.c80GGA+r.c80GGC)} muted={r.c80TTA+r.c80EEB===0} sub />
                   <ORow label="24B + 80EE + 80EEA"                 value={cur(r.c24B+r.c80EE+r.c80EEA)} muted={r.c24B+r.c80EE===0} sub />
                   <ORow label="Flex Deductions (LTA + Car + Fuel)" value={cur(r.flexUsed)} muted={r.flexUsed===0} sub />

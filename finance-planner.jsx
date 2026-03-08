@@ -97,7 +97,7 @@ export default function App() {
     ctc:1000000, baseP:50, hraP:20, empEPFp:12, bonus:0,
     rentPaid:0, isMetro:false,
     sec80C:0, sec80CCD:0, sec80CCD2:0,
-    sec80D:0, selfSenior:false, parentAge:"none", parentSenior:false,
+    sec80DSelf:0, sec80DParent:0, parentAge:"none",
     sec80DD:0, ddSevere:false,
     sec80DDB:0, ddbSenior:false,
     sec80E:0,
