@@ -174,25 +174,27 @@ function OInput({ label, value, onChange, prefix="₹", suffix, hint, disabled }
 function CappedInput({ label, value, onChange, limit, hint }) {
   const [raw, setRaw] = useState(value === 0 ? "" : String(value));
   useMemo(() => { setRaw(value === 0 ? "" : String(value)); }, [value]);
-  const over = limit !== Infinity && value > limit;
+  const safeLimit = Math.round(limit);
+  const parsed = parseFloat(raw) || 0;
+  const over = safeLimit !== Infinity && parsed > safeLimit;
   return (
     <div style={{ marginBottom:16 }}>
       <label style={{ display:"block", color:"#94a3b8", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
         {label}
-        {limit !== Infinity && <span style={{ color:"#475569", fontWeight:400, textTransform:"none", marginLeft:6 }}>max {cur(limit)}</span>}
+        {safeLimit !== Infinity && <span style={{ color:"#475569", fontWeight:400, textTransform:"none", marginLeft:6 }}>max {cur(safeLimit)}</span>}
       </label>
       <div style={{ position:"relative" }}>
         <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"#64748b", fontSize:14, fontWeight:700, zIndex:1 }}>₹</span>
         <input type="text" inputMode="decimal" value={raw} placeholder="0"
-          onChange={e => { const str = e.target.value; setRaw(str); const v = parseFloat(str)||0; onChange(limit===Infinity ? v : Math.min(v, limit)); }}
+          onChange={e => { const str = e.target.value; setRaw(str); const v = parseFloat(str)||0; if (safeLimit === Infinity || v <= safeLimit) onChange(v); }}
           onFocus={e => e.target.style.borderColor = over ? "#ef4444" : FOCUS}
           onBlur={e => { e.target.style.borderColor = over ? "#ef4444" : "rgba(255,255,255,0.1)"; if(!raw) { setRaw(""); onChange(0); } }}
           style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor: over ? "#ef4444" : "rgba(255,255,255,0.1)" }}
         />
       </div>
-      {over && <div style={{ color:"#ef4444", fontSize:11, marginTop:4, fontWeight:600 }}>⚠ Capped at {cur(limit)}</div>}
-      {!over && limit !== Infinity && limit > 0 && value > 0 && (
-        <div style={{ color:"#64748b", fontSize:11, marginTop:4 }}>Used {((value/limit)*100).toFixed(0)}% of limit</div>
+      {over && <div style={{ color:"#ef4444", fontSize:11, marginTop:4, fontWeight:600 }}>⚠ Exceeds limit of {cur(safeLimit)}</div>}
+      {!over && safeLimit !== Infinity && safeLimit > 0 && value > 0 && (
+        <div style={{ color:"#64748b", fontSize:11, marginTop:4 }}>Used {((value/safeLimit)*100).toFixed(0)}% of limit</div>
       )}
     </div>
   );

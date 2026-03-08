@@ -23,7 +23,10 @@ function calc(s) {
   const empEPF = actualBase * s.empEPFp / 100;
   const beforeTax = s.ctc - empEPF + s.bonus;
   const stdDed = 75000;
-  const totalExempt = stdDed + s.nps + s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
+  const npsLimit = actualBase * 0.14;
+  const nps = Math.min(s.nps, npsLimit);
+  const flexUsed = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
+  const totalExempt = stdDed + nps + s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
   const taxableIncome = Math.max(0, beforeTax - totalExempt);
 
   const slabs = [
@@ -95,7 +98,7 @@ function calc(s) {
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
   return {
-    base, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
+    base, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt, flexUsed, npsLimit,
     taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax,
     incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
     monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12, empPF: empPF / 12 }
@@ -180,6 +183,58 @@ const Card = ({ children, style }) => (
   <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: "24px", ...style }}>{children}</div>
 );
 
+
+function CappedInput({ label, value, onChange, limit, hint }) {
+  const [raw, setRaw] = useState(value === 0 ? "" : String(value));
+  useMemo(() => { setRaw(value === 0 ? "" : String(value)); }, [value]);
+  const safeLimit = Math.round(limit);
+  const parsed = parseFloat(raw) || 0;
+  const over = safeLimit !== Infinity && parsed > safeLimit;
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>
+        {label}
+        {safeLimit !== Infinity && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>max {cur(safeLimit)}</span>}
+      </label>
+      <div style={{ position: "relative" }}>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+        <input type="text" inputMode="decimal" value={raw} placeholder="0"
+          onChange={e => { const str = e.target.value; setRaw(str); const v = parseFloat(str) || 0; if (safeLimit === Infinity || v <= safeLimit) onChange(v); }}
+          onFocus={e => e.target.style.borderColor = over ? "#ef4444" : FOCUS}
+          onBlur={e => { e.target.style.borderColor = over ? "#ef4444" : "rgba(255,255,255,0.1)"; if (!raw) { setRaw(""); onChange(0); } }}
+          style={{ ...inputBase, padding: "11px 13px 11px 28px", borderColor: over ? "#ef4444" : "rgba(255,255,255,0.1)" }}
+        />
+      </div>
+      {over && <div style={{ color: "#ef4444", fontSize: 11, marginTop: 4, fontWeight: 600 }}>⚠ Exceeds limit of {cur(safeLimit)}</div>}
+      {!over && safeLimit !== Infinity && safeLimit > 0 && value > 0 && (
+        <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>Used {((value / safeLimit) * 100).toFixed(0)}% of limit</div>
+      )}
+    </div>
+  );
+}
+
+function FlexBar({ used, total }) {
+  const pct = total > 0 ? Math.min((used / total) * 100, 100) : 0;
+  const rem = total - used;
+  return (
+    <div style={{ background: "rgba(14,165,233,0.07)", border: "1px solid rgba(14,165,233,0.2)", borderRadius: 10, padding: "12px 14px", marginTop: 4 }}>
+      <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+        <span style={{ color: "#94a3b8", fontSize: 11, fontWeight: 700 }}>FLEX UTILISATION</span>
+        <span style={{ color: rem < 0 ? "#ef4444" : "#10b981", fontSize: 11, fontWeight: 700 }}>
+          {rem < 0 ? `⚠ Over by ${cur(Math.abs(rem))}` : `${cur(rem)} remaining`}
+        </span>
+      </div>
+      <div style={{ background: "rgba(255,255,255,0.07)", borderRadius: 999, height: 6, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: pct >= 100 ? "#ef4444" : GRAD, borderRadius: 999, transition: "width 0.3s" }} />
+      </div>
+      <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginTop: 5 }}>
+        <span style={{ color: "#64748b", fontSize: 11 }}>Used: {cur(used)}</span>
+        <span style={{ color: "#64748b", fontSize: 11 }}>Total flex: {cur(total)}</span>
+      </div>
+    </div>
+  );
+}
+
 const SectionTitle = ({ children }) => (
   <h3 style={{ margin: "0 0 16px", color: "#f1f5f9", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
     <span style={{ width: 3, height: 18, background: "#0ea5e9", borderRadius: 2, display: "inline-block" }} />
@@ -208,6 +263,11 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
   const step = state.step || 0;
 
   const r = useMemo(() => calc(s), [s]);
+
+  const setFlex = (field) => v => {
+    const others = ["lta", "carEMI", "carIns", "fuel", "addDed"].filter(f => f !== field).reduce((a, f) => a + s[f], 0);
+    setState(p => ({ ...p, [field]: Math.min(v, Math.max(0, r.flex - others)) }));
+  };
 
   const pieData = [
     { name: "Take-Home",          value: Math.round(r.finalInHand) },
@@ -297,15 +357,16 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                 <span style={{ color: "#f59e0b", fontSize: 12, fontWeight: 700 }}>📌 Standard Deduction: </span>
                 <span style={{ color: "#fef3c7", fontWeight: 700 }}>₹75,000 (auto-applied)</span>
               </div>
-              <Input label="NPS 80CCD(2) — Employer Contribution" value={s.nps} onChange={set("nps")} hint={`max ₹${cur(r.actualBase * 0.14)}`} />
-              <Input label="Leave Travel Allowance" value={s.lta} onChange={set("lta")} hint="up to flex component" />
-              <Input label="Car EMI" value={s.carEMI} onChange={set("carEMI")} hint="up to flex component" />
+              <CappedInput label="NPS 80CCD(2) — Employer Contribution" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint={`up to 14% of basic (${cur(r.npsLimit)})`} />
+              <Input label="Leave Travel Allowance" value={s.lta} onChange={setFlex("lta")} hint="up to flex" />
+              <Input label="Car EMI" value={s.carEMI} onChange={setFlex("carEMI")} hint="up to flex" />
             </Card>
             <Card>
               <SectionTitle>Additional Deductions</SectionTitle>
-              <Input label="Car Insurance" value={s.carIns} onChange={set("carIns")} hint="up to flex component" />
-              <Input label="Fuel & Maintenance" value={s.fuel} onChange={set("fuel")} hint="as per company policy" />
-              <Input label="Other Deductions" value={s.addDed} onChange={set("addDed")} />
+              <Input label="Car Insurance" value={s.carIns} onChange={setFlex("carIns")} hint="up to flex" />
+              <Input label="Fuel & Maintenance" value={s.fuel} onChange={setFlex("fuel")} hint="as per policy" />
+              <Input label="Other Deductions" value={s.addDed} onChange={setFlex("addDed")} />
+              <FlexBar used={r.flexUsed} total={r.flex} />
               <div style={{ marginTop: 8 }}>
                 <Row label="Standard Deduction" value={cur(r.stdDed)} />
                 <Row label="Total Exemptions" value={cur(r.totalExempt)} bold />
