@@ -256,6 +256,224 @@ const ICONS = {
   calculator: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
 };
 
+// ══════════════════════════════════════════════════════════════════════════════
+// FLOATING CALCULATOR WIDGET
+// ══════════════════════════════════════════════════════════════════════════════
+function FloatingCalculator() {
+  const [open,    setOpen]    = useState(false);
+  const [display, setDisplay] = useState("0");
+  const [pending, setPending] = useState(null);   // { value, op }
+  const [fresh,   setFresh]   = useState(true);   // next digit starts new entry
+  const [copied,  setCopied]  = useState(false);
+
+  const BUTTONS = [
+    ["C", "±", "%", "÷"],
+    ["7", "8", "9", "×"],
+    ["4", "5", "6", "−"],
+    ["1", "2", "3", "+"],
+    ["0",      ".", "="],
+  ];
+
+  const isOp  = b => ["÷","×","−","+"].includes(b);
+  const toNum = s => parseFloat(s.replace(/,/g, "")) || 0;
+  const fmt   = n => {
+    if (!isFinite(n)) return "Error";
+    const s = parseFloat(n.toPrecision(12)).toString();
+    const [int, dec] = s.split(".");
+    const fmtInt = parseInt(int).toLocaleString("en-IN");
+    return dec !== undefined ? `${fmtInt}.${dec}` : fmtInt;
+  };
+
+  const handleBtn = (btn) => {
+    if (btn === "C") {
+      setDisplay("0"); setPending(null); setFresh(true); return;
+    }
+    if (btn === "±") {
+      setDisplay(d => fmt(toNum(d) * -1)); return;
+    }
+    if (btn === "%") {
+      setDisplay(d => fmt(toNum(d) / 100)); setFresh(true); return;
+    }
+    if (isOp(btn)) {
+      setPending({ value: toNum(display), op: btn });
+      setFresh(true); return;
+    }
+    if (btn === "=") {
+      if (!pending) return;
+      const a = pending.value, b = toNum(display);
+      const ops = { "+": a+b, "−": a-b, "×": a*b, "÷": b !== 0 ? a/b : NaN };
+      setDisplay(fmt(ops[pending.op]));
+      setPending(null); setFresh(true); return;
+    }
+    if (btn === ".") {
+      if (fresh) { setDisplay("0."); setFresh(false); return; }
+      setDisplay(d => d.includes(".") ? d : d + ".");
+      return;
+    }
+    // digit
+    setDisplay(d => {
+      if (fresh) { setFresh(false); return btn; }
+      const raw = d.replace(/,/g, "").replace(/^-/, "");
+      const neg  = d.startsWith("-");
+      if (raw === "0" && btn !== "0") return (neg ? "-" : "") + btn;
+      if (raw.length >= 15) return d;
+      const next = raw + btn;
+      return (neg ? "-" : "") + next.replace(/^0+(\d)/, "$1");
+    });
+  };
+
+  const handleCopy = () => {
+    const raw = display.replace(/,/g, "");
+    navigator.clipboard.writeText(raw).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  // colour helpers
+  const isActiveOp = btn => pending && pending.op === btn;
+  const btnStyle = (btn) => {
+    const base = {
+      border: "none", borderRadius: 10, fontSize: 17, fontWeight: 600,
+      cursor: "pointer", transition: "all 0.12s", userSelect: "none",
+      display: "flex", alignItems: "center", justifyContent: "center",
+    };
+    if (btn === "=")
+      return { ...base, background: "linear-gradient(135deg, #0ea5e9, #06b6d4)", color: "#fff",
+                        boxShadow: "0 4px 14px rgba(14,165,233,0.45)" };
+    if (isOp(btn) || btn === "%" || btn === "±")
+      return { ...base, background: isActiveOp(btn) ? "rgba(14,165,233,0.35)" : "var(--chip-bg)",
+                        color: "#0ea5e9", border: "1px solid rgba(14,165,233,0.25)" };
+    if (btn === "C")
+      return { ...base, background: "rgba(239,68,68,0.12)", color: "#ef4444",
+                        border: "1px solid rgba(239,68,68,0.2)" };
+    return { ...base, background: "var(--card-bg)", color: "var(--text-primary)",
+                      border: "1px solid var(--card-border)" };
+  };
+
+  return (
+    <>
+      {/* ── Collapsed tab ──────────────────────────────────────────────── */}
+      {!open && (
+        <div
+          onClick={() => setOpen(true)}
+          title="Open Calculator"
+          style={{
+            position: "fixed", right: 0, top: "50%", transform: "translateY(-50%)",
+            zIndex: 500, cursor: "pointer",
+            background: "linear-gradient(135deg, #0ea5e9, #06b6d4)",
+            borderRadius: "12px 0 0 12px",
+            padding: "14px 10px", display: "flex", flexDirection: "column",
+            alignItems: "center", gap: 6,
+            boxShadow: "-4px 0 20px rgba(14,165,233,0.35)",
+            transition: "all 0.2s",
+          }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+               stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="2" y="5" width="20" height="16" rx="2"/>
+            <path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/>
+          </svg>
+          {["C","A","L","C"].map((c,i) => (
+            <span key={i} style={{ color:"#fff", fontSize:10, fontWeight:800, letterSpacing:1 }}>{c}</span>
+          ))}
+        </div>
+      )}
+
+      {/* ── Expanded pop-up ────────────────────────────────────────────── */}
+      {open && (
+        <div style={{
+          position: "fixed",
+          right: "clamp(8px, 4vw, 16px)",
+          top: "50%", transform: "translateY(-50%)",
+          zIndex: 500,
+          width: "clamp(240px, calc(100vw - 24px), 272px)",
+          maxHeight: "calc(100vh - 24px)", overflowY: "auto",
+          background: "var(--tooltip-bg)",
+          border: "1px solid var(--card-border)",
+          borderRadius: 18,
+          boxShadow: "0 24px 60px rgba(0,0,0,0.45)",
+          overflow: "hidden",
+          fontFamily: "'Inter', system-ui, sans-serif",
+        }}>
+
+          {/* title bar */}
+          <div className="flex-row-lock" style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
+                        padding:"10px 12px 8px", borderBottom:"1px solid var(--row-border)" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <div style={{ width:28, height:28, borderRadius:8,
+                            background:"linear-gradient(135deg,#0ea5e9,#06b6d4)",
+                            display:"flex", alignItems:"center", justifyContent:"center" }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                     stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="5" width="20" height="16" rx="2"/>
+                  <path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/>
+                </svg>
+              </div>
+              <span style={{ fontSize:13, fontWeight:700, color:"var(--text-primary)" }}>Calculator</span>
+            </div>
+            <button onClick={() => setOpen(false)} style={{
+              background:"var(--chip-bg)", border:"1px solid var(--card-border)",
+              borderRadius:7, width:26, height:26, cursor:"pointer",
+              display:"flex", alignItems:"center", justifyContent:"center",
+              color:"var(--text-secondary)", fontSize:14, lineHeight:1,
+            }}>×</button>
+          </div>
+
+          {/* display */}
+          <div style={{ padding:"10px 12px 8px", position:"relative" }}>
+            <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)",
+                          borderRadius:12, padding:"12px 14px 10px" }}>
+              {/* pending op hint */}
+              <div style={{ fontSize:11, color:"var(--text-muted)", minHeight:16, marginBottom:4,
+                            textAlign:"right", letterSpacing:0.3 }}>
+                {pending ? `${pending.value.toLocaleString("en-IN")} ${pending.op}` : " "}
+              </div>
+              {/* main result */}
+              <div style={{ fontSize: display.length > 12 ? "clamp(15px,4.5vw,20px)" : display.length > 8 ? "clamp(18px,5.5vw,24px)" : "clamp(22px,7vw,30px)",
+                            fontWeight:700, color:"var(--text-primary)", textAlign:"right",
+                            letterSpacing:-0.5, lineHeight:1.1, wordBreak:"break-all" }}>
+                {display}
+              </div>
+              {/* copy button */}
+              <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
+                <button onClick={handleCopy} style={{
+                  display:"flex", alignItems:"center", gap:5,
+                  background: copied ? "rgba(16,185,129,0.15)" : "var(--chip-bg)",
+                  border: `1px solid ${copied ? "rgba(16,185,129,0.4)" : "var(--card-border)"}`,
+                  borderRadius:7, padding:"4px 10px", cursor:"pointer",
+                  fontSize:11, fontWeight:700, transition:"all 0.2s",
+                  color: copied ? "#10b981" : "var(--text-secondary)",
+                }}>
+                  {copied
+                    ? <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied</>
+                    : <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</>
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* button grid */}
+          <div style={{ padding:"0 14px 14px", display:"flex", flexDirection:"column", gap:"clamp(5px, 1.5vw, 8px)" }}>
+            {BUTTONS.map((row, ri) => (
+              <div key={ri} style={{ display:"grid",
+                gridTemplateColumns: ri === 4 ? "2fr 1fr 1fr" : "1fr 1fr 1fr 1fr",
+                gap:"clamp(5px, 1.5vw, 8px)" }}>
+                {row.map(btn => (
+                  <button key={btn} onClick={() => handleBtn(btn)}
+                    style={{ ...btnStyle(btn), height:"clamp(42px, 11vw, 52px)" }}>
+                    {btn}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
@@ -498,6 +716,9 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
           }
         </div>
       </div>
+
+      {/* Floating Calculator */}
+      <FloatingCalculator />
     </div>
   );
 }
