@@ -175,14 +175,14 @@
 
             /* Grid Layouts - Stack to single column on mobile */
             /* Target grid layouts by looking for grid-template-columns in style attribute */
-            div[style*="grid-template-columns"]:not([style*="position: sticky"]) {
+            div[style*="grid-template-columns"]:not([style*="position: sticky"]):not(.flex-row-lock) {
                 grid-template-columns: 1fr !important;
                 gap: 12px !important;
             }
 
             /* Alternative selectors for common grid patterns */
-            div[style*="display: grid"]:not([style*="position: sticky"]),
-            div[style*="display:grid"]:not([style*="position: sticky"]) {
+            div[style*="display: grid"]:not([style*="position: sticky"]):not(.flex-row-lock),
+            div[style*="display:grid"]:not([style*="position: sticky"]):not(.flex-row-lock) {
                 grid-template-columns: 1fr !important;
                 gap: 12px !important;
             }

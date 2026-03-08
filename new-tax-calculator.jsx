@@ -456,7 +456,7 @@ function FloatingCalculator() {
           {/* button grid */}
           <div style={{ padding:"0 14px 14px", display:"flex", flexDirection:"column", gap:"clamp(5px, 1.5vw, 8px)" }}>
             {BUTTONS.map((row, ri) => (
-              <div key={ri} style={{ display:"grid",
+              <div className="flex-row-lock" key={ri} style={{ display:"grid",
                 gridTemplateColumns: ri === 4 ? "2fr 1fr 1fr" : "1fr 1fr 1fr 1fr",
                 gap:"clamp(5px, 1.5vw, 8px)" }}>
                 {row.map(btn => (
