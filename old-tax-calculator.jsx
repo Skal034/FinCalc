@@ -562,12 +562,11 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
               </OCard>
               <OCard>
                 <OTitle>Tax Slab Breakdown</OTitle>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={r.slabBreakdown} margin={{ top:5, right:10, left:0, bottom:5 }}>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={r.slabBreakdown} margin={{ top:5, right:10, left: -35, bottom:5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                     <XAxis dataKey="name" tick={{ fill:"#64748b", fontSize:9 }} />
-                    <YAxis tickFormatter={v=>v>=100000?`${(v/100000).toFixed(0)}L`:v} tick={{ fill:"#64748b", fontSize:9 }} />
-                    <Tooltip content={<OTooltip />} />
+                    <YAxis tickFormatter={v => v >= 100000 ? `${(v/100000).toFixed(0)}L` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tick={{ fill:"#64748b", fontSize:9 }} />                    <Tooltip content={<OTooltip />} />
                     <Bar dataKey="tax" name="Tax" fill="#8b5cf6" radius={[5,5,0,0]} />
                   </BarChart>
                 </ResponsiveContainer>

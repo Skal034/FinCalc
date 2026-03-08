@@ -370,12 +370,11 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
               </Card>
               <Card>
                 <SectionTitle>Tax Slab Breakdown</SectionTitle>
-                <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={r.slabBreakdown} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={r.slabBreakdown} margin={{ top: 5, right: 10, left: -35, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 10 }} />
-                    <YAxis tickFormatter={v => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : v} tick={{ fill: "#64748b", fontSize: 10 }} />
-                    <Tooltip content={<CustomTooltip />} />
+                    <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 9 }} />
+                    <YAxis tickFormatter={v => v >= 100000 ? `${(v/100000).toFixed(0)}L` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tick={{ fill: "#64748b", fontSize: 9 }} />                    <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="tax" name="Tax" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
