@@ -162,7 +162,7 @@ function StatCard({ icon, label, value, sub, col, bg, border }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function SIPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
+function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
 

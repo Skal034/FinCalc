@@ -8,7 +8,7 @@ import ReturnsCalculator from "./returns-calculator";
 
 // ── Global Font Configuration ─────────────────────────────────────────────────
 // Change this value to update the font across the entire website
-const FONT = "'Lora', serif";
+const FONT = "'Inter', sans-serif";
 
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE

@@ -312,7 +312,7 @@ function FlexBar({ used, total }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ══════════════════════════════════════════════════════════════════════════════
-function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
+function OldTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));

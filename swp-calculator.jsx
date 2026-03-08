@@ -147,7 +147,7 @@ function ChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
+function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear, inflWithdrawal  } = useMemo(() => calcSWP(s), [s]);
@@ -213,7 +213,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
             <WInput label="Starting Corpus (Lumpsum)" value={s.lumpsum} onChange={set("lumpsum")} />
             <WInput label="Monthly Withdrawal" value={s.monthlyWithdrawal} onChange={set("monthlyWithdrawal")} />
             <WSlider label="Start after how many years" value={s.startYear} onChange={set("startYear")}        min={0}  max={60} step={1} suffix=" years"/>
-            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
+            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4, marginBottom: 8}}>
               <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Inflation adjusted withdrawal</div>
               <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>

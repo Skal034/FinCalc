@@ -192,7 +192,7 @@ function LChartTip({ active, payload, label }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-function LoanCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
+function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const { emi, rows, totalPaid, totalInterest, paidOffMonth, yearly } = useMemo(() => calcEMI(s), [s]);

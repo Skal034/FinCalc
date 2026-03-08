@@ -234,7 +234,7 @@ function RChartTip({ active, payload, label }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-function ReturnsCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
+function ReturnsCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s = { ...state };
   const set    = k => v => setState(p => ({ ...p, [k]: v }));
   const setMY  = k => v => { const [m,y] = v.split("-").map(Number); setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y })); };
@@ -348,7 +348,7 @@ function ReturnsCalculator({ state, setState, onBack, font = "'Lora', serif" }) 
             <RCard>
               <RTitle>💸 Investment (Outflow)</RTitle>
               <RInput label="Periodic Investment Amount" value={s.invAmount} onChange={set("invAmount")} />
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:10 }}>
                 <RMonthPicker label="Start Date" value={`${s.invStartM}-${s.invStartY}`} onChange={setMY("invStart")} />
                 <RSlider label="No. of Payments" value={s.invCount} onChange={set("invCount")} min={1} max={50} step={1} suffix="" />
               </div>
@@ -366,7 +366,7 @@ function ReturnsCalculator({ state, setState, onBack, font = "'Lora', serif" }) 
             <RCard>
               <RTitle>💰 Withdrawal (Inflow)</RTitle>
               <RInput label="Periodic Withdrawal Amount" value={s.withAmount} onChange={set("withAmount")} hint="0 = no withdrawals" />
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:10 }}>
                 <RMonthPicker label="Start Date" value={`${s.withStartM}-${s.withStartY}`} onChange={setMY("withStart")} />
                 <RSlider label="No. of Withdrawals" value={s.withCount} onChange={set("withCount")} min={0} max={50} step={1} suffix="" />
               </div>
