@@ -17,8 +17,8 @@ const CALCULATORS = [
   { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)", tagColor:"#e0f2fe", tagText:"#0369a1", icon:"calculator"  },
   { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", tagColor:"#ede9fe", tagText:"#6d28d9", icon:"calculator"  },
   { id:"sip",      title:"Investment Calculator", subtitle:"SIP",             description:"Project the future value of your Systematic Investment Plan with compounding growth over time.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", tagColor:"#d1fae5", tagText:"#065f46", icon:"trending-up" },
-  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", tagColor:"#fef3c7", tagText:"#92400e", icon:"wallet"     },
   { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  tagColor:"#fee2e2", tagText:"#991b1b", icon:"home"       },
+  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", tagColor:"#fef3c7", tagText:"#92400e", icon:"wallet"     },
   { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", tagColor:"#fce7f3", tagText:"#9d174d", icon:"percent" },
 ];
 
@@ -96,7 +96,7 @@ export default function App() {
   const [oldTaxState, setOldTaxState] = useState({
     ctc:1000000, baseP:50, hraP:20, empEPFp:12, bonus:0,
     rentPaid:0, isMetro:false,
-    sec80C:0, sec80CCD:0,
+    sec80C:0, sec80CCD:0, sec80CCD2:0,
     sec80D:0, selfSenior:false, parentAge:"none", parentSenior:false,
     sec80DD:0, ddSevere:false,
     sec80DDB:0, ddbSenior:false,

@@ -41,11 +41,13 @@ export function calcOldTax(s) {
   const d80DDLimit  = s.ddSevere  ? 125000 : 75000;
   const d80DDBLimit = s.ddbSenior ? 100000 : 40000;
   const d80ULimit   = s.uSevere   ? 125000 : 75000;
+  const d80CCD2Limit = 0.1 * actualBase;
   const b24BLimit   = s.loanType  === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
 
   // Capped deductions
   const c80C   = Math.min(s.sec80C,   150000);
   const c80CCD = Math.min(s.sec80CCD, 50000);
+  const c80CCD2 = Math.min(s.sec80CCD2, d80CCD2Limit);
   const c80D   = Math.min(s.sec80D,   d80DLimit);
   const c80DD  = Math.min(s.sec80DD,  d80DDLimit);
   const c80DDB = Math.min(s.sec80DDB, d80DDBLimit);
@@ -63,7 +65,7 @@ export function calcOldTax(s) {
   const stdDed   = 50000;
 
   const totalExempt =
-    c80C + c80CCD + c80D + c80DD + c80DDB + c80E + c80U +
+    c80C + c80CCD + c80CCD2 + c80D + c80DD + c80DDB + c80E + c80U +
     c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
     flexUsed + stdDed + s.profTax + hraExempt;
 
@@ -135,8 +137,8 @@ export function calcOldTax(s) {
     base, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
     taxableIncome, baseTax, rebate, surcharge, cess, totalTax, hraExempt, flexUsed,
     incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
-    d80DLimit, d80DDLimit, d80DDBLimit, d80ULimit, b24BLimit,
-    c80C, c80CCD, c80D, c80DD, c80DDB, c80E, c80U, c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
+    d80DLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
+    c80C, c80CCD, c80CCD2,c80D, c80DD, c80DDB, c80E, c80U, c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
     monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
   };
 }
@@ -426,7 +428,8 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
             <OCard>
               <OTitle>Primary Deductions</OTitle>
               <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="PF+PPF+ELSS+LIC etc." />
-              <CappedInput label="Section 80CCD — Additional NPS" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="over & above 80C" />
+              <CappedInput label="Section 80CCD(1B) — Additional NPS" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="over & above 80C" />
+              <CappedInput label="Section 80CCD(2) — Employer contribution to NPS" value={s.sec80CCD2} onChange={set("sec80CCD2")} limit={r.d80CCD2Limit} hint="up to 10% of basic salary" />
 
               {/* 80D — dynamic limit */}
               <div style={{ background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)", borderRadius:12, padding:"14px", marginBottom:16 }}>
@@ -592,7 +595,7 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                   <ORow label="Standard Deduction"                 value={cur(r.stdDed)} />
                   <ORow label="HRA Exemption"                      value={cur(r.hraExempt)} muted={r.hraExempt===0} />
                   <ORow label="80C"                                value={cur(r.c80C)} muted={r.c80C===0} sub />
-                  <ORow label="80CCD + 80D + 80DD + 80DDB + 80E + 80U" value={cur(r.c80CCD+r.c80D+r.c80DD+r.c80DDB+r.c80E+r.c80U)} muted={r.c80CCD+r.c80D===0} sub />
+                  <ORow label="80CCD + 80CCD2 + 80D + 80DD + 80DDB + 80E + 80U" value={cur(r.c80CCD+r.c80CCD2+r.c80D+r.c80DD+r.c80DDB+r.c80E+r.c80U)} muted={r.c80CCD+r.c80D===0} sub />
                   <ORow label="80TTA + 80EEB + 80GGA + 80GGC"     value={cur(r.c80TTA+r.c80EEB+r.c80GGA+r.c80GGC)} muted={r.c80TTA+r.c80EEB===0} sub />
                   <ORow label="24B + 80EE + 80EEA"                 value={cur(r.c24B+r.c80EE+r.c80EEA)} muted={r.c24B+r.c80EE===0} sub />
                   <ORow label="Flex Deductions (LTA + Car + Fuel)" value={cur(r.flexUsed)} muted={r.flexUsed===0} sub />
