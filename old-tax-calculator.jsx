@@ -92,28 +92,35 @@ export function calcOldTax(s) {
   if (taxableIncome <= 500000) rebate = baseTax;
   const taxAfterRebate = baseTax - rebate;
 
-  // Surcharge (old regime)
-  const sSlabs = [
-    { min: 0,         max: 5000000,  rate: 0    },
-    { min: 5000000,   max: 10000000, rate: 0.10 },
-    { min: 10000000,  max: 20000000, rate: 0.15 },
-    { min: 20000000,  max: 50000000, rate: 0.25 },
-    { min: 50000000,  max: Infinity, rate: 0.37 },
-  ];
-  let surcharge = 0;
-  let finalSurchargeThreshold = 0;
-  for (const ss of sSlabs) {
-    if (taxableIncome > ss.min)
-      surcharge += (Math.min(taxableIncome, ss.max === Infinity ? taxableIncome : ss.max) - ss.min) * ss.rate;
-      finalSurchargeThreshold = ss.min;
-  }
+  // ── Surcharge (Old Regime: up to 37% above ₹5Cr) ─────────────────────────
+  // Step 1: determine rate and the lower threshold boundary
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 50_000_000) { surchargeRate = 0.37; surchargeThreshold = 50_000_000; lowerSurchargeRate = 0.25; }
+  else if (taxableIncome > 20_000_000) { surchargeRate = 0.25; surchargeThreshold = 20_000_000; lowerSurchargeRate = 0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate = 0.15; surchargeThreshold = 10_000_000; lowerSurchargeRate = 0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate = 0.10; surchargeThreshold =  5_000_000; lowerSurchargeRate = 0.00; }
 
-  let surchargeRebate = 0;
-  if (surcharge > 0 && 
-    taxableIncome - taxAfterRebate - surcharge < finalSurchargeThreshold) {
-      surchargeRebate = finalSurchargeThreshold - (taxableIncome - taxAfterRebate - surcharge);
+  // Step 2: raw surcharge = rate applied to tax (not income)
+  let surcharge = taxAfterRebate * surchargeRate;
+
+  // Step 3: marginal relief — ensure tax+surcharge doesn't exceed threshold tax + excess income
+  if (surchargeRate > 0) {
+    // Base tax at the lower threshold (for marginal relief comparison)
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max === Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper - sl.min) * sl.rate;
+      }
+    }
+    // Tax at threshold inclusive of its own surcharge (no 87A rebate since thresholds >> rebate limit)
+    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
+    const incrIncome     = taxableIncome - surchargeThreshold;
+    const maxAllowedTax  = taxAtThreshold + incrIncome;
+    if (taxAfterRebate + surcharge > maxAllowedTax) {
+      surcharge = Math.max(0, maxAllowedTax - taxAfterRebate);
+    }
   }
-  surcharge = Math.max(0, surcharge - surchargeRebate);
 
   const cess    = (taxAfterRebate + surcharge) * 0.04;
   const totalTax = taxAfterRebate + surcharge + cess;

@@ -56,27 +56,34 @@ function calc(s) {
   if (taxableIncome > 1200000 && taxableIncome - taxAfterRebate < 1200000) marginal_relief = 1200000 - (taxableIncome - taxAfterRebate);
   const finalTax = taxAfterRebate - marginal_relief;
 
-  const surchargeSlabs = [
-    { min: 0,         max: 5000000,   rate: 0    },
-    { min: 5000000,   max: 10000000,  rate: 0.10 },
-    { min: 10000000,  max: 20000000,  rate: 0.15 },
-    { min: 20000000,  max: Infinity,  rate: 0.25 },
-  ];
-  let surcharge = 0;
-  let finalSurchargeThreshold = 0;
-  for (const ss of surchargeSlabs) {
-    if (taxableIncome > ss.min) {
-      surcharge += (Math.min(taxableIncome, ss.max === Infinity ? taxableIncome : ss.max) - ss.min) * ss.rate;
-      finalSurchargeThreshold = ss.min;
+  // ── Surcharge (New Regime: max 25%, capped at 2Cr+) ─────────────────────
+  // Step 1: determine rate and the lower threshold boundary
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 20_000_000) { surchargeRate = 0.25; surchargeThreshold = 20_000_000; lowerSurchargeRate = 0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate = 0.15; surchargeThreshold = 10_000_000; lowerSurchargeRate = 0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate = 0.10; surchargeThreshold =  5_000_000; lowerSurchargeRate = 0.00; }
+
+  // Step 2: raw surcharge = rate applied to tax (not income)
+  let surcharge = finalTax * surchargeRate;
+
+  // Step 3: marginal relief — ensure tax+surcharge doesn't exceed threshold tax + excess income
+  if (surchargeRate > 0) {
+    // Base tax at the lower threshold (for marginal relief comparison)
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max === Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper - sl.min) * sl.rate;
+      }
+    }
+    // Tax at threshold inclusive of its own surcharge (no rebate since thresholds >> rebate limit)
+    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
+    const incrIncome     = taxableIncome - surchargeThreshold;
+    const maxAllowedTax  = taxAtThreshold + incrIncome;
+    if (finalTax + surcharge > maxAllowedTax) {
+      surcharge = Math.max(0, maxAllowedTax - finalTax);
     }
   }
-
-  let surchargeRebate = 0;
-  if (surcharge > 0 && 
-    taxableIncome - finalTax - surcharge < finalSurchargeThreshold) {
-      surchargeRebate = finalSurchargeThreshold - (taxableIncome - finalTax - surcharge);
-  }
-  surcharge = surcharge - surchargeRebate;
 
   const cess = (finalTax + surcharge) * 0.04;
   const totalTax = finalTax + surcharge + cess;
