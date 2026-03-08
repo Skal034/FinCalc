@@ -308,7 +308,7 @@ function FloatingCalculator() {
         }}>
 
           {/* title bar */}
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
+          <div lassName="flex-row-lock" style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
                           padding:"12px 14px 8px", borderBottom:"1px solid var(--row-border)" }}>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
               <div style={{ width:28, height:28, borderRadius:8, background:GRAD,
