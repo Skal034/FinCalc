@@ -63,8 +63,8 @@ function calcSWP(s) {
 // ── Shared styles ─────────────────────────────────────────────────────────────
 const inputBase = {
   width: "100%", boxSizing: "border-box",
-  background: "rgba(255,255,255,0.06)", border: "1.5px solid rgba(255,255,255,0.1)",
-  borderRadius: 10, color: "#f1f5f9", fontSize: 15, fontWeight: 600,
+  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
+  borderRadius: 10, color: "var(--text-primary)", fontSize: 15, fontWeight: 600,
   outline: "none", transition: "border-color 0.2s",
 };
 
@@ -73,18 +73,18 @@ function WInput({ label, value, onChange, prefix = "₹", suffix, hint }) {
   useMemo(() => { setRaw(value === 0 ? "" : String(value)); }, [value]);
   return (
     <div style={{ marginBottom: 18 }}>
-      <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
-        {label}{hint && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
+      <label style={{ display: "block", color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
+        {label}{hint && <span style={{ color: "var(--text-faint)", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
       </label>
       <div style={{ position: "relative" }}>
-        {prefix && <span style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
+        {prefix && <span style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
         <input type="text" inputMode="decimal" value={raw} placeholder="0"
           onChange={e => { setRaw(e.target.value); onChange(parseFloat(e.target.value) || 0); }}
           onFocus={e => e.target.style.borderColor = C_AMB}
-          onBlur={e => { e.target.style.borderColor = "rgba(255,255,255,0.1)"; if (!raw) { setRaw(""); onChange(0); } else setRaw(String(parseFloat(raw) || 0)); }}
+          onBlur={e => { e.target.style.borderColor = "var(--input-border)"; if (!raw) { setRaw(""); onChange(0); } else setRaw(String(parseFloat(raw) || 0)); }}
           style={{ ...inputBase, padding: `12px ${suffix ? "44px" : "14px"} 12px ${prefix ? "30px" : "14px"}` }}
         />
-        {suffix && <span style={{ position: "absolute", right: 13, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
+        {suffix && <span style={{ position: "absolute", right: 13, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
       </div>
     </div>
   );
@@ -94,23 +94,23 @@ function WSlider({ label, value, onChange, min, max, step, suffix = "%" }) {
   return (
     <div style={{ marginBottom: 20 }}>
       <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginBottom: 7 }}>
-        <label style={{ color: "#94a3b8", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase" }}>{label}</label>
+        <label style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase" }}>{label}</label>
         <span style={{ color: C_AMB, fontWeight: 800, fontSize: 14 }}>{value}{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
         style={{ width: "100%", accentColor: C_AMB, cursor: "pointer", height: 4 }} />
       <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
-        <span style={{ color: "#475569", fontSize: 10 }}>{min}{suffix}</span>
-        <span style={{ color: "#475569", fontSize: 10 }}>{max}{suffix}</span>
+        <span style={{ color: "var(--text-faint)", fontSize: 10 }}>{min}{suffix}</span>
+        <span style={{ color: "var(--text-faint)", fontSize: 10 }}>{max}{suffix}</span>
       </div>
     </div>
   );
 }
 
-const WCard  = ({ children, style }) => <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: 22, ...style }}>{children}</div>;
+const WCard  = ({ children, style }) => <div style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", borderRadius: 16, padding: 22, ...style }}>{children}</div>;
 const WTitle = ({ children }) => (
-  <h3 style={{ margin: "0 0 16px", color: "#f1f5f9", fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+  <h3 style={{ margin: "0 0 16px", color: "var(--text-primary)", fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
     <span style={{ width: 3, height: 16, background: C_AMB, borderRadius: 2, display: "inline-block" }} />{children}
   </h3>
 );
@@ -120,8 +120,8 @@ function WStatCard({ icon, label, value, sub, col, bg, border }) {
     <div style={{ background: bg, border: `1px solid ${border}`, borderRadius: 14, padding: "16px 18px" }}>
       <div style={{ fontSize: 22, marginBottom: 6 }}>{icon}</div>
       <div style={{ color: col, fontWeight: 800, fontSize: 20, marginBottom: 2 }}>{value}</div>
-      <div style={{ color: "#64748b", fontSize: 12, fontWeight: 600 }}>{label}</div>
-      {sub && <div style={{ color: "#475569", fontSize: 11, marginTop: 3 }}>{sub}</div>}
+      <div style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>{label}</div>
+      {sub && <div style={{ color: "var(--text-faint)", fontSize: 11, marginTop: 3 }}>{sub}</div>}
     </div>
   );
 }
@@ -134,12 +134,12 @@ const ICONS = {
 function ChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "12px 16px", minWidth: 220 }}>
-      <div style={{ color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Year {label}</div>
+    <div style={{ background: "var(--tooltip-bg)", border: "1px solid var(--input-border)", borderRadius: 12, padding: "12px 16px", minWidth: 220 }}>
+      <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Year {label}</div>
       {payload.map((p, i) => (
         <div key={i} className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", gap: 16, marginBottom: 4 }}>
           <span style={{ color: p.color, fontSize: 12 }}>{p.name}</span>
-          <span style={{ color: p.value < 0 ? C_RED : "#f1f5f9", fontWeight: 700, fontSize: 12 }}>{lakh(p.value)}</span>
+          <span style={{ color: p.value < 0 ? C_RED : "var(--text-primary)", fontWeight: 700, fontSize: 12 }}>{lakh(p.value)}</span>
         </div>
       ))}
     </div>
@@ -167,11 +167,11 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
   const zeroYear = rows.find(r => r.endValue <= 0)?.year;
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: font, color: "#f1f5f9" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
 
       {/* Header */}
-      <div style={{ background: "rgb(0, 0, 0)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
-        <button onClick={()=>onBack?.()} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
+      <div style={{ background: "var(--header-bg)", borderBottom: "1px solid var(--chip-bg)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
+        <button onClick={()=>onBack?.()} style={{ background: "var(--chip-bg)", border: "1px solid var(--input-border)", borderRadius: 8, color: "var(--text-secondary)", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
         <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>{ICONS.wallet}</div>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Investment Calculator</div>
@@ -184,8 +184,8 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
             ["Final Balance",   lakh(finalValue), corpusHealthy ? C_BLUE : C_RED],
             ["Monthly Withdrawal", lakh(s.monthlyWithdrawal), C_ORG],
           ].map(([lbl, val, col]) => (
-            <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
-              <div style={{ fontSize: 9, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
+            <div key={lbl} style={{ background: "var(--input-bg)", border: "1px solid var(--card-border)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
+              <div style={{ fontSize: 9, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
               <div style={{ fontSize: 13, fontWeight: 800, color: col }}>{val}</div>
             </div>
           ))}
@@ -198,7 +198,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
         <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)", border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`, borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
           <div>
             <div style={{ color: corpusHealthy ? C_GRN : C_RED, fontWeight: 700, fontSize: 14 }}>{depletionMsg}</div>
-            <div style={{ color: "#64748b", fontSize: 12, marginTop: 2 }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
               {corpusHealthy
                 ? `Final corpus after ${s.years} years: ${lakh(finalValue)} (inflation-adjusted: ${lakh(finalInflAdj)})`
                 : `After depletion, adjust withdrawal amount, return rate, or reduce duration.`}
@@ -215,7 +215,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
             <WSlider label="Start after how many years" value={s.startYear} onChange={set("startYear")}        min={0}  max={60} step={1} suffix=" years"/>
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4, marginBottom: 8}}>
               <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Inflation adjusted withdrawal</div>
-              <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>
             <WSlider label="Step-up % per Year"        value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" />
             <WSlider label="Expected Rate of Return"   value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" />
@@ -223,8 +223,8 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
             <WSlider label="Withdrawal Duration"       value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" />
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
               <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Year-1 Monthly Withdrawal</div>
-              <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
-              <div style={{ color: "#64748b", fontSize: 12, marginTop: 2 }}>
+              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
                 Year-{s.years} withdrawal: {lakh(s.monthlyWithdrawal * Math.pow(1 + s.stepUp / 100, s.years - 1))} / mo
               </div>
             </div>
@@ -236,7 +236,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
             <WStatCard icon="🏁" label="Final Corpus Balance"  value={lakh(finalValue)}       col={corpusHealthy ? C_BLUE : C_RED}  bg={corpusHealthy ? "rgba(56,189,248,0.08)" : "rgba(239,68,68,0.08)"}  border={corpusHealthy ? "rgba(56,189,248,0.25)" : "rgba(239,68,68,0.25)"} />
             <WStatCard icon="🌡️" label="Inflation-Adj. Final" value={lakh(finalInflAdj)}     col={C_PUR}  bg="rgba(139,92,246,0.08)"  border="rgba(139,92,246,0.25)" sub="Real value in today's money" />
             <WStatCard icon="📅" label="Corpus Survives"       value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"} border={depletionYear ? "rgba(239,68,68,0.25)" : "rgba(16,185,129,0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
-            <WStatCard icon="📈" label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : C_AMB} bg="rgba(255,255,255,0.04)" border="rgba(255,255,255,0.1)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
+            <WStatCard icon="📈" label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : C_AMB} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
           </div>
         </div>
 
@@ -259,13 +259,13 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
                   <stop offset="95%" stopColor={C_GRN}  stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-              <XAxis dataKey="year" tick={{ fill: "#64748b", fontSize: 11 }} />
-              <YAxis tickFormatter={v => lakh(v)} tick={{ fill: "#64748b", fontSize: 10 }} width={85} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
+              <XAxis dataKey="year" tick={{ fill: "var(--text-muted)", fontSize: 11 }} />
+              <YAxis tickFormatter={v => lakh(v)} tick={{ fill: "var(--text-muted)", fontSize: 10 }} width={85} />
               <Tooltip content={<ChartTip />} />
-              <Legend formatter={v => <span style={{ color: "#94a3b8", fontSize: 12 }}>{v}</span>} />
+              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
               {zeroYear && <ReferenceLine x={zeroYear} stroke={C_RED} strokeDasharray="4 3" label={{ value: "Depleted", fill: C_RED, fontSize: 11 }} />}
-              <ReferenceLine y={0} stroke="rgba(255,255,255,0.15)" />
+              <ReferenceLine y={0} stroke="var(--refline-stroke)" />
               <Area type="monotone" dataKey="Corpus Value"    stroke={C_AMB} strokeWidth={2.5} fill="url(#swpCorpus)"    />
               <Area type="monotone" dataKey="Inflation Adj."  stroke={C_PUR} strokeWidth={2}   fill="url(#swpInflAdj)"   strokeDasharray="4 3" />
               <Area type="monotone" dataKey="Total Withdrawn" stroke={C_GRN} strokeWidth={2}   fill="url(#swpWithdrawn)" strokeDasharray="3 3" />
@@ -281,7 +281,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
               <thead>
                 <tr>
                   {["Year", "Monthly Withdrawal", "Opening Balance", "Closing Balance", "Inflation-Adj. Value", "Total Withdrawn"].map(h => (
-                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid rgba(255,255,255,0.07)", whiteSpace: "nowrap" }}>{h}</th>
+                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -289,10 +289,10 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
                 {rows.map((row, i) => {
                   const depleted = row.endValue <= 0;
                   return (
-                    <tr key={row.year} style={{ background: depleted ? "rgba(239,68,68,0.06)" : i % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent" }}>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "#94a3b8", fontWeight: 700 }}>{row.year}{depleted && " ⚠"}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: "#f1f5f9" }}>{cur(row.monthlyWithdrawal)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: "#64748b" }}>{lakh(row.startValue)}</td>
+                    <tr key={row.year} style={{ background: depleted ? "rgba(239,68,68,0.06)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: 700 }}>{row.year}{depleted && " ⚠"}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlyWithdrawal)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : C_AMB, fontWeight: 700 }}>{lakh(row.endValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : C_BLUE }}>{lakh(row.inflAdj)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: C_GRN }}>{lakh(row.totalWithdrawn)}</td>
@@ -301,8 +301,8 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
                 })}
               </tbody>
               <tfoot>
-                <tr style={{ borderTop: "2px solid rgba(255,255,255,0.1)" }}>
-                  <td colSpan={3} style={{ padding: "11px 14px", color: "#64748b", fontSize: 12 }}>Final Summary</td>
+                <tr style={{ borderTop: "2px solid var(--input-border)" }}>
+                  <td colSpan={3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Final Summary</td>
                   <td style={{ padding: "11px 14px", textAlign: "right", color: corpusHealthy ? C_AMB : C_RED, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
                   <td style={{ padding: "11px 14px", textAlign: "right", color: C_BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
                   <td style={{ padding: "11px 14px", textAlign: "right", color: C_GRN, fontWeight: 700 }}>{lakh(totalWithdrawn)}</td>

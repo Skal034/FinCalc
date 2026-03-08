@@ -10,6 +10,72 @@ import ReturnsCalculator from "./returns-calculator";
 // Change this value to update the font across the entire website
 const FONT = "'Inter', sans-serif";
 
+const THEME_STYLE = `
+  /* ── Dark theme (default) ────────────────────────────────────────────── */
+  :root, [data-theme="dark"] {
+    --app-bg:          linear-gradient(160deg, #0f0c29, #1a1a40, #24243e);
+    --header-bg:       #000000;
+    --card-bg:         rgba(255,255,255,0.05);
+    --card-bg-subtle:  rgba(255,255,255,0.03);
+    --card-bg-hover:   rgba(255,255,255,0.09);
+    --card-border:     rgba(255,255,255,0.08);
+    --card-border-hover: rgba(255,255,255,0.18);
+    --chip-bg:         rgba(255,255,255,0.07);
+    --chip-border:     rgba(255,255,255,0.12);
+    --input-bg:        rgba(255,255,255,0.06);
+    --input-border:    rgba(255,255,255,0.1);
+    --row-border:      rgba(255,255,255,0.07);
+    --row-stripe:      rgba(255,255,255,0.02);
+    --grid-stroke:     rgba(255,255,255,0.05);
+    --refline-stroke:  rgba(255,255,255,0.15);
+    --tooltip-bg:      #1e293b;
+    --text-primary:    #f1f5f9;
+    --text-heading:    #e2e8f0;
+    --text-secondary:  #94a3b8;
+    --text-muted:      #64748b;
+    --text-faint:      #475569;
+    --text-disabled:   #334155;
+  }
+  /* ── Light theme ─────────────────────────────────────────────────────── */
+  [data-theme="light"] {
+    --app-bg:          linear-gradient(160deg, #f0f4f8, #e8eef5, #dde6f0);
+    --header-bg:       rgba(255,255,255,0.97);
+    --card-bg:         rgba(255,255,255,0.82);
+    --card-bg-subtle:  rgba(0,0,0,0.03);
+    --card-bg-hover:   rgba(255,255,255,0.97);
+    --card-border:     rgba(0,0,0,0.1);
+    --card-border-hover: rgba(0,0,0,0.2);
+    --chip-bg:         rgba(0,0,0,0.06);
+    --chip-border:     rgba(0,0,0,0.1);
+    --input-bg:        rgba(0,0,0,0.04);
+    --input-border:    rgba(0,0,0,0.15);
+    --row-border:      rgba(0,0,0,0.07);
+    --row-stripe:      rgba(0,0,0,0.025);
+    --grid-stroke:     rgba(0,0,0,0.08);
+    --refline-stroke:  rgba(0,0,0,0.15);
+    --tooltip-bg:      #ffffff;
+    --text-primary:    #0f172a;
+    --text-heading:    #1e293b;
+    --text-secondary:  #475569;
+    --text-muted:      #64748b;
+    --text-faint:      #94a3b8;
+    --text-disabled:   #94a3b8;
+  }
+  /* ── Light mode: native input/select colour scheme ───────────────────── */
+  [data-theme="light"] input,
+  [data-theme="light"] select,
+  [data-theme="light"] textarea {
+    color-scheme: light;
+  }
+  [data-theme="light"] input::placeholder {
+    color: #94a3b8;
+  }
+  /* ── Header backdrop in light mode ───────────────────────────────────── */
+  [data-theme="light"] [data-header] {
+    box-shadow: 0 1px 12px rgba(0,0,0,0.08);
+  }
+`;
+
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
@@ -30,20 +96,38 @@ const LP_ICONS = {
   "percent":     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/></svg>,
 };
 
-function LandingPage({ onNavigate }) {
+function LandingPage({ onNavigate, lightMode, setLightMode }) {
   const [hovered, setHovered] = useState(null);
   return (
-    <div style={{ minHeight:"100vh", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:FONT, padding:"0 0 60px" }}>
+    <div style={{ minHeight:"100vh", background:"var(--app-bg)", fontFamily:FONT, padding:"0 0 60px" }}>
+
+      {/* ── Theme Toggle Button ─────────────────────────────────────── */}
+      <div style={{ position:"fixed", top:16, right:20, zIndex:300 }}>
+        <button
+          onClick={() => setLightMode(m => !m)}
+          title={lightMode ? "Switch to Dark Mode" : "Switch to Light Mode"}
+          style={{
+            display:"flex", alignItems:"center", gap:8,
+            background:"var(--card-bg)", border:"1px solid var(--card-border)",
+            borderRadius:999, padding:"8px 16px", cursor:"pointer",
+            fontSize:13, fontWeight:700, color:"var(--text-secondary)",
+            backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)",
+            boxShadow:"0 2px 16px rgba(0,0,0,0.25)", transition:"all 0.22s ease",
+          }}>
+          <span style={{ fontSize:16, lineHeight:1 }}>{lightMode ? "☀️" : "🌙"}</span>
+          <span>{lightMode ? "Light" : "Dark"}</span>
+        </button>
+      </div>
       <div style={{ textAlign:"center", padding:"60px 24px 40px" }}>
-        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:999, padding:"6px 18px", marginBottom:24 }}>
+        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px", marginBottom:24 }}>
           <span style={{ fontSize:18 }}>💰</span>
           <span style={{ color:"#a5b4fc", fontSize:13, fontWeight:600, letterSpacing:1.2, textTransform:"uppercase" }}>Personal Finance Suite</span>
         </div>
-        <h1 style={{ margin:"0 0 16px", fontSize:"clamp(2rem,5vw,3.2rem)", fontWeight:800, color:"#fff", lineHeight:1.15, letterSpacing:-1 }}>
+        <h1 style={{ margin:"0 0 16px", fontSize:"clamp(2rem,5vw,3.2rem)", fontWeight:800, color:"var(--text-primary)", lineHeight:1.15, letterSpacing:-1 }}>
           Your Financial Toolkit,<br />
           <span style={{ background:"linear-gradient(90deg, #818cf8, #c084fc, #f472b6)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>All in One Place</span>
         </h1>
-        <p style={{ color:"#94a3b8", fontSize:"clamp(0.95rem,2vw,1.1rem)", maxWidth:520, margin:"0 auto", lineHeight:1.7 }}>
+        <p style={{ color:"var(--text-secondary)", fontSize:"clamp(0.95rem,2vw,1.1rem)", maxWidth:520, margin:"0 auto", lineHeight:1.7 }}>
           Powerful calculators to help you plan taxes, investments, loans, and returns — with live results and informative graphs.
         </p>
       </div>
@@ -55,14 +139,14 @@ function LandingPage({ onNavigate }) {
               onClick={() => onNavigate(calc.id)}
               onMouseEnter={() => setHovered(calc.id)}
               onMouseLeave={() => setHovered(null)}
-              style={{ background:isHov?"rgba(255,255,255,0.09)":"rgba(255,255,255,0.045)", border:`1.5px solid ${isHov?"rgba(255,255,255,0.18)":"rgba(255,255,255,0.08)"}`, borderRadius:20, padding:"28px 28px 24px", transition:"all 0.25s cubic-bezier(.4,0,.2,1)", transform:isHov?"translateY(-6px)":"translateY(0)", boxShadow:isHov?`0 20px 48px ${calc.shadow}`:"0 2px 12px rgba(0,0,0,0.2)", cursor:"pointer", position:"relative", overflow:"hidden" }}>
+              style={{ background:isHov?"var(--card-bg-hover)":"var(--card-bg)", border:`1.5px solid ${isHov?"var(--card-border-hover)":"var(--card-border)"}`, borderRadius:20, padding:"28px 28px 24px", transition:"all 0.25s cubic-bezier(.4,0,.2,1)", transform:isHov?"translateY(-6px)":"translateY(0)", boxShadow:isHov?`0 20px 48px ${calc.shadow}`:"0 2px 12px rgba(0,0,0,0.2)", cursor:"pointer", position:"relative", overflow:"hidden" }}>
               <div style={{ position:"absolute", top:-40, right:-40, width:140, height:140, background:calc.gradient, borderRadius:"50%", opacity:isHov?0.18:0.08, filter:"blur(32px)", transition:"opacity 0.3s", pointerEvents:"none" }} />
               <div style={{ width:62, height:62, borderRadius:16, background:calc.gradient, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", marginBottom:20, boxShadow:`0 8px 24px ${calc.shadow}`, transition:"transform 0.25s", transform:isHov?"scale(1.08)":"scale(1)" }}>
                 {LP_ICONS[calc.icon]}
               </div>
-              <h2 style={{ margin:"0 0 2px", color:"#f1f5f9", fontSize:"1.15rem", fontWeight:700 }}>{calc.title}</h2>
+              <h2 style={{ margin:"0 0 2px", color:"var(--text-primary)", fontSize:"1.15rem", fontWeight:700 }}>{calc.title}</h2>
               {calc.subtitle && <div style={{ background:calc.gradient, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", fontWeight:700, fontSize:"0.95rem", marginBottom:6 }}>{calc.subtitle}</div>}
-              <p style={{ color:"#94a3b8", fontSize:"0.88rem", lineHeight:1.65, margin:"8px 0 20px" }}>{calc.description}</p>
+              <p style={{ color:"var(--text-secondary)", fontSize:"0.88rem", lineHeight:1.65, margin:"8px 0 20px" }}>{calc.description}</p>
               <div style={{ display:"inline-flex", alignItems:"center", gap:8, background:calc.gradient, borderRadius:10, padding:"9px 18px" }}>
                 <span style={{ color:"#fff", fontSize:12, fontWeight:700 }}>Open Calculator →</span>
               </div>
@@ -70,7 +154,7 @@ function LandingPage({ onNavigate }) {
           );
         })}
       </div>
-      <div style={{ textAlign:"center", marginTop:56, color:"#334155", fontSize:13 }}>
+      <div style={{ textAlign:"center", marginTop:56, color:"var(--text-disabled)", fontSize:13 }}>
         Built with ❤️ · Personal Finance Planner · {new Date().getFullYear()}
       </div>
     </div>
@@ -82,6 +166,7 @@ function LandingPage({ onNavigate }) {
 // ══════════════════════════════════════════════════════════════════════════════
 export default function App() {
   const [page, setPage] = useState("home");
+  const [lightMode, setLightMode] = useState(false);
   const goHome = () => setPage("home");
 
   // ─ NEW TAX CALCULATOR STATE
@@ -166,11 +251,16 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
-  if (page === "new-tax") return <NewTaxCalculator state={newTaxState} setState={setNewTaxState} onBack={goHome} font={FONT} />;
-  if (page === "old-tax") return <OldTaxCalculator state={oldTaxState} setState={setOldTaxState} onBack={goHome} font={FONT} />;
-  if (page === "sip")     return <SIPCalculator state={sipState} setState={setSipState} onBack={goHome} font={FONT} />;
-  if (page === "swp")     return <SWPCalculator state={swpState} setState={setSwpState} onBack={goHome} font={FONT} />;
-  if (page === "loan")    return <LoanCalculator state={loanState} setState={setLoanState} onBack={goHome} font={FONT} />;
-  if (page === "returns") return <ReturnsCalculator state={returnsState} setState={setReturnsState} onBack={goHome} font={FONT} />;
-  return <LandingPage onNavigate={id => setPage(id)} />;
+  return (
+    <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight:"100vh" }}>
+      <style>{THEME_STYLE}</style>
+      {page === "new-tax" && <NewTaxCalculator  state={newTaxState}    setState={setNewTaxState}    onBack={goHome} font={FONT} />}
+      {page === "old-tax" && <OldTaxCalculator  state={oldTaxState}    setState={setOldTaxState}    onBack={goHome} font={FONT} />}
+      {page === "sip"     && <SIPCalculator      state={sipState}       setState={setSipState}       onBack={goHome} font={FONT} />}
+      {page === "swp"     && <SWPCalculator      state={swpState}       setState={setSwpState}       onBack={goHome} font={FONT} />}
+      {page === "loan"    && <LoanCalculator     state={loanState}      setState={setLoanState}      onBack={goHome} font={FONT} />}
+      {page === "returns" && <ReturnsCalculator  state={returnsState}   setState={setReturnsState}   onBack={goHome} font={FONT} />}
+      {page === "home"    && <LandingPage        onNavigate={id => setPage(id)} lightMode={lightMode} setLightMode={setLightMode} />}
+    </div>
+  );
 }

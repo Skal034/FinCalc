@@ -76,24 +76,24 @@ function calcEMI(s) {
 }
 
 // ── Input helpers ─────────────────────────────────────────────────────────────
-const inputBase = { width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,0.06)", border:"1.5px solid rgba(255,255,255,0.1)", borderRadius:10, color:"#f1f5f9", fontSize:15, fontWeight:600, outline:"none", transition:"border-color 0.2s" };
+const inputBase = { width:"100%", boxSizing:"border-box", background:"var(--input-bg)", border:"1.5px solid var(--input-border)", borderRadius:10, color:"var(--text-primary)", fontSize:15, fontWeight:600, outline:"none", transition:"border-color 0.2s" };
 
 function LInput({ label, value, onChange, prefix="₹", suffix, hint }) {
   const [raw, setRaw] = useState(value === 0 ? "" : String(value));
   useMemo(() => { setRaw(value === 0 ? "" : String(value)); }, [value]);
   return (
     <div style={{ marginBottom:18 }}>
-      <label style={{ display:"block", color:"#94a3b8", fontSize:12, fontWeight:700, marginBottom:6, letterSpacing:0.5, textTransform:"uppercase" }}>
-        {label}{hint && <span style={{ color:"#475569", fontWeight:400, textTransform:"none", marginLeft:6 }}>({hint})</span>}
+      <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:6, letterSpacing:0.5, textTransform:"uppercase" }}>
+        {label}{hint && <span style={{ color:"var(--text-faint)", fontWeight:400, textTransform:"none", marginLeft:6 }}>({hint})</span>}
       </label>
       <div style={{ position:"relative" }}>
-        {prefix && <span style={{ position:"absolute", left:13, top:"50%", transform:"translateY(-50%)", color:"#64748b", fontSize:14, fontWeight:700, zIndex:1 }}>{prefix}</span>}
+        {prefix && <span style={{ position:"absolute", left:13, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>{prefix}</span>}
         <input type="text" inputMode="decimal" value={raw} placeholder="0"
           onChange={e => { setRaw(e.target.value); onChange(parseFloat(e.target.value)||0); }}
           onFocus={e => e.target.style.borderColor = C_RED}
-          onBlur={e => { e.target.style.borderColor="rgba(255,255,255,0.1)"; if(!raw){setRaw("");onChange(0);}else setRaw(String(parseFloat(raw)||0)); }}
+          onBlur={e => { e.target.style.borderColor="var(--input-border)"; if(!raw){setRaw("");onChange(0);}else setRaw(String(parseFloat(raw)||0)); }}
           style={{ ...inputBase, padding:`12px ${suffix?"44px":"14px"} 12px ${prefix?"30px":"14px"}` }} />
-        {suffix && <span style={{ position:"absolute", right:13, top:"50%", transform:"translateY(-50%)", color:"#64748b", fontSize:13, fontWeight:600 }}>{suffix}</span>}
+        {suffix && <span style={{ position:"absolute", right:13, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:13, fontWeight:600 }}>{suffix}</span>}
       </div>
     </div>
   );
@@ -103,15 +103,15 @@ function LSlider({ label, value, onChange, min, max, step, suffix="%" }) {
   return (
     <div style={{ marginBottom:20 }}>
       <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:7 }}>
-        <label style={{ color:"#94a3b8", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
+        <label style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
         <span style={{ color:C_RED, fontWeight:800, fontSize:14 }}>{value}{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
         style={{ width:"100%", accentColor:C_RED, cursor:"pointer", height:4 }} />
       <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginTop:3 }}>
-        <span style={{ color:"#475569", fontSize:10 }}>{min}{suffix}</span>
-        <span style={{ color:"#475569", fontSize:10 }}>{max}{suffix}</span>
+        <span style={{ color:"var(--text-faint)", fontSize:10 }}>{min}{suffix}</span>
+        <span style={{ color:"var(--text-faint)", fontSize:10 }}>{max}{suffix}</span>
       </div>
     </div>
   );
@@ -123,7 +123,7 @@ function MonthPicker({ label, value, onChange }) {
   const [m, y] = value.split("-").map(Number);
   return (
     <div style={{ marginBottom:18 }}>
-      <label style={{ display:"block", color:"#94a3b8", fontSize:12, fontWeight:700, marginBottom:6, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
+      <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:6, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
         {[
           [MONTHS.map((mn,i)=>[String(i),mn]), m, v => onChange(`${v}-${y}`), "Month"],
@@ -132,10 +132,10 @@ function MonthPicker({ label, value, onChange }) {
           <div key={ph} style={{ position:"relative" }}>
             <select value={val} onChange={e=>onCh(e.target.value)}
               style={{ ...inputBase, padding:"11px 36px 11px 13px", appearance:"none", WebkitAppearance:"none", cursor:"pointer", width:"100%" }}
-              onFocus={e=>e.target.style.borderColor=C_RED} onBlur={e=>e.target.style.borderColor="rgba(255,255,255,0.1)"}>
-              {opts.map(([v,l])=><option key={v} value={v} style={{ background:"#1e293b" }}>{l}</option>)}
+              onFocus={e=>e.target.style.borderColor=C_RED} onBlur={e=>e.target.style.borderColor="var(--input-border)"}>
+              {opts.map(([v,l])=><option key={v} value={v} style={{ background:"var(--tooltip-bg)" }}>{l}</option>)}
             </select>
-            <span style={{ position:"absolute", right:11, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"#64748b" }}>▾</span>
+            <span style={{ position:"absolute", right:11, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
           </div>
         ))}
       </div>
@@ -143,9 +143,9 @@ function MonthPicker({ label, value, onChange }) {
   );
 }
 
-const LCard  = ({ children, style }) => <div style={{ background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:16, padding:22, ...style }}>{children}</div>;
+const LCard  = ({ children, style }) => <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:16, padding:22, ...style }}>{children}</div>;
 const LTitle = ({ children }) => (
-  <h3 style={{ margin:"0 0 16px", color:"#f1f5f9", fontSize:15, fontWeight:700, display:"flex", alignItems:"center", gap:8 }}>
+  <h3 style={{ margin:"0 0 16px", color:"var(--text-primary)", fontSize:15, fontWeight:700, display:"flex", alignItems:"center", gap:8 }}>
     <span style={{ width:3, height:16, background:C_RED, borderRadius:2, display:"inline-block" }} />{children}
   </h3>
 );
@@ -154,8 +154,8 @@ function LStatCard({ icon, label, value, sub, col, bg, border }) {
     <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:14, padding:"16px 18px" }}>
       <div style={{ fontSize:22, marginBottom:6 }}>{icon}</div>
       <div style={{ color:col, fontWeight:800, fontSize:20, marginBottom:2 }}>{value}</div>
-      <div style={{ color:"#64748b", fontSize:12, fontWeight:600 }}>{label}</div>
-      {sub && <div style={{ color:"#475569", fontSize:11, marginTop:3 }}>{sub}</div>}
+      <div style={{ color:"var(--text-muted)", fontSize:12, fontWeight:600 }}>{label}</div>
+      {sub && <div style={{ color:"var(--text-faint)", fontSize:11, marginTop:3 }}>{sub}</div>}
     </div>
   );
 }
@@ -169,9 +169,9 @@ const LOAN_PIE_COLORS = ["#38bdf8", "#f97316"];
 const LPieTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background:"#1e293b", border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, padding:"10px 16px" }}>
-      <div style={{ color:"#94a3b8", fontSize:12, marginBottom:4 }}>{payload[0].name}</div>
-      <div style={{ color:"#f1f5f9", fontWeight:700 }}>{cur(payload[0].value)}</div>
+    <div style={{ background:"var(--tooltip-bg)", border:"1px solid var(--input-border)", borderRadius:10, padding:"10px 16px" }}>
+      <div style={{ color:"var(--text-secondary)", fontSize:12, marginBottom:4 }}>{payload[0].name}</div>
+      <div style={{ color:"var(--text-primary)", fontWeight:700 }}>{cur(payload[0].value)}</div>
     </div>
   );
 };
@@ -179,12 +179,12 @@ const LPieTooltip = ({ active, payload }) => {
 function LChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background:"#1e293b", border:"1px solid rgba(255,255,255,0.1)", borderRadius:12, padding:"12px 16px", minWidth:200 }}>
-      <div style={{ color:"#94a3b8", fontSize:12, fontWeight:700, marginBottom:8 }}>{label}</div>
+    <div style={{ background:"var(--tooltip-bg)", border:"1px solid var(--input-border)", borderRadius:12, padding:"12px 16px", minWidth:200 }}>
+      <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:8 }}>{label}</div>
       {payload.map((p,i) => (
         <div key={i} className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", gap:16, marginBottom:4 }}>
           <span style={{ color:p.color, fontSize:12 }}>{p.name}</span>
-          <span style={{ color:"#f1f5f9", fontWeight:700, fontSize:12 }}>{lakh(p.value)}</span>
+          <span style={{ color:"var(--text-primary)", fontWeight:700, fontSize:12 }}>{lakh(p.value)}</span>
         </div>
       ))}
     </div>
@@ -210,11 +210,11 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
   const interestPct = totalPaid > 0 ? (totalInterest / totalPaid * 100).toFixed(1) : 0;
 
   return (
-    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily:font, color:"#f1f5f9" }}>
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"var(--app-bg)", fontFamily:font, color:"var(--text-primary)" }}>
 
       {/* Header */}
-      <div style={{ background:"rgb(0, 0, 0)", borderBottom:"1px solid rgba(255,255,255,0.07)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
-        <button onClick={()=>onBack?.()} style={{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color:"#94a3b8", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
+      <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+        <button onClick={()=>onBack?.()} style={{ background:"var(--chip-bg)", border:"1px solid var(--input-border)", borderRadius:8, color:"var(--text-secondary)", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
         <div style={{ width:36, height:36, borderRadius:10, background:GRAD, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{ICONS.home}</div>
         <div>
           <div style={{ fontSize:16, fontWeight:800 }}>Loan & EMI Calculator</div>
@@ -222,8 +222,8 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
         </div>
         <div className="flex-row-lock" style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
           {[["Monthly EMI", cur(emi), C_RED], ["Total Paid", lakh(totalPaid), C_AMB], ["Total Interest", lakh(totalInterest), C_ORG]].map(([lbl,val,col])=>(
-            <div key={lbl} style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
-              <div style={{ fontSize:9, color:"#64748b", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
+            <div key={lbl} style={{ background:"var(--input-bg)", border:"1px solid var(--card-border)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
+              <div style={{ fontSize:9, color:"var(--text-muted)", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
               <div style={{ fontSize:13, fontWeight:800, color:col }}>{val}</div>
             </div>
           ))}
@@ -244,11 +244,11 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
             <div style={{ background:"rgba(239,68,68,0.08)", border:"1px solid rgba(239,68,68,0.2)", borderRadius:10, padding:"14px", marginTop:4 }}>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                 <div>
-                  <div style={{ color:"#64748b", fontSize:11, fontWeight:600, marginBottom:3 }}>Monthly EMI</div>
+                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, marginBottom:3 }}>Monthly EMI</div>
                   <div style={{ color:C_RED, fontWeight:800, fontSize:18 }}>{cur(emi)}</div>
                 </div>
                 <div>
-                  <div style={{ color:"#64748b", fontSize:11, fontWeight:600, marginBottom:3 }}>Paid Off By</div>
+                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, marginBottom:3 }}>Paid Off By</div>
                   <div style={{ color:C_GRN, fontWeight:800, fontSize:16 }}>{paidOffMonth}</div>
                 </div>
               </div>
@@ -278,9 +278,9 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
                     <stop offset="95%" stopColor={C_RED}  stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-                <XAxis dataKey="year" tick={{ fill:"#64748b", fontSize:10 }} label={{ value:"Year", fill:"#64748b", fontSize:10, position:"insideBottom", offset:-2 }} />
-                <YAxis tickFormatter={v=>lakh(v)} tick={{ fill:"#64748b", fontSize:10 }} width={80} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
+                <XAxis dataKey="year" tick={{ fill:"var(--text-muted)", fontSize:10 }} label={{ value:"Year", fill:"var(--text-muted)", fontSize:10, position:"insideBottom", offset:-2 }} />
+                <YAxis tickFormatter={v=>lakh(v)} tick={{ fill:"var(--text-muted)", fontSize:10 }} width={80} />
                 <Tooltip content={<LChartTip />} />
                 <Area type="monotone" dataKey="balance" name="Outstanding Balance" stroke={C_RED} strokeWidth={2.5} fill="url(#lBal)" />
               </AreaChart>
@@ -292,11 +292,11 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
             <LTitle>Principal vs Interest Split</LTitle>
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
-                <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
+                <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value" stroke="none">
                   {pieData.map((_, i) => <Cell key={i} fill={LOAN_PIE_COLORS[i]} />)}
                 </Pie>
                 <Tooltip content={<LPieTooltip />} />
-                <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"#94a3b8", fontSize:11 }}>{v}</span>} />
+                <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={v=><span style={{ color:"var(--text-secondary)", fontSize:11 }}>{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
           </LCard>
@@ -307,11 +307,11 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
           <LTitle>Yearly Principal vs Interest Paid</LTitle>
           <ResponsiveContainer width="100%" height={250}>
             <BarChart data={yearly} margin={{ top:5, right:20, left:10, bottom:0 }} barCategoryGap="25%">
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-              <XAxis dataKey="year" tick={{ fill:"#64748b", fontSize:10 }} />
-              <YAxis tickFormatter={v=>lakh(v)} tick={{ fill:"#64748b", fontSize:10 }} width={80} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
+              <XAxis dataKey="year" tick={{ fill:"var(--text-muted)", fontSize:10 }} />
+              <YAxis tickFormatter={v=>lakh(v)} tick={{ fill:"var(--text-muted)", fontSize:10 }} width={80} />
               <Tooltip content={<LChartTip />} />
-              <Legend formatter={v=><span style={{ color:"#94a3b8", fontSize:12 }}>{v}</span>} />
+              <Legend formatter={v=><span style={{ color:"var(--text-secondary)", fontSize:12 }}>{v}</span>} />
               <Bar dataKey="principal" name="Principal" fill={C_BLUE} radius={[4,4,0,0]} opacity={0.9} stackId="a" />
               <Bar dataKey="interest"  name="Interest"  fill={C_ORG}  radius={[4,4,0,0]} opacity={0.9} stackId="a" />
             </BarChart>
@@ -324,26 +324,26 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
             <LTitle>Full Amortisation Schedule</LTitle>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
               <button onClick={()=>setActivePage(p=>Math.max(1,p-1))} disabled={activePage===1}
-                style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color: activePage===1?"#334155":"#94a3b8", padding:"6px 14px", cursor: activePage===1?"not-allowed":"pointer", fontWeight:700, fontSize:13 }}>‹</button>
-              <span style={{ color:"#64748b", fontSize:12, fontWeight:600 }}>Year {activePage} of {totalPages}</span>
+                style={{ background:"var(--input-bg)", border:"1px solid var(--input-border)", borderRadius:8, color: activePage===1?"var(--text-disabled)":"var(--text-secondary)", padding:"6px 14px", cursor: activePage===1?"not-allowed":"pointer", fontWeight:700, fontSize:13 }}>‹</button>
+              <span style={{ color:"var(--text-muted)", fontSize:12, fontWeight:600 }}>Year {activePage} of {totalPages}</span>
               <button onClick={()=>setActivePage(p=>Math.min(totalPages,p+1))} disabled={activePage===totalPages}
-                style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, color: activePage===totalPages?"#334155":"#94a3b8", padding:"6px 14px", cursor: activePage===totalPages?"not-allowed":"pointer", fontWeight:700, fontSize:13 }}>›</button>
+                style={{ background:"var(--input-bg)", border:"1px solid var(--input-border)", borderRadius:8, color: activePage===totalPages?"var(--text-disabled)":"var(--text-secondary)", padding:"6px 14px", cursor: activePage===totalPages?"not-allowed":"pointer", fontWeight:700, fontSize:13 }}>›</button>
             </div>
           </div>
           <div style={{ overflowX:"auto" }}>
             <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead>
                 <tr>{["EMI #","Month","Monthly EMI","Opening Balance","Principal","Interest","Remaining Balance"].map(h=>(
-                  <th key={h} style={{ padding:"10px 12px", textAlign:"right", color:"#64748b", fontWeight:700, fontSize:11, letterSpacing:0.4, textTransform:"uppercase", borderBottom:"1px solid rgba(255,255,255,0.07)", whiteSpace:"nowrap" }}>{h}</th>
+                  <th key={h} style={{ padding:"10px 12px", textAlign:"right", color:"var(--text-muted)", fontWeight:700, fontSize:11, letterSpacing:0.4, textTransform:"uppercase", borderBottom:"1px solid var(--chip-bg)", whiteSpace:"nowrap" }}>{h}</th>
                 ))}</tr>
               </thead>
               <tbody>
                 {pageRows.map((row,i)=>(
-                  <tr key={row.emi} style={{ background:i%2===0?"rgba(255,255,255,0.02)":"transparent" }}>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"#64748b", fontWeight:700 }}>{row.emi}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"#94a3b8" }}>{row.month}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"#f1f5f9" }}>{cur(row.monthEmi)}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"#64748b" }}>{lakh(row.startVal)}</td>
+                  <tr key={row.emi} style={{ background:i%2===0?"var(--row-stripe)":"transparent" }}>
+                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-muted)", fontWeight:700 }}>{row.emi}</td>
+                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-secondary)" }}>{row.month}</td>
+                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-primary)" }}>{cur(row.monthEmi)}</td>
+                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-muted)" }}>{lakh(row.startVal)}</td>
                     <td style={{ padding:"8px 12px", textAlign:"right", color:C_BLUE, fontWeight:600 }}>{cur(row.principal)}</td>
                     <td style={{ padding:"8px 12px", textAlign:"right", color:C_ORG }}>{cur(row.interest)}</td>
                     <td style={{ padding:"8px 12px", textAlign:"right", color:C_RED, fontWeight:600 }}>{lakh(row.remaining)}</td>
@@ -351,8 +351,8 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ borderTop:"2px solid rgba(255,255,255,0.1)" }}>
-                  <td colSpan={4} style={{ padding:"10px 12px", color:"#64748b", fontSize:12 }}>
+                <tr style={{ borderTop:"2px solid var(--input-border)" }}>
+                  <td colSpan={4} style={{ padding:"10px 12px", color:"var(--text-muted)", fontSize:12 }}>
                     Page {activePage} · EMIs {(activePage-1)*PAGE+1}–{Math.min(activePage*PAGE, rows.length)} of {rows.length}
                   </td>
                   <td style={{ padding:"10px 12px", textAlign:"right", color:C_BLUE, fontWeight:700 }}>{lakh(pageRows.reduce((a,r)=>a+r.principal,0))}</td>

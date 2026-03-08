@@ -107,8 +107,8 @@ function calc(s) {
 
 const inputBase = {
   width: "100%", boxSizing: "border-box",
-  background: "rgba(255,255,255,0.06)", border: "1.5px solid rgba(255,255,255,0.1)",
-  borderRadius: 10, color: "#f1f5f9", fontSize: 15, fontWeight: 600, outline: "none",
+  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
+  borderRadius: 10, color: "var(--text-primary)", fontSize: 15, fontWeight: 600, outline: "none",
   transition: "border-color 0.2s",
 };
 const FOCUS = "#0ea5e9";
@@ -118,18 +118,18 @@ function Input({ label, value, onChange, prefix = "₹", suffix, hint, disabled 
   useMemo(() => { setRaw(value === 0 ? "" : String(value)); }, [value]);
   return (
     <div style={{ marginBottom: 16 }}>
-      <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>
-        {label}{hint && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
+      <label style={{ display: "block", color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>
+        {label}{hint && <span style={{ color: "var(--text-faint)", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>({hint})</span>}
       </label>
       <div style={{ position: "relative" }}>
-        {prefix && <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
+        {prefix && <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>{prefix}</span>}
         <input type="text" inputMode="decimal" value={raw} placeholder="0" disabled={disabled}
           onChange={e => { setRaw(e.target.value); onChange(parseFloat(e.target.value) || 0); }}
           onFocus={e => !disabled && (e.target.style.borderColor = FOCUS)}
-          onBlur={e => { e.target.style.borderColor = "rgba(255,255,255,0.1)"; if (!raw || raw === "-") { setRaw(""); onChange(0); } else setRaw(String(parseFloat(raw) || 0)); }}
+          onBlur={e => { e.target.style.borderColor = "var(--input-border)"; if (!raw || raw === "-") { setRaw(""); onChange(0); } else setRaw(String(parseFloat(raw) || 0)); }}
           style={{ ...inputBase, padding: `11px ${suffix ? "42px" : "13px"} 11px ${prefix ? "28px" : "13px"}`, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "text" }}
         />
-        {suffix && <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
+        {suffix && <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>{suffix}</span>}
       </div>
     </div>
   );
@@ -137,7 +137,7 @@ function Input({ label, value, onChange, prefix = "₹", suffix, hint, disabled 
 
 const ReadOnlyField = ({ label, value, formulaHint }) => (
   <div style={{ marginBottom: 18 }}>
-    <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
+    <label style={{ display: "block", color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
       {label}
       <span style={{ marginLeft: 8, background: "rgba(14,165,233,0.15)", color: "#0ea5e9", fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 999, letterSpacing: 0.5 }}>AUTO</span>
     </label>
@@ -152,35 +152,35 @@ const ReadOnlyField = ({ label, value, formulaHint }) => (
 
 const EPFDropdown = ({ value, onChange }) => (
   <div style={{ marginBottom: 18 }}>
-    <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
+    <label style={{ display: "block", color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 6, letterSpacing: 0.5, textTransform: "uppercase" }}>
       Employer EPF % of Basic (PF)
     </label>
     <div style={{ position: "relative" }}>
       <select value={value} onChange={e => onChange(parseFloat(e.target.value))}
         style={{ ...inputBase, padding: "12px 40px 12px 14px", appearance: "none", WebkitAppearance: "none", cursor: "pointer" }}
         onFocus={e => e.target.style.borderColor = "#0ea5e9"}
-        onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.1)"}
+        onBlur={e => e.target.style.borderColor = "var(--input-border)"}
       >
         {Array.from({ length: 13 }, (_, i) => i).map(v => (
-          <option key={v} value={v} style={{ background: "#1e293b", color: "#f1f5f9" }}>
+          <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>
             {v}%{v === 12 ? " (Standard)" : v === 0 ? " (No EPF)" : ""}
           </option>
         ))}
       </select>
-      <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#64748b", fontSize: 13 }}>▾</span>
+      <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "var(--text-muted)", fontSize: 13 }}>▾</span>
     </div>
   </div>
 );
 
 const Row = ({ label, value, bold, highlight, muted }) => (
-  <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", opacity: muted ? 0.5 : 1 }}>
-    <span style={{ color: bold ? "#e2e8f0" : "#94a3b8", fontSize: 13, fontWeight: bold ? 700 : 400 }}>{label}</span>
-    <span style={{ color: highlight === "green" ? "#10b981" : highlight === "red" ? "#ef4444" : "#f1f5f9", fontSize: 13, fontWeight: bold ? 700 : 600, background: highlight ? (highlight === "green" ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)") : "transparent", padding: highlight ? "2px 8px" : "0", borderRadius: 6 }}>{value}</span>
+  <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderBottom: "1px solid var(--row-border)", opacity: muted ? 0.5 : 1 }}>
+    <span style={{ color: bold ? "var(--text-heading)" : "var(--text-secondary)", fontSize: 13, fontWeight: bold ? 700 : 400 }}>{label}</span>
+    <span style={{ color: highlight === "green" ? "#10b981" : highlight === "red" ? "#ef4444" : "var(--text-primary)", fontSize: 13, fontWeight: bold ? 700 : 600, background: highlight ? (highlight === "green" ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)") : "transparent", padding: highlight ? "2px 8px" : "0", borderRadius: 6 }}>{value}</span>
   </div>
 );
 
 const Card = ({ children, style }) => (
-  <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: "24px", ...style }}>{children}</div>
+  <div style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", borderRadius: 16, padding: "24px", ...style }}>{children}</div>
 );
 
 
@@ -192,22 +192,22 @@ function CappedInput({ label, value, onChange, limit, hint }) {
   const over = safeLimit !== Infinity && parsed > safeLimit;
   return (
     <div style={{ marginBottom: 16 }}>
-      <label style={{ display: "block", color: "#94a3b8", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>
+      <label style={{ display: "block", color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>
         {label}
-        {safeLimit !== Infinity && <span style={{ color: "#475569", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>max {cur(safeLimit)}</span>}
+        {safeLimit !== Infinity && <span style={{ color: "var(--text-faint)", fontWeight: 400, textTransform: "none", marginLeft: 6 }}>max {cur(safeLimit)}</span>}
       </label>
       <div style={{ position: "relative" }}>
-        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#64748b", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
         <input type="text" inputMode="decimal" value={raw} placeholder="0"
           onChange={e => { const str = e.target.value; setRaw(str); const v = parseFloat(str) || 0; if (safeLimit === Infinity || v <= safeLimit) onChange(v); }}
           onFocus={e => e.target.style.borderColor = over ? "#ef4444" : FOCUS}
-          onBlur={e => { e.target.style.borderColor = over ? "#ef4444" : "rgba(255,255,255,0.1)"; if (!raw) { setRaw(""); onChange(0); } }}
-          style={{ ...inputBase, padding: "11px 13px 11px 28px", borderColor: over ? "#ef4444" : "rgba(255,255,255,0.1)" }}
+          onBlur={e => { e.target.style.borderColor = over ? "#ef4444" : "var(--input-border)"; if (!raw) { setRaw(""); onChange(0); } }}
+          style={{ ...inputBase, padding: "11px 13px 11px 28px", borderColor: over ? "#ef4444" : "var(--input-border)" }}
         />
       </div>
       {over && <div style={{ color: "#ef4444", fontSize: 11, marginTop: 4, fontWeight: 600 }}>⚠ Exceeds limit of {cur(safeLimit)}</div>}
       {!over && safeLimit !== Infinity && safeLimit > 0 && value > 0 && (
-        <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>Used {((value / safeLimit) * 100).toFixed(0)}% of limit</div>
+        <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Used {((value / safeLimit) * 100).toFixed(0)}% of limit</div>
       )}
     </div>
   );
@@ -219,24 +219,24 @@ function FlexBar({ used, total }) {
   return (
     <div style={{ background: "rgba(14,165,233,0.07)", border: "1px solid rgba(14,165,233,0.2)", borderRadius: 10, padding: "12px 14px", marginTop: 4 }}>
       <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-        <span style={{ color: "#94a3b8", fontSize: 11, fontWeight: 700 }}>FLEX UTILISATION</span>
+        <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700 }}>FLEX UTILISATION</span>
         <span style={{ color: rem < 0 ? "#ef4444" : "#10b981", fontSize: 11, fontWeight: 700 }}>
           {rem < 0 ? `⚠ Over by ${cur(Math.abs(rem))}` : `${cur(rem)} remaining`}
         </span>
       </div>
-      <div style={{ background: "rgba(255,255,255,0.07)", borderRadius: 999, height: 6, overflow: "hidden" }}>
+      <div style={{ background: "var(--chip-bg)", borderRadius: 999, height: 6, overflow: "hidden" }}>
         <div style={{ width: `${pct}%`, height: "100%", background: pct >= 100 ? "#ef4444" : GRAD, borderRadius: 999, transition: "width 0.3s" }} />
       </div>
       <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginTop: 5 }}>
-        <span style={{ color: "#64748b", fontSize: 11 }}>Used: {cur(used)}</span>
-        <span style={{ color: "#64748b", fontSize: 11 }}>Total flex: {cur(total)}</span>
+        <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Used: {cur(used)}</span>
+        <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Total flex: {cur(total)}</span>
       </div>
     </div>
   );
 }
 
 const SectionTitle = ({ children }) => (
-  <h3 style={{ margin: "0 0 16px", color: "#f1f5f9", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+  <h3 style={{ margin: "0 0 16px", color: "var(--text-primary)", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
     <span style={{ width: 3, height: 18, background: "#0ea5e9", borderRadius: 2, display: "inline-block" }} />
     {children}
   </h3>
@@ -245,9 +245,9 @@ const SectionTitle = ({ children }) => (
 const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, padding: "10px 16px" }}>
-      <div style={{ color: "#94a3b8", fontSize: 12, marginBottom: 4 }}>{payload[0].name}</div>
-      <div style={{ color: "#f1f5f9", fontWeight: 700 }}>{cur(payload[0].value)}</div>
+    <div style={{ background: "var(--tooltip-bg)", border: "1px solid var(--input-border)", borderRadius: 10, padding: "10px 16px" }}>
+      <div style={{ color: "var(--text-secondary)", fontSize: 12, marginBottom: 4 }}>{payload[0].name}</div>
+      <div style={{ color: "var(--text-primary)", fontWeight: 700 }}>{cur(payload[0].value)}</div>
     </div>
   );
 };
@@ -277,11 +277,11 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
   ].filter(d => d.value > 0);
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)", fontFamily: font, color: "#f1f5f9" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
 
       {/* Header */}
-      <div style={{ background: "rgb(0, 0, 0)", borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
-        <button onClick={onBack} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, color: "#94a3b8", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
+      <div style={{ background: "var(--header-bg)", borderBottom: "1px solid var(--chip-bg)", padding: "13px 24px", display: "flex", alignItems: "center", gap: 13, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 50 }}>
+        <button onClick={onBack} style={{ background: "var(--chip-bg)", border: "1px solid var(--input-border)", borderRadius: 8, color: "var(--text-secondary)", padding: "7px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>← Home</button>
         <div style={{ width: 36, height: 36, borderRadius: 10, background: GRAD, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>{ICONS.calculator}</div>
         <div>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Salary Calculator</div>
@@ -289,8 +289,8 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
         </div>
         <div className="flex-row-lock" style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
           {[["Total Base", lakh(r.base), "#1072b9"],["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl, val, col]) => (
-            <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
-              <div style={{ fontSize: 9, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
+            <div key={lbl} style={{ background: "var(--input-bg)", border: "1px solid var(--card-border)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
+              <div style={{ fontSize: 9, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
               <div style={{ fontSize: 13, fontWeight: 800, color: col }}>{val}</div>
             </div>
           ))}
@@ -301,9 +301,9 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
       <div className="flex-row-lock" style={{ display: "flex", padding: "20px 24px 0", maxWidth: 900, margin: "0 auto" }}>
         {STEPS.map((st, i) => (
           <div key={st} onClick={() => setStep(i)} style={{ flex: 1, cursor: "pointer", textAlign: "center", position: "relative" }}>
-            <div style={{ width: 32, height: 32, borderRadius: "50%", margin: "0 auto 6px", background: i <= step ? GRAD : "rgba(255,255,255,0.07)", border: `2px solid ${i <= step ? "transparent" : "rgba(255,255,255,0.1)"}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: i <= step ? "#fff" : "#475569", transition: "all 0.3s" }}>{i < step ? "✓" : i + 1}</div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: i === step ? "#0ea5e9" : "#475569" }}>{st}</div>
-            {i < STEPS.length - 1 && <div style={{ position: "absolute", top: 15, left: "55%", width: "90%", height: 2, backgroundColor: i < step ? "#0ea5e9" : "rgba(255,255,255,0.07)" }} />}
+            <div style={{ width: 32, height: 32, borderRadius: "50%", margin: "0 auto 6px", background: i <= step ? GRAD : "var(--chip-bg)", border: `2px solid ${i <= step ? "transparent" : "var(--input-border)"}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: i <= step ? "#fff" : "var(--text-faint)", transition: "all 0.3s" }}>{i < step ? "✓" : i + 1}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: i === step ? "#0ea5e9" : "var(--text-faint)" }}>{st}</div>
+            {i < STEPS.length - 1 && <div style={{ position: "absolute", top: 15, left: "55%", width: "90%", height: 2, backgroundColor: i < step ? "#0ea5e9" : "var(--chip-bg)" }} />}
           </div>
         ))}
       </div>
@@ -319,8 +319,8 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0 20px" }}>
                 {[["Actual Base (incl. DA)", r.actualBase], ["HRA Component", r.hra], ["Flexible Benefits", r.flex]].map(([label, val]) => (
                   <div key={label}>
-                    <div style={{ color: "#64748b", fontSize: 12, marginBottom: 4 }}>{label}</div>
-                    <div style={{ color: "#10b981", fontWeight: 700, fontSize: 15 }}>{cur(val)} <span style={{ color: "#64748b", fontSize: 11 }}>/yr</span></div>
+                    <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 4 }}>{label}</div>
+                    <div style={{ color: "#10b981", fontWeight: 700, fontSize: 15 }}>{cur(val)} <span style={{ color: "var(--text-muted)", fontSize: 11 }}>/yr</span></div>
                   </div>
                 ))}
               </div>
@@ -341,8 +341,8 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
               <Input label="Additional Bonus Income" value={s.bonus} onChange={set("bonus")} hint="annual" />
               <div style={{ background: "rgba(14,165,233,0.08)", border: "1px solid rgba(14,165,233,0.2)", borderRadius: 10, padding: "12px 14px", marginTop: 8 }}>
                 <div style={{ color: "#0ea5e9", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>💡 Before-Tax Gross</div>
-                <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 18 }}>{lakh(r.beforeTax)}</div>
-                <div style={{ color: "#64748b", fontSize: 12 }}>CTC – Employer EPF + Bonus</div>
+                <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 18 }}>{lakh(r.beforeTax)}</div>
+                <div style={{ color: "var(--text-muted)", fontSize: 12 }}>CTC – Employer EPF + Bonus</div>
               </div>
             </Card>
           </div>
@@ -355,7 +355,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
               <SectionTitle>Allowable Deductions (New Regime)</SectionTitle>
               <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "10px 14px", marginBottom: 18 }}>
                 <span style={{ color: "#f59e0b", fontSize: 12, fontWeight: 700 }}>📌 Standard Deduction: </span>
-                <span style={{ color: "#fef3c7", fontWeight: 700 }}>₹75,000 (auto-applied)</span>
+                <span style={{ color: "#f59e0b", fontWeight: 700 }}>₹75,000 (auto-applied)</span>
               </div>
               <CappedInput label="NPS 80CCD(2) — Employer Contribution" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint={`up to 14% of basic (${cur(r.npsLimit)})`} />
               <Input label="Leave Travel Allowance" value={s.lta} onChange={setFlex("lta")} hint="up to flex" />
@@ -391,8 +391,8 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
               <Input label="Optional Deductions (% of Basic)" value={s.optDedActualP} onChange={set("optDedActualP")} prefix="" suffix="%" step={0.5} />
               <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "12px 14px", marginTop: 12 }}>
                 <div style={{ color: "#10b981", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>💰 Estimated Monthly In-Hand</div>
-                <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 24 }}>{lakh(r.monthly.finalInHand)}</div>
-                <div style={{ color: "#64748b", fontSize: 12 }}>After all deductions & taxes</div>
+                <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 24 }}>{lakh(r.monthly.finalInHand)}</div>
+                <div style={{ color: "var(--text-muted)", fontSize: 12 }}>After all deductions & taxes</div>
               </div>
             </Card>
           </div>
@@ -411,7 +411,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
                 <div key={label} style={{ background: bg, border: `1px solid ${border}`, borderRadius: 14, padding: "16px 18px" }}>
                   <div style={{ fontSize: 20, marginBottom: 6 }}>{icon}</div>
                   <div style={{ color: col, fontWeight: 800, fontSize: 20 }}>{val}</div>
-                  <div style={{ color: "#64748b", fontSize: 12, fontWeight: 600 }}>{label}</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>{label}</div>
                 </div>
               ))}
             </div>
@@ -421,11 +421,11 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
                 <SectionTitle>Income Breakdown</SectionTitle>
                 <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
-                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
+                    <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value" stroke="none">
                       {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i]} />)}
                     </Pie>
                     <Tooltip content={<CustomTooltip />} />
-                    <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={val => <span style={{ color: "#94a3b8", fontSize: 11 }}>{val}</span>} />
+                    <Legend wrapperStyle={{ paddingTop: "10px" }} formatter={val => <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>{val}</span>} />
                   </PieChart>
                 </ResponsiveContainer>
               </Card>
@@ -433,9 +433,9 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
                 <SectionTitle>Tax Slab Breakdown</SectionTitle>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={r.slabBreakdown} margin={{ top: 5, right: 10, left: -35, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="name" tick={{ fill: "#64748b", fontSize: 9 }} />
-                    <YAxis tickFormatter={v => v >= 100000 ? `${(v/100000).toFixed(0)}L` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tick={{ fill: "#64748b", fontSize: 9 }} />                    <Tooltip content={<CustomTooltip />} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
+                    <XAxis dataKey="name" tick={{ fill: "var(--text-muted)", fontSize: 9 }} />
+                    <YAxis tickFormatter={v => v >= 100000 ? `${(v/100000).toFixed(0)}L` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tick={{ fill: "var(--text-muted)", fontSize: 9 }} />                    <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="tax" name="Tax" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -446,7 +446,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
               <SectionTitle>Full Salary Breakdown</SectionTitle>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 40px" }}>
                 <div>
-                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Salary Structure</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Salary Structure</div>
                   <Row label="Total CTC"                       value={lakh(s.ctc)} />
                   <Row label="Actual Base (Basic + DA)"        value={cur(r.actualBase)} />
                   <Row label="HRA Component"                   value={cur(r.hra)} />
@@ -455,7 +455,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
                   <Row label="Additional Bonus"                value={cur(s.bonus)} muted={s.bonus === 0} />
                   <Row label="Before-Tax Gross"                value={lakh(r.beforeTax)} bold />
                   <div style={{ height: 16 }} />
-                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Tax Deductions</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Tax Deductions</div>
                   <Row label="Standard Deduction"              value={cur(r.stdDed)} />
                   <Row label="NPS 80CCD(2)"                    value={cur(s.nps)} muted={s.nps === 0} />
                   <Row label="LTA + Car + Fuel + Others"       value={cur(s.lta + s.carEMI + s.carIns + s.fuel + s.addDed)} />
@@ -463,7 +463,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
                   <Row label="Taxable Income"                  value={lakh(r.taxableIncome)} bold highlight="red" />
                 </div>
                 <div>
-                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Tax Computation</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Tax Computation</div>
                   {r.slabBreakdown.filter(sb => sb.tax > 0).map((sb, i) => (
                     <Row key={i} label={`Slab tax @ ${sb.rate}%`} value={cur(sb.tax)} />
                   ))}
@@ -473,7 +473,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
                   <Row label="Health & Education Cess (4%)"    value={cur(r.cess)} />
                   <Row label="Total Tax"                       value={lakh(r.totalTax)} bold highlight="red" />
                   <div style={{ height: 16 }} />
-                  <div style={{ color: "#64748b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Take-Home Computation</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Take-Home Computation</div>
                   <Row label="Income After Tax"                value={lakh(r.incomeAfterTax)} />
                   <Row label="Employee PF"                     value={`– ${cur(r.empPF)}`} />
                   <Row label="Professional Tax"                value={`– ${cur(s.profTax)}`} />
@@ -489,7 +489,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Inter', sans-serif
         {/* Navigation */}
         <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", marginTop: 24 }}>
           <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}
-            style={{ padding: "12px 28px", borderRadius: 10, border: "1.5px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: step === 0 ? "#334155" : "#94a3b8", fontWeight: 700, fontSize: 14, cursor: step === 0 ? "not-allowed" : "pointer" }}>
+            style={{ padding: "12px 28px", borderRadius: 10, border: "1.5px solid var(--input-border)", background: "var(--card-bg)", color: step === 0 ? "var(--text-disabled)" : "var(--text-secondary)", fontWeight: 700, fontSize: 14, cursor: step === 0 ? "not-allowed" : "pointer" }}>
             ← Back
           </button>
           {step < 3
