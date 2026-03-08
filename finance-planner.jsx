@@ -123,11 +123,12 @@ export default function App() {
   // ─ SWP CALCULATOR STATE
   const [swpState, setSwpState] = useState({
     lumpsum:          10000000,
-    monthlyWithdrawal: 50000,
+    monthlyWithdrawal: 30000,
     stepUp:            10,
     returnRate:        10,
     inflationRate:     5,
     years:             30,
+    startYear:         0,
   });
 
   // ─ LOAN CALCULATOR STATE

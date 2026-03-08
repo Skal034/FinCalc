@@ -33,6 +33,7 @@ function calcSWP(s) {
   let withdrawal = s.monthlyWithdrawal;
   let totalWithdrawn = 0;
   let depletionYear = null;
+  let inflWithdrawal = withdrawal / Math.pow(1 + s.inflationRate / 100, s.startYear);
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
@@ -56,7 +57,7 @@ function calcSWP(s) {
   const last        = rows[rows.length - 1];
   const totalReturn = last.endValue - s.lumpsum + totalWithdrawn;
 
-  return { rows, finalValue: last.endValue, finalInflAdj: last.inflAdj, totalWithdrawn, totalReturn, depletionYear };
+  return { rows, inflWithdrawal, finalValue: last.endValue, finalInflAdj: last.inflAdj, totalWithdrawn, totalReturn, depletionYear };
 }
 
 // ── Shared styles ─────────────────────────────────────────────────────────────
@@ -149,7 +150,7 @@ function ChartTip({ active, payload, label }) {
 function SWPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
   const s = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
-  const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear } = useMemo(() => calcSWP(s), [s]);
+  const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear, inflWithdrawal  } = useMemo(() => calcSWP(s), [s]);
 
   const corpusHealthy = finalValue > 0;
   const depletionMsg  = depletionYear
@@ -195,7 +196,6 @@ function SWPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
 
         {/* Depletion banner */}
         <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)", border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`, borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
-          <span style={{ fontSize: 22 }}>{corpusHealthy ? "🟢" : "🔴"}</span>
           <div>
             <div style={{ color: corpusHealthy ? C_GRN : C_RED, fontWeight: 700, fontSize: 14 }}>{depletionMsg}</div>
             <div style={{ color: "#64748b", fontSize: 12, marginTop: 2 }}>
@@ -212,6 +212,11 @@ function SWPCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
             <WTitle>SWP Inputs</WTitle>
             <WInput label="Starting Corpus (Lumpsum)" value={s.lumpsum} onChange={set("lumpsum")} />
             <WInput label="Monthly Withdrawal" value={s.monthlyWithdrawal} onChange={set("monthlyWithdrawal")} />
+            <WSlider label="Start after how many years" value={s.startYear} onChange={set("startYear")}        min={0}  max={60} step={1} suffix=" years"/>
+            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
+              <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Inflation adjusted withdrawal</div>
+              <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
+            </div>
             <WSlider label="Step-up % per Year"        value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" />
             <WSlider label="Expected Rate of Return"   value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" />
             <WSlider label="Rate of Inflation"         value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" />
