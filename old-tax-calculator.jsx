@@ -20,6 +20,7 @@ const lakh = n => {
 
 // ── Core calculation ──────────────────────────────────────────────────────────
 export function calcOldTax(s) {
+  const base = s.ctc;
   const flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
   const actualBase = s.ctc  * s.baseP / 100;
   const hra        = s.ctc  * s.hraP  / 100;
@@ -88,7 +89,7 @@ export function calcOldTax(s) {
 
   // Rebate 87A: up to ₹12,500 if taxable income ≤ 5 L
   let rebate = 0;
-  if (taxableIncome <= 500000) rebate = Math.min(baseTax, 12500);
+  if (taxableIncome <= 500000) rebate = baseTax;
   const taxAfterRebate = baseTax - rebate;
 
   // Surcharge (old regime)
@@ -100,10 +101,19 @@ export function calcOldTax(s) {
     { min: 50000000,  max: Infinity, rate: 0.37 },
   ];
   let surcharge = 0;
+  let finalSurchargeThreshold = 0;
   for (const ss of sSlabs) {
     if (taxableIncome > ss.min)
       surcharge += (Math.min(taxableIncome, ss.max === Infinity ? taxableIncome : ss.max) - ss.min) * ss.rate;
+      finalSurchargeThreshold = ss.min;
   }
+
+  let surchargeRebate = 0;
+  if (surcharge > 0 && 
+    taxableIncome - taxAfterRebate - surcharge < finalSurchargeThreshold) {
+      surchargeRebate = finalSurchargeThreshold - (taxableIncome - taxAfterRebate - surcharge);
+  }
+  surcharge = Math.max(0, surcharge - surchargeRebate);
 
   const cess    = (taxAfterRebate + surcharge) * 0.04;
   const totalTax = taxAfterRebate + surcharge + cess;
@@ -115,7 +125,7 @@ export function calcOldTax(s) {
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
   return {
-    actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
+    base, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
     taxableIncome, baseTax, rebate, surcharge, cess, totalTax, hraExempt, flexUsed,
     incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
     d80DLimit, d80DDLimit, d80DDBLimit, d80ULimit, b24BLimit,
@@ -324,7 +334,7 @@ function OldTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
           <div style={{ fontSize:11, fontWeight:700, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Old Tax Regime · FY 2025–26</div>
         </div>
         <div className="flex-row-lock" style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
-          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl,val,col])=>(
+          {[["Total Base", lakh(r.base), "#1072b9"],["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl,val,col])=>(
             <div key={lbl} style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
               <div style={{ fontSize:9, color:"#64748b", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
               <div style={{ fontSize:13, fontWeight:800, color:col }}>{val}</div>

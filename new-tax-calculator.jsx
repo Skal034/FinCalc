@@ -15,6 +15,7 @@ const lakh = n => {
 };
 
 function calc(s) {
+  const base = s.ctc;
   const flexP = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
   const actualBase = s.ctc * s.baseP / 100;
   const hra = s.ctc * s.hraP / 100;
@@ -48,8 +49,12 @@ function calc(s) {
   }
 
   let rebate = 0;
-  if (taxableIncome <= 700000) rebate = Math.min(baseTax, 25000);
+  if (taxableIncome <= 1200000) rebate = baseTax;
   const taxAfterRebate = baseTax - rebate;
+
+  let marginal_relief = 0;
+  if (taxableIncome > 1200000 && taxableIncome - taxAfterRebate < 1200000) marginal_relief = 1200000 - (taxableIncome - taxAfterRebate);
+  const finalTax = taxAfterRebate - marginal_relief;
 
   const surchargeSlabs = [
     { min: 0,         max: 5000000,   rate: 0    },
@@ -58,14 +63,23 @@ function calc(s) {
     { min: 20000000,  max: Infinity,  rate: 0.25 },
   ];
   let surcharge = 0;
+  let finalSurchargeThreshold = 0;
   for (const ss of surchargeSlabs) {
     if (taxableIncome > ss.min) {
       surcharge += (Math.min(taxableIncome, ss.max === Infinity ? taxableIncome : ss.max) - ss.min) * ss.rate;
+      finalSurchargeThreshold = ss.min;
     }
   }
 
-  const cess = (taxAfterRebate + surcharge) * 0.04;
-  const totalTax = taxAfterRebate + surcharge + cess;
+  let surchargeRebate = 0;
+  if (surcharge > 0 && 
+    taxableIncome - finalTax - surcharge < finalSurchargeThreshold) {
+      surchargeRebate = finalSurchargeThreshold - (taxableIncome - finalTax - surcharge);
+  }
+  surcharge = surcharge - surchargeRebate;
+
+  const cess = (finalTax + surcharge) * 0.04;
+  const totalTax = finalTax + surcharge + cess;
   const incomeAfterTax = beforeTax - totalTax;
   const empPF = actualBase * s.empPFp / 100;
   const optBase = s.ctc * s.optDedBaseP / 100;
@@ -74,8 +88,8 @@ function calc(s) {
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
   return {
-    actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
-    taxableIncome, baseTax, rebate, surcharge, cess, totalTax,
+    base, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
+    taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax,
     incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
     monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12, empPF: empPF / 12 }
   };
@@ -207,7 +221,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
           <div style={{ fontSize: 11, fontWeight: 700, background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>New Tax Regime · FY 2025–26</div>
         </div>
         <div className="flex-row-lock" style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {[["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl, val, col]) => (
+          {[["Total Base", lakh(r.base), "#1072b9"],["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"], ["Monthly Tax", lakh(r.monthly.totalTax), "#ef4444"]].map(([lbl, val, col]) => (
             <div key={lbl} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "5px 12px", textAlign: "center" }}>
               <div style={{ fontSize: 9, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>{lbl}</div>
               <div style={{ fontSize: 13, fontWeight: 800, color: col }}>{val}</div>
@@ -387,6 +401,7 @@ function NewTaxCalculator({ state, setState, onBack, font = "'Lora', serif" }) {
                     <Row key={i} label={`Slab tax @ ${sb.rate}%`} value={cur(sb.tax)} />
                   ))}
                   <Row label="Rebate u/s 87A"                  value={r.rebate > 0 ? `– ${cur(r.rebate)}` : "Nil"} muted={r.rebate === 0} />
+                  <Row label="Marginal Relief"                 value={r.marginal_relief > 0 ? `– ${cur(r.marginal_relief)}` : "Nil"} muted={r.marginal_relief === 0} />
                   <Row label="Surcharge"                       value={r.surcharge > 0 ? cur(r.surcharge) : "Nil"} muted={r.surcharge === 0} />
                   <Row label="Health & Education Cess (4%)"    value={cur(r.cess)} />
                   <Row label="Total Tax"                       value={lakh(r.totalTax)} bold highlight="red" />
