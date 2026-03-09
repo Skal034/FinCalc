@@ -119,17 +119,17 @@ function LandingPage({ onNavigate, lightMode, setLightMode }) {
         </button>
       </div>
       <div style={{ textAlign:"center", padding:"60px 24px 40px" }}>
-        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px", marginBottom:24 }}>
-          <span style={{ fontSize:18 }}>💰</span>
-          <span style={{ color:"#a5b4fc", fontSize:13, fontWeight:600, letterSpacing:1.2, textTransform:"uppercase" }}>Personal Finance Suite</span>
+        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px 10px", marginBottom:24 }}>
+          <img 
+                src={lightMode ? "FINCALC_light.png" : "FINCALC_dark.png"} 
+                alt="FinCalc Logo" 
+                style={{ height: "50px", width: "auto", display: "block" }} 
+          />
         </div>
-        <h1 style={{ margin:"0 0 16px", fontSize:"clamp(2rem,5vw,3.2rem)", fontWeight:800, color:"var(--text-primary)", lineHeight:1.15, letterSpacing:-1 }}>
+        <h1 style={{ margin:"0 0 0px", fontSize:"clamp(1rem,5vw,1.5rem)", fontWeight:800, color:"var(--text-primary)", lineHeight:1.15, letterSpacing:-1 }}>
           Your Financial Toolkit,<br />
           <span style={{ background:"linear-gradient(90deg, #818cf8, #c084fc, #f472b6)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>All in One Place</span>
         </h1>
-        <p style={{ color:"var(--text-secondary)", fontSize:"clamp(0.95rem,2vw,1.1rem)", maxWidth:520, margin:"0 auto", lineHeight:1.7 }}>
-          Powerful calculators to help you plan taxes, investments, loans, and returns — with live results and informative graphs.
-        </p>
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap:24, maxWidth:1100, margin:"0 auto", padding:"0 24px" }}>
         {CALCULATORS.map(calc => {
