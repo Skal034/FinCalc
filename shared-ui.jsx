@@ -446,3 +446,27 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
     </>
   );
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// COLLAPSIBLE SECTION — used by all calculators for extra-entry panels
+// ══════════════════════════════════════════════════════════════════════════════
+export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", children, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div style={{ marginTop: 16, border: `1px solid ${hr(accent, 0.25)}`, borderRadius: 12, overflow: "hidden" }}>
+      <div onClick={() => setOpen(o => !o)}
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+          padding: "11px 14px", cursor: "pointer", background: hr(accent, 0.07), userSelect: "none" }}>
+        <span style={{ color: accent, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>
+          {title}
+          {count > 0 && (
+            <span style={{ background: accent, color: "#fff", fontSize: 10, fontWeight: 800,
+              padding: "2px 8px", borderRadius: 999 }}>{count}</span>
+          )}
+        </span>
+        <span style={{ color: accent, fontSize: 11, fontWeight: 700 }}>{open ? "▲ hide" : "▼ show"}</span>
+      </div>
+      {open && <div style={{ padding: 14 }}>{children}</div>}
+    </div>
+  );
+}

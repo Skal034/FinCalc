@@ -203,6 +203,7 @@ export default function App() {
     inflationRate: 5,
     lumpsum:      0,
     years:        30,
+    extraInvestments: [],
   });
 
   // ─ SWP CALCULATOR STATE
@@ -214,6 +215,7 @@ export default function App() {
     inflationRate:     5,
     years:             30,
     startYear:         0,
+    extraWithdrawals:  [],
   });
 
   // ─ LOAN CALCULATOR STATE
@@ -222,6 +224,7 @@ export default function App() {
     years: 10,
     annualRate: 10,
     startDate: "0-2026",
+    extraPayments: [],
   });
 
   // ─ RETURNS CALCULATOR STATE

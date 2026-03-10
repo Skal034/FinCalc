@@ -1,12 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// LOAN & EMI CALCULATOR  •  Amortisation Schedule
+// LOAN & EMI CALCULATOR  •  with Extra Prepayments (Shorten / Reduce EMI)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useMemo } from "react";
 import { useIsMobile } from "./use-mobile";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell,
+  Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ReferenceLine,
 } from "recharts";
 import {
   cur, lakh,
@@ -16,6 +16,7 @@ import {
   SimpleTooltip, ChartTooltip,
   CalcHeader,
   FloatingCalculator,
+  CollapsibleSection,
 } from "./shared-ui";
 
 const GRAD   = "linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)";
@@ -39,98 +40,370 @@ function monthLabel(startMonth, startYear, offset) {
   return `${MONTHS[d.getMonth()]}-${d.getFullYear()}`;
 }
 
+function getAbsMonth(m, y) { return y * 12 + m; }  // canonical sort key
+
+// ── Core calculation (full month-by-month with prepayments) ──────────────────
 function calcEMI(s) {
   const r   = s.annualRate / 100 / 12;
   const n   = s.years * 12;
-  const emi = r===0 ? s.loanAmount/n : s.loanAmount*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
-  let balance = s.loanAmount;
-  const rows = [];
   const [sm, sy] = s.startDate.split("-").map(Number);
-  for (let i = 1; i <= n; i++) {
+
+  // Base EMI (constant, no prepayments)
+  const baseEmi = r === 0 ? s.loanAmount / n
+    : s.loanAmount * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+
+  const prepayments = s.extraPayments || [];
+
+  // Helper: get prepayments that fall on a given (month 0-11, year)
+  const getExtras = (curM, curY) => prepayments.filter(e => {
+    if (e.type === "onetime")   return e.month === curM && e.year === curY;
+    if (e.type === "recurring") return e.recMonth === curM && curY >= e.recStartYear && curY <= e.recEndYear;
+    return false;
+  });
+
+  let balance = s.loanAmount;
+  let emi = baseEmi;
+  let currentEmi = baseEmi; // tracks latest EMI (may change on reduce_emi)
+  const rows = [];
+
+  for (let i = 0; i < n && balance > 0.005; i++) {
+    const totalM = sm + i;
+    const curM   = totalM % 12;
+    const curY   = sy + Math.floor(totalM / 12);
+    const startVal = balance;
+
+    // ── Apply prepayments at the start of the month ──────────────────────
+    const monthExtras = getExtras(curM, curY);
+    let prepaidThisMonth = 0;
+    for (const ep of monthExtras) {
+      const amt = Math.min(ep.amount, balance);
+      balance -= amt;
+      prepaidThisMonth += amt;
+      if (ep.mode === "reduce_emi") {
+        const remEMIs = n - i - 1;
+        if (remEMIs > 0 && balance > 0.005) {
+          currentEmi = r === 0
+            ? balance / remEMIs
+            : balance * r * Math.pow(1 + r, remEMIs) / (Math.pow(1 + r, remEMIs) - 1);
+        }
+      }
+      // "shorten" mode: keep currentEmi unchanged, loan ends earlier naturally
+    }
+
+    if (balance <= 0.005) {
+      // Loan fully paid off by prepayment this month
+      rows.push({ idx: i + 1, monthEmi: 0, startVal, principal: 0, interest: 0,
+        remaining: 0, month: monthLabel(sm, sy, i), prepaid: prepaidThisMonth, isPrepay: true });
+      break;
+    }
+
+    // ── Regular EMI ───────────────────────────────────────────────────────
     const interest  = balance * r;
-    const principal = emi - interest;
+    const principal = Math.min(currentEmi - interest, balance);
     balance = Math.max(0, balance - principal);
-    rows.push({ emi:i, monthEmi:emi, startVal:i===1?s.loanAmount:rows[i-2].remaining,
-      principal, interest, remaining:balance, month:monthLabel(sm,sy,i-1) });
+
+    rows.push({
+      idx: i + 1,
+      monthEmi: currentEmi,
+      startVal,
+      principal,
+      interest,
+      remaining: balance,
+      month: monthLabel(sm, sy, i),
+      prepaid: prepaidThisMonth,
+      isPrepay: prepaidThisMonth > 0,
+    });
   }
-  const totalPaid = emi*n, totalInterest = totalPaid - s.loanAmount;
+
+  const totalPaid     = rows.reduce((a, r) => a + r.monthEmi + r.prepaid, 0);
+  const totalInterest = rows.reduce((a, r) => a + r.interest, 0);
+  const totalPrepaid  = rows.reduce((a, r) => a + r.prepaid, 0);
+  const paidOffMonth  = rows[rows.length - 1].month;
+
+  // Impact vs baseline (no prepayments)
+  const baseInterest  = baseEmi * n - s.loanAmount;
+  const interestSaved = Math.max(0, baseInterest - totalInterest);
+  const monthsSaved   = Math.max(0, n - rows.length);
+
+  // Annual summary for charts (actual completed years)
   const yearly = [];
-  for (let y = 1; y <= s.years; y++) {
-    const slice = rows.slice((y-1)*12, y*12);
-    yearly.push({ year:y,
-      principal: Math.round(slice.reduce((a,r)=>a+r.principal,0)),
-      interest:  Math.round(slice.reduce((a,r)=>a+r.interest, 0)),
-      balance:   Math.round(slice[slice.length-1].remaining) });
+  for (let y = 0; y < Math.ceil(rows.length / 12); y++) {
+    const slice = rows.slice(y * 12, (y + 1) * 12);
+    if (!slice.length) break;
+    yearly.push({
+      year: y + 1,
+      principal: Math.round(slice.reduce((a, r) => a + r.principal, 0)),
+      interest:  Math.round(slice.reduce((a, r) => a + r.interest, 0)),
+      balance:   Math.round(slice[slice.length - 1].remaining),
+      prepaid:   Math.round(slice.reduce((a, r) => a + r.prepaid, 0)),
+    });
   }
-  return { emi, rows, totalPaid, totalInterest, paidOffMonth:rows[rows.length-1].month, yearly };
+
+  return { emi: baseEmi, currentEmi, rows, totalPaid, totalInterest, totalPrepaid,
+    paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved };
 }
 
-function LoanCalculator({ state, setState, onBack, font="'Inter', sans-serif" }) {
-  const s   = { ...state };
-  const set = k => v => setState(p => ({ ...p, [k]: v }));
-  const isMobile = useIsMobile();
-  const { emi, rows, totalPaid, totalInterest, paidOffMonth, yearly } = useMemo(() => calcEMI(s), [s]);
-  const [activePage, setActivePage] = useState(1);
-  const PAGE = 12, totalPages = Math.ceil(rows.length/PAGE);
-  const pageRows = rows.slice((activePage-1)*PAGE, activePage*PAGE);
-  const interestPct = totalPaid>0 ? (totalInterest/totalPaid*100).toFixed(1) : 0;
-  const pieData = [{name:"Principal",value:Math.round(s.loanAmount)},{name:"Interest",value:Math.round(totalInterest)}];
+// ── Shared mini-styles ────────────────────────────────────────────────────────
+const selStyle = {
+  width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
+  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  padding: "8px 10px", outline: "none", cursor: "pointer",
+};
+const inputSt = {
+  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
+  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  padding: "8px 10px", outline: "none", boxSizing: "border-box",
+};
+
+// ── Extra Payments UI ─────────────────────────────────────────────────────────
+function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accent }) {
+  const [sm, sy] = loanStartDate.split("-").map(Number);
+  const endYear   = sy + loanYears;
+
+  const BLANK_ONE = { type: "onetime",   amount: 0, mode: "shorten", month: sm, year: sy };
+  const BLANK_REC = { type: "recurring", amount: 0, mode: "shorten", recMonth: sm, recStartYear: sy, recEndYear: sy + 4 };
+  const [tab, setTab]   = useState("onetime");
+  const [form, setForm] = useState(BLANK_ONE);
+  const sf = k => v => setForm(p => ({ ...p, [k]: v }));
+
+  const addEntry = () => {
+    if (!form.amount) return;
+    setExtras(p => [...p, { id: Date.now(), ...form }]);
+    setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
+  };
+  const remove = id => setExtras(p => p.filter(e => e.id !== id));
+
+  const yOpts  = Array.from({ length: loanYears + 1 }, (_, i) => [String(sy + i), String(sy + i)]);
+  const mOpts  = MONTHS.map((mn, i) => [String(i), mn]);
+
+  const tabStyle = active => ({
+    padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
+    background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
+  });
+  const modeStyle = active => ({
+    padding: "4px 11px", borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: "pointer",
+    background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
+  });
 
   return (
-    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"var(--app-bg)", fontFamily:font, color:"var(--text-primary)" }}>
+    <div>
+      {/* Tab */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        {[["onetime", "One-off"], ["recurring", "Recurring"]].map(([v, l]) => (
+          <button key={v} style={tabStyle(tab === v)} onClick={() => { setTab(v); setForm(v === "onetime" ? BLANK_ONE : BLANK_REC); }}>{l}</button>
+        ))}
+      </div>
+
+      {/* Form grid */}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr 1fr auto" : "1fr 1fr 1fr 1fr auto", marginBottom: 10 }}>
+        {tab === "onetime" ? (
+          <>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
+              <select value={form.month} onChange={e => sf("month")(+e.target.value)} style={selStyle}>
+                {mOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </div>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Year</div>
+              <select value={form.year} onChange={e => sf("year")(+e.target.value)} style={selStyle}>
+                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
+              <select value={form.recMonth} onChange={e => sf("recMonth")(+e.target.value)} style={selStyle}>
+                {mOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </div>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
+              <select value={form.recStartYear} onChange={e => sf("recStartYear")(+e.target.value)} style={selStyle}>
+                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </div>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
+              <select value={form.recEndYear} onChange={e => sf("recEndYear")(+e.target.value)} style={selStyle}>
+                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </div>
+          </>
+        )}
+        <div>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Amount (₹)</div>
+          <input type="number" min="0" placeholder="0" value={form.amount || ""}
+            onChange={e => sf("amount")(+e.target.value)} style={{ ...inputSt, width: "100%" }} />
+        </div>
+        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+        </div>
+      </div>
+
+      {/* Mode selector for new entry */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
+        <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700 }}>Effect:</span>
+        {[["shorten", "📅 Shorten Loan"], ["reduce_emi", "💳 Reduce EMI"]].map(([v, l]) => (
+          <button key={v} style={modeStyle(form.mode === v)} onClick={() => sf("mode")(v)}>{l}</button>
+        ))}
+      </div>
+
+      {/* Entry list */}
+      {extras.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {extras.map(e => (
+            <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+              background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px" }}>
+              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
+                  color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                  {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
+                </span>
+                <span style={{ background: e.mode === "shorten" ? "rgba(239,68,68,0.12)" : "rgba(245,158,11,0.12)",
+                  color: e.mode === "shorten" ? accent : C_AMB, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                  {e.mode === "shorten" ? "SHORTEN" : "REDUCE EMI"}
+                </span>
+                <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  {e.type === "onetime"
+                    ? `${MONTHS[e.month]} ${e.year}`
+                    : `Every ${MONTHS[e.recMonth]}, ${e.recStartYear}–${e.recEndYear}`}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <span style={{ color: C_GRN, fontWeight: 700, fontSize: 13 }}>{cur(e.amount)}</span>
+                <button onClick={() => remove(e.id)} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
+  const s   = { ...state };
+  const set = k => v => setState(p => ({ ...p, [k]: v }));
+  const setExtras = fn => setState(p => ({ ...p, extraPayments: fn(p.extraPayments || []) }));
+  const isMobile = useIsMobile();
+  const extras = s.extraPayments || [];
+
+  const { emi, currentEmi, rows, totalPaid, totalInterest, totalPrepaid,
+    paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved } = useMemo(() => calcEMI(s), [s]);
+
+  const [activePage, setActivePage] = useState(1);
+  const PAGE = 12, totalPages = Math.ceil(rows.length / PAGE);
+  const pageRows = rows.slice((activePage - 1) * PAGE, activePage * PAGE);
+  const interestPct = totalPaid > 0 ? (totalInterest / totalPaid * 100).toFixed(1) : 0;
+  const hasExtras   = extras.length > 0;
+  const hasImpact   = hasExtras && (monthsSaved > 0 || interestSaved > 0);
+
+  // Include prepaid in pie
+  const pieData = [
+    { name: "Principal",   value: Math.round(s.loanAmount) },
+    { name: "Interest",    value: Math.round(totalInterest) },
+    ...(totalPrepaid > 0 ? [{ name: "Prepayments", value: Math.round(totalPrepaid) }] : []),
+  ];
+  const pieColors = [C_BLUE, C_ORG, C_GRN];
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
 
       <CalcHeader
         onBack={onBack} icon={ICON}
         title="Loan & EMI Calculator"
-        subtitle={`Amortisation Schedule · ${s.years*12} EMIs`}
+        subtitle={`Amortisation Schedule · ${rows.length} EMIs${monthsSaved > 0 ? ` (saved ${monthsSaved})` : ""}`}
         grad={GRAD}
         stats={[
           ["Monthly EMI",    cur(emi),            ACCENT],
           ["Total Paid",     lakh(totalPaid),      C_AMB],
           ["Total Interest", lakh(totalInterest),  C_ORG],
+          ...(monthsSaved > 0 ? [["Months Saved", String(monthsSaved), C_GRN]] : []),
         ]}
       />
 
-      <div style={{ maxWidth:1060, margin:"0 auto", padding:isMobile?"16px 16px 40px":"22px 24px 48px", flex:1, display:"flex", flexDirection:"column", width:"100%" }}>
+      <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 
-        {/* Inputs + stats */}
-        <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"320px 1fr", gap:20, marginBottom:20 }}>
+        {/* Impact banner */}
+        {hasImpact && (
+          <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)",
+            borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 22 }}>🎉</div>
+            <div>
+              <div style={{ color: C_GRN, fontWeight: 700, fontSize: 14 }}>Prepayments are making a difference!</div>
+              <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
+                {monthsSaved > 0 && <span>Loan shortened by <b style={{ color: C_GRN }}>{monthsSaved} months</b> · </span>}
+                Interest saved: <b style={{ color: C_GRN }}>{lakh(interestSaved)}</b>
+                {totalPrepaid > 0 && <span> · Total prepaid: <b style={{ color: "var(--text-primary)" }}>{lakh(totalPrepaid)}</b></span>}
+              </div>
+            </div>
+            <div style={{ marginLeft: "auto", background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: 10, padding: "8px 16px", textAlign: "center" }}>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>New payoff</div>
+              <div style={{ color: C_GRN, fontWeight: 800, fontSize: 15 }}>{paidOffMonth}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Inputs + Stats */}
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "320px 1fr", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Loan Details</SectionTitle>
-            <Input label="Loan Amount"          value={s.loanAmount} onChange={set("loanAmount")} accent={ACCENT} />
-            <Slider label="Duration"            value={s.years}      onChange={set("years")}      min={1} max={30} step={1}   suffix=" yrs" accent={ACCENT} />
-            <Slider label="Annual Interest Rate" value={s.annualRate} onChange={set("annualRate")} min={1} max={30} step={0.1} suffix="%" accent={ACCENT} />
+            <Input label="Loan Amount"            value={s.loanAmount} onChange={set("loanAmount")} accent={ACCENT} />
+            <Slider label="Duration"              value={s.years}      onChange={set("years")}      min={1}   max={30}  step={1}   suffix=" yrs" accent={ACCENT} />
+            <Slider label="Annual Interest Rate"  value={s.annualRate} onChange={set("annualRate")} min={1}   max={30}  step={0.1} suffix="%" accent={ACCENT} />
             <MonthYearPicker label="Starting Month" value={s.startDate} onChange={set("startDate")} accent={ACCENT} />
-            <div style={{ background:"rgba(239,68,68,0.08)", border:"1px solid rgba(239,68,68,0.2)", borderRadius:10, padding:"14px", marginTop:4 }}>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+
+            <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 10, padding: "14px", marginTop: 4 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
-                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, marginBottom:3 }}>Monthly EMI</div>
-                  <div style={{ color:ACCENT, fontWeight:800, fontSize:18 }}>{cur(emi)}</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Base EMI</div>
+                  <div style={{ color: ACCENT, fontWeight: 800, fontSize: 18 }}>{cur(emi)}</div>
+                  {currentEmi !== emi && (
+                    <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginTop: 2 }}>→ {cur(currentEmi)}</div>
+                  )}
                 </div>
                 <div>
-                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, marginBottom:3 }}>Paid Off By</div>
-                  <div style={{ color:C_GRN, fontWeight:800, fontSize:16 }}>{paidOffMonth}</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Paid Off By</div>
+                  <div style={{ color: C_GRN, fontWeight: 800, fontSize: 16 }}>{paidOffMonth}</div>
                 </div>
               </div>
             </div>
+
+            {/* ── Extra Payments ── */}
+            <CollapsibleSection title="Extra Payments" count={extras.length} accent={ACCENT}>
+              <ExtraPaymentsPanel
+                extras={extras}
+                setExtras={setExtras}
+                loanStartDate={s.startDate}
+                loanYears={s.years}
+                accent={ACCENT}
+              />
+            </CollapsibleSection>
           </Card>
 
-          <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:14, alignContent:"start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, alignContent: "start" }}>
             <StatCard icon="💳" label="Monthly EMI"        value={cur(emi)}            col={ACCENT}  bg="rgba(239,68,68,0.08)"  border="rgba(239,68,68,0.25)" />
             <StatCard icon="💰" label="Total Amount Paid"  value={lakh(totalPaid)}     col={C_AMB}   bg="rgba(245,158,11,0.08)" border="rgba(245,158,11,0.25)" />
             <StatCard icon="📊" label="Total Interest"     value={lakh(totalInterest)} col={C_ORG}   bg="rgba(249,115,22,0.08)" border="rgba(249,115,22,0.25)" sub={`${interestPct}% of total payment`} />
             <StatCard icon="🏠" label="Principal Amount"   value={lakh(s.loanAmount)}  col={C_BLUE}  bg="rgba(56,189,248,0.08)" border="rgba(56,189,248,0.25)" />
-            <StatCard icon="📅" label="Loan Duration"      value={`${s.years} yrs · ${s.years*12} EMIs`} col={C_PUR} bg="rgba(139,92,246,0.08)" border="rgba(139,92,246,0.25)" />
-            <StatCard icon="✅" label="Paid Off By"        value={paidOffMonth}        col={C_GRN}   bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
+            <StatCard icon="📅" label="Loan Duration"      value={`${rows.length} EMIs`} col={C_PUR} bg="rgba(139,92,246,0.08)" border="rgba(139,92,246,0.25)" sub={monthsSaved > 0 ? `${monthsSaved} months saved 🎉` : `Original: ${s.years} yrs`} />
+            <StatCard icon="✅" label="Paid Off By"        value={paidOffMonth}         col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
+            {totalPrepaid > 0 && (
+              <StatCard icon="⚡" label="Total Prepaid"    value={lakh(totalPrepaid)}   col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub={`Saved ${lakh(interestSaved)} interest`} />
+            )}
           </div>
         </div>
 
         {/* Charts row */}
-        <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:20, marginBottom:20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Outstanding Balance Over Time</SectionTitle>
             <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={yearly} margin={{ top:5, right:10, left:0, bottom:0 }}>
+              <AreaChart data={yearly} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="lBal" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%"  stopColor={ACCENT} stopOpacity={0.4} />
@@ -138,8 +411,8 @@ function LoanCalculator({ state, setState, onBack, font="'Inter', sans-serif" })
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-                <XAxis dataKey="year" tick={AXIS_TICK} label={{ value:"Year", fill:"var(--text-muted)", fontSize:10, position:"insideBottom", offset:-2 }} />
-                <YAxis tickFormatter={v=>lakh(v)} tick={AXIS_TICK} width={80} />
+                <XAxis dataKey="year" tick={AXIS_TICK} label={{ value: "Year", fill: "var(--text-muted)", fontSize: 10, position: "insideBottom", offset: -2 }} />
+                <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
                 <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
                 <Area type="monotone" dataKey="balance" name="Outstanding Balance" stroke={ACCENT} strokeWidth={2.5} fill="url(#lBal)" />
               </AreaChart>
@@ -150,70 +423,74 @@ function LoanCalculator({ state, setState, onBack, font="'Inter', sans-serif" })
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie data={pieData} cx="50%" cy="45%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value" stroke="none">
-                  {pieData.map((_,i)=><Cell key={i} fill={LOAN_PIE_COLORS[i]} />)}
+                  {pieData.map((_, i) => <Cell key={i} fill={pieColors[i]} />)}
                 </Pie>
                 <Tooltip content={<SimpleTooltip />} />
-                <Legend wrapperStyle={{ paddingTop:10 }} formatter={v=><span style={{ color:"var(--text-secondary)", fontSize:11 }}>{v}</span>} />
+                <Legend wrapperStyle={{ paddingTop: 10 }} formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>{v}</span>} />
               </PieChart>
             </ResponsiveContainer>
           </Card>
         </div>
 
-        {/* Bar chart */}
-        <Card style={{ marginBottom:20 }}>
-          <SectionTitle accent={ACCENT}>Yearly Principal vs Interest Paid</SectionTitle>
+        {/* Bar chart — yearly with prepayments stacked */}
+        <Card style={{ marginBottom: 20 }}>
+          <SectionTitle accent={ACCENT}>Yearly Principal vs Interest{hasExtras ? " vs Prepayments" : ""} Paid</SectionTitle>
           <ResponsiveContainer width="100%" height={250}>
-            <BarChart data={yearly} margin={{ top:5, right:20, left:10, bottom:0 }} barCategoryGap="25%">
+            <BarChart data={yearly} margin={{ top: 5, right: 20, left: 10, bottom: 0 }} barCategoryGap="25%">
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
               <XAxis dataKey="year" tick={AXIS_TICK} />
-              <YAxis tickFormatter={v=>lakh(v)} tick={AXIS_TICK} width={80} />
+              <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
               <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
-              <Legend formatter={v=><span style={{ color:"var(--text-secondary)", fontSize:12 }}>{v}</span>} />
-              <Bar dataKey="principal" name="Principal" fill={C_BLUE} radius={BAR_RADIUS} opacity={0.9} stackId="a" />
-              <Bar dataKey="interest"  name="Interest"  fill={C_ORG}  radius={BAR_RADIUS} opacity={0.9} stackId="a" />
+              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
+              <Bar dataKey="principal" name="Principal"  fill={C_BLUE}  radius={[0, 0, 0, 0]} opacity={0.9} stackId="a" />
+              <Bar dataKey="interest"  name="Interest"   fill={C_ORG}   radius={[0, 0, 0, 0]} opacity={0.9} stackId="a" />
+              {hasExtras && <Bar dataKey="prepaid" name="Prepayment" fill={C_GRN} radius={BAR_RADIUS} opacity={0.9} stackId="a" />}
             </BarChart>
           </ResponsiveContainer>
         </Card>
 
-        {/* EMI table */}
+        {/* EMI Schedule Table */}
         <Card>
-          <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16, flexWrap:"wrap", gap:10 }}>
+          <div className="flex-row-lock" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
             <SectionTitle accent={ACCENT}>Full Amortisation Schedule</SectionTitle>
-            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <button onClick={()=>setActivePage(p=>Math.max(1,p-1))} disabled={activePage===1}
-                style={{ background:"var(--input-bg)", border:"1px solid var(--input-border)", borderRadius:8, color:activePage===1?"var(--text-disabled)":"var(--text-secondary)", padding:"6px 14px", cursor:activePage===1?"not-allowed":"pointer", fontWeight:700, fontSize:13 }}>‹</button>
-              <span style={{ color:"var(--text-muted)", fontSize:12, fontWeight:600 }}>Year {activePage} of {totalPages}</span>
-              <button onClick={()=>setActivePage(p=>Math.min(totalPages,p+1))} disabled={activePage===totalPages}
-                style={{ background:"var(--input-bg)", border:"1px solid var(--input-border)", borderRadius:8, color:activePage===totalPages?"var(--text-disabled)":"var(--text-secondary)", padding:"6px 14px", cursor:activePage===totalPages?"not-allowed":"pointer", fontWeight:700, fontSize:13 }}>›</button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <button onClick={() => setActivePage(p => Math.max(1, p - 1))} disabled={activePage === 1}
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 8, color: activePage === 1 ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === 1 ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>‹</button>
+              <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>Year {activePage} of {totalPages}</span>
+              <button onClick={() => setActivePage(p => Math.min(totalPages, p + 1))} disabled={activePage === totalPages}
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 8, color: activePage === totalPages ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === totalPages ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>›</button>
             </div>
           </div>
-          <div style={{ overflowX:"auto" }}>
-            <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr>{["EMI #","Month","Monthly EMI","Opening Balance","Principal","Interest","Remaining Balance"].map(h=>(
-                  <th key={h} style={{ padding:"10px 12px", textAlign:"right", color:"var(--text-muted)", fontWeight:700, fontSize:11, letterSpacing:0.4, textTransform:"uppercase", borderBottom:"1px solid var(--chip-bg)", whiteSpace:"nowrap" }}>{h}</th>
+                <tr>{["EMI #", "Month", "Monthly EMI", ...(hasExtras ? ["Prepayment"] : []), "Opening Balance", "Principal", "Interest", "Remaining"].map(h => (
+                  <th key={h} style={{ padding: "10px 12px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                 ))}</tr>
               </thead>
               <tbody>
-                {pageRows.map((row,i)=>(
-                  <tr key={row.emi} style={{ background:i%2===0?"var(--row-stripe)":"transparent" }}>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-muted)", fontWeight:700 }}>{row.emi}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-secondary)" }}>{row.month}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-primary)" }}>{cur(row.monthEmi)}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:"var(--text-muted)" }}>{lakh(row.startVal)}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:C_BLUE, fontWeight:600 }}>{cur(row.principal)}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:C_ORG }}>{cur(row.interest)}</td>
-                    <td style={{ padding:"8px 12px", textAlign:"right", color:ACCENT, fontWeight:600 }}>{lakh(row.remaining)}</td>
+                {pageRows.map((row, i) => (
+                  <tr key={row.idx} style={{ background: row.isPrepay ? "rgba(16,185,129,0.07)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700 }}>{row.idx}</td>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: row.isPrepay ? C_GRN : "var(--text-secondary)", fontWeight: row.isPrepay ? 700 : 400 }}>{row.month}{row.isPrepay ? " ⚡" : ""}</td>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-primary)" }}>{row.monthEmi > 0 ? cur(row.monthEmi) : "—"}</td>
+                    {hasExtras && <td style={{ padding: "8px 12px", textAlign: "right", color: C_GRN, fontWeight: row.prepaid > 0 ? 700 : 400 }}>{row.prepaid > 0 ? cur(row.prepaid) : "—"}</td>}
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startVal)}</td>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: C_BLUE, fontWeight: 600 }}>{cur(row.principal)}</td>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: C_ORG }}>{cur(row.interest)}</td>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: ACCENT, fontWeight: 600 }}>{lakh(row.remaining)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ borderTop:"2px solid var(--input-border)" }}>
-                  <td colSpan={4} style={{ padding:"10px 12px", color:"var(--text-muted)", fontSize:12 }}>
-                    Page {activePage} · EMIs {(activePage-1)*PAGE+1}–{Math.min(activePage*PAGE, rows.length)} of {rows.length}
+                <tr style={{ borderTop: "2px solid var(--input-border)" }}>
+                  <td colSpan={hasExtras ? 4 : 3} style={{ padding: "10px 12px", color: "var(--text-muted)", fontSize: 12 }}>
+                    Page {activePage} · EMIs {(activePage - 1) * PAGE + 1}–{Math.min(activePage * PAGE, rows.length)} of {rows.length}
                   </td>
-                  <td style={{ padding:"10px 12px", textAlign:"right", color:C_BLUE, fontWeight:700 }}>{lakh(pageRows.reduce((a,r)=>a+r.principal,0))}</td>
-                  <td style={{ padding:"10px 12px", textAlign:"right", color:C_ORG,  fontWeight:700 }}>{lakh(pageRows.reduce((a,r)=>a+r.interest,0))}</td>
+                  {hasExtras && <td style={{ padding: "10px 12px", textAlign: "right", color: C_GRN, fontWeight: 700 }}>{pageRows.some(r => r.prepaid > 0) ? lakh(pageRows.reduce((a, r) => a + r.prepaid, 0)) : "—"}</td>}
+                  <td />
+                  <td style={{ padding: "10px 12px", textAlign: "right", color: C_BLUE, fontWeight: 700 }}>{lakh(pageRows.reduce((a, r) => a + r.principal, 0))}</td>
+                  <td style={{ padding: "10px 12px", textAlign: "right", color: C_ORG, fontWeight: 700 }}>{lakh(pageRows.reduce((a, r) => a + r.interest, 0))}</td>
                   <td />
                 </tr>
               </tfoot>
