@@ -1,0 +1,472 @@
+// ═════════════════════════════════════════════════════════════════════════════
+// SHARED UI — Single source of truth for all FinCalc components
+// Import from this file in every calculator to ensure visual consistency.
+// ═════════════════════════════════════════════════════════════════════════════
+
+import { useState, useMemo } from "react";
+
+// ── Formatters ────────────────────────────────────────────────────────────────
+export const inr = n =>
+  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Math.round(Math.abs(n)));
+export const cur = n => `${n < 0 ? "–" : ""}₹${inr(n)}`;
+export const lakh = n => {
+  const abs = Math.abs(n), sign = n < 0 ? "–" : "";
+  if (abs >= 10_000_000) return `${sign}₹${(abs / 10_000_000).toFixed(2)} Cr`;
+  if (abs >= 100_000)    return `${sign}₹${(abs / 100_000).toFixed(2)} L`;
+  return cur(n);
+};
+export const pct = n => `${Number(n).toFixed(2)}%`;
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+/** Pie/donut fill colours — index-matched across all calculators. */
+export const PIE_COLORS = ["#10b981", "#ef4444", "#f59e0b", "#8b5cf6", "#06b6d4"];
+
+/** Standard bar-top radius for BarChart bars. */
+export const BAR_RADIUS = [6, 6, 0, 0];
+
+/** Primary chart height (px). */
+export const CHART_HEIGHT = 300;
+
+/** Secondary / compact chart height (px). */
+export const CHART_HEIGHT_SM = 240;
+
+/** Recharts axis tick style — same in every chart. */
+export const AXIS_TICK = { fill: "var(--text-muted)", fontSize: 10 };
+
+/** Y-axis tick formatter — auto Cr / L / k. */
+export const yFmt = v =>
+  v >= 10_000_000 ? `${(v / 10_000_000).toFixed(1)}Cr`
+  : v >= 100_000  ? `${(v / 100_000).toFixed(0)}L`
+  : v >= 1_000    ? `${(v / 1_000).toFixed(0)}k`
+  : v;
+
+/** Base style for every text input / select. */
+export const inputBase = {
+  width: "100%", boxSizing: "border-box",
+  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
+  borderRadius: 10, color: "var(--text-primary)", fontSize: 15, fontWeight: 600,
+  outline: "none", transition: "border-color 0.2s",
+};
+
+// ── Internal hex→rgba helper ───────────────────────────────────────────────────
+function hr(hex, a) {
+  if (!hex || !hex.startsWith("#")) return `rgba(0,0,0,${a})`;
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// LAYOUT PRIMITIVES
+// ══════════════════════════════════════════════════════════════════════════════
+
+/** Consistent card with border, background and uniform padding. */
+export const Card = ({ children, style }) => (
+  <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:16, padding:24, ...style }}>
+    {children}
+  </div>
+);
+
+/** Section heading with coloured accent bar. accent = calculator primary hex. */
+export const SectionTitle = ({ children, accent = "#0ea5e9" }) => (
+  <h3 style={{ margin:"0 0 18px", color:"var(--text-primary)", fontSize:15, fontWeight:700, display:"flex", alignItems:"center", gap:8 }}>
+    <span style={{ width:3, height:18, background:accent, borderRadius:2, display:"inline-block" }} />
+    {children}
+  </h3>
+);
+
+/** Data row used in breakdown tables. highlight: "green"|"red"|"yellow". */
+export const Row = ({ label, value, bold, highlight, muted, sub }) => (
+  <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"9px 0", borderBottom:"1px solid var(--row-border)", opacity:muted?0.45:1 }}>
+    <span style={{ color:bold?"var(--text-heading)":"var(--text-secondary)", fontSize:sub?12:13, fontWeight:bold?700:400 }}>{label}</span>
+    <span style={{
+      color: highlight==="green"?"#10b981":highlight==="red"?"#ef4444":highlight==="yellow"?"#f59e0b":"var(--text-primary)",
+      fontSize:13, fontWeight:bold?700:600,
+      background: highlight?(highlight==="green"?"rgba(16,185,129,0.1)":highlight==="red"?"rgba(239,68,68,0.1)":"rgba(245,158,11,0.1)"):"transparent",
+      padding:highlight?"2px 8px":"0", borderRadius:6,
+    }}>{value}</span>
+  </div>
+);
+
+/** Summary stat card — uniform height/padding across all calculators. */
+export const StatCard = ({ icon, label, value, sub, col, bg, border }) => (
+  <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:14, padding:"16px 18px" }}>
+    <div style={{ fontSize:22, marginBottom:6 }}>{icon}</div>
+    <div style={{ color:col, fontWeight:800, fontSize:20, marginBottom:2 }}>{value}</div>
+    <div style={{ color:"var(--text-muted)", fontSize:12, fontWeight:600 }}>{label}</div>
+    {sub && <div style={{ color:"var(--text-faint)", fontSize:11, marginTop:3 }}>{sub}</div>}
+  </div>
+);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FORM CONTROLS  (accent = theme primary colour, drives focus ring)
+// ══════════════════════════════════════════════════════════════════════════════
+
+export function Input({ label, value, onChange, prefix="₹", suffix, hint, disabled, accent="#0ea5e9" }) {
+  const [raw, setRaw] = useState(value===0?"":String(value));
+  useMemo(()=>{setRaw(value===0?"":String(value));},[value]);
+  return (
+    <div style={{ marginBottom:16 }}>
+      <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
+        {label}{hint&&<span style={{ color:"var(--text-faint)", fontWeight:400, textTransform:"none", marginLeft:6 }}>({hint})</span>}
+      </label>
+      <div style={{ position:"relative" }}>
+        {prefix&&<span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>{prefix}</span>}
+        <input type="text" inputMode="decimal" value={raw} placeholder="0" disabled={disabled}
+          onChange={e=>{setRaw(e.target.value);onChange(parseFloat(e.target.value)||0);}}
+          onFocus={e=>!disabled&&(e.target.style.borderColor=accent)}
+          onBlur={e=>{e.target.style.borderColor="var(--input-border)";if(!raw||raw==="-"){setRaw("");onChange(0);}else setRaw(String(parseFloat(raw)||0));}}
+          style={{ ...inputBase, padding:`11px ${suffix?"42px":"13px"} 11px ${prefix?"28px":"13px"}`, opacity:disabled?0.45:1, cursor:disabled?"not-allowed":"text" }}
+        />
+        {suffix&&<span style={{ position:"absolute", right:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:13, fontWeight:600 }}>{suffix}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5e9" }) {
+  const [raw, setRaw] = useState(value===0?"":String(value));
+  useMemo(()=>{setRaw(value===0?"":String(value));},[value]);
+  const safeLimit=Math.round(limit), parsed=parseFloat(raw)||0, over=safeLimit!==Infinity&&parsed>safeLimit;
+  return (
+    <div style={{ marginBottom:16 }}>
+      <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
+        {label}
+        {safeLimit!==Infinity&&<span style={{ color:"var(--text-faint)", fontWeight:400, textTransform:"none", marginLeft:6 }}>max {cur(safeLimit)}</span>}
+      </label>
+      <div style={{ position:"relative" }}>
+        <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>₹</span>
+        <input type="text" inputMode="decimal" value={raw} placeholder="0"
+          onChange={e=>{const str=e.target.value;setRaw(str);const v=parseFloat(str)||0;if(safeLimit===Infinity||v<=safeLimit)onChange(v);}}
+          onFocus={e=>e.target.style.borderColor=over?"#ef4444":accent}
+          onBlur={e=>{e.target.style.borderColor=over?"#ef4444":"var(--input-border)";if(!raw){setRaw("");onChange(0);}}}
+          style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor:over?"#ef4444":"var(--input-border)" }}
+        />
+      </div>
+      {over&&<div style={{ color:"#ef4444", fontSize:11, marginTop:4, fontWeight:600 }}>⚠ Exceeds limit of {cur(safeLimit)}</div>}
+      {!over&&safeLimit!==Infinity&&safeLimit>0&&value>0&&<div style={{ color:"var(--text-muted)", fontSize:11, marginTop:4 }}>Used {((value/safeLimit)*100).toFixed(0)}% of limit</div>}
+    </div>
+  );
+}
+
+export const ReadOnlyField = ({ label, value, formulaHint, accent="#0ea5e9" }) => (
+  <div style={{ marginBottom:16 }}>
+    <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
+      {label}
+      <span style={{ marginLeft:8, background:hr(accent,0.15), color:accent, fontSize:10, fontWeight:700, padding:"1px 7px", borderRadius:999 }}>AUTO</span>
+    </label>
+    <div className="flex-row-lock" style={{ ...inputBase, padding:"12px 14px", background:hr(accent,0.06), border:`1.5px solid ${hr(accent,0.2)}`, color:accent, cursor:"not-allowed", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+      <span style={{ fontWeight:700, fontSize:15 }}>{value}</span>
+      {formulaHint&&<span style={{ fontSize:11, background:hr(accent,0.12), padding:"3px 10px", borderRadius:6, whiteSpace:"nowrap", color:accent }}>{formulaHint}</span>}
+    </div>
+  </div>
+);
+
+export function EPFDropdown({ value, onChange, accent="#0ea5e9" }) {
+  return (
+    <div style={{ marginBottom:16 }}>
+      <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>Employer EPF % of Basic (PF)</label>
+      <div style={{ position:"relative" }}>
+        <select value={value} onChange={e=>onChange(parseFloat(e.target.value))}
+          onFocus={e=>e.target.style.borderColor=accent} onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+          style={{ ...inputBase, padding:"11px 40px 11px 14px", appearance:"none", WebkitAppearance:"none", cursor:"pointer" }}>
+          {Array.from({length:13},(_,i)=>i).map(v=>(<option key={v} value={v} style={{ background:"var(--tooltip-bg)", color:"var(--text-primary)" }}>{v}%{v===12?" (Standard)":v===0?" (No EPF)":""}</option>))}
+        </select>
+        <span style={{ position:"absolute", right:14, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
+      </div>
+    </div>
+  );
+}
+
+export function Select({ label, value, onChange, options, accent="#0ea5e9" }) {
+  return (
+    <div style={{ marginBottom:16 }}>
+      {label&&<label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>}
+      <div style={{ position:"relative" }}>
+        <select value={value} onChange={e=>onChange(e.target.value)}
+          onFocus={e=>e.target.style.borderColor=accent} onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+          style={{ ...inputBase, padding:"11px 38px 11px 13px", appearance:"none", WebkitAppearance:"none", cursor:"pointer" }}>
+          {options.map(([v,l])=>(<option key={v} value={v} style={{ background:"var(--tooltip-bg)", color:"var(--text-primary)" }}>{l}</option>))}
+        </select>
+        <span style={{ position:"absolute", right:12, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
+      </div>
+    </div>
+  );
+}
+
+export function Toggle({ label, value, onChange, accent="#0ea5e9" }) {
+  return (
+    <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
+      <span style={{ color:"var(--text-secondary)", fontSize:13, fontWeight:600 }}>{label}</span>
+      <div onClick={()=>onChange(!value)} style={{ width:46, height:24, borderRadius:999, cursor:"pointer", position:"relative", background:value?accent:"var(--input-border)", transition:"background 0.2s" }}>
+        <div style={{ position:"absolute", top:3, left:value?24:3, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left 0.2s", boxShadow:"0 1px 4px rgba(0,0,0,0.3)" }} />
+      </div>
+    </div>
+  );
+}
+
+export function FlexBar({ used, total, grad, accent="#0ea5e9" }) {
+  const p=total>0?Math.min((used/total)*100,100):0, rem=total-used;
+  return (
+    <div style={{ background:hr(accent,0.07), border:`1px solid ${hr(accent,0.2)}`, borderRadius:10, padding:"12px 14px", marginTop:4 }}>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+        <span style={{ color:"var(--text-secondary)", fontSize:11, fontWeight:700 }}>FLEX UTILISATION</span>
+        <span style={{ color:rem<0?"#ef4444":"#10b981", fontSize:11, fontWeight:700 }}>{rem<0?`⚠ Over by ${cur(Math.abs(rem))}`:` ${cur(rem)} remaining`}</span>
+      </div>
+      <div style={{ background:"var(--chip-bg)", borderRadius:999, height:6, overflow:"hidden" }}>
+        <div style={{ width:`${p}%`, height:"100%", background:p>=100?"#ef4444":(grad||accent), borderRadius:999, transition:"width 0.3s" }} />
+      </div>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginTop:5 }}>
+        <span style={{ color:"var(--text-muted)", fontSize:11 }}>Used: {cur(used)}</span>
+        <span style={{ color:"var(--text-muted)", fontSize:11 }}>Total flex: {cur(total)}</span>
+      </div>
+    </div>
+  );
+}
+
+export function Slider({ label, value, onChange, min, max, step, suffix="%", accent="#0ea5e9" }) {
+  return (
+    <div style={{ marginBottom:18 }}>
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+        <label style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
+        <span style={{ color:accent, fontWeight:800, fontSize:14 }}>{value}{suffix}</span>
+      </div>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={e=>onChange(parseFloat(e.target.value))} style={{ width:"100%", accentColor:accent, cursor:"pointer", height:4 }} />
+      <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginTop:3 }}>
+        <span style={{ color:"var(--text-faint)", fontSize:10 }}>{min}{suffix}</span>
+        <span style={{ color:"var(--text-faint)", fontSize:10 }}>{max}{suffix}</span>
+      </div>
+    </div>
+  );
+}
+
+export function MonthYearPicker({ label, value, onChange, accent="#0ea5e9", yearCount=16 }) {
+  const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const [m,y]=value.split("-").map(Number);
+  return (
+    <div style={{ marginBottom:16 }}>
+      {label&&<label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>}
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+        {[
+          [MONTHS.map((mn,i)=>[String(i),mn]),m,v=>onChange(`${v}-${y}`)],
+          [Array.from({length:yearCount},(_,i)=>2020+i).map(v=>[String(v),String(v)]),y,v=>onChange(`${m}-${v}`)],
+        ].map(([opts,val,onCh],idx)=>(
+          <div key={idx} style={{ position:"relative" }}>
+            <select value={val} onChange={e=>onCh(e.target.value)}
+              onFocus={e=>e.target.style.borderColor=accent} onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+              style={{ ...inputBase, padding:"11px 36px 11px 13px", appearance:"none", WebkitAppearance:"none", cursor:"pointer", width:"100%" }}>
+              {opts.map(([v,l])=><option key={v} value={v} style={{ background:"var(--tooltip-bg)" }}>{l}</option>)}
+            </select>
+            <span style={{ position:"absolute", right:11, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CHART TOOLTIPS
+// ══════════════════════════════════════════════════════════════════════════════
+
+/** Single-value tooltip for pie charts / single-series bar charts. */
+export const SimpleTooltip = ({ active, payload }) => {
+  if (!active||!payload?.length) return null;
+  return (
+    <div style={{ background:"var(--tooltip-bg)", border:"1px solid var(--input-border)", borderRadius:12, padding:"10px 16px", minWidth:160 }}>
+      <div style={{ color:"var(--text-secondary)", fontSize:12, marginBottom:4 }}>{payload[0].name}</div>
+      <div style={{ color:"var(--text-primary)", fontWeight:700 }}>{cur(payload[0].value)}</div>
+    </div>
+  );
+};
+
+/** Multi-series tooltip for area / bar charts. labelPrefix = "Year" etc. */
+export const ChartTooltip = ({ active, payload, label, labelPrefix="Year" }) => {
+  if (!active||!payload?.length) return null;
+  return (
+    <div style={{ background:"var(--tooltip-bg)", border:"1px solid var(--input-border)", borderRadius:12, padding:"12px 16px", minWidth:220 }}>
+      {label!==undefined&&<div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:8 }}>{labelPrefix} {label}</div>}
+      {payload.map((p,i)=>(
+        <div key={i} className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", gap:16, marginBottom:i<payload.length-1?4:0 }}>
+          <span style={{ color:p.color, fontSize:12 }}>{p.name}</span>
+          <span style={{ color:"var(--text-primary)", fontWeight:700, fontSize:12 }}>{lakh(p.value)}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PAGE CHROME
+// ══════════════════════════════════════════════════════════════════════════════
+
+/** Sticky header — identical structure across every calculator. */
+export function CalcHeader({ onBack, icon, title, subtitle, grad, stats }) {
+  return (
+    <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+      <button onClick={()=>onBack?.()} style={{ background:"var(--chip-bg)", border:"1px solid var(--input-border)", borderRadius:8, color:"var(--text-secondary)", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
+      <div style={{ width:36, height:36, borderRadius:10, background:grad, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{icon}</div>
+      <div>
+        <div style={{ fontSize:16, fontWeight:800 }}>{title}</div>
+        <div style={{ fontSize:11, fontWeight:700, background:grad, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>{subtitle}</div>
+      </div>
+      <div className="flex-row-lock" style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
+        {stats.map(([lbl,val,col])=>(
+          <div key={lbl} style={{ background:"var(--input-bg)", border:"1px solid var(--card-border)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
+            <div style={{ fontSize:9, color:"var(--text-muted)", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
+            <div style={{ fontSize:13, fontWeight:800, color:col }}>{val}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Horizontal step navigator — used only by the two tax calculators. */
+export function StepNav({ steps, step, setStep, isMobile, accent="#0ea5e9", grad }) {
+  return (
+    <div className="flex-row-lock" style={{ display:"flex", padding:isMobile?"12px 16px 0":"20px 24px 0", maxWidth:960, margin:"0 auto", width:"100%" }}>
+      {steps.map((st,i)=>(
+        <div key={st} onClick={()=>setStep(i)} style={{ flex:1, cursor:"pointer", textAlign:"center", position:"relative" }}>
+          <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?(grad||accent):"var(--chip-bg)", border:`2px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:i<=step?"#fff":"var(--text-faint)", transition:"all 0.3s" }}>{i<step?"✓":i+1}</div>
+          <div style={{ fontSize:11, fontWeight:700, color:i===step?accent:"var(--text-faint)" }}>{st}</div>
+          {i<steps.length-1&&<div style={{ position:"absolute", top:15, left:"55%", width:"90%", height:2, backgroundColor:i<step?accent:"var(--chip-bg)" }} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FLOATING CALCULATOR — single shared implementation
+// ══════════════════════════════════════════════════════════════════════════════
+export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d4)", primary="#0ea5e9", shadow="rgba(14,165,233,0.45)" }) {
+  const [open,setOpen]=useState(false);
+  const [display,setDisplay]=useState("0");
+  const [pending,setPending]=useState(null);
+  const [fresh,setFresh]=useState(true);
+  const [copied,setCopied]=useState(false);
+
+  const BUTTONS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0",".","="]]];
+  const ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0"],["."],["\u003d"]]];
+  const BTN_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0",".","\u003d"]]];
+  const ALL_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],["0",".","="]];
+
+  const isOp=b=>["÷","×","−","+"].includes(b);
+  const toNum=s=>parseFloat(String(s).replace(/,/g,""))||0;
+  const fmt=n=>{
+    if(!isFinite(n))return"Error";
+    const s=parseFloat(n.toPrecision(12)).toString();
+    const[int,dec]=s.split(".");
+    const fi=parseInt(int).toLocaleString("en-IN");
+    return dec!==undefined?`${fi}.${dec}`:fi;
+  };
+
+  const handleBtn=btn=>{
+    if(btn==="C"){setDisplay("0");setPending(null);setFresh(true);return;}
+    if(btn==="±"){setDisplay(d=>fmt(toNum(d)*-1));return;}
+    if(btn==="%"){setDisplay(d=>fmt(toNum(d)/100));setFresh(true);return;}
+    if(isOp(btn)){setPending({value:toNum(display),op:btn});setFresh(true);return;}
+    if(btn==="="){
+      if(!pending)return;
+      const a=pending.value,b=toNum(display);
+      const ops={"+":a+b,"−":a-b,"×":a*b,"÷":b!==0?a/b:NaN};
+      setDisplay(fmt(ops[pending.op]));setPending(null);setFresh(true);return;
+    }
+    if(btn==="."){
+      if(fresh){setDisplay("0.");setFresh(false);return;}
+      setDisplay(d=>d.includes(".")?d:d+".");return;
+    }
+    setDisplay(d=>{
+      if(fresh){setFresh(false);return btn;}
+      const raw=d.replace(/,/g,"").replace(/^-/,"");
+      const neg=d.startsWith("-");
+      if(raw==="0"&&btn!=="0")return(neg?"-":"")+btn;
+      if(raw.length>=15)return d;
+      return(neg?"-":"")+(raw+btn).replace(/^0+(\d)/,"$1");
+    });
+  };
+
+  const handleCopy=()=>{
+    navigator.clipboard.writeText(display.replace(/,/g,"")).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),1800);});
+  };
+
+  const isActiveOp=btn=>pending&&pending.op===btn;
+  const bStyle=btn=>{
+    const base={border:"none",borderRadius:10,fontSize:17,fontWeight:600,cursor:"pointer",transition:"all 0.12s",userSelect:"none",display:"flex",alignItems:"center",justifyContent:"center"};
+    if(btn==="=")return{...base,background:grad,color:"#fff",boxShadow:`0 4px 14px ${shadow}`};
+    if(isOp(btn)||btn==="%"||btn==="±")return{...base,background:isActiveOp(btn)?hr(primary,0.3):hr(primary,0.15),color:primary,border:`1px solid ${hr(primary,0.25)}`};
+    if(btn==="C")return{...base,background:"rgba(239,68,68,0.12)",color:"#ef4444",border:"1px solid rgba(239,68,68,0.2)"};
+    return{...base,background:"var(--card-bg)",color:"var(--text-primary)",border:"1px solid var(--card-border)"};
+  };
+
+  const ICON_SM=(<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>);
+  const BTN_LAYOUT=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0"],".","\u003d"]];
+  const FINAL_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[null]];
+
+  return(
+    <>
+      {!open&&(
+        <div onClick={()=>setOpen(true)} title="Open Calculator" style={{ position:"fixed",right:0,top:"50%",transform:"translateY(-50%)",zIndex:500,cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",display:"flex",flexDirection:"column",alignItems:"center",gap:6,boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>
+          {["C","A","L","C"].map((c,i)=><span key={i} style={{ color:"#fff",fontSize:10,fontWeight:800,letterSpacing:1 }}>{c}</span>)}
+        </div>
+      )}
+      {open&&(
+        <div style={{ position:"fixed",right:"clamp(8px,4vw,16px)",top:"50%",transform:"translateY(-50%)",zIndex:500,width:"clamp(240px,calc(100vw - 24px),272px)",background:"var(--tooltip-bg)",border:"1px solid var(--card-border)",borderRadius:18,boxShadow:"0 24px 60px rgba(0,0,0,0.45)",overflow:"hidden",fontFamily:"'Inter',system-ui,sans-serif" }}>
+          <div className="flex-row-lock" style={{ display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 12px 8px",borderBottom:"1px solid var(--row-border)" }}>
+            <div style={{ display:"flex",alignItems:"center",gap:8 }}>
+              <div style={{ width:28,height:28,borderRadius:8,background:grad,display:"flex",alignItems:"center",justifyContent:"center" }}>{ICON_SM}</div>
+              <span style={{ fontSize:13,fontWeight:700,color:"var(--text-primary)" }}>Calculator</span>
+            </div>
+            <button onClick={()=>setOpen(false)} style={{ background:"var(--chip-bg)",border:"1px solid var(--card-border)",borderRadius:7,width:26,height:26,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:"var(--text-secondary)",fontSize:14,lineHeight:1 }}>×</button>
+          </div>
+          <div style={{ padding:"10px 12px 8px" }}>
+            <div style={{ background:"var(--card-bg)",border:"1px solid var(--card-border)",borderRadius:12,padding:"12px 14px 10px" }}>
+              <div style={{ fontSize:11,color:"var(--text-muted)",minHeight:16,marginBottom:4,textAlign:"right",letterSpacing:0.3 }}>{pending?`${pending.value.toLocaleString("en-IN")} ${pending.op}`:" "}</div>
+              <div style={{ fontSize:display.length>12?"clamp(15px,4.5vw,20px)":display.length>8?"clamp(18px,5.5vw,24px)":"clamp(22px,7vw,30px)",fontWeight:700,color:"var(--text-primary)",textAlign:"right",letterSpacing:-0.5,lineHeight:1.1,wordBreak:"break-all" }}>{display}</div>
+              <div style={{ display:"flex",justifyContent:"flex-end",marginTop:8 }}>
+                <button onClick={handleCopy} style={{ display:"flex",alignItems:"center",gap:5,background:copied?"rgba(16,185,129,0.15)":"var(--chip-bg)",border:`1px solid ${copied?"rgba(16,185,129,0.4)":"var(--card-border)"}`,borderRadius:7,padding:"4px 10px",cursor:"pointer",fontSize:11,fontWeight:700,transition:"all 0.2s",color:copied?"#10b981":"var(--text-secondary)" }}>
+                  {copied?<><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copied</>:<><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</>}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div style={{ padding:"0 14px 14px",display:"flex",flexDirection:"column",gap:"clamp(5px,1.5vw,8px)" }}>
+            {[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0",".","="]]].map((row,ri)=>{
+              const flat=ri===4?["0",".","="]:row;
+              return(
+                <div className="flex-row-lock" key={ri} style={{ display:"grid",gridTemplateColumns:ri===4?"2fr 1fr 1fr":"1fr 1fr 1fr 1fr",gap:"clamp(5px,1.5vw,8px)" }}>
+                  {flat.map(btn=>(<button key={btn} onClick={()=>handleBtn(btn)} style={{ ...bStyle(btn),height:"clamp(42px,11vw,52px)" }}>{btn}</button>))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// COLLAPSIBLE SECTION — used by all calculators for extra-entry panels
+// ══════════════════════════════════════════════════════════════════════════════
+export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", children, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div style={{ marginTop: 16, border: `1px solid ${hr(accent, 0.25)}`, borderRadius: 12, overflow: "hidden" }}>
+      <div onClick={() => setOpen(o => !o)}
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+          padding: "11px 14px", cursor: "pointer", background: hr(accent, 0.07), userSelect: "none" }}>
+        <span style={{ color: accent, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>
+          {title}
+          {count > 0 && (
+            <span style={{ background: accent, color: "#fff", fontSize: 10, fontWeight: 800,
+              padding: "2px 8px", borderRadius: 999 }}>{count}</span>
+          )}
+        </span>
+        <span style={{ color: accent, fontSize: 11, fontWeight: 700 }}>{open ? "▲ hide" : "▼ show"}</span>
+      </div>
+      {open && <div style={{ padding: 14 }}>{children}</div>}
+    </div>
+  );
+}
