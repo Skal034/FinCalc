@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinCalc - Personal Finance Suite</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /*
+         * Prevent iOS Safari from auto-zooming into inputs when font-size < 16px.
+         * This is the only mobile override that belongs in global CSS — everything
+         * else is handled component-side via the useIsMobile() hook.
+         */
+        input, select, textarea {
+            font-size: 16px;
+        }
+
+        /*
+         * Fast tap response on interactive elements — eliminates the 300ms tap
+         * delay on mobile without disabling pinch-zoom on the page.
+         */
+        button, a, [role="button"] {
+            touch-action: manipulation;
+        }
+
+        /* Smooth scrolling for anchor links */
+        html {
+            scroll-behavior: smooth;
+        }
+    </style>
+  <script type="module" crossorigin src="/assets/index-C7V3EXJs.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+</body>
+</html>
