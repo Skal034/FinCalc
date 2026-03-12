@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import NewTaxCalculator from "./new-tax-calculator";
 import OldTaxCalculator from "./old-tax-calculator";
 import SIPCalculator from "./sip-calculator";
@@ -15,7 +16,7 @@ const THEME_STYLE = `
   :root, [data-theme="dark"] {
     --app-bg:          linear-gradient(160deg, #0f0c29, #1a1a40, #24243e);
     --header-bg:       #000000;
-    --card-bg:         rgba(255,255,255,0.05);
+    --card-bg:         rgba(255,255,255,0.15);
     --card-bg-subtle:  rgba(255,255,255,0.03);
     --card-bg-hover:   rgba(255,255,255,0.09);
     --card-border:     rgba(255,255,255,0.08);
@@ -165,9 +166,9 @@ function LandingPage({ onNavigate, lightMode, setLightMode }) {
 // ROOT ROUTER
 // ══════════════════════════════════════════════════════════════════════════════
 export default function App() {
-  const [page, setPage] = useState("home");
+  const navigate = useNavigate();
   const [lightMode, setLightMode] = useState(false);
-  const goHome = () => setPage("home");
+  const goHome = () => navigate("/");
 
   // ─ NEW TAX CALCULATOR STATE
   const [newTaxState, setNewTaxState] = useState({
@@ -259,13 +260,15 @@ export default function App() {
   return (
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight:"100vh" }}>
       <style>{THEME_STYLE}</style>
-      {page === "new-tax" && <NewTaxCalculator  state={newTaxState}    setState={setNewTaxState}    onBack={goHome} font={FONT} />}
-      {page === "old-tax" && <OldTaxCalculator  state={oldTaxState}    setState={setOldTaxState}    onBack={goHome} font={FONT} />}
-      {page === "sip"     && <SIPCalculator      state={sipState}       setState={setSipState}       onBack={goHome} font={FONT} />}
-      {page === "swp"     && <SWPCalculator      state={swpState}       setState={setSwpState}       onBack={goHome} font={FONT} />}
-      {page === "loan"    && <LoanCalculator     state={loanState}      setState={setLoanState}      onBack={goHome} font={FONT} />}
-      {page === "returns" && <ReturnsCalculator  state={returnsState}   setState={setReturnsState}   onBack={goHome} font={FONT} />}
-      {page === "home"    && <LandingPage        onNavigate={id => setPage(id)} lightMode={lightMode} setLightMode={setLightMode} />}
+      <Routes>
+        <Route path="/new-tax" element={<NewTaxCalculator  state={newTaxState}   setState={setNewTaxState}   onBack={goHome} font={FONT} />} />
+        <Route path="/old-tax" element={<OldTaxCalculator  state={oldTaxState}   setState={setOldTaxState}   onBack={goHome} font={FONT} />} />
+        <Route path="/sip"     element={<SIPCalculator     state={sipState}      setState={setSipState}      onBack={goHome} font={FONT} />} />
+        <Route path="/swp"     element={<SWPCalculator     state={swpState}      setState={setSwpState}      onBack={goHome} font={FONT} />} />
+        <Route path="/loan"    element={<LoanCalculator    state={loanState}     setState={setLoanState}     onBack={goHome} font={FONT} />} />
+        <Route path="/returns" element={<ReturnsCalculator state={returnsState}  setState={setReturnsState}  onBack={goHome} font={FONT} />} />
+        <Route path="/"        element={<LandingPage       onNavigate={id => navigate(`/${id}`)} lightMode={lightMode} setLightMode={setLightMode} />} />
+      </Routes>
     </div>
   );
 }
