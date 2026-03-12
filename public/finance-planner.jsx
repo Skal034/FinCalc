@@ -204,6 +204,7 @@ export default function App() {
     lumpsum:      0,
     years:        30,
     extraInvestments: [],
+    extraWithdrawals: [],
   });
 
   // ─ SWP CALCULATOR STATE
@@ -216,6 +217,7 @@ export default function App() {
     years:             30,
     startYear:         0,
     extraWithdrawals:  [],
+    extraInvestments:  [],
   });
 
   // ─ LOAN CALCULATOR STATE

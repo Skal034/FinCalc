@@ -42,21 +42,23 @@ function matchExtra(e, yr, m) {
 
 function calcSWP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
-  const extras = s.extraWithdrawals || [];
+  const extraWdr = s.extraWithdrawals  || [];
+  const extraInv = s.extraInvestments  || [];
   let balance = s.lumpsum, withdrawal = s.monthlyWithdrawal, totalWithdrawn = 0;
-  let depletionYear = null, extraTotal = 0;
+  let depletionYear = null, extraWdrTotal = 0, extraInvTotal = 0;
   const inflWithdrawal = withdrawal / Math.pow(1 + s.inflationRate / 100, s.startYear);
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
     const startValue = balance;
     const wThisYear = withdrawal;
-    let yearExtra = 0;
+    let yearExtraWdr = 0, yearExtraInv = 0;
 
     for (let m = 1; m <= 12; m++) {
-      // Extra withdrawals this month
-      const extraAmt = extras.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (extraAmt > 0) { balance -= extraAmt; totalWithdrawn += extraAmt; yearExtra += extraAmt; extraTotal += extraAmt; }
+      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (wdrAmt > 0) { balance -= wdrAmt; totalWithdrawn += wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
+      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (invAmt > 0) { balance += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
       balance = balance * (1 + monthlyRate) - withdrawal;
     }
 
@@ -71,7 +73,8 @@ function calcSWP(s) {
       endValue,
       inflAdj: endValue / Math.pow(1 + s.inflationRate / 100, yr),
       totalWithdrawn,
-      extraThisYear: yearExtra,
+      extraWdrThisYear: yearExtraWdr,
+      extraInvThisYear: yearExtraInv,
     });
     withdrawal = withdrawal * (1 + s.stepUp / 100);
   }
@@ -79,7 +82,7 @@ function calcSWP(s) {
   const last = rows[rows.length - 1];
   return {
     rows, inflWithdrawal, finalValue: last.endValue, finalInflAdj: last.inflAdj,
-    totalWithdrawn, depletionYear, extraTotal,
+    totalWithdrawn, depletionYear, extraWdrTotal, extraInvTotal,
   };
 }
 
@@ -97,19 +100,26 @@ const inputSt = {
   padding: "8px 10px", outline: "none", boxSizing: "border-box",
 };
 
-function ExtraWithdrawalsPanel({ extras, setExtras, years, accent }) {
+function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent }) {
   const BLANK_ONE = { type: "onetime",   amount: 0, year: 1, month: 1 };
   const BLANK_REC = { type: "recurring", amount: 0, recMonth: 1, fromYear: 1, toYear: years };
-  const [tab, setTab]   = useState("onetime");
+  const [kind, setKind] = useState("withdrawal"); // default to withdrawal for SWP
+  const [tab,  setTab]  = useState("onetime");
   const [form, setForm] = useState(BLANK_ONE);
   const sf = k => v => setForm(p => ({ ...p, [k]: v }));
 
+  const isWdr   = kind === "withdrawal";
+  const kindCol = isWdr ? C_RED : C_GRN;
+
   const addEntry = () => {
     if (!form.amount) return;
-    setExtras(p => [...p, { id: Date.now(), ...form }]);
+    const entry = { id: Date.now(), ...form };
+    if (isWdr) setWithdrawals(p => [...p, entry]);
+    else       setInvestments(p => [...p, entry]);
     setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
   };
-  const remove = id => setExtras(p => p.filter(e => e.id !== id));
+  const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
+  const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
 
   const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), `Year ${i + 1}`]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
@@ -118,8 +128,26 @@ function ExtraWithdrawalsPanel({ extras, setExtras, years, accent }) {
     background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
   });
 
+  const allEntries = [
+    ...withdrawals.map(e => ({ ...e, kind: "withdrawal" })),
+    ...investments.map(e => ({ ...e, kind: "investment" })),
+  ];
+
   return (
     <div>
+      {/* Kind toggle */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
+        {[["withdrawal", "➖ Withdrawal"], ["investment", "➕ Investment"]].map(([v, l]) => (
+          <button key={v} onClick={() => setKind(v)} style={{
+            flex: 1, padding: "6px 0", borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
+            background: kind === v ? (v === "withdrawal" ? C_RED : C_GRN) : "transparent",
+            color: kind === v ? "#fff" : "var(--text-secondary)",
+            transition: "all 0.15s",
+          }}>{l}</button>
+        ))}
+      </div>
+
+      {/* One-off / Recurring tab */}
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         {[["onetime", "One-off"], ["recurring", "Recurring"]].map(([v, l]) => (
           <button key={v} style={tabStyle(tab === v)} onClick={() => { setTab(v); setForm(v === "onetime" ? BLANK_ONE : BLANK_REC); }}>{l}</button>
@@ -170,32 +198,38 @@ function ExtraWithdrawalsPanel({ extras, setExtras, years, accent }) {
             style={{ ...inputSt, width: "100%" }} />
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
-      {extras.length > 0 && (
+      {allEntries.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-          {extras.map(e => (
-            <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-              background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px" }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
-                  color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
-                  {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
-                </span>
-                <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  {e.type === "onetime"
-                    ? `${MONTH_NAMES[e.month - 1]} of Year ${e.year}`
-                    : `Every ${MONTH_NAMES[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`}
-                </span>
+          {allEntries.map(e => {
+            const isW = e.kind === "withdrawal";
+            const col = isW ? C_RED : C_GRN;
+            return (
+              <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+                background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px",
+                borderLeft: `3px solid ${col}` }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
+                    color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                    {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
+                  </span>
+                  <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    {e.type === "onetime"
+                      ? `${MONTH_NAMES[e.month - 1]} of Year ${e.year}`
+                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`}
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isW ? "–" : "+"}{cur(e.amount)}</span>
+                  <button onClick={() => isW ? removeWdr(e.id) : removeInv(e.id)}
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <span style={{ color: C_RED, fontWeight: 700, fontSize: 13 }}>– {cur(e.amount)}</span>
-                <button onClick={() => remove(e.id)} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -206,16 +240,19 @@ function ExtraWithdrawalsPanel({ extras, setExtras, years, accent }) {
 function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
-  const setExtras = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
+  const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
+  const setInvestments = fn => setState(p => ({ ...p, extraInvestments: fn(p.extraInvestments || []) }));
   const isMobile = useIsMobile();
-  const extras = s.extraWithdrawals || [];
+  const withdrawals = s.extraWithdrawals || [];
+  const investments = s.extraInvestments || [];
 
   const result   = useMemo(() => calcSWP(s),     [s]);
   const baseline = useMemo(() => calcSWPBase(s), [s]);
-  const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear, inflWithdrawal, extraTotal } = result;
+  const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear, inflWithdrawal, extraWdrTotal, extraInvTotal } = result;
 
-  const corpusDelta  = finalValue - baseline.finalValue;
-  const hasExtras    = extras.length > 0;
+  const corpusDelta   = finalValue - baseline.finalValue;
+  const hasExtras     = withdrawals.length > 0 || investments.length > 0;
+  const extrasCount   = withdrawals.length + investments.length;
   const corpusHealthy = finalValue > 0;
   const depletionMsg  = depletionYear ? `⚠ Corpus depletes in Year ${depletionYear}` : `✓ Corpus survives all ${s.years} years`;
   const zeroYear = rows.find(r => r.endValue <= 0)?.year;
@@ -282,18 +319,33 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
               </div>
             </div>
 
-            {/* ── Extra Withdrawals ── */}
-            <CollapsibleSection title="Extra Withdrawals" count={extras.length} accent={ACCENT}>
-              <ExtraWithdrawalsPanel extras={extras} setExtras={setExtras} years={s.years} accent={ACCENT} />
+            {/* ── Extra Transactions ── */}
+            <CollapsibleSection title="Extra Transactions" count={extrasCount} accent={ACCENT}>
+              <ExtraTransactionsPanel
+                investments={investments} setInvestments={setInvestments}
+                withdrawals={withdrawals}  setWithdrawals={setWithdrawals}
+                years={s.years} accent={ACCENT}
+              />
             </CollapsibleSection>
 
             {/* Impact banner */}
             {hasExtras && (
-              <div style={{ marginTop: 12, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "11px 14px" }}>
-                <div style={{ color: C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>📉 Extra withdrawal impact</div>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  Extra withdrawn: <b style={{ color: "var(--text-primary)" }}>{lakh(extraTotal)}</b>
+              <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)",
+                border: `1px solid ${corpusDelta >= 0 ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
+                borderRadius: 10, padding: "11px 14px" }}>
+                <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
+                  {corpusDelta >= 0 ? "🚀" : "📉"} Extra transactions impact
                 </div>
+                {extraWdrTotal > 0 && (
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    Extra withdrawn: <b style={{ color: C_RED }}>–{lakh(extraWdrTotal)}</b>
+                  </div>
+                )}
+                {extraInvTotal > 0 && (
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    Extra invested: <b style={{ color: C_GRN }}>+{lakh(extraInvTotal)}</b>
+                  </div>
+                )}
                 <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
                   Corpus impact: <b style={{ color: corpusDelta >= 0 ? C_GRN : C_RED }}>{corpusDelta >= 0 ? "+" : ""}{lakh(corpusDelta)}</b>
                 </div>
@@ -351,18 +403,26 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr>{["Year", "Monthly Withdrawal", ...(hasExtras ? ["Extra Withdrawn"] : []), "Opening Balance", "Closing Balance", "Inflation-Adj.", "Total Withdrawn"].map(h => (
+                <tr>{["Year", "Monthly Withdrawal", ...(hasExtras ? ["Extra"] : []), "Opening Balance", "Closing Balance", "Inflation-Adj.", "Total Withdrawn"].map(h => (
                   <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                 ))}</tr>
               </thead>
               <tbody>
                 {rows.map((row, i) => {
                   const depleted = row.endValue <= 0;
+                  const hasRowExtra = row.extraWdrThisYear > 0 || row.extraInvThisYear > 0;
+                  const extraDisplay = row.extraWdrThisYear > 0 && row.extraInvThisYear > 0
+                    ? <><span style={{ color: C_RED }}>–{cur(row.extraWdrThisYear)}</span> <span style={{ color: C_GRN }}>+{cur(row.extraInvThisYear)}</span></>
+                    : row.extraWdrThisYear > 0
+                      ? <span style={{ color: C_RED, fontWeight: 700 }}>–{cur(row.extraWdrThisYear)}</span>
+                      : row.extraInvThisYear > 0
+                        ? <span style={{ color: C_GRN, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
+                        : "—";
                   return (
-                    <tr key={row.year} style={{ background: depleted ? "rgba(239,68,68,0.06)" : row.extraThisYear > 0 ? "rgba(245,158,11,0.05)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                    <tr key={row.year} style={{ background: depleted ? "rgba(239,68,68,0.06)" : hasRowExtra ? "rgba(245,158,11,0.05)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: 700 }}>{row.year}{depleted && " ⚠"}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlyWithdrawal)}</td>
-                      {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right", color: C_RED, fontWeight: row.extraThisYear > 0 ? 700 : 400 }}>{row.extraThisYear > 0 ? `– ${cur(row.extraThisYear)}` : "—"}</td>}
+                      {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : C_BLUE }}>{lakh(row.inflAdj)}</td>
