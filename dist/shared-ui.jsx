@@ -17,6 +17,26 @@ export const lakh = n => {
 };
 export const pct = n => `${Number(n).toFixed(2)}%`;
 
+/**
+ * Format a number string with Indian-style comma grouping (1,00,000).
+ * Accepts strings that may already contain commas, partial decimals like "1.",
+ * or a plain JS number. Returns the formatted display string.
+ */
+export function fmtINR(str) {
+  if (str === "" || str === null || str === undefined) return "";
+  const s = String(str).replace(/,/g, "");
+  const dotIdx = s.indexOf(".");
+  const intPart = dotIdx >= 0 ? s.slice(0, dotIdx) : s;
+  const decPart = dotIdx >= 0 ? s.slice(dotIdx) : ""; // includes the dot itself
+  if (!intPart) return decPart;                        // e.g. just "." or ".5"
+  if (intPart.length <= 3) return intPart + decPart;
+  // Last 3 digits, then groups of 2 reading left
+  let result = intPart.slice(-3);
+  let rem    = intPart.slice(0, -3);
+  while (rem.length > 2) { result = rem.slice(-2) + "," + result; rem = rem.slice(0, -2); }
+  return rem + "," + result + decPart;
+}
+
 // ── Design tokens ─────────────────────────────────────────────────────────────
 /** Pie/donut fill colours — index-matched across all calculators. */
 export const PIE_COLORS = ["#10b981", "#ef4444", "#f59e0b", "#8b5cf6", "#06b6d4"];
@@ -104,8 +124,33 @@ export const StatCard = ({ icon, label, value, sub, col, bg, border }) => (
 // ══════════════════════════════════════════════════════════════════════════════
 
 export function Input({ label, value, onChange, prefix="₹", suffix, hint, disabled, accent="#0ea5e9" }) {
-  const [raw, setRaw] = useState(value===0?"":String(value));
-  useMemo(()=>{setRaw(value===0?"":String(value));},[value]);
+  const isRupee = prefix === "₹";
+  const toDisplay = v => (v === 0 || v === "") ? "" : (isRupee ? fmtINR(String(v)) : String(v));
+  const [raw, setRaw] = useState(() => toDisplay(value));
+  useMemo(() => { setRaw(toDisplay(value)); }, [value]);
+
+  const handleChange = e => {
+    const typed = e.target.value;
+    if (isRupee) {
+      const stripped = typed.replace(/,/g, "");
+      if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+        setRaw(stripped ? fmtINR(stripped) : "");
+        onChange(parseFloat(stripped) || 0);
+      }
+    } else {
+      setRaw(typed);
+      onChange(parseFloat(typed) || 0);
+    }
+  };
+  const handleBlur = e => {
+    e.target.style.borderColor = "var(--input-border)";
+    if (!raw || raw === "-") { setRaw(""); onChange(0); }
+    else {
+      const stripped = raw.replace(/,/g, "");
+      const num = parseFloat(stripped) || 0;
+      setRaw(isRupee ? (num ? fmtINR(String(num)) : "") : (num ? String(num) : ""));
+    }
+  };
   return (
     <div style={{ marginBottom:16 }}>
       <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
@@ -114,9 +159,9 @@ export function Input({ label, value, onChange, prefix="₹", suffix, hint, disa
       <div style={{ position:"relative" }}>
         {prefix&&<span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>{prefix}</span>}
         <input type="text" inputMode="decimal" value={raw} placeholder="0" disabled={disabled}
-          onChange={e=>{setRaw(e.target.value);onChange(parseFloat(e.target.value)||0);}}
+          onChange={handleChange}
           onFocus={e=>!disabled&&(e.target.style.borderColor=accent)}
-          onBlur={e=>{e.target.style.borderColor="var(--input-border)";if(!raw||raw==="-"){setRaw("");onChange(0);}else setRaw(String(parseFloat(raw)||0));}}
+          onBlur={handleBlur}
           style={{ ...inputBase, padding:`11px ${suffix?"42px":"13px"} 11px ${prefix?"28px":"13px"}`, opacity:disabled?0.45:1, cursor:disabled?"not-allowed":"text" }}
         />
         {suffix&&<span style={{ position:"absolute", right:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:13, fontWeight:600 }}>{suffix}</span>}
@@ -126,9 +171,21 @@ export function Input({ label, value, onChange, prefix="₹", suffix, hint, disa
 }
 
 export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5e9" }) {
-  const [raw, setRaw] = useState(value===0?"":String(value));
-  useMemo(()=>{setRaw(value===0?"":String(value));},[value]);
-  const safeLimit=Math.round(limit), parsed=parseFloat(raw)||0, over=safeLimit!==Infinity&&parsed>safeLimit;
+  const toDisplay = v => (v === 0 || v === "") ? "" : fmtINR(String(v));
+  const [raw, setRaw] = useState(() => toDisplay(value));
+  useMemo(() => { setRaw(toDisplay(value)); }, [value]);
+  const safeLimit = Math.round(limit);
+  const parsed = parseFloat(raw.replace(/,/g, "")) || 0;
+  const over = safeLimit !== Infinity && parsed > safeLimit;
+
+  const handleChange = e => {
+    const stripped = e.target.value.replace(/,/g, "");
+    if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+      setRaw(stripped ? fmtINR(stripped) : "");
+      const v = parseFloat(stripped) || 0;
+      if (safeLimit === Infinity || v <= safeLimit) onChange(v);
+    }
+  };
   return (
     <div style={{ marginBottom:16 }}>
       <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
@@ -138,7 +195,7 @@ export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5
       <div style={{ position:"relative" }}>
         <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>₹</span>
         <input type="text" inputMode="decimal" value={raw} placeholder="0"
-          onChange={e=>{const str=e.target.value;setRaw(str);const v=parseFloat(str)||0;if(safeLimit===Infinity||v<=safeLimit)onChange(v);}}
+          onChange={handleChange}
           onFocus={e=>e.target.style.borderColor=over?"#ef4444":accent}
           onBlur={e=>{e.target.style.borderColor=over?"#ef4444":"var(--input-border)";if(!raw){setRaw("");onChange(0);}}}
           style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor:over?"#ef4444":"var(--input-border)" }}

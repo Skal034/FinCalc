@@ -171,7 +171,7 @@ export default function App() {
 
   // ─ NEW TAX CALCULATOR STATE
   const [newTaxState, setNewTaxState] = useState({
-    ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12, bonus: 0,
+    ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
     step: 0,
@@ -179,7 +179,7 @@ export default function App() {
 
   // ─ OLD TAX CALCULATOR STATE
   const [oldTaxState, setOldTaxState] = useState({
-    ctc:1000000, baseP:50, hraP:20, empEPFp:12, bonus:0,
+    ctc:1000000, baseP:50, hraP:20, empEPFp:12,
     rentPaid:0, isMetro:false,
     sec80C:0, sec80CCD:0, sec80CCD2:0,
     sec80DSelf:0, sec80DParent:0, parentAge:"none",

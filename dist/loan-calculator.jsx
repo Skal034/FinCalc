@@ -9,7 +9,7 @@ import {
   Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ReferenceLine,
 } from "recharts";
 import {
-  cur, lakh,
+  cur, lakh, fmtINR,
   inputBase,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
@@ -160,12 +160,14 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
   const BLANK_REC = { type: "recurring", amount: 0, mode: "shorten", recMonth: sm, recStartYear: sy, recEndYear: sy + 4 };
   const [tab, setTab]   = useState("onetime");
   const [form, setForm] = useState(BLANK_ONE);
+  const [rawAmt, setRawAmt] = useState("");
   const sf = k => v => setForm(p => ({ ...p, [k]: v }));
 
   const addEntry = () => {
     if (!form.amount) return;
     setExtras(p => [...p, { id: Date.now(), ...form }]);
     setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
+    setRawAmt("");
   };
   const remove = id => setExtras(p => p.filter(e => e.id !== id));
 
@@ -236,10 +238,20 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
           <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
           <div style={{ position: "relative" }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
-            <input type="text" inputMode="decimal" placeholder="0" value={form.amount || ""}
-              onChange={e => sf("amount")(parseFloat(e.target.value) || 0)}
+            <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
+              onChange={e => {
+                const stripped = e.target.value.replace(/,/g, "");
+                if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+                  setRawAmt(stripped ? fmtINR(stripped) : "");
+                  sf("amount")(parseFloat(stripped) || 0);
+                }
+              }}
               onFocus={e => e.target.style.borderColor = accent}
-              onBlur={e => e.target.style.borderColor = "var(--input-border)"}
+              onBlur={e => {
+                e.target.style.borderColor = "var(--input-border)";
+                const num = form.amount;
+                setRawAmt(num ? fmtINR(String(num)) : "");
+              }}
               style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
           </div>
         </div>

@@ -9,7 +9,7 @@ import {
   Legend, ResponsiveContainer,
 } from "recharts";
 import {
-  cur, lakh, pct,
+  cur, lakh, pct, fmtINR,
   inputBase,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
@@ -96,6 +96,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const [kind, setKind] = useState("investment"); // "investment" | "withdrawal"
   const [tab,  setTab]  = useState("onetime");
   const [form, setForm] = useState(BLANK_ONE);
+  const [rawAmt, setRawAmt] = useState("");
   const sf = k => v => setForm(p => ({ ...p, [k]: v }));
 
   const isInv   = kind === "investment";
@@ -107,6 +108,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
     if (isInv) setInvestments(p => [...p, entry]);
     else       setWithdrawals(p => [...p, entry]);
     setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
+    setRawAmt("");
   };
   const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
   const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
@@ -194,10 +196,20 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
           <div style={{ position: "relative" }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
-            <input type="text" inputMode="decimal" placeholder="0" value={form.amount || ""}
-              onChange={e => sf("amount")(parseFloat(e.target.value) || 0)}
+            <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
+              onChange={e => {
+                const stripped = e.target.value.replace(/,/g, "");
+                if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+                  setRawAmt(stripped ? fmtINR(stripped) : "");
+                  sf("amount")(parseFloat(stripped) || 0);
+                }
+              }}
               onFocus={e => e.target.style.borderColor = kindCol}
-              onBlur={e => e.target.style.borderColor = "var(--input-border)"}
+              onBlur={e => {
+                e.target.style.borderColor = "var(--input-border)";
+                const num = form.amount;
+                setRawAmt(num ? fmtINR(String(num)) : "");
+              }}
               style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
           </div>
         </div>
