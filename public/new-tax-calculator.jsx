@@ -36,7 +36,7 @@ export function calcNewTax(s) {
   const hra        = s.ctc  * s.hraP  / 100;
   const flex       = s.ctc  * flexP   / 100;
   const empEPF     = actualBase * s.empEPFp / 100;
-  const beforeTax  = s.ctc - empEPF + s.bonus;
+  const beforeTax  = s.ctc - empEPF;
   const stdDed     = 75000;
   const npsLimit   = actualBase * 0.14;
   const nps        = Math.min(s.nps, npsLimit);
@@ -123,10 +123,11 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
   };
 
   const pieData = [
-    {name:"Take-Home",          value:Math.round(r.finalInHand)},
-    {name:"Income Tax",         value:Math.round(r.totalTax)},
-    {name:"Employee PF",        value:Math.round(r.empPF)},
-    {name:"Prof. Tax & Others", value:Math.round(s.profTax + s.otherCharges)},
+    {name:"Monthly In-Hand",           value:Math.round(r.finalInHand / 12)},
+    {name:"Employer PF (monthly)",     value:Math.round(r.empEPF / 12)},
+    {name:"Employee PF (monthly)",     value:Math.round(r.empPF / 12)},
+    {name:"Tax Deducted (monthly)",    value:Math.round(r.totalTax / 12)},
+    {name:"Extra Deductions (monthly)",value:Math.round((s.profTax + s.otherCharges) / 12)},
   ].filter(d=>d.value>0);
 
   return (
@@ -135,7 +136,7 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
       <CalcHeader
         onBack={onBack} icon={ICON_CALC}
         title="Salary Calculator"
-        subtitle="New Tax Regime · FY 2025–26"
+        subtitle="New Tax Regime"
         grad={GRAD}
         stats={[
           ["Total CTC",       lakh(r.base),               "#0ea5e9"],
@@ -171,13 +172,12 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
               <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
             </Card>
             <Card>
-              <SectionTitle accent={ACCENT}>EPF & Bonus</SectionTitle>
+              <SectionTitle accent={ACCENT}>EPF</SectionTitle>
               <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
-              <Input label="Additional Bonus Income" value={s.bonus} onChange={set("bonus")} hint="annual" accent={ACCENT} />
               <div style={{ background:"rgba(14,165,233,0.08)", border:"1px solid rgba(14,165,233,0.2)", borderRadius:10, padding:"11px 14px", marginTop:8 }}>
                 <div style={{ color:"#38bdf8", fontSize:12, fontWeight:700, marginBottom:3 }}>💡 Before-Tax Gross</div>
                 <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:18 }}>{lakh(r.beforeTax)}</div>
-                <div style={{ color:"var(--text-muted)", fontSize:12 }}>CTC – Employer EPF + Bonus</div>
+                <div style={{ color:"var(--text-muted)", fontSize:12 }}>CTC – Employer EPF</div>
               </div>
             </Card>
           </div>
@@ -191,7 +191,7 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
               <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint="up to 14% of basic" accent={ACCENT} />
               <div style={{ background:"rgba(14,165,233,0.07)", border:"1px solid rgba(14,165,233,0.18)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
                 <div style={{ color:ACCENT, fontSize:12, fontWeight:700, marginBottom:4 }}>📌 Auto-applied Deductions</div>
-                <Row label="Standard Deduction (FY 2025–26)" value={cur(r.stdDed)} />
+                <Row label="Standard Deduction" value={cur(r.stdDed)} />
                 <Row label="Employer NPS (entered above)" value={cur(r.nps)} muted={r.nps===0} />
               </div>
             </Card>
@@ -245,7 +245,7 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
 
             <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:18, marginBottom:20 }}>
               <Card>
-                <SectionTitle accent={ACCENT}>Income Breakdown</SectionTitle>
+                <SectionTitle accent={ACCENT}>Monthly Salary Breakdown</SectionTitle>
                 <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
                   <PieChart>
                     <Pie data={pieData} cx="50%" cy="45%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value" stroke="none">
@@ -280,11 +280,10 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
                   <Row label="HRA Component"                                value={cur(r.hra)} />
                   <Row label={`Flexible Benefits (${r.flexP.toFixed(2)}%)`} value={cur(r.flex)} />
                   <Row label="Employer EPF (deducted)"                      value={`– ${cur(r.empEPF)}`} />
-                  <Row label="Bonus"                                        value={cur(s.bonus)} muted={s.bonus===0} />
                   <Row label="Before-Tax Gross"                             value={lakh(r.beforeTax)} bold />
                   <div style={{ height:12 }} />
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Deductions Summary</div>
-                  <Row label="Standard Deduction (FY 2025–26)"              value={cur(r.stdDed)} />
+                  <Row label="Standard Deduction"                           value={cur(r.stdDed)} />
                   <Row label="Employer NPS (80CCD2)"                        value={cur(r.nps)} muted={r.nps===0} sub />
                   <Row label="Flex Deductions (LTA + Car + Fuel)"           value={cur(r.flexUsed)} muted={r.flexUsed===0} sub />
                   <Row label="Total Exemptions"                             value={lakh(r.totalExempt)} bold />

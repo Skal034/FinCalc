@@ -9,7 +9,8 @@ import {
   Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ReferenceLine,
 } from "recharts";
 import {
-  cur, lakh,
+  cur, lakh, fmtINR,
+  inputBase,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider, MonthYearPicker,
@@ -149,11 +150,6 @@ const selStyle = {
   borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
-const inputSt = {
-  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
-  padding: "8px 10px", outline: "none", boxSizing: "border-box",
-};
 
 // ── Extra Payments UI ─────────────────────────────────────────────────────────
 function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accent }) {
@@ -164,12 +160,14 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
   const BLANK_REC = { type: "recurring", amount: 0, mode: "shorten", recMonth: sm, recStartYear: sy, recEndYear: sy + 4 };
   const [tab, setTab]   = useState("onetime");
   const [form, setForm] = useState(BLANK_ONE);
+  const [rawAmt, setRawAmt] = useState("");
   const sf = k => v => setForm(p => ({ ...p, [k]: v }));
 
   const addEntry = () => {
     if (!form.amount) return;
     setExtras(p => [...p, { id: Date.now(), ...form }]);
     setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
+    setRawAmt("");
   };
   const remove = id => setExtras(p => p.filter(e => e.id !== id));
 
@@ -194,8 +192,8 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
         ))}
       </div>
 
-      {/* Form grid */}
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr 1fr auto" : "1fr 1fr 1fr 1fr auto", marginBottom: 10 }}>
+      {/* Form row 1: date selectors */}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr" : "1fr 1fr 1fr", marginBottom: 8 }}>
         {tab === "onetime" ? (
           <>
             <div>
@@ -233,13 +231,32 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
             </div>
           </>
         )}
-        <div>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Amount (₹)</div>
-          <input type="number" min="0" placeholder="0" value={form.amount || ""}
-            onChange={e => sf("amount")(+e.target.value)} style={{ ...inputSt, width: "100%" }} />
+      </div>
+      {/* Form row 2: amount + add */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+          <div style={{ position: "relative" }}>
+            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+            <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
+              onChange={e => {
+                const stripped = e.target.value.replace(/,/g, "");
+                if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+                  setRawAmt(stripped ? fmtINR(stripped) : "");
+                  sf("amount")(parseFloat(stripped) || 0);
+                }
+              }}
+              onFocus={e => e.target.style.borderColor = accent}
+              onBlur={e => {
+                e.target.style.borderColor = "var(--input-border)";
+                const num = form.amount;
+                setRawAmt(num ? fmtINR(String(num)) : "");
+              }}
+              style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -349,7 +366,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
         )}
 
         {/* Inputs + Stats */}
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "320px 1fr", gap: 20, marginBottom: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Loan Details</SectionTitle>
             <Input label="Loan Amount"            value={s.loanAmount} onChange={set("loanAmount")} accent={ACCENT} />
@@ -385,7 +402,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
             </CollapsibleSection>
           </Card>
 
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, alignContent: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
             <StatCard icon="💳" label="Monthly EMI"        value={cur(emi)}            col={ACCENT}  bg="rgba(239,68,68,0.08)"  border="rgba(239,68,68,0.25)" />
             <StatCard icon="💰" label="Total Amount Paid"  value={lakh(totalPaid)}     col={C_AMB}   bg="rgba(245,158,11,0.08)" border="rgba(245,158,11,0.25)" />
             <StatCard icon="📊" label="Total Interest"     value={lakh(totalInterest)} col={C_ORG}   bg="rgba(249,115,22,0.08)" border="rgba(249,115,22,0.25)" sub={`${interestPct}% of total payment`} />

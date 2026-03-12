@@ -9,7 +9,8 @@ import {
   Legend, ResponsiveContainer,
 } from "recharts";
 import {
-  cur, lakh, pct,
+  cur, lakh, pct, fmtINR,
+  inputBase,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider,
@@ -41,19 +42,22 @@ function matchExtra(e, yr, m) {
 
 function calcSIP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
-  const extras = s.extraInvestments || [];
-  let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum, extraTotal = 0;
+  const extraInv = s.extraInvestments  || [];
+  const extraWdr = s.extraWithdrawals  || [];
+  let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum;
+  let extraInvTotal = 0, extraWdrTotal = 0;
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
     const startValue = balance;
     const sipThisYear = monthlySIP;
-    let yearExtra = 0;
+    let yearExtraInv = 0, yearExtraWdr = 0;
 
     for (let m = 1; m <= 12; m++) {
-      // Extra investments this exact month
-      const extraAmt = extras.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (extraAmt > 0) { balance += extraAmt; totalInvested += extraAmt; yearExtra += extraAmt; extraTotal += extraAmt; }
+      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (wdrAmt > 0) { balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
       balance = balance * (1 + monthlyRate) + monthlySIP;
     }
     totalInvested += sipThisYear * 12;
@@ -65,7 +69,8 @@ function calcSIP(s) {
       endValue: balance,
       inflAdj: balance / Math.pow(1 + s.inflationRate / 100, yr),
       totalInvested,
-      extraThisYear: yearExtra,
+      extraInvThisYear: yearExtraInv,
+      extraWdrThisYear: yearExtraWdr,
     });
     monthlySIP = monthlySIP * (1 + s.stepUp / 100);
   }
@@ -74,7 +79,7 @@ function calcSIP(s) {
   const totalGain = last.endValue - last.totalInvested;
   return {
     rows, totalInvested: last.totalInvested, finalValue: last.endValue,
-    finalInflAdj: last.inflAdj, totalGain, extraTotal,
+    finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
     absoluteReturn: (totalGain / last.totalInvested) * 100,
   };
 }
@@ -84,23 +89,32 @@ function calcSIPBase(s) {
   return calcSIP({ ...s, extraInvestments: [] });
 }
 
-// ── Extra Investments UI ─────────────────────────────────────────────────────
-function ExtraInvestmentsPanel({ extras, setExtras, years, accent }) {
-  const BLANK_ONE  = { type: "onetime",   amount: 0, year: 1, month: 1 };
-  const BLANK_REC  = { type: "recurring", amount: 0, recMonth: 1, fromYear: 1, toYear: years };
-  const [tab, setTab]   = useState("onetime");
+// ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
+function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent }) {
+  const BLANK_ONE = { type: "onetime",   amount: 0, year: 1, month: 1 };
+  const BLANK_REC = { type: "recurring", amount: 0, recMonth: 1, fromYear: 1, toYear: years };
+  const [kind, setKind] = useState("investment"); // "investment" | "withdrawal"
+  const [tab,  setTab]  = useState("onetime");
   const [form, setForm] = useState(BLANK_ONE);
+  const [rawAmt, setRawAmt] = useState("");
   const sf = k => v => setForm(p => ({ ...p, [k]: v }));
+
+  const isInv   = kind === "investment";
+  const kindCol = isInv ? ACCENT : "#ef4444";
 
   const addEntry = () => {
     if (!form.amount) return;
-    setExtras(p => [...p, { id: Date.now(), ...form }]);
+    const entry = { id: Date.now(), ...form };
+    if (isInv) setInvestments(p => [...p, entry]);
+    else       setWithdrawals(p => [...p, entry]);
     setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
+    setRawAmt("");
   };
-  const remove = id => setExtras(p => p.filter(e => e.id !== id));
+  const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
+  const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
 
-  const yOpts  = Array.from({ length: years }, (_, i) => [String(i + 1), `Year ${i + 1}`]);
-  const mOpts  = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
+  const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), `Year ${i + 1}`]);
+  const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
 
   const tabStyle = active => ({
     padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
@@ -109,17 +123,35 @@ function ExtraInvestmentsPanel({ extras, setExtras, years, accent }) {
     border: "none",
   });
 
+  // Combined list sorted by kind then id
+  const allEntries = [
+    ...investments.map(e => ({ ...e, kind: "investment" })),
+    ...withdrawals.map(e => ({ ...e, kind: "withdrawal" })),
+  ];
+
   return (
     <div>
-      {/* Tab switcher */}
+      {/* Kind toggle */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
+        {[["investment", "➕ Investment"], ["withdrawal", "➖ Withdrawal"]].map(([v, l]) => (
+          <button key={v} onClick={() => setKind(v)} style={{
+            flex: 1, padding: "6px 0", borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
+            background: kind === v ? (v === "investment" ? ACCENT : "#ef4444") : "transparent",
+            color: kind === v ? "#fff" : "var(--text-secondary)",
+            transition: "all 0.15s",
+          }}>{l}</button>
+        ))}
+      </div>
+
+      {/* One-off / Recurring tab */}
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         {[["onetime", "One-off"], ["recurring", "Recurring"]].map(([v, l]) => (
           <button key={v} style={tabStyle(tab === v)} onClick={() => { setTab(v); setForm(v === "onetime" ? BLANK_ONE : BLANK_REC); }}>{l}</button>
         ))}
       </div>
 
-      {/* Form */}
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr 1fr auto" : "1fr 1fr 1fr 1fr auto", marginBottom: 10 }}>
+      {/* Form — row 1: date selectors */}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr" : "1fr 1fr 1fr", marginBottom: 8 }}>
         {tab === "onetime" ? (
           <>
             <div>
@@ -157,39 +189,64 @@ function ExtraInvestmentsPanel({ extras, setExtras, years, accent }) {
             </div>
           </>
         )}
-        <div>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Amount (₹)</div>
-          <input type="number" min="0" placeholder="0" value={form.amount || ""} onChange={e => sf("amount")(+e.target.value)}
-            style={{ ...inputSt, width: "100%" }} />
+      </div>
+      {/* Form — row 2: amount + add */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+          <div style={{ position: "relative" }}>
+            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+            <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
+              onChange={e => {
+                const stripped = e.target.value.replace(/,/g, "");
+                if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+                  setRawAmt(stripped ? fmtINR(stripped) : "");
+                  sf("amount")(parseFloat(stripped) || 0);
+                }
+              }}
+              onFocus={e => e.target.style.borderColor = kindCol}
+              onBlur={e => {
+                e.target.style.borderColor = "var(--input-border)";
+                const num = form.amount;
+                setRawAmt(num ? fmtINR(String(num)) : "");
+              }}
+              style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
-      {/* Entry list */}
-      {extras.length > 0 && (
+      {/* Combined entry list */}
+      {allEntries.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-          {extras.map(e => (
-            <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-              background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px" }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
-                  color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
-                  {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
-                </span>
-                <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  {e.type === "onetime"
-                    ? `${MONTH_NAMES[e.month - 1]} of Year ${e.year}`
-                    : `Every ${MONTH_NAMES[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`}
-                </span>
+          {allEntries.map(e => {
+            const isI = e.kind === "investment";
+            const col = isI ? ACCENT : "#ef4444";
+            return (
+              <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+                background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px",
+                borderLeft: `3px solid ${col}` }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
+                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                    {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
+                  </span>
+                  <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    {e.type === "onetime"
+                      ? `${MONTH_NAMES[e.month - 1]} of Year ${e.year}`
+                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`}
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isI ? "+" : "–"}{cur(e.amount)}</span>
+                  <button onClick={() => isI ? removeInv(e.id) : removeWdr(e.id)}
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <span style={{ color: ACCENT, fontWeight: 700, fontSize: 13 }}>{cur(e.amount)}</span>
-                <button onClick={() => remove(e.id)} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -201,26 +258,24 @@ const selStyle = {
   borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
-const inputSt = {
-  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
-  padding: "8px 10px", outline: "none", boxSizing: "border-box",
-};
 
 // ── Main component ──────────────────────────────────────────────────────────
 function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
-  const setExtras = fn => setState(p => ({ ...p, extraInvestments: fn(p.extraInvestments || []) }));
+  const setInvestments = fn => setState(p => ({ ...p, extraInvestments: fn(p.extraInvestments || []) }));
+  const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
   const isMobile = useIsMobile();
-  const extras = s.extraInvestments || [];
+  const investments = s.extraInvestments || [];
+  const withdrawals = s.extraWithdrawals || [];
 
-  const result  = useMemo(() => calcSIP(s),      [s]);
+  const result   = useMemo(() => calcSIP(s),      [s]);
   const baseline = useMemo(() => calcSIPBase(s),  [s]);
-  const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraTotal } = result;
+  const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal } = result;
 
   const corpusBoost   = finalValue - baseline.finalValue;
-  const hasExtras     = extras.length > 0;
+  const hasExtras     = investments.length > 0 || withdrawals.length > 0;
+  const extrasCount   = investments.length + withdrawals.length;
 
   const chartData = rows.map(r => ({
     year: r.year,
@@ -247,7 +302,7 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "340px 1fr", gap: 20, marginBottom: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Investment Inputs</SectionTitle>
             <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} />
@@ -264,9 +319,13 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
               </div>
             </div>
 
-            {/* ── Extra Investments ── */}
-            <CollapsibleSection title="Extra Investments" count={extras.length} accent={ACCENT}>
-              <ExtraInvestmentsPanel extras={extras} setExtras={setExtras} years={s.years} accent={ACCENT} />
+            {/* ── Extra Transactions ── */}
+            <CollapsibleSection title="Extra Transactions" count={extrasCount} accent={ACCENT}>
+              <ExtraTransactionsPanel
+                investments={investments} setInvestments={setInvestments}
+                withdrawals={withdrawals}  setWithdrawals={setWithdrawals}
+                years={s.years} accent={ACCENT}
+              />
             </CollapsibleSection>
 
             {/* Impact banner */}
@@ -275,30 +334,34 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
                 border: `1px solid ${corpusBoost >= 0 ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
                 borderRadius: 10, padding: "11px 14px" }}>
                 <div style={{ color: corpusBoost >= 0 ? ACCENT : "#ef4444", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
-                  {corpusBoost >= 0 ? "🚀" : "📉"} Extra investment impact
+                  {corpusBoost >= 0 ? "🚀" : "📉"} Extra transactions impact
                 </div>
+                {extraInvTotal > 0 && (
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    Extra invested: <b style={{ color: ACCENT }}>+{lakh(extraInvTotal)}</b>
+                  </div>
+                )}
+                {extraWdrTotal > 0 && (
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    Extra withdrawn: <b style={{ color: "#ef4444" }}>–{lakh(extraWdrTotal)}</b>
+                  </div>
+                )}
                 <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  Extra invested: <b style={{ color: "var(--text-primary)" }}>{lakh(extraTotal)}</b>
-                </div>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  Corpus boost: <b style={{ color: corpusBoost >= 0 ? ACCENT : "#ef4444" }}>{corpusBoost >= 0 ? "+" : ""}{lakh(corpusBoost)}</b>
-                </div>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                  Returns on extras: <b style={{ color: "var(--text-primary)" }}>{lakh(corpusBoost - extraTotal)}</b> gains
+                  Corpus impact: <b style={{ color: corpusBoost >= 0 ? ACCENT : "#ef4444" }}>{corpusBoost >= 0 ? "+" : ""}{lakh(corpusBoost)}</b>
                 </div>
               </div>
             )}
           </Card>
 
           {/* Stat cards */}
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
             <StatCard icon="🏦" label="Final Corpus"           value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
             <StatCard icon="🌡️" label="Inflation-Adj. Value"   value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
             <StatCard icon="💸" label="Total Amount Invested"   value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
             <StatCard icon="📊" label="Total Gain"              value={lakh(totalGain)}     col={G2}       bg="rgba(52,211,153,0.08)"  border="rgba(52,211,153,0.25)" />
             <StatCard icon="📈" label="Absolute Return"         value={pct(absoluteReturn)} col="#f472b6"  bg="rgba(244,114,182,0.08)" border="rgba(244,114,182,0.25)" sub={`Over ${s.years} years`} />
             {hasExtras && (
-              <StatCard icon="➕" label="Extra Corpus Boost"    value={lakh(corpusBoost)}   col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" sub={`From ${lakh(extraTotal)} extra invested`} />
+              <StatCard icon="⚡" label="Extra Corpus Impact"   value={`${corpusBoost >= 0 ? "+" : ""}${lakh(corpusBoost)}`}   col={corpusBoost >= 0 ? ACCENT : "#ef4444"}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" sub={extraInvTotal > 0 && extraWdrTotal > 0 ? `+${lakh(extraInvTotal)} in / –${lakh(extraWdrTotal)} out` : extraInvTotal > 0 ? `From ${lakh(extraInvTotal)} extra invested` : `After ${lakh(extraWdrTotal)} withdrawn`} />
             )}
           </div>
         </div>
@@ -347,22 +410,32 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra Invested"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested"].map(h => (
+                <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested"].map(h => (
                   <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                 ))}</tr>
               </thead>
               <tbody>
-                {rows.map((row, i) => (
-                  <tr key={row.year} style={{ background: row.extraThisYear > 0 ? "rgba(16,185,129,0.06)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
-                    <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700 }}>{row.year}</td>
-                    <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>
-                    {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: row.extraThisYear > 0 ? 700 : 400 }}>{row.extraThisYear > 0 ? cur(row.extraThisYear) : "—"}</td>}
-                    <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
-                    <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
-                    <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
-                    <td style={{ padding: "9px 14px", textAlign: "right", color: "#f59e0b" }}>{lakh(row.totalInvested)}</td>
-                  </tr>
-                ))}
+                {rows.map((row, i) => {
+                  const hasRowExtra = row.extraInvThisYear > 0 || row.extraWdrThisYear > 0;
+                  const extraDisplay = row.extraInvThisYear > 0 && row.extraWdrThisYear > 0
+                    ? <><span style={{ color: ACCENT }}>+{cur(row.extraInvThisYear)}</span> <span style={{ color: "#ef4444" }}>–{cur(row.extraWdrThisYear)}</span></>
+                    : row.extraInvThisYear > 0
+                      ? <span style={{ color: ACCENT, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
+                      : row.extraWdrThisYear > 0
+                        ? <span style={{ color: "#ef4444", fontWeight: 700 }}>–{cur(row.extraWdrThisYear)}</span>
+                        : "—";
+                  return (
+                    <tr key={row.year} style={{ background: hasRowExtra ? "rgba(16,185,129,0.06)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700 }}>{row.year}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>
+                      {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "#f59e0b" }}>{lakh(row.totalInvested)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: "2px solid var(--input-border)" }}>

@@ -1,4 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db } from "./firebase";
+import { useAuth } from "./auth-context";
 import NewTaxCalculator from "./new-tax-calculator";
 import OldTaxCalculator from "./old-tax-calculator";
 import SIPCalculator from "./sip-calculator";
@@ -15,7 +19,7 @@ const THEME_STYLE = `
   :root, [data-theme="dark"] {
     --app-bg:          linear-gradient(160deg, #0f0c29, #1a1a40, #24243e);
     --header-bg:       #000000;
-    --card-bg:         rgba(255,255,255,0.05);
+    --card-bg:         rgba(255,255,255,0.15);
     --card-bg-subtle:  rgba(255,255,255,0.03);
     --card-bg-hover:   rgba(255,255,255,0.09);
     --card-border:     rgba(255,255,255,0.08);
@@ -96,32 +100,59 @@ const LP_ICONS = {
   "percent":     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/></svg>,
 };
 
-function LandingPage({ onNavigate, lightMode, setLightMode }) {
+function LandingPage({ onNavigate, lightMode, setLightMode, onSignOut }) {
   const [hovered, setHovered] = useState(null);
+  const { user, authLoading, signIn } = useAuth();
+  const PILL = {
+    display:"flex", alignItems:"center", gap:8,
+    background:"var(--card-bg)", border:"1px solid var(--card-border)",
+    borderRadius:999, padding:"8px 16px", cursor:"pointer",
+    fontSize:13, fontWeight:700, color:"var(--text-secondary)",
+    backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)",
+    boxShadow:"0 2px 16px rgba(0,0,0,0.25)", transition:"all 0.22s ease",
+  };
   return (
     <div style={{ minHeight:"100vh", background:"var(--app-bg)", fontFamily:FONT, padding:"0 0 60px" }}>
 
-      {/* ── Theme Toggle Button ─────────────────────────────────────── */}
-      <div style={{ position:"fixed", top:16, right:20, zIndex:300 }}>
+      {/* ── Top-right controls: Auth + Theme ────────────────────────── */}
+      <div style={{ position:"fixed", top:16, right:20, zIndex:300, display:"flex", alignItems:"center", gap:10 }}>
+        {!authLoading && (
+          user ? (
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <div style={{ ...PILL, cursor:"default", paddingRight:12 }}>
+                <img src={user.photoURL} alt="" style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
+                <span style={{ maxWidth:120, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                  {user.displayName?.split(" ")[0]}
+                </span>
+              </div>
+              <button onClick={onSignOut} style={{ ...PILL, color:"#ef4444", borderColor:"rgba(239,68,68,0.3)" }}>
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <button onClick={signIn} style={{ ...PILL }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" style={{ flexShrink:0 }}>
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              Sign in with Google
+            </button>
+          )
+        )}
         <button
           onClick={() => setLightMode(m => !m)}
           title={lightMode ? "Switch to Dark Mode" : "Switch to Light Mode"}
-          style={{
-            display:"flex", alignItems:"center", gap:8,
-            background:"var(--card-bg)", border:"1px solid var(--card-border)",
-            borderRadius:999, padding:"8px 16px", cursor:"pointer",
-            fontSize:13, fontWeight:700, color:"var(--text-secondary)",
-            backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)",
-            boxShadow:"0 2px 16px rgba(0,0,0,0.25)", transition:"all 0.22s ease",
-          }}>
+          style={PILL}>
           <span style={{ fontSize:16, lineHeight:1 }}>{lightMode ? "☀️" : "🌙"}</span>
           <span>{lightMode ? "Light" : "Dark"}</span>
         </button>
       </div>
       <div style={{ textAlign:"center", padding:"60px 24px 40px" }}>
-        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px 10px", marginBottom:24 }}>
+        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px 8px", marginBottom:24 }}>
           <img 
-                src={lightMode ? "FINCALC_light.png" : "FINCALC_dark.png"} 
+                src="FINCALC_dark.png"
                 alt="FinCalc Logo" 
                 style={{ height: "50px", width: "auto", display: "block" }} 
           />
@@ -164,106 +195,169 @@ function LandingPage({ onNavigate, lightMode, setLightMode }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // ROOT ROUTER
 // ══════════════════════════════════════════════════════════════════════════════
+// ── Default states (also used to reset on sign-out) ──────────────────────────
+const DEFAULT_NEW_TAX = {
+  ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
+  nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
+  empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
+  step: 0,
+};
+const DEFAULT_OLD_TAX = {
+  ctc:1000000, baseP:50, hraP:20, empEPFp:12,
+  rentPaid:0, isMetro:false,
+  sec80C:0, sec80CCD:0, sec80CCD2:0,
+  sec80DSelf:0, sec80DParent:0, parentAge:"none",
+  sec80DD:0, ddSevere:false,
+  sec80DDB:0, ddbSenior:false,
+  sec80E:0,
+  sec80U:0, uSevere:false,
+  sec80TTA:0, sec80EEB:0, sec80GGA:0, sec80GGC:0,
+  sec24B:0, loanType:"selfoccupied",
+  sec80EE:0, sec80EEA:0,
+  lta:0, carEMI:0, carIns:0, fuel:0, addDed:0,
+  empPFp:12, profTax:2400, otherCharges:0, optDedBaseP:0, optDedActualP:0,
+  step: 0,
+};
+const DEFAULT_SIP = {
+  monthlySIP: 10000, stepUp: 0, returnRate: 10, inflationRate: 5,
+  lumpsum: 0, years: 30, extraInvestments: [], extraWithdrawals: [],
+};
+const DEFAULT_SWP = {
+  lumpsum: 10000000, monthlyWithdrawal: 30000, stepUp: 10,
+  returnRate: 10, inflationRate: 5, years: 30, startYear: 0,
+  extraWithdrawals: [], extraInvestments: [],
+};
+const DEFAULT_LOAN = {
+  loanAmount: 5000000, years: 10, annualRate: 10,
+  startDate: "0-2026", extraPayments: [],
+};
+const DEFAULT_RETURNS = {
+  invStartM: 0, invStartY: 2026, invCount: 10, frequency: "Yearly",
+  invAmount: 10000, withStartM: 0, withStartY: 2027, withFrequency: "Yearly",
+  withCount: 0, withAmount: 0, maturityAmount: 120000,
+};
+
+const CALC_KEYS = ["new-tax", "old-tax", "sip", "swp", "loan", "returns"];
+
 export default function App() {
-  const [page, setPage] = useState("home");
+  const navigate = useNavigate();
   const [lightMode, setLightMode] = useState(false);
-  const goHome = () => setPage("home");
+  const goHome = () => navigate("/");
+  const { user, authLoading, signOut: firebaseSignOut } = useAuth();
 
-  // ─ NEW TAX CALCULATOR STATE
-  const [newTaxState, setNewTaxState] = useState({
-    ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12, bonus: 0,
-    nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
-    empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
-    step: 0,
-  });
+  // ─ CALCULATOR STATES (initialised from DEFAULT_* constants)
+  const [newTaxState, setNewTaxState] = useState(DEFAULT_NEW_TAX);
+  const [oldTaxState, setOldTaxState] = useState(DEFAULT_OLD_TAX);
+  const [sipState,    setSipState]    = useState(DEFAULT_SIP);
+  const [swpState,    setSwpState]    = useState(DEFAULT_SWP);
+  const [loanState,   setLoanState]   = useState(DEFAULT_LOAN);
+  const [returnsState,setReturnsState]= useState(DEFAULT_RETURNS);
 
-  // ─ OLD TAX CALCULATOR STATE
-  const [oldTaxState, setOldTaxState] = useState({
-    ctc:1000000, baseP:50, hraP:20, empEPFp:12, bonus:0,
-    rentPaid:0, isMetro:false,
-    sec80C:0, sec80CCD:0, sec80CCD2:0,
-    sec80DSelf:0, sec80DParent:0, parentAge:"none",
-    sec80DD:0, ddSevere:false,
-    sec80DDB:0, ddbSenior:false,
-    sec80E:0,
-    sec80U:0, uSevere:false,
-    sec80TTA:0, sec80EEB:0, sec80GGA:0, sec80GGC:0,
-    sec24B:0, loanType:"selfoccupied",
-    sec80EE:0, sec80EEA:0,
-    lta:0, carEMI:0, carIns:0, fuel:0, addDed:0,
-    empPFp:12, profTax:2400, otherCharges:0, optDedBaseP:0, optDedActualP:0,
-    step: 0,
-  });
-
-  // ─ SIP CALCULATOR STATE
-  const [sipState, setSipState] = useState({
-    monthlySIP:   10000,
-    stepUp:       0,
-    returnRate:   10,
-    inflationRate: 5,
-    lumpsum:      0,
-    years:        30,
-    extraInvestments: [],
-  });
-
-  // ─ SWP CALCULATOR STATE
-  const [swpState, setSwpState] = useState({
-    lumpsum:          10000000,
-    monthlyWithdrawal: 30000,
-    stepUp:            10,
-    returnRate:        10,
-    inflationRate:     5,
-    years:             30,
-    startYear:         0,
-    extraWithdrawals:  [],
-  });
-
-  // ─ LOAN CALCULATOR STATE
-  const [loanState, setLoanState] = useState({
-    loanAmount: 5000000,
-    years: 10,
-    annualRate: 10,
-    startDate: "0-2026",
-    extraPayments: [],
-  });
-
-  // ─ RETURNS CALCULATOR STATE
-  const [returnsState, setReturnsState] = useState({
-    invStartM: 0,
-    invStartY: 2026,
-    invCount: 10,
-    frequency: "Yearly",
-    invAmount: 10000,
-    withStartM: 0,
-    withStartY: 2027,
-    withFrequency: "Yearly",
-    withCount: 0,
-    withAmount: 0,
-    maturityAmount: 120000,
-  });
-
-  // ─ WARN ON PAGE RELOAD
-  useEffect(() => {
-    const handleBeforeUnload = (e) => {
-      e.preventDefault();
-      e.returnValue = "Your calculations will be lost. Are you sure you want to leave?";
-      return "Your calculations will be lost. Are you sure you want to leave?";
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  // ─ Reset all states to defaults (called on sign-out)
+  const resetAllStates = useCallback(() => {
+    // Spread to ensure each reset gets a fresh object — prevents mutable
+    // array fields (extraInvestments etc.) from dirtying the DEFAULT constants
+    setNewTaxState({ ...DEFAULT_NEW_TAX });
+    setOldTaxState({ ...DEFAULT_OLD_TAX });
+    setSipState({   ...DEFAULT_SIP,  extraInvestments: [], extraWithdrawals: [] });
+    setSwpState({   ...DEFAULT_SWP,  extraWithdrawals:  [], extraInvestments:  [] });
+    setLoanState({  ...DEFAULT_LOAN, extraPayments: [] });
+    setReturnsState({ ...DEFAULT_RETURNS });
   }, []);
+
+  // ─ blockSaves: true during/after sign-out to prevent default-state writes
+  const saveTimer   = useRef({});
+  const blockSaves  = useRef(true);  // true until first load completes — prevents default-state writes before Firestore data arrives
+
+  const handleSignOut = useCallback(async () => {
+    // 1. Block any new saves immediately — before state resets trigger effects
+    blockSaves.current = true;
+    // 2. Cancel timers that were already pending
+    Object.values(saveTimer.current).forEach(clearTimeout);
+    saveTimer.current = {};
+    // 3. Reset UI state (this will trigger save useEffects, but blockSaves guards them)
+    resetAllStates();
+    // 4. Navigate home
+    navigate("/");
+    // 5. Sign out of Firebase
+    await firebaseSignOut();
+    // blockSaves stays true — it is reset in the load useEffect when a new user logs in
+  }, [firebaseSignOut, resetAllStates, navigate]);
+
+  // ─ FIRESTORE: load all states when user logs in ───────────────────────────
+  // Merge defaults with saved data so any new fields added after the user's
+  // last save always have a valid value instead of undefined.
+  const DEFAULTS_MAP = {
+    "new-tax": DEFAULT_NEW_TAX, "old-tax": DEFAULT_OLD_TAX,
+    "sip":     DEFAULT_SIP,     "swp":     DEFAULT_SWP,
+    "loan":    DEFAULT_LOAN,    "returns": DEFAULT_RETURNS,
+  };
+  const stateSetters = {
+    "new-tax": setNewTaxState, "old-tax": setOldTaxState,
+    "sip": setSipState, "swp": setSwpState,
+    "loan": setLoanState, "returns": setReturnsState,
+  };
+  useEffect(() => {
+    if (!user) return;
+    // Keep saves blocked while we fetch — unblock only after all docs are loaded.
+    // This prevents the "save defaults before load" race on refresh.
+    blockSaves.current = true;
+    (async () => {
+      for (const key of CALC_KEYS) {
+        try {
+          const snap = await getDoc(doc(db, "users", user.uid, "calculators", key));
+          if (snap.exists()) {
+            // Spread defaults first so any field added after the user's last
+            // save gets its default value rather than coming back as undefined.
+            stateSetters[key]({ ...DEFAULTS_MAP[key], ...snap.data() });
+          }
+        } catch (e) { console.warn("load", key, e); }
+      }
+      // All docs loaded — now allow saves
+      blockSaves.current = false;
+    })();
+  }, [user?.uid]);
+
+  // ─ FIRESTORE: debounced save on state changes ─────────────────────────────
+  const saveCalc = useCallback((key, data) => {
+    if (!user || blockSaves.current) return;
+    clearTimeout(saveTimer.current[key]);
+    saveTimer.current[key] = setTimeout(async () => {
+      // Double-check inside the timer too — user could have changed in 1.5s
+      if (!user || blockSaves.current) return;
+      try {
+        await setDoc(doc(db, "users", user.uid, "calculators", key), data);
+      } catch (e) { console.warn("save", key, e); }
+    }, 1500);
+  }, [user]);
+
+  useEffect(() => { saveCalc("new-tax", newTaxState); }, [newTaxState, saveCalc]);
+  useEffect(() => { saveCalc("old-tax", oldTaxState); }, [oldTaxState, saveCalc]);
+  useEffect(() => { saveCalc("sip",     sipState);    }, [sipState,    saveCalc]);
+  useEffect(() => { saveCalc("swp",     swpState);    }, [swpState,    saveCalc]);
+  useEffect(() => { saveCalc("loan",    loanState);   }, [loanState,   saveCalc]);
+  useEffect(() => { saveCalc("returns", returnsState);}, [returnsState, saveCalc]);
+
+  // ─ WARN ON RELOAD (guests only — logged-in users have cloud saves) ─────────
+  useEffect(() => {
+    if (user) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [user]);
 
   return (
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight:"100vh" }}>
       <style>{THEME_STYLE}</style>
-      {page === "new-tax" && <NewTaxCalculator  state={newTaxState}    setState={setNewTaxState}    onBack={goHome} font={FONT} />}
-      {page === "old-tax" && <OldTaxCalculator  state={oldTaxState}    setState={setOldTaxState}    onBack={goHome} font={FONT} />}
-      {page === "sip"     && <SIPCalculator      state={sipState}       setState={setSipState}       onBack={goHome} font={FONT} />}
-      {page === "swp"     && <SWPCalculator      state={swpState}       setState={setSwpState}       onBack={goHome} font={FONT} />}
-      {page === "loan"    && <LoanCalculator     state={loanState}      setState={setLoanState}      onBack={goHome} font={FONT} />}
-      {page === "returns" && <ReturnsCalculator  state={returnsState}   setState={setReturnsState}   onBack={goHome} font={FONT} />}
-      {page === "home"    && <LandingPage        onNavigate={id => setPage(id)} lightMode={lightMode} setLightMode={setLightMode} />}
+      <Routes>
+        <Route path="/new-tax" element={<NewTaxCalculator  state={newTaxState}   setState={setNewTaxState}   onBack={goHome} font={FONT} />} />
+        <Route path="/old-tax" element={<OldTaxCalculator  state={oldTaxState}   setState={setOldTaxState}   onBack={goHome} font={FONT} />} />
+        <Route path="/sip"     element={<SIPCalculator     state={sipState}      setState={setSipState}      onBack={goHome} font={FONT} />} />
+        <Route path="/swp"     element={<SWPCalculator     state={swpState}      setState={setSwpState}      onBack={goHome} font={FONT} />} />
+        <Route path="/loan"    element={<LoanCalculator    state={loanState}     setState={setLoanState}     onBack={goHome} font={FONT} />} />
+        <Route path="/returns" element={<ReturnsCalculator state={returnsState}  setState={setReturnsState}  onBack={goHome} font={FONT} />} />
+        <Route path="/"        element={<LandingPage       onNavigate={id => navigate(`/${id}`)} lightMode={lightMode} setLightMode={setLightMode} onSignOut={handleSignOut} />} />
+      </Routes>
     </div>
   );
 }
