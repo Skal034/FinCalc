@@ -119,9 +119,9 @@ function LandingPage({ onNavigate, lightMode, setLightMode }) {
         </button>
       </div>
       <div style={{ textAlign:"center", padding:"60px 24px 40px" }}>
-        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px 10px", marginBottom:24 }}>
+        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px 8px", marginBottom:24 }}>
           <img 
-                src={lightMode ? "FINCALC_light.png" : "FINCALC_dark.png"} 
+                src="FINCALC_dark.png"
                 alt="FinCalc Logo" 
                 style={{ height: "50px", width: "auto", display: "block" }} 
           />
