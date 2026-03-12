@@ -267,7 +267,7 @@ export default function App() {
 
   // ─ blockSaves: true during/after sign-out to prevent default-state writes
   const saveTimer   = useRef({});
-  const blockSaves  = useRef(false);
+  const blockSaves  = useRef(true);  // true until first load completes — prevents default-state writes before Firestore data arrives
 
   const handleSignOut = useCallback(async () => {
     // 1. Block any new saves immediately — before state resets trigger effects
@@ -299,8 +299,9 @@ export default function App() {
   };
   useEffect(() => {
     if (!user) return;
-    // A new user just logged in — unblock saves (was blocked during previous sign-out)
-    blockSaves.current = false;
+    // Keep saves blocked while we fetch — unblock only after all docs are loaded.
+    // This prevents the "save defaults before load" race on refresh.
+    blockSaves.current = true;
     (async () => {
       for (const key of CALC_KEYS) {
         try {
@@ -312,6 +313,8 @@ export default function App() {
           }
         } catch (e) { console.warn("load", key, e); }
       }
+      // All docs loaded — now allow saves
+      blockSaves.current = false;
     })();
   }, [user?.uid]);
 
