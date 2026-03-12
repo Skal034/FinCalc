@@ -142,7 +142,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
 
       <div style={{ maxWidth:1060, margin:"0 auto", padding:isMobile?"16px 16px 40px":"22px 24px 48px", flex:1, display:"flex", flexDirection:"column", width:"100%" }}>
 
-        <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"360px 1fr", gap:20, marginBottom:20 }}>
+        <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 260px", gap:20, marginBottom:20 }}>
           {/* Inputs */}
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Card>
@@ -184,8 +184,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
           </div>
 
           {/* Stats */}
-          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            {/* XIRR hero */}
+          <div style={{ display:"flex", flexDirection:"column", gap:14, height:"100%" }}>
             <div style={{ background:"rgba(236,72,153,0.08)", border:"1px solid rgba(236,72,153,0.25)", borderRadius:16, padding:"22px 24px", textAlign:"center" }}>
               <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, textTransform:"uppercase", letterSpacing:1, marginBottom:6 }}>XIRR — Extended Internal Rate of Return</div>
               <div style={{ fontSize:52, fontWeight:900, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", lineHeight:1.1 }}>
@@ -194,7 +193,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
               <div style={{ color:"var(--text-muted)", fontSize:12, marginTop:8 }}>Annualised return accounting for exact timing of all cash flows</div>
             </div>
 
-            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:12 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr", gridAutoRows:"1fr", gap:10, alignSelf:"stretch", flex:1 }}>
               <StatCard icon="📥" label="Total Invested"   value={lakh(totalInvested)}  col={ACCENT}   bg="rgba(236,72,153,0.08)" border="rgba(236,72,153,0.25)" sub={`${s.invCount} payments`} />
               <StatCard icon="📤" label="Total Received"   value={lakh(totalReceived)}  col={C_GRN}    bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
               <StatCard icon="📊" label="Net Return"       value={lakh(netReturn)}      col={netColor} bg={netReturn>=0?"rgba(16,185,129,0.08)":"rgba(239,68,68,0.08)"} border={netReturn>=0?"rgba(16,185,129,0.25)":"rgba(239,68,68,0.25)"} />

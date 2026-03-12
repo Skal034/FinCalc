@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import {
   cur, lakh,
+  inputBase,
   AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider,
@@ -94,11 +95,6 @@ const selStyle = {
   borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
-const inputSt = {
-  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
-  padding: "8px 10px", outline: "none", boxSizing: "border-box",
-};
 
 function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent }) {
   const BLANK_ONE = { type: "onetime",   amount: 0, year: 1, month: 1 };
@@ -154,7 +150,8 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
         ))}
       </div>
 
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr 1fr auto" : "1fr 1fr 1fr 1fr auto", marginBottom: 10 }}>
+      {/* Row 1: date selectors */}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr" : "1fr 1fr 1fr", marginBottom: 8 }}>
         {tab === "onetime" ? (
           <>
             <div>
@@ -192,13 +189,22 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             </div>
           </>
         )}
-        <div>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Amount (₹)</div>
-          <input type="number" min="0" placeholder="0" value={form.amount || ""} onChange={e => sf("amount")(+e.target.value)}
-            style={{ ...inputSt, width: "100%" }} />
+      </div>
+      {/* Row 2: amount + add */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+          <div style={{ position: "relative" }}>
+            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+            <input type="text" inputMode="decimal" placeholder="0" value={form.amount || ""}
+              onChange={e => sf("amount")(parseFloat(e.target.value) || 0)}
+              onFocus={e => e.target.style.borderColor = kindCol}
+              onBlur={e => e.target.style.borderColor = "var(--input-border)"}
+              style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -297,7 +303,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "340px 1fr", gap: 20, marginBottom: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>SWP Inputs</SectionTitle>
             <Input label="Starting Corpus (Lumpsum)" value={s.lumpsum}            onChange={set("lumpsum")}           accent={ACCENT} />
@@ -363,7 +369,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
             )}
           </Card>
 
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, alignContent: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
             <StatCard icon="🏦" label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
             <StatCard icon="💸" label="Total Withdrawn"      value={lakh(totalWithdrawn)} col={C_GRN}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub={`Over ${s.years} years`} />
             <StatCard icon="🏁" label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(56,189,248,0.08)" : "rgba(239,68,68,0.08)"} border={corpusHealthy ? "rgba(56,189,248,0.25)" : "rgba(239,68,68,0.25)"} />

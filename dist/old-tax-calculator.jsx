@@ -166,7 +166,7 @@ function OldTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
       <CalcHeader
         onBack={onBack} icon={ICON_CALC}
         title="Salary Calculator"
-        subtitle="Old Tax Regime · FY 2025–26"
+        subtitle="Old Tax Regime"
         grad={GRAD}
         stats={[
           ["Total CTC",       lakh(r.base),               "#6366f1"],

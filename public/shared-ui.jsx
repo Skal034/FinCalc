@@ -89,11 +89,13 @@ export const Row = ({ label, value, bold, highlight, muted, sub }) => (
 
 /** Summary stat card — uniform height/padding across all calculators. */
 export const StatCard = ({ icon, label, value, sub, col, bg, border }) => (
-  <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:14, padding:"16px 18px" }}>
-    <div style={{ fontSize:22, marginBottom:6 }}>{icon}</div>
-    <div style={{ color:col, fontWeight:800, fontSize:20, marginBottom:2 }}>{value}</div>
-    <div style={{ color:"var(--text-muted)", fontSize:12, fontWeight:600 }}>{label}</div>
-    {sub && <div style={{ color:"var(--text-faint)", fontSize:11, marginTop:3 }}>{sub}</div>}
+  <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:12, padding:"10px 14px", height:"100%", boxSizing:"border-box", display:"flex", flexDirection:"column", justifyContent:"center" }}>
+    <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:4 }}>
+      <span style={{ fontSize:16, lineHeight:1 }}>{icon}</span>
+      <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, letterSpacing:0.2 }}>{label}</div>
+    </div>
+    <div style={{ color:col, fontWeight:800, fontSize:18, lineHeight:1.15, marginBottom:sub?2:0 }}>{value}</div>
+    {sub && <div style={{ color:"var(--text-faint)", fontSize:10, marginTop:2 }}>{sub}</div>}
   </div>
 );
 
@@ -363,6 +365,16 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
 
   const handleBtn=btn=>{
     if(btn==="C"){setDisplay("0");setPending(null);setFresh(true);return;}
+    if(btn==="⌫"){
+      if(fresh)return;
+      setDisplay(d=>{
+        const raw=d.replace(/,/g,"");
+        if(raw.length<=1||(raw.length===2&&raw.startsWith("-")))return"0";
+        const next=raw.slice(0,-1);
+        return next==="-"?"0":next;
+      });
+      return;
+    }
     if(btn==="±"){setDisplay(d=>fmt(toNum(d)*-1));return;}
     if(btn==="%"){setDisplay(d=>fmt(toNum(d)/100));setFresh(true);return;}
     if(isOp(btn)){setPending({value:toNum(display),op:btn});setFresh(true);return;}
@@ -396,10 +408,11 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
     if(btn==="=")return{...base,background:grad,color:"#fff",boxShadow:`0 4px 14px ${shadow}`};
     if(isOp(btn)||btn==="%"||btn==="±")return{...base,background:isActiveOp(btn)?hr(primary,0.3):hr(primary,0.15),color:primary,border:`1px solid ${hr(primary,0.25)}`};
     if(btn==="C")return{...base,background:"rgba(239,68,68,0.12)",color:"#ef4444",border:"1px solid rgba(239,68,68,0.2)"};
+    if(btn==="⌫")return{...base,background:"rgba(239,68,68,0.08)",color:"#ef4444",border:"1px solid rgba(239,68,68,0.15)",fontSize:20};
     return{...base,background:"var(--card-bg)",color:"var(--text-primary)",border:"1px solid var(--card-border)"};
   };
 
-  const ICON_SM=(<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>);
+  const ICON_SM=(<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>);
   const BTN_LAYOUT=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0"],".","\u003d"]];
   const FINAL_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[null]];
 
@@ -407,8 +420,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
     <>
       {!open&&(
         <div onClick={()=>setOpen(true)} title="Open Calculator" style={{ position:"fixed",right:0,top:"50%",transform:"translateY(-50%)",zIndex:500,cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",display:"flex",flexDirection:"column",alignItems:"center",gap:6,boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>
-          {["C","A","L","C"].map((c,i)=><span key={i} style={{ color:"#fff",fontSize:10,fontWeight:800,letterSpacing:1 }}>{c}</span>)}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>
         </div>
       )}
       {open&&(
@@ -432,11 +444,10 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
             </div>
           </div>
           <div style={{ padding:"0 14px 14px",display:"flex",flexDirection:"column",gap:"clamp(5px,1.5vw,8px)" }}>
-            {[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0",".","="]]].map((row,ri)=>{
-              const flat=ri===4?["0",".","="]:row;
+            {[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[".","0","⌫","="]].map((row,ri)=>{
               return(
-                <div className="flex-row-lock" key={ri} style={{ display:"grid",gridTemplateColumns:ri===4?"2fr 1fr 1fr":"1fr 1fr 1fr 1fr",gap:"clamp(5px,1.5vw,8px)" }}>
-                  {flat.map(btn=>(<button key={btn} onClick={()=>handleBtn(btn)} style={{ ...bStyle(btn),height:"clamp(42px,11vw,52px)" }}>{btn}</button>))}
+                <div className="flex-row-lock" key={ri} style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:"clamp(5px,1.5vw,8px)" }}>
+                  {row.map(btn=>(<button key={btn} onClick={()=>handleBtn(btn)} style={{ ...bStyle(btn),height:"clamp(42px,11vw,52px)" }}>{btn==="⌫"?(<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>):btn}</button>))}
                 </div>
               );
             })}

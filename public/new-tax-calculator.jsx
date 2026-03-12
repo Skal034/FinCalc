@@ -135,7 +135,7 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
       <CalcHeader
         onBack={onBack} icon={ICON_CALC}
         title="Salary Calculator"
-        subtitle="New Tax Regime · FY 2025–26"
+        subtitle="New Tax Regime"
         grad={GRAD}
         stats={[
           ["Total CTC",       lakh(r.base),               "#0ea5e9"],
@@ -191,7 +191,7 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
               <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint="up to 14% of basic" accent={ACCENT} />
               <div style={{ background:"rgba(14,165,233,0.07)", border:"1px solid rgba(14,165,233,0.18)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
                 <div style={{ color:ACCENT, fontSize:12, fontWeight:700, marginBottom:4 }}>📌 Auto-applied Deductions</div>
-                <Row label="Standard Deduction (FY 2025–26)" value={cur(r.stdDed)} />
+                <Row label="Standard Deduction" value={cur(r.stdDed)} />
                 <Row label="Employer NPS (entered above)" value={cur(r.nps)} muted={r.nps===0} />
               </div>
             </Card>
@@ -284,7 +284,7 @@ function NewTaxCalculator({ state, setState, onBack, font="'Inter', sans-serif" 
                   <Row label="Before-Tax Gross"                             value={lakh(r.beforeTax)} bold />
                   <div style={{ height:12 }} />
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Deductions Summary</div>
-                  <Row label="Standard Deduction (FY 2025–26)"              value={cur(r.stdDed)} />
+                  <Row label="Standard Deduction"                           value={cur(r.stdDed)} />
                   <Row label="Employer NPS (80CCD2)"                        value={cur(r.nps)} muted={r.nps===0} sub />
                   <Row label="Flex Deductions (LTA + Car + Fuel)"           value={cur(r.flexUsed)} muted={r.flexUsed===0} sub />
                   <Row label="Total Exemptions"                             value={lakh(r.totalExempt)} bold />

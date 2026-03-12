@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import {
   cur, lakh, pct,
+  inputBase,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider,
@@ -147,8 +148,8 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
         ))}
       </div>
 
-      {/* Form */}
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr 1fr auto" : "1fr 1fr 1fr 1fr auto", marginBottom: 10 }}>
+      {/* Form — row 1: date selectors */}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: tab === "onetime" ? "1fr 1fr" : "1fr 1fr 1fr", marginBottom: 8 }}>
         {tab === "onetime" ? (
           <>
             <div>
@@ -186,13 +187,22 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             </div>
           </>
         )}
-        <div>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Amount (₹)</div>
-          <input type="number" min="0" placeholder="0" value={form.amount || ""} onChange={e => sf("amount")(+e.target.value)}
-            style={{ ...inputSt, width: "100%" }} />
+      </div>
+      {/* Form — row 2: amount + add */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+          <div style={{ position: "relative" }}>
+            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+            <input type="text" inputMode="decimal" placeholder="0" value={form.amount || ""}
+              onChange={e => sf("amount")(parseFloat(e.target.value) || 0)}
+              onFocus={e => e.target.style.borderColor = kindCol}
+              onBlur={e => e.target.style.borderColor = "var(--input-border)"}
+              style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -235,11 +245,6 @@ const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
   borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
-};
-const inputSt = {
-  background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
-  padding: "8px 10px", outline: "none", boxSizing: "border-box",
 };
 
 // ── Main component ──────────────────────────────────────────────────────────
@@ -285,7 +290,7 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "340px 1fr", gap: 20, marginBottom: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Investment Inputs</SectionTitle>
             <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} />
@@ -337,7 +342,7 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
           </Card>
 
           {/* Stat cards */}
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
             <StatCard icon="🏦" label="Final Corpus"           value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
             <StatCard icon="🌡️" label="Inflation-Adj. Value"   value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
             <StatCard icon="💸" label="Total Amount Invested"   value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
