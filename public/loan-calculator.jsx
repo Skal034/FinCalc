@@ -43,8 +43,20 @@ function monthLabel(startMonth, startYear, offset) {
 
 function getAbsMonth(m, y) { return y * 12 + m; }  // canonical sort key
 
+// ── Safe empty result returned when inputs are incomplete ─────────────────────
+const EMPTY_RESULT = {
+  rows: [], baseEmi: 0, totalPaid: 0, totalInterest: 0, totalPrepaid: 0,
+  paidOffMonth: "—", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0,
+};
+
 // ── Core calculation (full month-by-month with prepayments) ──────────────────
 function calcEMI(s) {
+  // Guard: return safe zeros when any required input is missing or zero
+  // (e.g. user has cleared the loan amount field mid-edit)
+  if (!s.loanAmount || s.loanAmount <= 0 || !s.years || s.years <= 0 || !s.annualRate || s.annualRate <= 0) {
+    return EMPTY_RESULT;
+  }
+
   const r   = s.annualRate / 100 / 12;
   const n   = s.years * 12;
   const [sm, sy] = s.startDate.split("-").map(Number);
@@ -119,7 +131,7 @@ function calcEMI(s) {
   const totalPaid     = rows.reduce((a, r) => a + r.monthEmi + r.prepaid, 0);
   const totalInterest = rows.reduce((a, r) => a + r.interest, 0);
   const totalPrepaid  = rows.reduce((a, r) => a + r.prepaid, 0);
-  const paidOffMonth  = rows[rows.length - 1].month;
+  const paidOffMonth  = rows.length > 0 ? rows[rows.length - 1].month : "—";
 
   // Impact vs baseline (no prepayments)
   const baseInterest  = baseEmi * n - s.loanAmount;
