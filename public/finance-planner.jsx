@@ -1,14 +1,20 @@
-import { useState, useEffect } from "react";
+// ─────────────────────────────────────────────────────────────────────────────
+// FINANCE PLANNER  •  Root component + Landing page + Router
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
-import NewTaxCalculator from "./new-tax-calculator";
-import OldTaxCalculator from "./old-tax-calculator";
-import SIPCalculator from "./sip-calculator";
-import SWPCalculator from "./swp-calculator";
-import LoanCalculator from "./loan-calculator";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "./firebase-config";
+import { AuthProvider, useAuth, DEFAULTS } from "./auth-context";
+import NewTaxCalculator  from "./new-tax-calculator";
+import OldTaxCalculator  from "./old-tax-calculator";
+import SIPCalculator     from "./sip-calculator";
+import SWPCalculator     from "./swp-calculator";
+import LoanCalculator    from "./loan-calculator";
 import ReturnsCalculator from "./returns-calculator";
 
-// ── Global Font Configuration ─────────────────────────────────────────────────
-// Change this value to update the font across the entire website
+// ── Global Font ───────────────────────────────────────────────────────────────
 const FONT = "'Inter', sans-serif";
 
 const THEME_STYLE = `
@@ -62,31 +68,21 @@ const THEME_STYLE = `
     --text-faint:      #94a3b8;
     --text-disabled:   #94a3b8;
   }
-  /* ── Light mode: native input/select colour scheme ───────────────────── */
   [data-theme="light"] input,
   [data-theme="light"] select,
-  [data-theme="light"] textarea {
-    color-scheme: light;
-  }
-  [data-theme="light"] input::placeholder {
-    color: #94a3b8;
-  }
-  /* ── Header backdrop in light mode ───────────────────────────────────── */
-  [data-theme="light"] [data-header] {
-    box-shadow: 0 1px 12px rgba(0,0,0,0.08);
-  }
+  [data-theme="light"] textarea { color-scheme: light; }
+  [data-theme="light"] input::placeholder { color: #94a3b8; }
+  [data-theme="light"] [data-header] { box-shadow: 0 1px 12px rgba(0,0,0,0.08); }
 `;
 
-// ══════════════════════════════════════════════════════════════════════════════
-// LANDING PAGE
-// ══════════════════════════════════════════════════════════════════════════════
+// ── Landing page calculator definitions ──────────────────────────────────────
 const CALCULATORS = [
-  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)", tagColor:"#e0f2fe", tagText:"#0369a1", icon:"calculator"  },
-  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", tagColor:"#ede9fe", tagText:"#6d28d9", icon:"calculator"  },
-  { id:"sip",      title:"Investment Calculator", subtitle:"SIP",             description:"Project the future value of your Systematic Investment Plan with compounding growth over time.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", tagColor:"#d1fae5", tagText:"#065f46", icon:"trending-up" },
-  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  tagColor:"#fee2e2", tagText:"#991b1b", icon:"home"       },
-  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", tagColor:"#fef3c7", tagText:"#92400e", icon:"wallet"     },
-  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", tagColor:"#fce7f3", tagText:"#9d174d", icon:"percent" },
+  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)", icon:"calculator"  },
+  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", icon:"calculator"  },
+  { id:"sip",      title:"Investment Calculator", subtitle:"SIP",             description:"Project the future value of your Systematic Investment Plan with compounding growth over time.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", icon:"trending-up" },
+  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  icon:"home"       },
+  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", icon:"wallet"     },
+  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", icon:"percent" },
 ];
 
 const LP_ICONS = {
@@ -97,42 +93,117 @@ const LP_ICONS = {
   "percent":     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/></svg>,
 };
 
-function LandingPage({ onNavigate, lightMode, setLightMode }) {
-  const [hovered, setHovered] = useState(null);
-  return (
-    <div style={{ minHeight:"100vh", background:"var(--app-bg)", fontFamily:FONT, padding:"0 0 60px" }}>
+// ══════════════════════════════════════════════════════════════════════════════
+// AUTH BUTTON — shared pill-style button used in the top-right corner
+// ══════════════════════════════════════════════════════════════════════════════
+function AuthButton({ user, onLogin, onLogout }) {
+  const pillBase = {
+    display: "flex", alignItems: "center", gap: 8,
+    background: "var(--card-bg)", border: "1px solid var(--card-border)",
+    borderRadius: 999, padding: "8px 16px", cursor: "pointer",
+    fontSize: 13, fontWeight: 700, color: "var(--text-secondary)",
+    backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+    boxShadow: "0 2px 16px rgba(0,0,0,0.25)", transition: "all 0.22s ease",
+  };
 
-      {/* ── Theme Toggle Button ─────────────────────────────────────── */}
-      <div style={{ position:"fixed", top:16, right:20, zIndex:300 }}>
+  // Still loading (undefined) — render nothing to prevent flicker
+  if (user === undefined) return null;
+
+  // Logged out — show "Sign in with Google"
+  if (user === null) {
+    return (
+      <button onClick={onLogin} style={pillBase}>
+        <img
+          src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+          width={16} height={16} alt=""
+        />
+        <span>Sign in with Google</span>
+      </button>
+    );
+  }
+
+  // Logged in — show avatar + first name + sign-out link
+  return (
+    <div style={{ ...pillBase, padding: "5px 14px", gap: 10, cursor: "default" }}>
+      <img
+        src={user.photoURL}
+        referrerPolicy="no-referrer"
+        alt={user.displayName}
+        style={{ width: 26, height: 26, borderRadius: "50%", flexShrink: 0 }}
+      />
+      <span style={{ color: "var(--text-primary)", fontWeight: 700 }}>
+        {user.displayName?.split(" ")[0]}
+      </span>
+      <button
+        onClick={onLogout}
+        style={{
+          background: "none", border: "none", cursor: "pointer",
+          fontSize: 12, color: "var(--text-muted)", padding: "2px 4px",
+          fontWeight: 600,
+        }}
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// LANDING PAGE
+// ══════════════════════════════════════════════════════════════════════════════
+function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLogout }) {
+  const [hovered, setHovered] = useState(null);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
+
+      {/* ── Top-right controls: theme toggle + auth ──────────────────────── */}
+      <div style={{ position: "fixed", top: 16, right: 20, zIndex: 300, display: "flex", gap: 10, alignItems: "center" }}>
+        {/* Theme toggle */}
         <button
           onClick={() => setLightMode(m => !m)}
           title={lightMode ? "Switch to Dark Mode" : "Switch to Light Mode"}
           style={{
-            display:"flex", alignItems:"center", gap:8,
-            background:"var(--card-bg)", border:"1px solid var(--card-border)",
-            borderRadius:999, padding:"8px 16px", cursor:"pointer",
-            fontSize:13, fontWeight:700, color:"var(--text-secondary)",
-            backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)",
-            boxShadow:"0 2px 16px rgba(0,0,0,0.25)", transition:"all 0.22s ease",
-          }}>
-          <span style={{ fontSize:16, lineHeight:1 }}>{lightMode ? "☀️" : "🌙"}</span>
+            display: "flex", alignItems: "center", gap: 8,
+            background: "var(--card-bg)", border: "1px solid var(--card-border)",
+            borderRadius: 999, padding: "8px 16px", cursor: "pointer",
+            fontSize: 13, fontWeight: 700, color: "var(--text-secondary)",
+            backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+            boxShadow: "0 2px 16px rgba(0,0,0,0.25)", transition: "all 0.22s ease",
+          }}
+        >
+          <span style={{ fontSize: 16, lineHeight: 1 }}>{lightMode ? "☀️" : "🌙"}</span>
           <span>{lightMode ? "Light" : "Dark"}</span>
         </button>
+
+        {/* Auth button */}
+        <AuthButton user={user} onLogin={onLogin} onLogout={onLogout} />
       </div>
-      <div style={{ textAlign:"center", padding:"60px 24px 40px" }}>
-        <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--chip-border)", borderRadius:999, padding:"6px 18px 8px", marginBottom:24 }}>
-          <img 
-                src="FINCALC_dark.png"
-                alt="FinCalc Logo" 
-                style={{ height: "50px", width: "auto", display: "block" }} 
+
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <div style={{ textAlign: "center", padding: "60px 24px 40px" }}>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", border: "1px solid var(--chip-border)", borderRadius: 999, padding: "6px 18px 8px", marginBottom: 24 }}>
+          <img
+            src="FINCALC_dark.png"
+            alt="FinCalc Logo"
+            style={{ height: "50px", width: "auto", display: "block" }}
           />
         </div>
-        <h1 style={{ margin:"0 0 0px", fontSize:"clamp(1rem,5vw,1.5rem)", fontWeight:800, color:"var(--text-primary)", lineHeight:1.15, letterSpacing:-1 }}>
+        <h1 style={{ margin: "0 0 0px", fontSize: "clamp(1rem,5vw,1.5rem)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.15, letterSpacing: -1 }}>
           Your Financial Toolkit,<br />
-          <span style={{ background:"linear-gradient(90deg, #818cf8, #c084fc, #f472b6)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>All in One Place</span>
+          <span style={{ background: "linear-gradient(90deg, #818cf8, #c084fc, #f472b6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>All in One Place</span>
         </h1>
+
+        {/* Logged-in welcome note */}
+        {user && (
+          <p style={{ marginTop: 14, color: "var(--text-secondary)", fontSize: 13 }}>
+            Welcome back, <b style={{ color: "var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</b>! Your last calculations have been restored.
+          </p>
+        )}
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap:24, maxWidth:1100, margin:"0 auto", padding:"0 24px" }}>
+
+      {/* ── Calculator cards ─────────────────────────────────────────────── */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 24, maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
         {CALCULATORS.map(calc => {
           const isHov = hovered === calc.id;
           return (
@@ -140,22 +211,34 @@ function LandingPage({ onNavigate, lightMode, setLightMode }) {
               onClick={() => onNavigate(calc.id)}
               onMouseEnter={() => setHovered(calc.id)}
               onMouseLeave={() => setHovered(null)}
-              style={{ background:isHov?"var(--card-bg-hover)":"var(--card-bg)", border:`1.5px solid ${isHov?"var(--card-border-hover)":"var(--card-border)"}`, borderRadius:20, padding:"28px 28px 24px", transition:"all 0.25s cubic-bezier(.4,0,.2,1)", transform:isHov?"translateY(-6px)":"translateY(0)", boxShadow:isHov?`0 20px 48px ${calc.shadow}`:"0 2px 12px rgba(0,0,0,0.2)", cursor:"pointer", position:"relative", overflow:"hidden" }}>
-              <div style={{ position:"absolute", top:-40, right:-40, width:140, height:140, background:calc.gradient, borderRadius:"50%", opacity:isHov?0.18:0.08, filter:"blur(32px)", transition:"opacity 0.3s", pointerEvents:"none" }} />
-              <div style={{ width:62, height:62, borderRadius:16, background:calc.gradient, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", marginBottom:20, boxShadow:`0 8px 24px ${calc.shadow}`, transition:"transform 0.25s", transform:isHov?"scale(1.08)":"scale(1)" }}>
+              style={{
+                background: isHov ? "var(--card-bg-hover)" : "var(--card-bg)",
+                border: `1.5px solid ${isHov ? "var(--card-border-hover)" : "var(--card-border)"}`,
+                borderRadius: 20, padding: "28px 28px 24px",
+                transition: "all 0.25s cubic-bezier(.4,0,.2,1)",
+                transform: isHov ? "translateY(-6px)" : "translateY(0)",
+                boxShadow: isHov ? `0 20px 48px ${calc.shadow}` : "0 2px 12px rgba(0,0,0,0.2)",
+                cursor: "pointer", position: "relative", overflow: "hidden",
+              }}
+            >
+              <div style={{ position: "absolute", top: -40, right: -40, width: 140, height: 140, background: calc.gradient, borderRadius: "50%", opacity: isHov ? 0.18 : 0.08, filter: "blur(32px)", transition: "opacity 0.3s", pointerEvents: "none" }} />
+              <div style={{ width: 62, height: 62, borderRadius: 16, background: calc.gradient, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", marginBottom: 20, boxShadow: `0 8px 24px ${calc.shadow}`, transition: "transform 0.25s", transform: isHov ? "scale(1.08)" : "scale(1)" }}>
                 {LP_ICONS[calc.icon]}
               </div>
-              <h2 style={{ margin:"0 0 2px", color:"var(--text-primary)", fontSize:"1.15rem", fontWeight:700 }}>{calc.title}</h2>
-              {calc.subtitle && <div style={{ background:calc.gradient, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", fontWeight:700, fontSize:"0.95rem", marginBottom:6 }}>{calc.subtitle}</div>}
-              <p style={{ color:"var(--text-secondary)", fontSize:"0.88rem", lineHeight:1.65, margin:"8px 0 20px" }}>{calc.description}</p>
-              <div style={{ display:"inline-flex", alignItems:"center", gap:8, background:calc.gradient, borderRadius:10, padding:"9px 18px" }}>
-                <span style={{ color:"#fff", fontSize:12, fontWeight:700 }}>Open Calculator →</span>
+              <h2 style={{ margin: "0 0 2px", color: "var(--text-primary)", fontSize: "1.15rem", fontWeight: 700 }}>{calc.title}</h2>
+              {calc.subtitle && (
+                <div style={{ background: calc.gradient, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>{calc.subtitle}</div>
+              )}
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", lineHeight: 1.65, margin: "8px 0 20px" }}>{calc.description}</p>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: calc.gradient, borderRadius: 10, padding: "9px 18px" }}>
+                <span style={{ color: "#fff", fontSize: 12, fontWeight: 700 }}>Open Calculator →</span>
               </div>
             </div>
           );
         })}
       </div>
-      <div style={{ textAlign:"center", marginTop:56, color:"var(--text-disabled)", fontSize:13 }}>
+
+      <div style={{ textAlign: "center", marginTop: 56, color: "var(--text-disabled)", fontSize: 13 }}>
         Built with ❤️ · Personal Finance Planner · {new Date().getFullYear()}
       </div>
     </div>
@@ -163,112 +246,151 @@ function LandingPage({ onNavigate, lightMode, setLightMode }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// ROOT ROUTER
+// APP INNER — consumes AuthContext, owns routing + auto-save effect
+// Separated from App so it can call useAuth() (which requires being inside
+// AuthProvider).
 // ══════════════════════════════════════════════════════════════════════════════
-export default function App() {
+function AppInner({ states, setters }) {
   const navigate = useNavigate();
+  const { login, logout, saveStates } = useAuth();
   const [lightMode, setLightMode] = useState(false);
-  const goHome = () => navigate("/");
 
-  // ─ NEW TAX CALCULATOR STATE
-  const [newTaxState, setNewTaxState] = useState({
-    ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
-    nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
-    empPFp: 12, profTax: 2400, otherCharges: 0, optDedBaseP: 0, optDedActualP: 0,
-    step: 0,
-  });
-
-  // ─ OLD TAX CALCULATOR STATE
-  const [oldTaxState, setOldTaxState] = useState({
-    ctc:1000000, baseP:50, hraP:20, empEPFp:12,
-    rentPaid:0, isMetro:false,
-    sec80C:0, sec80CCD:0, sec80CCD2:0,
-    sec80DSelf:0, sec80DParent:0, parentAge:"none",
-    sec80DD:0, ddSevere:false,
-    sec80DDB:0, ddbSenior:false,
-    sec80E:0,
-    sec80U:0, uSevere:false,
-    sec80TTA:0, sec80EEB:0, sec80GGA:0, sec80GGC:0,
-    sec24B:0, loanType:"selfoccupied",
-    sec80EE:0, sec80EEA:0,
-    lta:0, carEMI:0, carIns:0, fuel:0, addDed:0,
-    empPFp:12, profTax:2400, otherCharges:0, optDedBaseP:0, optDedActualP:0,
-    step: 0,
-  });
-
-  // ─ SIP CALCULATOR STATE
-  const [sipState, setSipState] = useState({
-    monthlySIP:   10000,
-    stepUp:       0,
-    returnRate:   10,
-    inflationRate: 5,
-    lumpsum:      0,
-    years:        30,
-    extraInvestments: [],
-    extraWithdrawals: [],
-  });
-
-  // ─ SWP CALCULATOR STATE
-  const [swpState, setSwpState] = useState({
-    lumpsum:          10000000,
-    monthlyWithdrawal: 30000,
-    stepUp:            10,
-    returnRate:        10,
-    inflationRate:     5,
-    years:             30,
-    startYear:         0,
-    extraWithdrawals:  [],
-    extraInvestments:  [],
-  });
-
-  // ─ LOAN CALCULATOR STATE
-  const [loanState, setLoanState] = useState({
-    loanAmount: 5000000,
-    years: 10,
-    annualRate: 10,
-    startDate: "0-2026",
-    extraPayments: [],
-  });
-
-  // ─ RETURNS CALCULATOR STATE
-  const [returnsState, setReturnsState] = useState({
-    invStartM: 0,
-    invStartY: 2026,
-    invCount: 10,
-    frequency: "Yearly",
-    invAmount: 10000,
-    withStartM: 0,
-    withStartY: 2027,
-    withFrequency: "Yearly",
-    withCount: 0,
-    withAmount: 0,
-    maturityAmount: 120000,
-  });
-
-  // ─ WARN ON PAGE RELOAD
+  // Track the live firebase user for the auth button
+  const [user, setUser] = useState(undefined);
   useEffect(() => {
-    const handleBeforeUnload = (e) => {
-      e.preventDefault();
-      e.returnValue = "Your calculations will be lost. Are you sure you want to leave?";
-      return "Your calculations will be lost. Are you sure you want to leave?";
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
+    return unsub;
   }, []);
 
+  const goHome = () => navigate("/");
+
+  // ── Auto-save: fire whenever any calculator state changes ────────────────
+  // We pass all six states as one object so Firestore gets a single write.
+  useEffect(() => {
+    saveStates({
+      newTax:  states.newTaxState,
+      oldTax:  states.oldTaxState,
+      sip:     states.sipState,
+      swp:     states.swpState,
+      loan:    states.loanState,
+      returns: states.returnsState,
+    });
+  }, [
+    states.newTaxState,
+    states.oldTaxState,
+    states.sipState,
+    states.swpState,
+    states.loanState,
+    states.returnsState,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight:"100vh" }}>
+    <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
       <Routes>
-        <Route path="/new-tax" element={<NewTaxCalculator  state={newTaxState}   setState={setNewTaxState}   onBack={goHome} font={FONT} />} />
-        <Route path="/old-tax" element={<OldTaxCalculator  state={oldTaxState}   setState={setOldTaxState}   onBack={goHome} font={FONT} />} />
-        <Route path="/sip"     element={<SIPCalculator     state={sipState}      setState={setSipState}      onBack={goHome} font={FONT} />} />
-        <Route path="/swp"     element={<SWPCalculator     state={swpState}      setState={setSwpState}      onBack={goHome} font={FONT} />} />
-        <Route path="/loan"    element={<LoanCalculator    state={loanState}     setState={setLoanState}     onBack={goHome} font={FONT} />} />
-        <Route path="/returns" element={<ReturnsCalculator state={returnsState}  setState={setReturnsState}  onBack={goHome} font={FONT} />} />
-        <Route path="/"        element={<LandingPage       onNavigate={id => navigate(`/${id}`)} lightMode={lightMode} setLightMode={setLightMode} />} />
+        <Route path="/new-tax" element={
+          <NewTaxCalculator
+            state={states.newTaxState}
+            setState={setters.setNewTaxState}
+            onBack={goHome}
+            font={FONT}
+          />
+        } />
+        <Route path="/old-tax" element={
+          <OldTaxCalculator
+            state={states.oldTaxState}
+            setState={setters.setOldTaxState}
+            onBack={goHome}
+            font={FONT}
+          />
+        } />
+        <Route path="/sip" element={
+          <SIPCalculator
+            state={states.sipState}
+            setState={setters.setSipState}
+            onBack={goHome}
+            font={FONT}
+          />
+        } />
+        <Route path="/swp" element={
+          <SWPCalculator
+            state={states.swpState}
+            setState={setters.setSwpState}
+            onBack={goHome}
+            font={FONT}
+          />
+        } />
+        <Route path="/loan" element={
+          <LoanCalculator
+            state={states.loanState}
+            setState={setters.setLoanState}
+            onBack={goHome}
+            font={FONT}
+          />
+        } />
+        <Route path="/returns" element={
+          <ReturnsCalculator
+            state={states.returnsState}
+            setState={setters.setReturnsState}
+            onBack={goHome}
+            font={FONT}
+          />
+        } />
+        <Route path="/" element={
+          <LandingPage
+            onNavigate={id => navigate(`/${id}`)}
+            lightMode={lightMode}
+            setLightMode={setLightMode}
+            user={user}
+            onLogin={login}
+            onLogout={logout}
+          />
+        } />
       </Routes>
     </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ROOT APP — owns all calculator states + wraps with AuthProvider
+// ══════════════════════════════════════════════════════════════════════════════
+export default function App() {
+  // ── All six calculator states live here, unchanged from before ────────────
+  const [newTaxState,  setNewTaxState]  = useState(DEFAULTS.newTax);
+  const [oldTaxState,  setOldTaxState]  = useState(DEFAULTS.oldTax);
+  const [sipState,     setSipState]     = useState(DEFAULTS.sip);
+  const [swpState,     setSwpState]     = useState(DEFAULTS.swp);
+  const [loanState,    setLoanState]    = useState(DEFAULTS.loan);
+  const [returnsState, setReturnsState] = useState(DEFAULTS.returns);
+
+  // Called by AuthProvider after login (with Firestore data) or logout (with
+  // DEFAULTS), atomically updating all six states at once.
+  const handleStatesLoaded = useCallback((loaded) => {
+    setNewTaxState(loaded.newTax);
+    setOldTaxState(loaded.oldTax);
+    setSipState(loaded.sip);
+    setSwpState(loaded.swp);
+    setLoanState(loaded.loan);
+    setReturnsState(loaded.returns);
+  }, []);
+
+  // ── Warn on accidental page reload ───────────────────────────────────────
+  useEffect(() => {
+    const handler = e => {
+      e.preventDefault();
+      e.returnValue = "Your calculations will be lost. Are you sure you want to leave?";
+      return e.returnValue;
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, []);
+
+  const states  = { newTaxState, oldTaxState, sipState, swpState, loanState, returnsState };
+  const setters = { setNewTaxState, setOldTaxState, setSipState, setSwpState, setLoanState, setReturnsState };
+
+  return (
+    <AuthProvider onStatesLoaded={handleStatesLoaded}>
+      <AppInner states={states} setters={setters} />
+    </AuthProvider>
   );
 }
