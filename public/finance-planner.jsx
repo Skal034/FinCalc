@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useCallback } from "react";
-import { Routes, Route, useNavigate, Navigate } from "react-router-dom";
+import { Routes, Route, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { AuthProvider, useAuth, DEFAULTS, CALC_DEFAULTS } from "./auth-context";
@@ -452,6 +452,7 @@ function AppInner({ states, setters }) {
   return (
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
+      <ScrollToTop />
       <Routes>
         {/* Dashboard is only accessible to logged-in users */}
         <Route path="/dashboard" element={
@@ -533,6 +534,13 @@ function AppInner({ states, setters }) {
       </Routes>
     </div>
   );
+}
+
+// ── Scroll to top on every route change ──────────────────────────────────────
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
