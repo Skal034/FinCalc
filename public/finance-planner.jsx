@@ -283,7 +283,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
           onClick={() => setSidebarOpen(true)}
           title="Open menu"
           style={{
-            position: "absolute", top: 14, left: 20,
+            position: "absolute", top: 8, left: 8,
             background: "var(--card-bg)", border: "1px solid var(--card-border)",
             borderRadius: 10, width: 40, height: 40, cursor: "pointer",
             display: "flex", flexDirection: "column",
@@ -299,7 +299,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
             }} />
           ))}
         </button>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", border: "1px solid var(--chip-border)", borderRadius: 999, padding: "6px 18px 8px", marginBottom: 24 }}>
+        <div style={{ boxShadow: lightMode === true ? "0 2px 12px rgba(0,0,0,0.2)" : "0 2px 12px rgba(255, 255, 255, 0.2)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: 999, padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
           <img
             src="FINCALC_dark.png"
             alt="FinCalc Logo"
