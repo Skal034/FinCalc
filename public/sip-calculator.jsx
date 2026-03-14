@@ -290,7 +290,7 @@ function SIPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
       <CalcHeader
         onBack={onBack} icon={ICON}
         title="Investment Calculator"
-        subtitle="Step-up SIP + Lumpsum"
+        subtitle="SIP"
         grad={GRAD}
         stats={[
           ["Final Corpus",   lakh(finalValue),   ACCENT],

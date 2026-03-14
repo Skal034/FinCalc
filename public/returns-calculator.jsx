@@ -131,7 +131,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
       <CalcHeader
         onBack={onBack} icon={ICON}
         title="Returns Calculator"
-        subtitle="XIRR · Absolute & Annualised Returns"
+        subtitle="XIRR"
         grad={GRAD}
         stats={[
           ["XIRR",            xirr!==null?`${xirr.toFixed(2)}%`:"—", xirrColor],

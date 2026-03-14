@@ -288,7 +288,7 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
       <CalcHeader
         onBack={onBack} icon={ICON}
         title="Investment Calculator"
-        subtitle="Systematic Withdrawal Plan (SWP)"
+        subtitle="SWP"
         grad={GRAD}
         stats={[
           ["Starting Corpus",    lakh(s.lumpsum),           ACCENT],

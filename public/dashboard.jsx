@@ -357,8 +357,8 @@ export default function Dashboard({
 
       <CalcHeader
         icon={GRID_ICON}
-        title="Financial Dashboard"
-        subtitle="Salary comparison · Investments · Loans"
+        title="Dashboard"
+        subtitle=""
         grad={DASH_GRAD}
         stats={[
           ["Better Regime",   winnerLabel,                                      winnerAcc],

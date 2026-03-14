@@ -345,7 +345,7 @@ function LoanCalculator({ state, setState, onBack, font = "'Inter', sans-serif" 
       <CalcHeader
         onBack={onBack} icon={ICON}
         title="Loan & EMI Calculator"
-        subtitle={`Amortisation Schedule · ${rows.length} EMIs${monthsSaved > 0 ? ` (saved ${monthsSaved})` : ""}`}
+        subtitle=""
         grad={GRAD}
         stats={[
           ["Monthly EMI",    cur(emi),            ACCENT],
