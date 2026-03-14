@@ -576,8 +576,14 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
       const closed = [...allToks, ...Array(Math.max(0,depth)).fill(")")];
       const result = evalTokens(closed);
       const resultStr = fmt(result);
+      // Store cur as a plain numeric string (no commas) so fmtCur can
+      // format it correctly and evalTokens can parse it if the user chains
+      // further operations from this result.
+      const curStr = isFinite(result)
+        ? parseFloat(result.toPrecision(12)).toString()
+        : "";
       setTokens([...closed, "="]);
-      setCur(resultStr==="Error" ? "" : resultStr);
+      setCur(resultStr === "Error" ? "" : curStr);
       setEvaled(true);
       return;
     }
