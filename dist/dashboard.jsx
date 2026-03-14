@@ -236,10 +236,10 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit }) {
       {/* 4-stat mini grid */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 16 }}>
         {[
-          { label: "Total Tax",        val: lakh(r.totalTax),                    col: C_RED  },
-          { label: "Eff. Tax Rate",    val: `${r.effectiveTaxRate.toFixed(1)}%`, col: C_AMB  },
-          { label: "Taxable Income",   val: lakh(r.taxableIncome),               col: acc    },
-          { label: "Total Deductions", val: lakh(r.totalExempt),                 col: C_BLUE },
+          { label: "Total CTC",        val: lakh(r.base),            col: C_AMB  },
+          { label: "Total Tax",        val: lakh(r.totalTax),       col: C_RED  },
+          { label: "Taxable Income",   val: lakh(r.taxableIncome),  col: acc    },
+          { label: "Total Deductions", val: lakh(r.totalExempt),    col: C_BLUE },
         ].map(({ label: lbl, val, col }) => (
           <div key={lbl} style={{
             background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)",
