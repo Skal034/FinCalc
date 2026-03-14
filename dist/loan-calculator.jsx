@@ -45,7 +45,7 @@ function getAbsMonth(m, y) { return y * 12 + m; }  // canonical sort key
 
 // ── Safe empty result returned when inputs are incomplete ─────────────────────
 const EMPTY_RESULT = {
-  rows: [], baseEmi: 0, totalPaid: 0, totalInterest: 0, totalPrepaid: 0,
+  emi: 0, baseEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0,
   paidOffMonth: "—", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0,
 };
 

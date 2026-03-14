@@ -250,54 +250,6 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit }) {
           </div>
         ))}
       </div>
-
-      {/* Tax breakdown */}
-      <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 12 }}>
-        <div style={{
-          color: "var(--text-muted)", fontSize: 10, fontWeight: 700,
-          textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8,
-        }}>Tax Breakdown</div>
-
-        {r.slabBreakdown.filter(sb => sb.tax > 0).map((sb, i) => (
-          <div key={i} style={{
-            display: "flex", justifyContent: "space-between",
-            padding: "5px 0", borderBottom: "1px solid var(--row-border)",
-          }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{sb.name}</span>
-            <span style={{ color: "var(--text-primary)", fontWeight: 600, fontSize: 12 }}>{cur(sb.tax)}</span>
-          </div>
-        ))}
-
-        {r.slabBreakdown.length === 0 && (
-          <div style={{ color: C_GRN, fontSize: 12, fontWeight: 700, padding: "5px 0" }}>No tax payable 🎉</div>
-        )}
-
-        {r.rebate > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid var(--row-border)" }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Rebate (87A)</span>
-            <span style={{ color: C_GRN, fontWeight: 600, fontSize: 12 }}>– {cur(r.rebate)}</span>
-          </div>
-        )}
-
-        {r.surcharge > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid var(--row-border)" }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Surcharge</span>
-            <span style={{ color: C_RED, fontWeight: 600, fontSize: 12 }}>{cur(r.surcharge)}</span>
-          </div>
-        )}
-
-        {r.cess > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid var(--row-border)" }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Cess (4%)</span>
-            <span style={{ color: "var(--text-primary)", fontWeight: 600, fontSize: 12 }}>{cur(r.cess)}</span>
-          </div>
-        )}
-
-        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0" }}>
-          <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 13 }}>Total Tax</span>
-          <span style={{ color: C_RED, fontWeight: 800, fontSize: 13 }}>{lakh(r.totalTax)}</span>
-        </div>
-      </div>
     </Card>
   );
 }
@@ -415,22 +367,6 @@ export default function Dashboard({
             wins={!newWins} onEdit={() => navigate("/old-tax")}
           />
         </div>
-
-        {/* Comparison bar chart */}
-        <Card>
-          <SectionTitle accent={ACCENT}>New vs Old — Monthly Comparison</SectionTitle>
-          <ResponsiveContainer width="100%" height={210}>
-            <BarChart data={barData} margin={{ top: 5, right: 20, left: 10, bottom: 0 }} barCategoryGap="35%">
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-              <XAxis dataKey="name" tick={AXIS_TICK} />
-              <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={90} />
-              <Tooltip content={<ChartTooltip />} />
-              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
-              <Bar dataKey="New" name="New Regime" fill={NEW_ACC} radius={BAR_RADIUS} />
-              <Bar dataKey="Old" name="Old Regime" fill={OLD_ACC} radius={BAR_RADIUS} />
-            </BarChart>
-          </ResponsiveContainer>
-        </Card>
 
         {/* ══════════════════════════════════════════════════════════════════
             INVESTMENTS & LOANS
