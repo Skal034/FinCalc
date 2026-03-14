@@ -2,16 +2,20 @@
 // AUTH CONTEXT  •  /public/auth-context.jsx
 //
 // Provides:
-//   user        — firebase User object | null (null = logged out) | undefined (loading)
 //   login()     — open Google sign-in popup
 //   logout()    — sign out and reset all calculator states to defaults
-//   saveStates  — debounced Firestore write, call with the full states object
+//   saveStates  — debounced, encrypted Firestore write
+//
+// Data stored in Firestore:
+//   { encryptedStates: "<base64 AES-256-GCM ciphertext>" }
+//   The plaintext never leaves the browser unencrypted.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createContext, useContext, useEffect, useRef, useCallback } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, googleProvider, db } from "./firebase-config";
+import { deriveKey, encryptData, decryptData } from "./crypto-utils";
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -68,56 +72,66 @@ export function AuthProvider({ children, onStatesLoaded }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        // Try to load this user's saved states from Firestore
         try {
           const snap = await getDoc(doc(db, "users", firebaseUser.uid));
+
           if (snap.exists()) {
-            const saved = snap.data().states ?? {};
-            // Deep-merge: saved data wins, but any missing keys fall back to defaults
-            // This ensures new calculator fields added later always have a valid value
-            onStatesLoaded({
-              newTax:  { ...DEFAULTS.newTax,  ...saved.newTax  },
-              oldTax:  { ...DEFAULTS.oldTax,  ...saved.oldTax  },
-              sip:     { ...DEFAULTS.sip,     ...saved.sip     },
-              swp:     { ...DEFAULTS.swp,     ...saved.swp     },
-              loan:    { ...DEFAULTS.loan,    ...saved.loan    },
-              returns: { ...DEFAULTS.returns, ...saved.returns },
-            });
+            const { encryptedStates } = snap.data();
+
+            if (encryptedStates) {
+              // ── Decrypt before handing states to the app ─────────────────
+              const key   = await deriveKey(firebaseUser.uid);
+              const saved = await decryptData(encryptedStates, key);
+
+              // Deep-merge with defaults so any newly added fields still exist
+              onStatesLoaded({
+                newTax:  { ...DEFAULTS.newTax,  ...saved.newTax  },
+                oldTax:  { ...DEFAULTS.oldTax,  ...saved.oldTax  },
+                sip:     { ...DEFAULTS.sip,     ...saved.sip     },
+                swp:     { ...DEFAULTS.swp,     ...saved.swp     },
+                loan:    { ...DEFAULTS.loan,    ...saved.loan    },
+                returns: { ...DEFAULTS.returns, ...saved.returns },
+              });
+              return;
+            }
           }
-          // If no saved doc, states remain as current defaults — nothing to do
+          // No saved doc, or doc has no encryptedStates — keep defaults
         } catch (err) {
-          console.error("FinCalc: failed to load saved states", err);
+          // Decryption failure (corrupted data, key mismatch after salt change)
+          // Fall back to defaults rather than crashing the app
+          console.error("FinCalc: could not load/decrypt saved states", err);
         }
       } else {
-        // Logged out — restore all calculator states to defaults
+        // Logged out — reset everything to defaults
         onStatesLoaded(DEFAULTS);
       }
     });
     return unsub;
-  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Sign in / sign out ────────────────────────────────────────────────────
   const login  = useCallback(() => signInWithPopup(auth, googleProvider), []);
   const logout = useCallback(() => signOut(auth), []);
 
-  // ── Debounced Firestore save ──────────────────────────────────────────────
-  // Called from AppInner's useEffect whenever any calculator state changes.
-  // Waits 1 s after the last change before actually writing, so rapid slider
-  // drags / keystrokes produce a single write rather than hundreds.
+  // ── Debounced encrypted Firestore save ────────────────────────────────────
+  // Waits 1.5 s after the last change, encrypts everything, then writes once.
   const saveStates = useCallback((states) => {
     if (!auth.currentUser) return;
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
       try {
+        const key             = await deriveKey(auth.currentUser.uid);
+        const encryptedStates = await encryptData(states, key);
+
         await setDoc(
           doc(db, "users", auth.currentUser.uid),
-          { states },
-          { merge: true }        // merge: true preserves any other top-level fields
+          { encryptedStates },     // only the ciphertext blob is stored
+          { merge: true }
         );
       } catch (err) {
-        console.error("FinCalc: failed to save states", err);
+        console.error("FinCalc: failed to encrypt/save states", err);
       }
-    }, 1000);
+    }, 1500);
   }, []);
 
   return (
