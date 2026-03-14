@@ -468,6 +468,9 @@ function AppInner({ states, setters }) {
                   setters.setOldTaxState({ ...states.dashboardState.oldTax, step: 3 });
                   navigate("/old-tax");
                 }}
+                onViewSip={item => { setters.setSipState(item); navigate("/sip"); }}
+                onViewSwp={item => { setters.setSwpState(item); navigate("/swp"); }}
+                onViewLoan={item => { setters.setLoanState(item); navigate("/loan"); }}
               />
             : <LoginRequired />
         } />
@@ -548,8 +551,15 @@ export default function App() {
   const [dashboardState, setDashboardState] = useState(DEFAULTS.dashboard);
 
   // Called by AuthProvider after login (loads saved dashboard) or logout (resets it).
+  // Always reset every calculator state so no previous user's data lingers.
   const handleStatesLoaded = useCallback((loaded) => {
     setDashboardState(loaded);
+    setNewTaxState(CALC_DEFAULTS.newTax);
+    setOldTaxState(CALC_DEFAULTS.oldTax);
+    setSipState(CALC_DEFAULTS.sip);
+    setSwpState(CALC_DEFAULTS.swp);
+    setLoanState(CALC_DEFAULTS.loan);
+    setReturnsState(CALC_DEFAULTS.returns);
   }, []);
 
   // ── Warn on accidental page reload ───────────────────────────────────────

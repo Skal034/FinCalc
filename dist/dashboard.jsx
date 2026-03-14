@@ -54,20 +54,20 @@ function RemovePill({ onClick }) {
       background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)",
       borderRadius: 6, padding: "4px 9px", cursor: "pointer",
       color: "#ef4444", fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1,
-    }}>✕ Remove</button>
+    }}>✕</button>
   );
 }
 
-/** Coloured "Edit" pill */
-function EditPill({ label = "Edit", onClick, grad }) {
+/** Coloured "View" pill */
+function EditPill({ onClick, grad }) {
   return (
     <button onClick={e => { e.stopPropagation(); onClick(); }} style={{
-      display: "inline-flex", alignItems: "center", gap: 5,
+      display: "inline-flex", alignItems: "center", justifyContent: "center",
       background: grad, border: "none", borderRadius: 8,
-      padding: "6px 13px", cursor: "pointer",
-      color: "#fff", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap",
-      flexShrink: 0,
-    }}>✏️ {label}</button>
+      padding: "4px 9px", cursor: "pointer",
+      color: "#fff", fontSize: 13, fontWeight: 700,
+      flexShrink: 0, lineHeight: 1,
+    }}>👁</button>
   );
 }
 
@@ -207,15 +207,6 @@ export function DashboardHeroCard({ onNavigate, newTaxState, oldTaxState }) {
 function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
   return (
     <Card style={{ position: "relative", overflow: "hidden" }}>
-      {/* "BETTER" ribbon */}
-      {wins && (
-        <div style={{
-          position: "absolute", top: 30, right: 100, paddingBottom: 4,
-          background: grad, color: "#fff",
-          fontSize: 10, fontWeight: 800, padding: "3px 10px", borderRadius: 999,
-        }}>✓ BETTER</div>
-      )}
-
       {/* Card header */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
         <div style={{
@@ -271,7 +262,7 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // INSTANCE CARDS — SIP, SWP, Loan
 // ══════════════════════════════════════════════════════════════════════════════
-function SIPCard({ item, onRemove }) {
+function SIPCard({ item, onRemove, onView }) {
   const r = useMemo(() => calcSIP(item), [item]);
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
@@ -283,7 +274,10 @@ function SIPCard({ item, onRemove }) {
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
-          <RemovePill onClick={onRemove} />
+          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#10b981,#059669)" />}
+            <RemovePill onClick={onRemove} />
+          </div>
         </div>
         <div style={{ marginBottom: 12 }}>
           <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Projected Corpus</div>
@@ -299,7 +293,7 @@ function SIPCard({ item, onRemove }) {
   );
 }
 
-function SWPCard({ item, onRemove }) {
+function SWPCard({ item, onRemove, onView }) {
   const r = useMemo(() => calcSWP(item), [item]);
   const healthy = r.finalValue > 0;
   return (
@@ -312,7 +306,10 @@ function SWPCard({ item, onRemove }) {
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
-          <RemovePill onClick={onRemove} />
+          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#f59e0b,#f97316)" />}
+            <RemovePill onClick={onRemove} />
+          </div>
         </div>
         <div style={{ marginBottom: 12 }}>
           <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Final Corpus</div>
@@ -330,7 +327,7 @@ function SWPCard({ item, onRemove }) {
   );
 }
 
-function LoanCard({ item, onRemove }) {
+function LoanCard({ item, onRemove, onView }) {
   const r = useMemo(() => calcEMI(item), [item]);
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
@@ -342,7 +339,10 @@ function LoanCard({ item, onRemove }) {
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
-          <RemovePill onClick={onRemove} />
+          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#ef4444,#f43f5e)" />}
+            <RemovePill onClick={onRemove} />
+          </div>
         </div>
         <div style={{ marginBottom: 12 }}>
           <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Monthly EMI</div>
@@ -361,7 +361,7 @@ function LoanCard({ item, onRemove }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
-export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax }) {
+export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
@@ -497,7 +497,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {sipItems.length > 0 ? (
               <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                 {sipItems.map(item => (
-                  <SIPCard key={item.id} item={item} onRemove={() => removeSip(item.id)} />
+                  <SIPCard key={item.id} item={item} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} />
                 ))}
               </div>
             ) : (
@@ -523,7 +523,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {swpItems.length > 0 ? (
               <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                 {swpItems.map(item => (
-                  <SWPCard key={item.id} item={item} onRemove={() => removeSwp(item.id)} />
+                  <SWPCard key={item.id} item={item} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} />
                 ))}
               </div>
             ) : (
@@ -549,7 +549,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {loanItems.length > 0 ? (
               <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                 {loanItems.map(item => (
-                  <LoanCard key={item.id} item={item} onRemove={() => removeLoan(item.id)} />
+                  <LoanCard key={item.id} item={item} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} />
                 ))}
               </div>
             ) : (
