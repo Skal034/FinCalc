@@ -359,13 +359,198 @@ function LoanCard({ item, onRemove, onView }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// MONTHLY BUDGET SUMMARY CARD
+// ══════════════════════════════════════════════════════════════════════════════
+function MonthlySummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, onExpensesChange }) {
+  const [labelInput, setLabelInput] = useState("");
+  const [rawAmt,     setRawAmt]     = useState("");
+
+  // ── Inflows ────────────────────────────────────────────────────────────────
+  const salarySource = (newR && oldR)
+    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand
+      ? { amount: newR.monthly.finalInHand, label: "Salary · New Regime" }
+      : { amount: oldR.monthly.finalInHand, label: "Salary · Old Regime" })
+    : newR ? { amount: newR.monthly.finalInHand, label: "Salary · New Regime" }
+    : oldR ? { amount: oldR.monthly.finalInHand, label: "Salary · Old Regime" }
+    : null;
+
+  const swpInflow   = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
+  const totalInflow = (salarySource?.amount ?? 0) + swpInflow;
+
+  // ── Outflows ───────────────────────────────────────────────────────────────
+  const emiOutflow    = useMemo(() => loanItems.reduce((s, item) => s + calcEMI(item).emi, 0), [loanItems]);
+  const sipOutflow    = sipItems.reduce((s, item) => s + item.monthlySIP, 0);
+  const livingOutflow = expenseItems.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalOutflow  = emiOutflow + sipOutflow + livingOutflow;
+
+  // ── Derived metrics ────────────────────────────────────────────────────────
+  const netSurplus  = totalInflow - totalOutflow;
+  const hasSurplus  = netSurplus >= 0;
+  const savingsRate = totalInflow > 0 ? (netSurplus  / totalInflow) * 100 : null;
+  const dtiRatio    = totalInflow > 0 && emiOutflow > 0 ? (emiOutflow / totalInflow) * 100 : null;
+  const investRate  = totalInflow > 0 && sipOutflow > 0 ? (sipOutflow / totalInflow) * 100 : null;
+
+  // ── Allocation bar ─────────────────────────────────────────────────────────
+  const barSegs = totalInflow > 0 ? [
+    emiOutflow    > 0 && { key: "EMIs",     pct: emiOutflow    / totalInflow, col: C_RED     },
+    sipOutflow    > 0 && { key: "SIPs",     pct: sipOutflow    / totalInflow, col: "#6366f1" },
+    livingOutflow > 0 && { key: "Expenses", pct: livingOutflow / totalInflow, col: C_AMB     },
+    netSurplus    > 0 && { key: "Surplus",  pct: netSurplus    / totalInflow, col: C_GRN     },
+  ].filter(Boolean) : [];
+
+  // ── Add expense ────────────────────────────────────────────────────────────
+  const addExpense = () => {
+    const amt = parseFloat(rawAmt);
+    if (!labelInput.trim() || !amt || amt <= 0) return;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    onExpensesChange([...expenseItems, { id, label: labelInput.trim(), amount: amt }]);
+    setLabelInput("");
+    setRawAmt("");
+  };
+
+  return (
+    <Card style={{ marginBottom: 8 }}>
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
+        <div style={{ width: 32, height: 32, borderRadius: 9, background: DASH_GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>📊</div>
+        <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Monthly Budget Summary</span>
+      </div>
+
+      {/* Hero surplus + ratio chips */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start", marginBottom: 20 }}>
+        <div style={{ minWidth: 160 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>
+            Net Monthly {hasSurplus ? "Surplus" : "Deficit"}
+          </div>
+          <div style={{ color: hasSurplus ? C_GRN : C_RED, fontWeight: 900, fontSize: 30, lineHeight: 1, marginBottom: 4 }}>
+            {hasSurplus ? "+" : "−"}{lakh(Math.abs(netSurplus))}
+          </div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11 }}>
+            In {lakh(totalInflow)} · Out {lakh(totalOutflow)}
+          </div>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {savingsRate !== null && (
+            <div style={{ background: "var(--card-bg-subtle)", border: `1px solid ${savingsRate >= 20 ? C_GRN + "44" : savingsRate >= 10 ? C_AMB + "44" : C_RED + "44"}`, borderRadius: 10, padding: "7px 13px", textAlign: "center" }}>
+              <div style={{ color: "var(--text-muted)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Savings Rate</div>
+              <div style={{ color: savingsRate >= 20 ? C_GRN : savingsRate >= 10 ? C_AMB : C_RED, fontWeight: 800, fontSize: 16 }}>{savingsRate.toFixed(1)}%</div>
+            </div>
+          )}
+          {dtiRatio !== null && (
+            <div style={{ background: "var(--card-bg-subtle)", border: `1px solid ${dtiRatio <= 30 ? C_GRN + "44" : dtiRatio <= 40 ? C_AMB + "44" : C_RED + "44"}`, borderRadius: 10, padding: "7px 13px", textAlign: "center" }}>
+              <div style={{ color: "var(--text-muted)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Debt / Income</div>
+              <div style={{ color: dtiRatio <= 30 ? C_GRN : dtiRatio <= 40 ? C_AMB : C_RED, fontWeight: 800, fontSize: 16 }}>{dtiRatio.toFixed(1)}%</div>
+            </div>
+          )}
+          {investRate !== null && (
+            <div style={{ background: "var(--card-bg-subtle)", border: `1px solid ${investRate >= 15 ? C_GRN + "44" : C_AMB + "44"}`, borderRadius: 10, padding: "7px 13px", textAlign: "center" }}>
+              <div style={{ color: "var(--text-muted)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Investment Rate</div>
+              <div style={{ color: investRate >= 15 ? C_GRN : C_AMB, fontWeight: 800, fontSize: 16 }}>{investRate.toFixed(1)}%</div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Allocation bar */}
+      {barSegs.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ display: "flex", height: 10, borderRadius: 999, overflow: "hidden", gap: 2 }}>
+            {barSegs.map(s => (
+              <div key={s.key} style={{ width: `${(s.pct * 100).toFixed(2)}%`, background: s.col, transition: "width 0.4s" }} />
+            ))}
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginTop: 7 }}>
+            {barSegs.map(s => (
+              <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text-muted)" }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: s.col, display: "inline-block", flexShrink: 0 }} />
+                {s.key} {(s.pct * 100).toFixed(0)}%
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Inflow / Outflow grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px", marginBottom: 20 }}>
+        {/* Inflows */}
+        <div>
+          <div style={{ color: C_GRN, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>↑ Inflows</div>
+          {salarySource
+            ? <KVRow first label={salarySource.label} value={lakh(salarySource.amount)} col={C_GRN} />
+            : <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No salary saved yet</div>
+          }
+          {swpInflow > 0 && <KVRow label={`SWP ×${swpItems.length}`} value={lakh(swpInflow)} col={C_GRN} />}
+          <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
+            <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 800 }}>Total</span>
+            <span style={{ color: C_GRN, fontSize: 13, fontWeight: 900 }}>{lakh(totalInflow)}</span>
+          </div>
+        </div>
+        {/* Outflows */}
+        <div>
+          <div style={{ color: C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>↓ Outflows</div>
+          {emiOutflow    > 0 && <KVRow first                                        label={`EMI ×${loanItems.length}`}         value={lakh(emiOutflow)}    col={C_RED}   />}
+          {sipOutflow    > 0 && <KVRow first={emiOutflow === 0}                     label={`SIP ×${sipItems.length}`}          value={lakh(sipOutflow)}    col="#6366f1" />}
+          {livingOutflow > 0 && <KVRow first={emiOutflow === 0 && sipOutflow === 0} label={`Expenses ×${expenseItems.length}`} value={lakh(livingOutflow)} col={C_AMB}   />}
+          {emiOutflow === 0 && sipOutflow === 0 && livingOutflow === 0 && (
+            <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No outflows yet</div>
+          )}
+          <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
+            <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 800 }}>Total</span>
+            <span style={{ color: C_RED, fontSize: 13, fontWeight: 900 }}>{lakh(totalOutflow)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Expenses section */}
+      <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
+        <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 }}>
+          Monthly Living Expenses
+        </div>
+        {expenseItems.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
+            {expenseItems.map(e => (
+              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
+                <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
+                <span style={{ color: C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                <RemovePill onClick={() => onExpensesChange(expenseItems.filter(x => x.id !== e.id))} />
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <input
+            value={labelInput}
+            onChange={e => setLabelInput(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && addExpense()}
+            placeholder="e.g. Rent, Groceries"
+            style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
+          />
+          <input
+            value={rawAmt}
+            onChange={e => setRawAmt(e.target.value.replace(/[^0-9]/g, ""))}
+            onKeyDown={e => e.key === "Enter" && addExpense()}
+            placeholder="₹ Amount"
+            inputMode="numeric"
+            style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
+          />
+          <button
+            onClick={addExpense}
+            style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+          >+ Add</button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [] } = dashboardState;
 
   const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
   const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
@@ -374,7 +559,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
 
   const hasTax     = !!(newTax || oldTax);
-  const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length;
+  const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
   const totalCount = (newTax ? 1 : 0) + (oldTax ? 1 : 0) + sipItems.length + swpItems.length + loanItems.length;
 
   // Tax calculations — only if saved instances exist
@@ -430,6 +615,15 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           </div>
         ) : (
           <>
+            <MonthlySummaryCard
+              newR={newR}
+              oldR={oldR}
+              sipItems={sipItems}
+              swpItems={swpItems}
+              loanItems={loanItems}
+              expenseItems={expenseItems}
+              onExpensesChange={newExpenses => setDashboardState(p => ({ ...p, expenses: newExpenses }))}
+            />
             {/* ══════════════════════ SALARY & TAX ══════════════════════ */}
             <BlockLabel>💰 Salary &amp; Tax Comparison</BlockLabel>
             <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>

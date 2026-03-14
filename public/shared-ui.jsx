@@ -768,7 +768,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
       )}
       {open && (
         <div style={{ position:"fixed",right:"clamp(8px,4vw,16px)",top:"50%",transform:"translateY(-50%)",
-          zIndex:500,width:"clamp(240px,calc(100vw - 24px),280px)",background:"var(--tooltip-bg)",
+          zIndex:510,width:"clamp(240px,calc(100vw - 24px),280px)",background:"var(--tooltip-bg)",
           border:"1px solid var(--card-border)",borderRadius:18,
           boxShadow:"0 24px 60px rgba(0,0,0,0.45)",overflow:"hidden",
           fontFamily:"'Inter',system-ui,sans-serif" }}>
