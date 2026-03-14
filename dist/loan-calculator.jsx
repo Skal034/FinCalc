@@ -17,6 +17,7 @@ import {
   SimpleTooltip, ChartTooltip,
   CalcHeader,
   FloatingCalculator,
+  FloatingAddToDashboard,
   CollapsibleSection,
 } from "./shared-ui";
 
@@ -321,13 +322,6 @@ function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'In
   const isMobile = useIsMobile();
   const extras = s.extraPayments || [];
 
-  const [pinned, setPinned] = useState(false);
-  const handlePin = () => {
-    onAddToDashboard({ ...state });
-    setPinned(true);
-    setTimeout(() => setPinned(false), 2500);
-  };
-
   const { emi, currentEmi, rows, totalPaid, totalInterest, totalPrepaid,
     paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved } = useMemo(() => calcEMI(s), [s]);
 
@@ -535,19 +529,12 @@ function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'In
         </Card>
       </div>
 
-      {onAddToDashboard !== undefined && (
-        <div style={{ display:"flex", justifyContent:"center", padding:"8px 0 4px" }}>
-          <button
-            onClick={onAddToDashboard ? handlePin : undefined}
-            disabled={!onAddToDashboard}
-            title={!onAddToDashboard ? "Sign in to save to your Dashboard" : undefined}
-            style={{ padding:"13px 36px", borderRadius:12, background:!onAddToDashboard?"var(--chip-bg)":pinned?"#10b981":GRAD, color:!onAddToDashboard?"var(--text-disabled)":"#fff", fontWeight:700, fontSize:15, cursor:!onAddToDashboard?"not-allowed":"pointer", boxShadow:!onAddToDashboard?"none":pinned?"0 4px 20px rgba(16,185,129,0.45)":"0 4px 20px rgba(239,68,68,0.35)", transition:"all 0.3s", letterSpacing:0.2, border:!onAddToDashboard?"1.5px solid var(--input-border)":"none", opacity:!onAddToDashboard?0.6:1 }}>
-            {pinned ? "✓ Added to Dashboard" : "📌 Add to Dashboard"}
-          </button>
-        </div>
-      )}
-
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(239,68,68,0.45)" />
+      <FloatingAddToDashboard
+        onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
+        grad={GRAD}
+        shadow="rgba(239,68,68,0.45)"
+      />
     </div>
   );
 }

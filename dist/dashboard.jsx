@@ -361,7 +361,7 @@ function LoanCard({ item, onRemove }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
-export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif" }) {
+export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
@@ -402,7 +402,6 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
         title="Dashboard"
         subtitle=""
         grad={DASH_GRAD}
-        stats={headerStats}
       />
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 60px" : "22px 24px 68px", flex: 1, width: "100%" }}>
@@ -431,85 +430,30 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           </div>
         ) : (
           <>
-            {/* ── Quick Add strip — always visible so the user can navigate to calculators ── */}
-            <div style={{
-              display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8,
-              padding: "12px 16px", marginBottom: 6,
-              background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)",
-              borderRadius: 14,
-            }}>
-              <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.7, flexShrink: 0, marginRight: 4 }}>
-                Add to dashboard:
-              </span>
+            {/* ══════════════════════ SALARY & TAX ══════════════════════ */}
+            <BlockLabel>💰 Salary &amp; Tax Comparison</BlockLabel>
+            <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
               {[
-                {
-                  id: "new-tax",
-                  label:    newTax ? "✓ New Regime" : "+ New Regime",
-                  grad:     NEW_GRAD,
-                  filled:   !!newTax,
-                  full:     false,
-                },
-                {
-                  id: "old-tax",
-                  label:    oldTax ? "✓ Old Regime" : "+ Old Regime",
-                  grad:     OLD_GRAD,
-                  filled:   !!oldTax,
-                  full:     false,
-                },
-                {
-                  id:    "sip",
-                  label: sipItems.length >= 10 ? `SIP (10/10 full)` : `+ SIP (${sipItems.length}/10)`,
-                  grad:  "linear-gradient(135deg,#10b981,#059669)",
-                  filled: false,
-                  full:  sipItems.length >= 10,
-                },
-                {
-                  id:    "swp",
-                  label: swpItems.length >= 10 ? `SWP (10/10 full)` : `+ SWP (${swpItems.length}/10)`,
-                  grad:  "linear-gradient(135deg,#f59e0b,#f97316)",
-                  filled: false,
-                  full:  swpItems.length >= 10,
-                },
-                {
-                  id:    "loan",
-                  label: loanItems.length >= 10 ? `Loan (10/10 full)` : `+ Loan (${loanItems.length}/10)`,
-                  grad:  "linear-gradient(135deg,#ef4444,#f43f5e)",
-                  filled: false,
-                  full:  loanItems.length >= 10,
-                },
-              ].map(({ id, label, grad, filled, full }) => (
-                <button
-                  key={id}
-                  onClick={() => !full && navigate(`/${id}`)}
-                  disabled={full}
-                  title={filled ? "Click to reconfigure and re-add" : full ? "Maximum 10 saved" : undefined}
-                  style={{
-                    padding: "6px 13px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                    cursor: full ? "not-allowed" : "pointer",
-                    background: full ? "var(--chip-bg)" : filled ? "var(--chip-bg)" : grad,
-                    color: full ? "var(--text-disabled)" : filled ? "var(--text-secondary)" : "#fff",
-                    border: full ? "1px solid var(--card-border)" : filled ? "1px solid var(--card-border-hover)" : "none",
-                    opacity: full ? 0.5 : 1,
-                    transition: "opacity 0.2s",
-                  }}
-                >
+                { id: "new-tax", label: newTax ? "✓ New Regime" : "+ New Regime", grad: NEW_GRAD, inactive: !!newTax, title: newTax ? "Remove this card first to replace it" : undefined },
+                { id: "old-tax", label: oldTax ? "✓ Old Regime" : "+ Old Regime", grad: OLD_GRAD, inactive: !!oldTax, title: oldTax ? "Remove this card first to replace it" : undefined },
+              ].map(({ id, label, grad, inactive, title }) => (
+                <button key={id} onClick={() => !inactive && navigate(`/${id}`)} disabled={inactive} title={title}
+                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                    cursor: inactive ? "not-allowed" : "pointer",
+                    background: inactive ? "var(--chip-bg)" : grad,
+                    color: inactive ? "var(--text-secondary)" : "#fff",
+                    border: inactive ? "1px solid var(--card-border-hover)" : "none",
+                    opacity: inactive ? 0.7 : 1, transition: "opacity 0.2s" }}>
                   {label}
                 </button>
               ))}
             </div>
-
-            {/* ══════════════════════ SALARY & TAX ══════════════════════ */}
-            {hasTax && (
+            {hasTax ? (
               <>
-                <BlockLabel>💰 Salary &amp; Tax Comparison</BlockLabel>
-
-                {/* Winner banner — only when both regimes are saved */}
                 {bothTax && (
-                  <div style={{
-                    background: `${winnerAcc}18`, border: `1.5px solid ${winnerAcc}44`,
+                  <div style={{ background: `${winnerAcc}18`, border: `1.5px solid ${winnerAcc}44`,
                     borderRadius: 16, padding: "16px 20px", marginBottom: 16,
-                    display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap",
-                  }}>
+                    display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                     <div style={{ width: 44, height: 44, borderRadius: 12, background: winnerGrad, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🏆</div>
                     <div>
                       <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>{winnerLabel} is better for you</div>
@@ -519,62 +463,99 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                     </div>
                   </div>
                 )}
-
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 16 }}>
                   {newTax && newR && (
-                    <RegimeCard
-                      label="New Tax Regime" r={newR} grad={NEW_GRAD} acc={NEW_ACC}
-                      wins={bothTax ? !!newWins : false}
-                      onEdit={() => navigate("/new-tax")}
-                      onRemove={removeNewTax}
-                    />
+                    <RegimeCard label="New Tax Regime" r={newR} grad={NEW_GRAD} acc={NEW_ACC}
+                      wins={bothTax ? !!newWins : false} onEdit={onEditNewTax} onRemove={removeNewTax} />
                   )}
                   {oldTax && oldR && (
-                    <RegimeCard
-                      label="Old Tax Regime" r={oldR} grad={OLD_GRAD} acc={OLD_ACC}
-                      wins={bothTax ? !newWins : false}
-                      onEdit={() => navigate("/old-tax")}
-                      onRemove={removeOldTax}
-                    />
+                    <RegimeCard label="Old Tax Regime" r={oldR} grad={OLD_GRAD} acc={OLD_ACC}
+                      wins={bothTax ? !newWins : false} onEdit={onEditOldTax} onRemove={removeOldTax} />
                   )}
                 </div>
               </>
+            ) : (
+              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                No salary scenarios saved yet — use the buttons above to add one.
+              </div>
             )}
 
             {/* ══════════════════════ SIP INSTANCES ══════════════════════ */}
-            {sipItems.length > 0 && (
-              <>
-                <BlockLabel>📈 SIP Investments ({sipItems.length}/10)</BlockLabel>
-                <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                  {sipItems.map(item => (
-                    <SIPCard key={item.id} item={item} onRemove={() => removeSip(item.id)} />
-                  ))}
-                </div>
-              </>
+            <BlockLabel>📈 SIP Investments ({sipItems.length}/10)</BlockLabel>
+            <div style={{ marginBottom: 16 }}>
+              <button onClick={() => sipItems.length < 10 && navigate("/sip")} disabled={sipItems.length >= 10}
+                title={sipItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                  cursor: sipItems.length >= 10 ? "not-allowed" : "pointer",
+                  background: sipItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#10b981,#059669)",
+                  color: sipItems.length >= 10 ? "var(--text-disabled)" : "#fff",
+                  border: sipItems.length >= 10 ? "1px solid var(--card-border)" : "none",
+                  opacity: sipItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                {sipItems.length >= 10 ? "SIP (10/10 full)" : `+ Add SIP (${sipItems.length}/10)`}
+              </button>
+            </div>
+            {sipItems.length > 0 ? (
+              <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                {sipItems.map(item => (
+                  <SIPCard key={item.id} item={item} onRemove={() => removeSip(item.id)} />
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                No SIP investments saved yet — click above to add one.
+              </div>
             )}
 
             {/* ══════════════════════ SWP INSTANCES ══════════════════════ */}
-            {swpItems.length > 0 && (
-              <>
-                <BlockLabel>💸 SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
-                <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                  {swpItems.map(item => (
-                    <SWPCard key={item.id} item={item} onRemove={() => removeSwp(item.id)} />
-                  ))}
-                </div>
-              </>
+            <BlockLabel>💸 SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
+            <div style={{ marginBottom: 16 }}>
+              <button onClick={() => swpItems.length < 10 && navigate("/swp")} disabled={swpItems.length >= 10}
+                title={swpItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                  cursor: swpItems.length >= 10 ? "not-allowed" : "pointer",
+                  background: swpItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#f59e0b,#f97316)",
+                  color: swpItems.length >= 10 ? "var(--text-disabled)" : "#fff",
+                  border: swpItems.length >= 10 ? "1px solid var(--card-border)" : "none",
+                  opacity: swpItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                {swpItems.length >= 10 ? "SWP (10/10 full)" : `+ Add SWP (${swpItems.length}/10)`}
+              </button>
+            </div>
+            {swpItems.length > 0 ? (
+              <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                {swpItems.map(item => (
+                  <SWPCard key={item.id} item={item} onRemove={() => removeSwp(item.id)} />
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                No SWP plans saved yet — click above to add one.
+              </div>
             )}
 
             {/* ══════════════════════ LOAN INSTANCES ══════════════════════ */}
-            {loanItems.length > 0 && (
-              <>
-                <BlockLabel>🏠 Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
-                <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                  {loanItems.map(item => (
-                    <LoanCard key={item.id} item={item} onRemove={() => removeLoan(item.id)} />
-                  ))}
-                </div>
-              </>
+            <BlockLabel>🏠 Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
+            <div style={{ marginBottom: 16 }}>
+              <button onClick={() => loanItems.length < 10 && navigate("/loan")} disabled={loanItems.length >= 10}
+                title={loanItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                  cursor: loanItems.length >= 10 ? "not-allowed" : "pointer",
+                  background: loanItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#ef4444,#f43f5e)",
+                  color: loanItems.length >= 10 ? "var(--text-disabled)" : "#fff",
+                  border: loanItems.length >= 10 ? "1px solid var(--card-border)" : "none",
+                  opacity: loanItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                {loanItems.length >= 10 ? "Loan (10/10 full)" : `+ Add Loan (${loanItems.length}/10)`}
+              </button>
+            </div>
+            {loanItems.length > 0 ? (
+              <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                {loanItems.map(item => (
+                  <LoanCard key={item.id} item={item} onRemove={() => removeLoan(item.id)} />
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                No loans saved yet — click above to add one.
+              </div>
             )}
           </>
         )}

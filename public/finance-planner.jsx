@@ -460,6 +460,14 @@ function AppInner({ states, setters }) {
                 dashboardState={states.dashboardState}
                 setDashboardState={setters.setDashboardState}
                 font={FONT}
+                onEditNewTax={() => {
+                  setters.setNewTaxState({ ...states.dashboardState.newTax, step: 3 });
+                  navigate("/new-tax");
+                }}
+                onEditOldTax={() => {
+                  setters.setOldTaxState({ ...states.dashboardState.oldTax, step: 3 });
+                  navigate("/old-tax");
+                }}
               />
             : <LoginRequired />
         } />
@@ -467,7 +475,7 @@ function AppInner({ states, setters }) {
           <NewTaxCalculator
             state={states.newTaxState}
             setState={setters.setNewTaxState}
-            onAddToDashboard={user ? (s) => addToDashboard("newTax", s) : false}
+            onAddToDashboard={user ? (states.dashboardState.newTax ? "filled" : (s) => addToDashboard("newTax", s)) : false}
             font={FONT}
           />
         } />
@@ -475,7 +483,7 @@ function AppInner({ states, setters }) {
           <OldTaxCalculator
             state={states.oldTaxState}
             setState={setters.setOldTaxState}
-            onAddToDashboard={user ? (s) => addToDashboard("oldTax", s) : false}
+            onAddToDashboard={user ? (states.dashboardState.oldTax ? "filled" : (s) => addToDashboard("oldTax", s)) : false}
             font={FONT}
           />
         } />
@@ -483,7 +491,7 @@ function AppInner({ states, setters }) {
           <SIPCalculator
             state={states.sipState}
             setState={setters.setSipState}
-            onAddToDashboard={user ? (s) => addToDashboard("sip", s) : false}
+            onAddToDashboard={user ? (states.dashboardState.sip.length >= 10 ? "full" : (s) => addToDashboard("sip", s)) : false}
             font={FONT}
           />
         } />
@@ -491,7 +499,7 @@ function AppInner({ states, setters }) {
           <SWPCalculator
             state={states.swpState}
             setState={setters.setSwpState}
-            onAddToDashboard={user ? (s) => addToDashboard("swp", s) : false}
+            onAddToDashboard={user ? (states.dashboardState.swp.length >= 10 ? "full" : (s) => addToDashboard("swp", s)) : false}
             font={FONT}
           />
         } />
@@ -499,7 +507,7 @@ function AppInner({ states, setters }) {
           <LoanCalculator
             state={states.loanState}
             setState={setters.setLoanState}
-            onAddToDashboard={user ? (s) => addToDashboard("loan", s) : false}
+            onAddToDashboard={user ? (states.dashboardState.loan.length >= 10 ? "full" : (s) => addToDashboard("loan", s)) : false}
             font={FONT}
           />
         } />

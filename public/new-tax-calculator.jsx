@@ -16,6 +16,7 @@ import {
   SimpleTooltip,
   CalcHeader, StepNav,
   FloatingCalculator,
+  FloatingAddToDashboard,
 } from "./shared-ui";
 
 const GRAD   = "linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)";
@@ -116,14 +117,6 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
   const step    = state.step || 0;
   const isMobile = useIsMobile();
   const r = useMemo(() => calcNewTax(s), [s]);
-
-  const [pinned, setPinned] = useState(false);
-  const handlePin = () => {
-    const { step: _s, ...clean } = state;
-    onAddToDashboard(clean);
-    setPinned(true);
-    setTimeout(() => setPinned(false), 2500);
-  };
 
   const setFlex = field => v => {
     const others = ["lta","carEMI","carIns","fuel","addDed"].filter(f=>f!==field).reduce((a,f)=>a+s[f],0);
@@ -322,15 +315,6 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
           <button onClick={()=>setStep(Math.max(0,step-1))} disabled={step===0}
             style={{ padding:"11px 26px", borderRadius:10, border:"1.5px solid var(--input-border)", background:"var(--card-bg)", color:step===0?"var(--text-disabled)":"var(--text-secondary)", fontWeight:700, fontSize:14, cursor:step===0?"not-allowed":"pointer", flexShrink:0 }}>← Back</button>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"flex-end" }}>
-            {step===3 && onAddToDashboard !== undefined && (
-              <button
-                onClick={onAddToDashboard ? handlePin : undefined}
-                disabled={!onAddToDashboard}
-                title={!onAddToDashboard ? "Sign in to save to your Dashboard" : undefined}
-                style={{ padding:"11px 20px", borderRadius:10, background:!onAddToDashboard?"var(--chip-bg)":pinned?"#10b981":"linear-gradient(135deg,#7c3aed,#4f46e5)", color:!onAddToDashboard?"var(--text-disabled)":"#fff", fontWeight:700, fontSize:14, cursor:!onAddToDashboard?"not-allowed":"pointer", transition:"background 0.3s", boxShadow:!onAddToDashboard?"none":pinned?"0 4px 16px rgba(16,185,129,0.4)":"0 4px 16px rgba(124,58,237,0.4)", border:!onAddToDashboard?"1.5px solid var(--input-border)":"none", opacity:!onAddToDashboard?0.6:1 }}>
-                {pinned ? "✓ Added to Dashboard" : "📌 Add to Dashboard"}
-              </button>
-            )}
             {step<3
               ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", boxShadow:"0 4px 16px rgba(14,165,233,0.4)" }}>Next →</button>
               :<button onClick={()=>setStep(0)} style={{ padding:"11px 26px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer" }}>Edit Inputs ✏️</button>
@@ -340,6 +324,11 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
       </div>
 
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(14,165,233,0.45)" />
+      <FloatingAddToDashboard
+        onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => { const { step: _s, ...clean } = state; onAddToDashboard(clean); }}
+        grad={GRAD}
+        shadow="rgba(14,165,233,0.45)"
+      />
     </div>
   );
 }

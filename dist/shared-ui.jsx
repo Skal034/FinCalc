@@ -421,7 +421,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats }) {
       </div>
 
       {/* ── Collapsible stats banner ──────────────────────────────────────── */}
-      <div style={{ background:"var(--header-bg)", borderBottom:`1px solid var(--chip-bg)`, position:"sticky", top:62, zIndex:49 }}>
+      {stats?.length > 0 && <div style={{ background:"var(--header-bg)", borderBottom:`1px solid var(--chip-bg)`, position:"sticky", top:62, zIndex:49 }}>
 
         {/* Toggle row */}
         <button
@@ -443,7 +443,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats }) {
             ))}
           </div>
         )}
-      </div>
+      </div>}
     </>
   );
 }
@@ -856,6 +856,60 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
         </div>
       )}
     </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FLOATING ADD TO DASHBOARD — mirrors FloatingCalculator tab, anchored right
+// onPin: undefined = hidden | false = sign-in required | "filled" = slot taken
+//        "full" = at 10/10 limit | function = active
+// ══════════════════════════════════════════════════════════════════════════════
+export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#7c3aed,#4f46e5)", shadow = "rgba(124,58,237,0.45)" }) {
+  const [pinned, setPinned] = useState(false);
+  if (onPin === undefined) return null;
+  const isDisabled = onPin !== false && onPin !== "filled" && onPin !== "full" ? false : true;
+  const disabledTitle = onPin === "filled" ? "Already saved · remove from dashboard first to replace"
+                      : onPin === "full"   ? "Max 10 reached · remove one to add more"
+                      : "Sign in to save to your Dashboard";
+
+  const handleClick = () => {
+    if (isDisabled || pinned) return;
+    onPin();
+    setPinned(true);
+    setTimeout(() => setPinned(false), 2500);
+  };
+
+  return (
+    <div
+      onClick={!isDisabled ? handleClick : undefined}
+      title={isDisabled ? disabledTitle : pinned ? "Added to Dashboard!" : "Add to Dashboard"}
+      style={{
+        position: "fixed", right: 0, top: "34%", transform: "translateY(-50%)",
+        zIndex: 500,
+        cursor: isDisabled ? "not-allowed" : pinned ? "default" : "pointer",
+        background: isDisabled ? "var(--chip-bg)" : pinned ? "#10b981" : grad,
+        borderRadius: "12px 0 0 12px",
+        padding: "14px 10px",
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+        boxShadow: isDisabled ? "-2px 0 8px rgba(0,0,0,0.12)" : pinned ? "-4px 0 20px rgba(16,185,129,0.5)" : `-4px 0 20px ${shadow}`,
+        transition: "all 0.2s",
+        opacity: isDisabled ? 0.6 : 1,
+        border: isDisabled ? "1px solid var(--card-border)" : "none",
+        userSelect: "none",
+      }}
+      onMouseEnter={e => { if (!isDisabled && !pinned) e.currentTarget.style.transform = "translateY(-50%) scale(1.05)"; }}
+      onMouseLeave={e => { e.currentTarget.style.transform = "translateY(-50%)"; }}
+    >
+      <span style={{ fontSize: 16, lineHeight: 1 }}>{pinned ? "✓" : "📌"}</span>
+      <span style={{
+        fontSize: 9, fontWeight: 800,
+        color: isDisabled ? "var(--text-muted)" : "#fff",
+        writingMode: "vertical-rl", transform: "rotate(180deg)",
+        letterSpacing: 1, textTransform: "uppercase", whiteSpace: "nowrap",
+      }}>
+        {pinned ? "Saved!" : "Dashboard"}
+      </span>
+    </div>
   );
 }
 
