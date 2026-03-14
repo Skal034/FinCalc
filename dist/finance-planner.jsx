@@ -4,8 +4,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "./firebase-config";
+import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import { auth, googleProvider } from "./firebase-config";
 import { AuthProvider, useAuth, DEFAULTS } from "./auth-context";
 import NewTaxCalculator             from "./new-tax-calculator";
 import OldTaxCalculator             from "./old-tax-calculator";
@@ -97,7 +97,7 @@ const LP_ICONS = {
 // ══════════════════════════════════════════════════════════════════════════════
 // SIDEBAR — collapsible panel that slides in from the left
 // ══════════════════════════════════════════════════════════════════════════════
-function Sidebar({ open, onClose, lightMode, setLightMode, user, onLogin, onLogout }) {
+function Sidebar({ open, onClose, lightMode, setLightMode }) {
   return (
     <>
       {/* Backdrop */}
@@ -145,63 +145,6 @@ function Sidebar({ open, onClose, lightMode, setLightMode, user, onLogin, onLogo
 
         {/* Body */}
         <div style={{ padding: "20px 18px", display: "flex", flexDirection: "column", gap: 24, flex: 1 }}>
-
-          {/* Account section */}
-          <div>
-            <div style={{
-              fontSize: 10, fontWeight: 700, letterSpacing: 0.8,
-              textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 10,
-            }}>Account</div>
-
-            {user === undefined ? null : user === null ? (
-              <button
-                onClick={() => { onLogin(); onClose(); }}
-                style={{
-                  width: "100%", display: "flex", alignItems: "center", gap: 10,
-                  background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-                  borderRadius: 12, padding: "12px 14px", cursor: "pointer",
-                  fontSize: 13, fontWeight: 700, color: "var(--text-secondary)",
-                }}
-              >
-                <img
-                  src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-                  width={18} height={18} alt=""
-                />
-                <span>Sign in with Google</span>
-              </button>
-            ) : (
-              <div style={{
-                background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-                borderRadius: 12, padding: "12px 14px",
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                  <img
-                    src={user.photoURL}
-                    referrerPolicy="no-referrer"
-                    alt={user.displayName}
-                    style={{ width: 36, height: 36, borderRadius: "50%", flexShrink: 0 }}
-                  />
-                  <div>
-                    <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>
-                      {user.displayName}
-                    </div>
-                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>
-                      {user.email}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => { onLogout(); onClose(); }}
-                  style={{
-                    width: "100%", background: "rgba(239,68,68,0.08)",
-                    border: "1px solid rgba(239,68,68,0.2)", borderRadius: 8,
-                    color: "#ef4444", fontSize: 12, fontWeight: 700,
-                    padding: "8px 0", cursor: "pointer",
-                  }}
-                >Sign out</button>
-              </div>
-            )}
-          </div>
 
           {/* Appearance section */}
           <div>
@@ -256,9 +199,18 @@ function Sidebar({ open, onClose, lightMode, setLightMode, user, onLogin, onLogo
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
-function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLogout, newTaxState, oldTaxState }) {
+function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxState }) {
   const [hovered,     setHovered]     = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Auth state — managed locally so LandingPage is self-contained
+  const [user, setUser] = useState(undefined);
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
+    return unsub;
+  }, []);
+  const handleLogin  = () => signInWithPopup(auth, googleProvider);
+  const handleLogout = () => signOut(auth);
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
@@ -269,9 +221,6 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
         onClose={() => setSidebarOpen(false)}
         lightMode={lightMode}
         setLightMode={setLightMode}
-        user={user}
-        onLogin={onLogin}
-        onLogout={onLogout}
       />
 
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
@@ -298,6 +247,28 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
             }} />
           ))}
         </button>
+
+        {/* Auth pill — top right, scrolls with the page */}
+        {user !== undefined && (
+          <div style={{ position: "absolute", top: 8, right: 8 }}>
+            {user === null ? (
+              <button
+                onClick={handleLogin}
+                style={{ display:"flex", alignItems:"center", gap:7, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"7px 14px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}
+              >
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={13} height={13} alt="" />
+                Sign in
+              </button>
+            ) : (
+              <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}>
+                <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:26, height:26, borderRadius:"50%", flexShrink:0 }} />
+                <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</span>
+                <button onClick={handleLogout} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 4px", fontWeight:600, lineHeight:1 }}>✕</button>
+              </div>
+            )}
+          </div>
+        )}
+
         <div style={{ boxShadow: lightMode === true ? "0 2px 12px rgba(0,0,0,0.2)" : "0 2px 12px rgba(255, 255, 255, 0.2)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: 999, padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
           <img
             src="FINCALC_dark.png"
@@ -384,15 +355,8 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
 // ══════════════════════════════════════════════════════════════════════════════
 function AppInner({ states, setters }) {
   const navigate = useNavigate();
-  const { login, logout, saveStates } = useAuth();
+  const { saveStates } = useAuth();
   const [lightMode, setLightMode] = useState(false);
-
-  // Track the live firebase user for the auth button
-  const [user, setUser] = useState(undefined);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
-    return unsub;
-  }, []);
 
   // ── Auto-save: fire whenever any calculator state changes ────────────────
   // We pass all six states as one object so Firestore gets a single write.
@@ -475,9 +439,6 @@ function AppInner({ states, setters }) {
             onNavigate={id => navigate(`/${id}`)}
             lightMode={lightMode}
             setLightMode={setLightMode}
-            user={user}
-            onLogin={login}
-            onLogout={logout}
             newTaxState={states.newTaxState}
             oldTaxState={states.oldTaxState}
           />

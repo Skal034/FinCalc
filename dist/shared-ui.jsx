@@ -3,7 +3,10 @@
 // Import from this file in every calculator to ensure visual consistency.
 // ═════════════════════════════════════════════════════════════════════════════
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import { auth, googleProvider } from "./firebase-config";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -358,24 +361,90 @@ export const ChartTooltip = ({ active, payload, label, labelPrefix="Year" }) => 
 // PAGE CHROME
 // ══════════════════════════════════════════════════════════════════════════════
 
-/** Sticky header — identical structure across every calculator. */
+/** Sticky header + collapsible stats banner below it. */
 export function CalcHeader({ icon, title, subtitle, grad, stats }) {
+  const navigate = useNavigate();
+  const [user,        setUser]        = useState(undefined);
+  const [statsOpen,   setStatsOpen]   = useState(true);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
+    return unsub;
+  }, []);
+
+  const handleLogin  = () => signInWithPopup(auth, googleProvider);
+  const handleLogout = () => signOut(auth);
+
   return (
-    <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
-      <div style={{ width:36, height:36, borderRadius:10, background:grad, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{icon}</div>
-      <div>
-        <div style={{ fontSize:16, fontWeight:800 }}>{title}</div>
-        <div style={{ fontSize:11, fontWeight:700, background:grad, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>{subtitle}</div>
+    <>
+      {/* ── Sticky top bar: icon + title + auth only ─────────────────────── */}
+      <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+
+        {/* Icon — home link */}
+        <div
+          onClick={() => navigate("/")}
+          title="Back to Home"
+          style={{ width:36, height:36, borderRadius:10, background:grad, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", cursor:"pointer", transition:"transform 0.18s, box-shadow 0.18s", flexShrink:0 }}
+          onMouseEnter={e => { e.currentTarget.style.transform="scale(1.1)"; e.currentTarget.style.boxShadow=`0 4px 16px rgba(0,0,0,0.3)`; }}
+          onMouseLeave={e => { e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.boxShadow="none"; }}
+        >{icon}</div>
+
+        {/* Title */}
+        <div>
+          <div style={{ fontSize:16, fontWeight:800 }}>{title}</div>
+          <div style={{ fontSize:11, fontWeight:700, background:grad, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>{subtitle}</div>
+        </div>
+
+        {/* Right side: auth pill only */}
+        <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:10 }}>
+          {user === undefined ? null : user === null ? (
+            <button
+              onClick={handleLogin}
+              style={{ display:"flex", alignItems:"center", gap:7, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"6px 13px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", whiteSpace:"nowrap", flexShrink:0 }}
+            >
+              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={13} height={13} alt="" />
+              Sign in
+            </button>
+          ) : (
+            <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", flexShrink:0 }}>
+              <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
+              <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>
+                {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
+              </span>
+              <button
+                onClick={handleLogout}
+                style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}
+              >✕</button>
+            </div>
+          )}
+        </div>
       </div>
-      <div className="flex-row-lock" style={{ marginLeft:"auto", display:"flex", gap:10, flexWrap:"wrap" }}>
-        {stats.map(([lbl,val,col])=>(
-          <div key={lbl} style={{ background:"var(--input-bg)", border:"1px solid var(--card-border)", borderRadius:10, padding:"5px 12px", textAlign:"center" }}>
-            <div style={{ fontSize:9, color:"var(--text-muted)", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
-            <div style={{ fontSize:13, fontWeight:800, color:col }}>{val}</div>
+
+      {/* ── Collapsible stats banner ──────────────────────────────────────── */}
+      <div style={{ background:"var(--header-bg)", borderBottom:`1px solid var(--chip-bg)`, position:"sticky", top:62, zIndex:49 }}>
+
+        {/* Toggle row */}
+        <button
+          onClick={() => setStatsOpen(o => !o)}
+          style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", padding: statsOpen ? "8px 24px 0" : "8px 24px", background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)" }}
+        >
+          <span style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase" }}>Summary</span>
+          <span style={{ fontSize:10, fontWeight:700 }}>{statsOpen ? "▲ hide" : "▼ show"}</span>
+        </button>
+
+        {/* Stats row */}
+        {statsOpen && (
+          <div style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center", padding:"10px 24px 12px" }}>
+            {stats.map(([lbl,val,col]) => (
+              <div key={lbl} style={{ background:"var(--input-bg)", border:"1px solid var(--card-border)", borderRadius:10, padding:"6px 14px", textAlign:"center" }}>
+                <div style={{ fontSize:9, color:"var(--text-muted)", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
+                <div style={{ fontSize:13, fontWeight:800, color:col }}>{val}</div>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
