@@ -94,94 +94,211 @@ const LP_ICONS = {
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
-// AUTH BUTTON — shared pill-style button used in the top-right corner
+// SIDEBAR — collapsible panel that slides in from the left
 // ══════════════════════════════════════════════════════════════════════════════
-function AuthButton({ user, onLogin, onLogout }) {
-  const pillBase = {
-    display: "flex", alignItems: "center", gap: 8,
-    background: "var(--card-bg)", border: "1px solid var(--card-border)",
-    borderRadius: 999, padding: "8px 16px", cursor: "pointer",
-    fontSize: 13, fontWeight: 700, color: "var(--text-secondary)",
-    backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-    boxShadow: "0 2px 16px rgba(0,0,0,0.25)", transition: "all 0.22s ease",
-  };
-
-  // Still loading (undefined) — render nothing to prevent flicker
-  if (user === undefined) return null;
-
-  // Logged out — show "Sign in with Google"
-  if (user === null) {
-    return (
-      <button onClick={onLogin} style={pillBase}>
-        <img
-          src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-          width={16} height={16} alt=""
-        />
-        <span>Sign in with Google</span>
-      </button>
-    );
-  }
-
-  // Logged in — show avatar + first name + sign-out link
+function Sidebar({ open, onClose, lightMode, setLightMode, user, onLogin, onLogout }) {
   return (
-    <div style={{ ...pillBase, padding: "5px 14px", gap: 10, cursor: "default" }}>
-      <img
-        src={user.photoURL}
-        referrerPolicy="no-referrer"
-        alt={user.displayName}
-        style={{ width: 26, height: 26, borderRadius: "50%", flexShrink: 0 }}
-      />
-      <span style={{ color: "var(--text-primary)", fontWeight: 700 }}>
-        {user.displayName?.split(" ")[0]}
-      </span>
-      <button
-        onClick={onLogout}
-        style={{
-          background: "none", border: "none", cursor: "pointer",
-          fontSize: 12, color: "var(--text-muted)", padding: "2px 4px",
-          fontWeight: 600,
-        }}
-      >
-        Sign out
-      </button>
-    </div>
+    <>
+      {/* Backdrop */}
+      {open && (
+        <div
+          onClick={onClose}
+          style={{
+            position: "fixed", inset: 0, zIndex: 400,
+            background: "rgba(0,0,0,0.45)",
+            backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
+          }}
+        />
+      )}
+
+      {/* Panel */}
+      <div style={{
+        position: "fixed", top: 0, left: 0, bottom: 0,
+        width: 272, zIndex: 500,
+        background: "var(--tooltip-bg)",
+        borderRight: "1px solid var(--card-border)",
+        boxShadow: open ? "8px 0 40px rgba(0,0,0,0.45)" : "none",
+        transform: open ? "translateX(0)" : "translateX(-100%)",
+        transition: "transform 0.28s cubic-bezier(.4,0,.2,1)",
+        display: "flex", flexDirection: "column",
+        fontFamily: FONT,
+      }}>
+
+        {/* Header row */}
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "18px 18px 16px",
+          borderBottom: "1px solid var(--row-border)",
+        }}>
+          <img src="FINCALC_dark.png" alt="FinCalc" style={{ height: 32, width: "auto" }} />
+          <button
+            onClick={onClose}
+            style={{
+              background: "var(--chip-bg)", border: "1px solid var(--card-border)",
+              borderRadius: 8, width: 32, height: 32, cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              color: "var(--text-secondary)", fontSize: 18, lineHeight: 1,
+            }}
+          >×</button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: "20px 18px", display: "flex", flexDirection: "column", gap: 24, flex: 1 }}>
+
+          {/* Account section */}
+          <div>
+            <div style={{
+              fontSize: 10, fontWeight: 700, letterSpacing: 0.8,
+              textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 10,
+            }}>Account</div>
+
+            {user === undefined ? null : user === null ? (
+              <button
+                onClick={() => { onLogin(); onClose(); }}
+                style={{
+                  width: "100%", display: "flex", alignItems: "center", gap: 10,
+                  background: "var(--chip-bg)", border: "1px solid var(--card-border)",
+                  borderRadius: 12, padding: "12px 14px", cursor: "pointer",
+                  fontSize: 13, fontWeight: 700, color: "var(--text-secondary)",
+                }}
+              >
+                <img
+                  src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                  width={18} height={18} alt=""
+                />
+                <span>Sign in with Google</span>
+              </button>
+            ) : (
+              <div style={{
+                background: "var(--chip-bg)", border: "1px solid var(--card-border)",
+                borderRadius: 12, padding: "12px 14px",
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                  <img
+                    src={user.photoURL}
+                    referrerPolicy="no-referrer"
+                    alt={user.displayName}
+                    style={{ width: 36, height: 36, borderRadius: "50%", flexShrink: 0 }}
+                  />
+                  <div>
+                    <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>
+                      {user.displayName}
+                    </div>
+                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>
+                      {user.email}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => { onLogout(); onClose(); }}
+                  style={{
+                    width: "100%", background: "rgba(239,68,68,0.08)",
+                    border: "1px solid rgba(239,68,68,0.2)", borderRadius: 8,
+                    color: "#ef4444", fontSize: 12, fontWeight: 700,
+                    padding: "8px 0", cursor: "pointer",
+                  }}
+                >Sign out</button>
+              </div>
+            )}
+          </div>
+
+          {/* Appearance section */}
+          <div>
+            <div style={{
+              fontSize: 10, fontWeight: 700, letterSpacing: 0.8,
+              textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 10,
+            }}>Appearance</div>
+
+            <div style={{
+              background: "var(--chip-bg)", border: "1px solid var(--card-border)",
+              borderRadius: 12, padding: "4px",
+              display: "grid", gridTemplateColumns: "1fr 1fr",
+            }}>
+              {[
+                { label: "Dark",  icon: "🌙", value: false },
+                { label: "Light", icon: "☀️", value: true  },
+              ].map(({ label, icon, value }) => (
+                <button
+                  key={label}
+                  onClick={() => setLightMode(value)}
+                  style={{
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    gap: 7, padding: "10px 0", borderRadius: 9, border: "none",
+                    cursor: "pointer", fontSize: 13, fontWeight: 700,
+                    transition: "all 0.18s",
+                    background: lightMode === value ? "var(--card-bg)" : "transparent",
+                    color: lightMode === value ? "var(--text-primary)" : "var(--text-muted)",
+                    boxShadow: lightMode === value ? "0 1px 6px rgba(0,0,0,0.15)" : "none",
+                  }}
+                >
+                  <span style={{ fontSize: 15 }}>{icon}</span>
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div style={{
+          padding: "14px 18px",
+          borderTop: "1px solid var(--row-border)",
+          color: "var(--text-disabled)", fontSize: 11, textAlign: "center",
+        }}>
+          FinCalc · Personal Finance Planner · {new Date().getFullYear()}
+        </div>
+      </div>
+    </>
   );
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
+// LANDING PAGE
+// ══════════════════════════════════════════════════════════════════════════════
 function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLogout }) {
-  const [hovered, setHovered] = useState(null);
+  const [hovered,     setHovered]     = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
 
-      {/* ── Top-right controls: theme toggle + auth ──────────────────────── */}
-      <div style={{ position: "fixed", top: 16, right: 20, zIndex: 300, display: "flex", gap: 10, alignItems: "center" }}>
-        {/* Theme toggle */}
-        <button
-          onClick={() => setLightMode(m => !m)}
-          title={lightMode ? "Switch to Dark Mode" : "Switch to Light Mode"}
-          style={{
-            display: "flex", alignItems: "center", gap: 8,
-            background: "var(--card-bg)", border: "1px solid var(--card-border)",
-            borderRadius: 999, padding: "8px 16px", cursor: "pointer",
-            fontSize: 13, fontWeight: 700, color: "var(--text-secondary)",
-            backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-            boxShadow: "0 2px 16px rgba(0,0,0,0.25)", transition: "all 0.22s ease",
-          }}
-        >
-          <span style={{ fontSize: 16, lineHeight: 1 }}>{lightMode ? "☀️" : "🌙"}</span>
-          <span>{lightMode ? "Light" : "Dark"}</span>
-        </button>
-
-        {/* Auth button */}
-        <AuthButton user={user} onLogin={onLogin} onLogout={onLogout} />
-      </div>
+      {/* Sidebar */}
+      <Sidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        lightMode={lightMode}
+        setLightMode={setLightMode}
+        user={user}
+        onLogin={onLogin}
+        onLogout={onLogout}
+      />
 
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
-      <div style={{ textAlign: "center", padding: "60px 24px 40px" }}>
+      <div style={{ textAlign: "center", padding: "40px 24px 40px", position: "relative" }}>
+
+        {/* Hamburger — top-left, scrolls with the page, not sticky */}
+        <button
+          onClick={() => setSidebarOpen(true)}
+          title="Open menu"
+          style={{
+            position: "absolute", top: 14, left: 20,
+            background: "var(--card-bg)", border: "1px solid var(--card-border)",
+            borderRadius: 10, width: 40, height: 40, cursor: "pointer",
+            display: "flex", flexDirection: "column",
+            alignItems: "center", justifyContent: "center", gap: 4,
+            backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.2)",
+          }}
+        >
+          {[0, 1, 2].map(i => (
+            <span key={i} style={{
+              display: "block", width: 18, height: 2,
+              background: "var(--text-secondary)", borderRadius: 0,
+            }} />
+          ))}
+        </button>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", border: "1px solid var(--chip-border)", borderRadius: 999, padding: "6px 18px 8px", marginBottom: 24 }}>
           <img
             src="FINCALC_dark.png"
@@ -239,7 +356,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
       </div>
 
       <div style={{ textAlign: "center", marginTop: 56, color: "var(--text-disabled)", fontSize: 13 }}>
-        Built with ❤️ · Personal Finance Planner · {new Date().getFullYear()}
+        Personal Finance Planner · {new Date().getFullYear()}
       </div>
     </div>
   );
@@ -261,8 +378,6 @@ function AppInner({ states, setters }) {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
     return unsub;
   }, []);
-
-  const goHome = () => navigate("/");
 
   // ── Auto-save: fire whenever any calculator state changes ────────────────
   // We pass all six states as one object so Firestore gets a single write.
@@ -292,7 +407,6 @@ function AppInner({ states, setters }) {
           <NewTaxCalculator
             state={states.newTaxState}
             setState={setters.setNewTaxState}
-            onBack={goHome}
             font={FONT}
           />
         } />
@@ -300,7 +414,6 @@ function AppInner({ states, setters }) {
           <OldTaxCalculator
             state={states.oldTaxState}
             setState={setters.setOldTaxState}
-            onBack={goHome}
             font={FONT}
           />
         } />
@@ -308,7 +421,6 @@ function AppInner({ states, setters }) {
           <SIPCalculator
             state={states.sipState}
             setState={setters.setSipState}
-            onBack={goHome}
             font={FONT}
           />
         } />
@@ -316,7 +428,6 @@ function AppInner({ states, setters }) {
           <SWPCalculator
             state={states.swpState}
             setState={setters.setSwpState}
-            onBack={goHome}
             font={FONT}
           />
         } />
@@ -324,7 +435,6 @@ function AppInner({ states, setters }) {
           <LoanCalculator
             state={states.loanState}
             setState={setters.setLoanState}
-            onBack={goHome}
             font={FONT}
           />
         } />
@@ -332,7 +442,6 @@ function AppInner({ states, setters }) {
           <ReturnsCalculator
             state={states.returnsState}
             setState={setters.setReturnsState}
-            onBack={goHome}
             font={FONT}
           />
         } />

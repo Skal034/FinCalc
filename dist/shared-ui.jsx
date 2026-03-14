@@ -359,10 +359,9 @@ export const ChartTooltip = ({ active, payload, label, labelPrefix="Year" }) => 
 // ══════════════════════════════════════════════════════════════════════════════
 
 /** Sticky header — identical structure across every calculator. */
-export function CalcHeader({ onBack, icon, title, subtitle, grad, stats }) {
+export function CalcHeader({ icon, title, subtitle, grad, stats }) {
   return (
     <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
-      <button onClick={()=>onBack?.()} style={{ background:"var(--chip-bg)", border:"1px solid var(--input-border)", borderRadius:8, color:"var(--text-secondary)", padding:"7px 14px", cursor:"pointer", fontSize:13, fontWeight:700 }}>← Home</button>
       <div style={{ width:36, height:36, borderRadius:10, background:grad, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff" }}>{icon}</div>
       <div>
         <div style={{ fontSize:16, fontWeight:800 }}>{title}</div>
@@ -399,115 +398,385 @@ export function StepNav({ steps, step, setStep, isMobile, accent="#0ea5e9", grad
 // FLOATING CALCULATOR — single shared implementation
 // ══════════════════════════════════════════════════════════════════════════════
 export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d4)", primary="#0ea5e9", shadow="rgba(14,165,233,0.45)" }) {
-  const [open,setOpen]=useState(false);
-  const [display,setDisplay]=useState("0");
-  const [pending,setPending]=useState(null);
-  const [fresh,setFresh]=useState(true);
-  const [copied,setCopied]=useState(false);
+  const [open,    setOpen]    = useState(false);
+  const [tokens,  setTokens]  = useState([]); // committed expression tokens (strings)
+  const [cur,     setCur]     = useState(""); // number currently being typed (raw, no commas)
+  const [evaled,  setEvaled]  = useState(false); // true immediately after pressing =
+  const [copied,  setCopied]  = useState(false);
 
-  const BUTTONS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0",".","="]]];
-  const ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0"],["."],["\u003d"]]];
-  const BTN_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0",".","\u003d"]]];
-  const ALL_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],["0",".","="]];
-
-  const isOp=b=>["÷","×","−","+"].includes(b);
-  const toNum=s=>parseFloat(String(s).replace(/,/g,""))||0;
-  const fmt=n=>{
-    if(!isFinite(n))return"Error";
-    const s=parseFloat(n.toPrecision(12)).toString();
-    const[int,dec]=s.split(".");
-    const fi=parseInt(int).toLocaleString("en-IN");
-    return dec!==undefined?`${fi}.${dec}`:fi;
+  // ── Recursive-descent expression evaluator ────────────────────────────────
+  // Accepts a token array of strings (numbers, +, −, ×, ÷, ^, (, ))
+  // Precedence (low → high):  + −  →  × ÷  →  ^ (right-assoc)  →  unary −  →  ( )
+  const evalTokens = toks => {
+    const nodes = toks.map(t => {
+      const n = parseFloat(t);
+      return isNaN(n) ? { t:"op", v:t } : { t:"num", v:n };
+    });
+    let pos = 0;
+    const peek  = () => pos < nodes.length ? nodes[pos]   : null;
+    const next  = () => nodes[pos++];
+    const parseE       = () => parseAS();
+    const parseAS      = () => {
+      let l = parseMD();
+      while (peek() && (peek().v==="+" || peek().v==="−")) {
+        const op = next().v; const r = parseMD();
+        l = op==="+" ? l+r : l-r;
+      }
+      return l;
+    };
+    const parseMD      = () => {
+      let l = parsePow();
+      while (peek() && (peek().v==="×" || peek().v==="÷")) {
+        const op = next().v; const r = parsePow();
+        l = op==="×" ? l*r : r!==0 ? l/r : NaN;
+      }
+      return l;
+    };
+    const parsePow     = () => {
+      const base = parseUnary();
+      if (peek() && peek().v==="^") { next(); return Math.pow(base, parsePow()); } // right-assoc
+      return base;
+    };
+    const parseUnary   = () => {
+      if (peek() && peek().v==="−") { next(); return -parsePrimary(); }
+      return parsePrimary();
+    };
+    const parsePrimary = () => {
+      if (peek() && peek().v==="(") {
+        next(); const v = parseE();
+        if (peek() && peek().v===")") next();
+        return v;
+      }
+      const tok = next();
+      return tok ? (tok.t==="num" ? tok.v : 0) : 0;
+    };
+    try {
+      const result = parseE();
+      return isFinite(result) ? result : NaN;
+    } catch(_) { return NaN; }
   };
 
-  const handleBtn=btn=>{
-    if(btn==="C"){setDisplay("0");setPending(null);setFresh(true);return;}
-    if(btn==="⌫"){
-      if(fresh)return;
-      setDisplay(d=>{
-        const raw=d.replace(/,/g,"");
-        if(raw.length<=1||(raw.length===2&&raw.startsWith("-")))return"0";
-        const next=raw.slice(0,-1);
-        return next==="-"?"0":next;
-      });
+  // ── Number formatter (Indian grouping) ───────────────────────────────────
+  const fmt = n => {
+    if (!isFinite(n)) return "Error";
+    const s = parseFloat(n.toPrecision(12)).toString();
+    const [int, dec] = s.split(".");
+    const fi = parseInt(int).toLocaleString("en-IN");
+    return dec !== undefined ? `${fi}.${dec}` : fi;
+  };
+
+  // Format cur for the big display (adds commas, no state mutation)
+  const fmtCur = c => {
+    if (!c || c==="-") return c||"0";
+    const neg = c.startsWith("-");
+    const [int,dec] = c.replace(/^-/,"").split(".");
+    const fi = parseInt(int||"0").toLocaleString("en-IN");
+    const base = (neg?"−":"")+fi;
+    return dec!==undefined ? base+"."+dec : base;
+  };
+
+  // Count unclosed parentheses in committed tokens
+  const parenDepth = tokens.reduce((d,t) => t==="(" ? d+1 : t===")" ? d-1 : d, 0);
+
+  // ── Button handler ────────────────────────────────────────────────────────
+  const handleBtn = btn => {
+
+    // ── Clear ──────────────────────────────────────────────────────────────
+    if (btn==="C") { setTokens([]); setCur(""); setEvaled(false); return; }
+
+    // ── Backspace ──────────────────────────────────────────────────────────
+    if (btn==="⌫") {
+      setEvaled(false);
+      if (cur) { setCur(c => c.length<=1 ? "" : c.slice(0,-1)); return; }
+      if (tokens.length) { setTokens(t => t.slice(0,-1)); }
       return;
     }
-    if(btn==="±"){setDisplay(d=>fmt(toNum(d)*-1));return;}
-    if(btn==="%"){setDisplay(d=>fmt(toNum(d)/100));setFresh(true);return;}
-    if(isOp(btn)){setPending({value:toNum(display),op:btn});setFresh(true);return;}
-    if(btn==="="){
-      if(!pending)return;
-      const a=pending.value,b=toNum(display);
-      const ops={"+":a+b,"−":a-b,"×":a*b,"÷":b!==0?a/b:NaN};
-      setDisplay(fmt(ops[pending.op]));setPending(null);setFresh(true);return;
+
+    // ── Negate ─────────────────────────────────────────────────────────────
+    if (btn==="±") {
+      setCur(c => !c ? "" : c.startsWith("-") ? c.slice(1) : "-"+c);
+      return;
     }
-    if(btn==="."){
-      if(fresh){setDisplay("0.");setFresh(false);return;}
-      setDisplay(d=>d.includes(".")?d:d+".");return;
+
+    // ── Percent ────────────────────────────────────────────────────────────
+    if (btn==="%") {
+      if (!cur) return;
+      const n = parseFloat(cur);
+      setCur(String(n/100)); // keep raw, fmtCur handles display
+      return;
     }
-    setDisplay(d=>{
-      if(fresh){setFresh(false);return btn;}
-      const raw=d.replace(/,/g,"").replace(/^-/,"");
-      const neg=d.startsWith("-");
-      if(raw==="0"&&btn!=="0")return(neg?"-":"")+btn;
-      if(raw.length>=15)return d;
-      return(neg?"-":"")+(raw+btn).replace(/^0+(\d)/,"$1");
+
+    // ── Operators: +  −  ×  ÷  xʸ(→^) ───────────────────────────────────
+    const OP_MAP = { "xʸ":"^" };
+    const OPERATORS = ["+","−","×","÷","^","xʸ"];
+    if (OPERATORS.includes(btn)) {
+      const opChar = OP_MAP[btn] || btn;
+
+      // Nothing to operate on yet
+      if (!cur && !tokens.length) return;
+
+      if (evaled) {
+        // Continue from a previous result: result becomes new left operand
+        setTokens([cur, opChar]);
+        setCur(""); setEvaled(false);
+        return;
+      }
+
+      if (!cur) {
+        const last = tokens[tokens.length-1];
+        if (["+","−","×","÷","^"].includes(last)) {
+          // Operator pressed twice: replace the previous operator
+          setTokens(t => [...t.slice(0,-1), opChar]);
+        } else if (last === ")") {
+          // Operator after closed paren: e.g. (8x9) + 5
+          setTokens(t => [...t, opChar]);
+        }
+        return;
+      }
+
+      // Normal: commit cur to tokens and append operator
+      setTokens(t => [...t, cur, opChar]);
+      setCur("");
+      return;
+    }
+
+    // ── Open parenthesis ───────────────────────────────────────────────────
+    if (btn==="(") {
+      if (evaled) { setTokens([]); setCur(""); setEvaled(false); }
+      if (cur) {
+        // Implicit multiply: 2( → 2 × (
+        setTokens(t => [...t, cur, "×", "("]);
+      } else {
+        // After operator, at start, or after another (
+        setTokens(t => [...t, "("]);
+      }
+      setCur("");
+      return;
+    }
+
+    // ── Close parenthesis ──────────────────────────────────────────────────
+    if (btn===")") {
+      if (parenDepth <= 0) return; // no open paren to close
+      if (cur) {
+        setTokens(t => [...t, cur, ")"]);
+        setCur("");
+      } else if (tokens.length) {
+        setTokens(t => [...t, ")"]);
+      }
+      setEvaled(false);
+      return;
+    }
+
+    // ── Equals ─────────────────────────────────────────────────────────────
+    if (btn==="=") {
+      const allToks = cur ? [...tokens, cur] : [...tokens];
+      if (!allToks.length) return;
+      // Auto-close any unclosed parentheses
+      const depth = allToks.reduce((d,t) => t==="(" ? d+1 : t===")" ? d-1 : d, 0);
+      const closed = [...allToks, ...Array(Math.max(0,depth)).fill(")")];
+      const result = evalTokens(closed);
+      const resultStr = fmt(result);
+      setTokens([...closed, "="]);
+      setCur(resultStr==="Error" ? "" : resultStr);
+      setEvaled(true);
+      return;
+    }
+
+    // ── Digits & decimal ───────────────────────────────────────────────────
+    if (evaled) {
+      // Starting fresh after a result
+      setTokens([]); setCur(""); setEvaled(false);
+    }
+    if (btn===".") {
+      setCur(c => c.includes(".") ? c : (c||"0")+".");
+      return;
+    }
+    // Digit
+    setCur(c => {
+      if (c==="0")  return btn;
+      if (c==="-0") return "-"+btn;
+      if (c.replace(/^-/,"").length >= 15) return c;
+      return c+btn;
     });
   };
 
-  const handleCopy=()=>{
-    navigator.clipboard.writeText(display.replace(/,/g,"")).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),1800);});
+  // ── Derived display values ────────────────────────────────────────────────
+  // When cur is empty (e.g. just pressed an operator or closing paren),
+  // derive a useful display value from committed tokens instead of "0".
+  const mainDisplay = (() => {
+    if (cur) return fmtCur(cur);
+    if (!tokens.length) return "0";
+    const lastTok = tokens[tokens.length - 1];
+    // After an operator: show the last number entered
+    if (["+","−","×","÷","^"].includes(lastTok)) {
+      for (let i = tokens.length - 2; i >= 0; i--) {
+        if (!isNaN(parseFloat(tokens[i]))) return fmt(parseFloat(tokens[i]));
+      }
+      return "0";
+    }
+    // After ) or any closed sub-expression: evaluate and show the running total
+    if (lastTok !== "(") {
+      const result = evalTokens(tokens);
+      if (isFinite(result)) return fmt(result);
+    }
+    return "0";
+  })();
+  // Expression line: committed tokens joined; if not yet evaled also show cur
+  const exprDisplay  = tokens.length
+    ? tokens.join(" ") + (!evaled && cur ? " "+cur : "")
+    : "";
+
+  const handleCopy = () => {
+    const val = (cur||"0").replace(/,/g,"");
+    navigator.clipboard.writeText(val).then(() => {
+      setCopied(true); setTimeout(()=>setCopied(false),1800);
+    });
   };
 
-  const isActiveOp=btn=>pending&&pending.op===btn;
-  const bStyle=btn=>{
-    const base={border:"none",borderRadius:10,fontSize:17,fontWeight:600,cursor:"pointer",transition:"all 0.12s",userSelect:"none",display:"flex",alignItems:"center",justifyContent:"center"};
-    if(btn==="=")return{...base,background:grad,color:"#fff",boxShadow:`0 4px 14px ${shadow}`};
-    if(isOp(btn)||btn==="%"||btn==="±")return{...base,background:isActiveOp(btn)?hr(primary,0.3):hr(primary,0.15),color:primary,border:`1px solid ${hr(primary,0.25)}`};
-    if(btn==="C")return{...base,background:"rgba(239,68,68,0.12)",color:"#ef4444",border:"1px solid rgba(239,68,68,0.2)"};
-    if(btn==="⌫")return{...base,background:"rgba(239,68,68,0.08)",color:"#ef4444",border:"1px solid rgba(239,68,68,0.15)",fontSize:20};
-    return{...base,background:"var(--card-bg)",color:"var(--text-primary)",border:"1px solid var(--card-border)"};
+  // Highlight operator button when it's the last committed token and we haven't
+  // started typing the next operand yet
+  const isActiveOp = btn => {
+    if (cur || !tokens.length) return false;
+    const opChar = btn==="xʸ" ? "^" : btn;
+    return tokens[tokens.length-1]===opChar;
   };
 
-  const ICON_SM=(<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>);
-  const BTN_LAYOUT=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[["0"],".","\u003d"]];
-  const FINAL_ROWS=[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[null]];
+  // ── Button styles ─────────────────────────────────────────────────────────
+  const bStyle = btn => {
+    const base = { border:"none", borderRadius:10, fontWeight:600, cursor:"pointer",
+      transition:"all 0.12s", userSelect:"none", display:"flex",
+      alignItems:"center", justifyContent:"center" };
+    if (btn==="=")
+      return {...base, fontSize:17, background:grad, color:"#fff", boxShadow:`0 4px 14px ${shadow}`};
+    if (["+","−","×","÷"].includes(btn))
+      return {...base, fontSize:17, background:isActiveOp(btn)?hr(primary,0.3):hr(primary,0.15), color:primary, border:`1px solid ${hr(primary,0.25)}`};
+    if (btn==="xʸ")
+      return {...base, fontSize:13, background:isActiveOp(btn)?hr(primary,0.3):hr(primary,0.15), color:primary, border:`1px solid ${hr(primary,0.25)}`};
+    if (btn==="(" || btn===")")
+      return {...base, fontSize:16, fontWeight:700, background:hr(primary,0.1), color:primary, border:`1px solid ${hr(primary,0.2)}`};
+    if (btn==="%" || btn==="±")
+      return {...base, fontSize:17, background:hr(primary,0.15), color:primary, border:`1px solid ${hr(primary,0.25)}`};
+    if (btn==="C")
+      return {...base, fontSize:17, background:"rgba(239,68,68,0.12)", color:"#ef4444", border:"1px solid rgba(239,68,68,0.2)"};
+    if (btn==="⌫")
+      return {...base, fontSize:18, background:"rgba(239,68,68,0.08)", color:"#ef4444", border:"1px solid rgba(239,68,68,0.15)"};
+    return {...base, fontSize:17, background:"var(--card-bg)", color:"var(--text-primary)", border:"1px solid var(--card-border)"};
+  };
 
-  return(
+  const ICON_SM = (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>);
+
+  // Button rows — last row uses 2fr for = so it spans double width
+  const BTN_ROWS = [
+    ["(", ")", "xʸ", "⌫"],
+    ["C", "±", "%",  "÷"],
+    ["7", "8", "9",  "×"],
+    ["4", "5", "6",  "−"],
+    ["1", "2", "3",  "+"],
+  ];
+  const GAP = "clamp(5px,1.5vw,7px)";
+  const BTN_H = { height:"clamp(40px,10vw,48px)" };
+
+  const renderBtn = btn => btn==="⌫"
+    ? <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+    : btn;
+
+  return (
     <>
-      {!open&&(
-        <div onClick={()=>setOpen(true)} title="Open Calculator" style={{ position:"fixed",right:0,top:"50%",transform:"translateY(-50%)",zIndex:500,cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",display:"flex",flexDirection:"column",alignItems:"center",gap:6,boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
+      {!open && (
+        <div onClick={()=>setOpen(true)} title="Open Calculator"
+          style={{ position:"fixed",right:0,top:"50%",transform:"translateY(-50%)",zIndex:500,
+            cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",
+            display:"flex",flexDirection:"column",alignItems:"center",gap:6,
+            boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>
         </div>
       )}
-      {open&&(
-        <div style={{ position:"fixed",right:"clamp(8px,4vw,16px)",top:"50%",transform:"translateY(-50%)",zIndex:500,width:"clamp(240px,calc(100vw - 24px),272px)",background:"var(--tooltip-bg)",border:"1px solid var(--card-border)",borderRadius:18,boxShadow:"0 24px 60px rgba(0,0,0,0.45)",overflow:"hidden",fontFamily:"'Inter',system-ui,sans-serif" }}>
-          <div className="flex-row-lock" style={{ display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 12px 8px",borderBottom:"1px solid var(--row-border)" }}>
+      {open && (
+        <div style={{ position:"fixed",right:"clamp(8px,4vw,16px)",top:"50%",transform:"translateY(-50%)",
+          zIndex:500,width:"clamp(240px,calc(100vw - 24px),280px)",background:"var(--tooltip-bg)",
+          border:"1px solid var(--card-border)",borderRadius:18,
+          boxShadow:"0 24px 60px rgba(0,0,0,0.45)",overflow:"hidden",
+          fontFamily:"'Inter',system-ui,sans-serif" }}>
+
+          {/* ── Title bar ─────────────────────────────────────────────── */}
+          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",
+            padding:"10px 12px 8px",borderBottom:"1px solid var(--row-border)" }}>
             <div style={{ display:"flex",alignItems:"center",gap:8 }}>
-              <div style={{ width:28,height:28,borderRadius:8,background:grad,display:"flex",alignItems:"center",justifyContent:"center" }}>{ICON_SM}</div>
+              <div style={{ width:28,height:28,borderRadius:8,background:grad,
+                display:"flex",alignItems:"center",justifyContent:"center" }}>{ICON_SM}</div>
               <span style={{ fontSize:13,fontWeight:700,color:"var(--text-primary)" }}>Calculator</span>
             </div>
-            <button onClick={()=>setOpen(false)} style={{ background:"var(--chip-bg)",border:"1px solid var(--card-border)",borderRadius:7,width:26,height:26,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:"var(--text-secondary)",fontSize:14,lineHeight:1 }}>×</button>
+            <button onClick={()=>setOpen(false)}
+              style={{ background:"var(--chip-bg)",border:"1px solid var(--card-border)",
+                borderRadius:7,width:26,height:26,cursor:"pointer",display:"flex",
+                alignItems:"center",justifyContent:"center",
+                color:"var(--text-secondary)",fontSize:14,lineHeight:1 }}>×</button>
           </div>
+
+          {/* ── Display ───────────────────────────────────────────────── */}
           <div style={{ padding:"10px 12px 8px" }}>
-            <div style={{ background:"var(--card-bg)",border:"1px solid var(--card-border)",borderRadius:12,padding:"12px 14px 10px" }}>
-              <div style={{ fontSize:11,color:"var(--text-muted)",minHeight:16,marginBottom:4,textAlign:"right",letterSpacing:0.3 }}>{pending?`${pending.value.toLocaleString("en-IN")} ${pending.op}`:" "}</div>
-              <div style={{ fontSize:display.length>12?"clamp(15px,4.5vw,20px)":display.length>8?"clamp(18px,5.5vw,24px)":"clamp(22px,7vw,30px)",fontWeight:700,color:"var(--text-primary)",textAlign:"right",letterSpacing:-0.5,lineHeight:1.1,wordBreak:"break-all" }}>{display}</div>
+            <div style={{ background:"var(--card-bg)",border:"1px solid var(--card-border)",
+              borderRadius:12,padding:"10px 14px 10px" }}>
+
+              {/* Expression line — overflows to the left so the latest tokens stay visible */}
+              <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",
+                marginBottom:3,gap:6 }}>
+                <div style={{ fontSize:10,color:primary,fontWeight:700,whiteSpace:"nowrap",
+                  opacity: parenDepth>0 ? 1 : 0, flexShrink:0 }}>
+                  {"(".repeat(Math.max(0,parenDepth))}
+                </div>
+                <div style={{ fontSize:11,color:"var(--text-muted)",minHeight:16,
+                  textAlign:"right",letterSpacing:0.3,overflow:"hidden",
+                  whiteSpace:"nowrap",flex:1 }}>
+                  {exprDisplay || " "}
+                </div>
+              </div>
+
+              {/* Main number display */}
+              <div style={{
+                fontSize: mainDisplay.length>12 ? "clamp(15px,4.5vw,18px)"
+                        : mainDisplay.length>8  ? "clamp(18px,5.5vw,22px)"
+                        : "clamp(22px,7vw,28px)",
+                fontWeight:700,color:"var(--text-primary)",textAlign:"right",
+                letterSpacing:-0.5,lineHeight:1.1,wordBreak:"break-all",
+              }}>{mainDisplay}</div>
+
+              {/* Copy button */}
               <div style={{ display:"flex",justifyContent:"flex-end",marginTop:8 }}>
-                <button onClick={handleCopy} style={{ display:"flex",alignItems:"center",gap:5,background:copied?"rgba(16,185,129,0.15)":"var(--chip-bg)",border:`1px solid ${copied?"rgba(16,185,129,0.4)":"var(--card-border)"}`,borderRadius:7,padding:"4px 10px",cursor:"pointer",fontSize:11,fontWeight:700,transition:"all 0.2s",color:copied?"#10b981":"var(--text-secondary)" }}>
-                  {copied?<><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copied</>:<><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</>}
+                <button onClick={handleCopy}
+                  style={{ display:"flex",alignItems:"center",gap:5,
+                    background:copied?"rgba(16,185,129,0.15)":"var(--chip-bg)",
+                    border:`1px solid ${copied?"rgba(16,185,129,0.4)":"var(--card-border)"}`,
+                    borderRadius:7,padding:"4px 10px",cursor:"pointer",fontSize:11,
+                    fontWeight:700,transition:"all 0.2s",
+                    color:copied?"#10b981":"var(--text-secondary)" }}>
+                  {copied
+                    ? <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copied</>
+                    : <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</>
+                  }
                 </button>
               </div>
             </div>
           </div>
-          <div style={{ padding:"0 14px 14px",display:"flex",flexDirection:"column",gap:"clamp(5px,1.5vw,8px)" }}>
-            {[["C","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],[".","0","⌫","="]].map((row,ri)=>{
-              return(
-                <div className="flex-row-lock" key={ri} style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:"clamp(5px,1.5vw,8px)" }}>
-                  {row.map(btn=>(<button key={btn} onClick={()=>handleBtn(btn)} style={{ ...bStyle(btn),height:"clamp(42px,11vw,52px)" }}>{btn==="⌫"?(<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>):btn}</button>))}
-                </div>
-              );
-            })}
+
+          {/* ── Button grid ───────────────────────────────────────────── */}
+          <div style={{ padding:`0 12px 12px`,display:"flex",flexDirection:"column",gap:GAP }}>
+            {/* Rows 0–4: always 4 equal columns */}
+            {BTN_ROWS.map((row,ri) => (
+              <div key={ri} style={{ display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:GAP }}>
+                {row.map(btn => (
+                  <button key={btn} onClick={()=>handleBtn(btn)}
+                    style={{ ...bStyle(btn), ...BTN_H }}>{renderBtn(btn)}</button>
+                ))}
+              </div>
+            ))}
+            {/* Last row: .  |  0  |  = (double-wide) */}
+            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr 2fr",gap:GAP }}>
+              {[".", "0", "="].map(btn => (
+                <button key={btn} onClick={()=>handleBtn(btn)}
+                  style={{ ...bStyle(btn), ...BTN_H }}>{renderBtn(btn)}</button>
+              ))}
+            </div>
           </div>
         </div>
       )}
