@@ -7,12 +7,13 @@ import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./firebase-config";
 import { AuthProvider, useAuth, DEFAULTS } from "./auth-context";
-import NewTaxCalculator  from "./new-tax-calculator";
-import OldTaxCalculator  from "./old-tax-calculator";
-import SIPCalculator     from "./sip-calculator";
-import SWPCalculator     from "./swp-calculator";
-import LoanCalculator    from "./loan-calculator";
-import ReturnsCalculator from "./returns-calculator";
+import NewTaxCalculator             from "./new-tax-calculator";
+import OldTaxCalculator             from "./old-tax-calculator";
+import SIPCalculator                from "./sip-calculator";
+import SWPCalculator                from "./swp-calculator";
+import LoanCalculator               from "./loan-calculator";
+import ReturnsCalculator            from "./returns-calculator";
+import Dashboard, { DashboardHeroCard } from "./dashboard";
 
 // ── Global Font ───────────────────────────────────────────────────────────────
 const FONT = "'Inter', sans-serif";
@@ -255,9 +256,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode, user, onLogin, onLogo
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
-// LANDING PAGE
-// ══════════════════════════════════════════════════════════════════════════════
-function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLogout }) {
+function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLogout, newTaxState, oldTaxState }) {
   const [hovered,     setHovered]     = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -314,13 +313,29 @@ function LandingPage({ onNavigate, lightMode, setLightMode, user, onLogin, onLog
         {/* Logged-in welcome note */}
         {user && (
           <p style={{ marginTop: 14, color: "var(--text-secondary)", fontSize: 13 }}>
-            Welcome back, <b style={{ color: "var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</b>! Your last calculations have been restored.
+            Welcome back, <b style={{ color: "var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</b>!
           </p>
         )}
       </div>
 
+      {/* ── Dashboard hero card ───────────────────────────────────────────── */}
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px 20px" }}>
+        <DashboardHeroCard
+          onNavigate={onNavigate}
+          newTaxState={newTaxState}
+          oldTaxState={oldTaxState}
+        />
+      </div>
+
       {/* ── Calculator cards ─────────────────────────────────────────────── */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 24, maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px 8px" }}>
+        <div style={{
+          fontSize: 11, fontWeight: 700, letterSpacing: 0.8,
+          textTransform: "uppercase", color: "var(--text-muted)",
+          marginBottom: 16,
+        }}>Calculators</div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 18, maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
         {CALCULATORS.map(calc => {
           const isHov = hovered === calc.id;
           return (
@@ -403,6 +418,16 @@ function AppInner({ states, setters }) {
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
       <Routes>
+        <Route path="/dashboard" element={
+          <Dashboard
+            newTaxState={states.newTaxState}
+            oldTaxState={states.oldTaxState}
+            sipState={states.sipState}
+            swpState={states.swpState}
+            loanState={states.loanState}
+            font={FONT}
+          />
+        } />
         <Route path="/new-tax" element={
           <NewTaxCalculator
             state={states.newTaxState}
@@ -453,6 +478,8 @@ function AppInner({ states, setters }) {
             user={user}
             onLogin={login}
             onLogout={logout}
+            newTaxState={states.newTaxState}
+            oldTaxState={states.oldTaxState}
           />
         } />
       </Routes>

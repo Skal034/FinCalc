@@ -40,7 +40,7 @@ function matchExtra(e, yr, m) {
   return false;
 }
 
-function calcSIP(s) {
+export function calcSIP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
   const extraInv = s.extraInvestments  || [];
   const extraWdr = s.extraWithdrawals  || [];

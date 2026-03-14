@@ -41,7 +41,7 @@ function matchExtra(e, yr, m) {
   return false;
 }
 
-function calcSWP(s) {
+export function calcSWP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
   const extraWdr = s.extraWithdrawals  || [];
   const extraInv = s.extraInvestments  || [];

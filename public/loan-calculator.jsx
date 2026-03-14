@@ -50,7 +50,7 @@ const EMPTY_RESULT = {
 };
 
 // ── Core calculation (full month-by-month with prepayments) ──────────────────
-function calcEMI(s) {
+export function calcEMI(s) {
   // Guard: return safe zeros when any required input is missing or zero
   // (e.g. user has cleared the loan amount field mid-edit)
   if (!s.loanAmount || s.loanAmount <= 0 || !s.years || s.years <= 0 || !s.annualRate || s.annualRate <= 0) {
