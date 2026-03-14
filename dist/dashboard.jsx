@@ -47,6 +47,17 @@ const GRID_ICON = (
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
+/** Red "Remove" pill */
+function RemovePill({ onClick }) {
+  return (
+    <button onClick={e => { e.stopPropagation(); onClick(); }} style={{
+      background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)",
+      borderRadius: 6, padding: "4px 9px", cursor: "pointer",
+      color: "#ef4444", fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1,
+    }}>✕ Remove</button>
+  );
+}
+
 /** Coloured "Edit" pill */
 function EditPill({ label = "Edit", onClick, grad }) {
   return (
@@ -193,7 +204,7 @@ export function DashboardHeroCard({ onNavigate, newTaxState, oldTaxState }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // REGIME CARD — one column in the side-by-side tax comparison
 // ══════════════════════════════════════════════════════════════════════════════
-function RegimeCard({ label, r, grad, acc, wins, onEdit }) {
+function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
   return (
     <Card style={{ position: "relative", overflow: "hidden" }}>
       {/* "BETTER" ribbon */}
@@ -209,7 +220,7 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
         <div style={{
           width: 30, height: 30, borderRadius: 8, background: grad,
-          display: "flex", alignItems: "center", justifyContent: "center",
+          display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
         }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="15" height="15">
             <rect x="2" y="5" width="20" height="16" rx="2"/>
@@ -217,7 +228,10 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit }) {
           </svg>
         </div>
         <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14, flex: 1 }}>{label}</span>
-        <EditPill onClick={onEdit} grad={grad} />
+        <div style={{ display: "flex", gap: 6 }}>
+          {onEdit && <EditPill onClick={onEdit} grad={grad} />}
+          {onRemove && <RemovePill onClick={onRemove} />}
+        </div>
       </div>
 
       {/* Hero: monthly in-hand */}
@@ -255,250 +269,315 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// INSTANCE CARDS — SIP, SWP, Loan
+// ══════════════════════════════════════════════════════════════════════════════
+function SIPCard({ item, onRemove }) {
+  const r = useMemo(() => calcSIP(item), [item]);
+  return (
+    <div style={{ width: 270, flexShrink: 0 }}>
+      <Card style={{ height: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "linear-gradient(135deg,#10b981,#059669)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="13" height="13"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            </div>
+            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
+          </div>
+          <RemovePill onClick={onRemove} />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Projected Corpus</div>
+          <div style={{ color: C_GRN, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{lakh(r.finalValue)}</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>after {item.years} years</div>
+        </div>
+        <KVRow first label="Monthly SIP"   value={cur(item.monthlySIP)} />
+        <KVRow       label="Total Invested" value={lakh(r.totalInvested)} />
+        <KVRow       label="Total Gain"     value={lakh(r.totalGain)} col={C_GRN} />
+        <KVRow       label="Return Rate"    value={`${item.returnRate}% p.a.`} />
+      </Card>
+    </div>
+  );
+}
+
+function SWPCard({ item, onRemove }) {
+  const r = useMemo(() => calcSWP(item), [item]);
+  const healthy = r.finalValue > 0;
+  return (
+    <div style={{ width: 270, flexShrink: 0 }}>
+      <Card style={{ height: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "linear-gradient(135deg,#f59e0b,#f97316)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="13" height="13"><rect x="2" y="5" width="20" height="16" rx="2"/><path d="M2 10h20"/></svg>
+            </div>
+            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
+          </div>
+          <RemovePill onClick={onRemove} />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Final Corpus</div>
+          <div style={{ color: healthy ? C_GRN : C_RED, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{lakh(r.finalValue)}</div>
+          <div style={{ color: healthy ? C_GRN : C_RED, fontSize: 11, marginTop: 3, fontWeight: 600 }}>
+            {r.depletionYear ? `⚠ Depletes Yr ${r.depletionYear}` : `✓ Survives ${item.years} yrs`}
+          </div>
+        </div>
+        <KVRow first label="Starting Corpus"   value={lakh(item.lumpsum)} />
+        <KVRow       label="Monthly Withdrawal" value={cur(item.monthlyWithdrawal)} />
+        <KVRow       label="Total Withdrawn"    value={lakh(r.totalWithdrawn)} col={C_AMB} />
+        <KVRow       label="Return Rate"        value={`${item.returnRate}% p.a.`} />
+      </Card>
+    </div>
+  );
+}
+
+function LoanCard({ item, onRemove }) {
+  const r = useMemo(() => calcEMI(item), [item]);
+  return (
+    <div style={{ width: 270, flexShrink: 0 }}>
+      <Card style={{ height: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "linear-gradient(135deg,#ef4444,#f43f5e)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="13" height="13"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            </div>
+            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
+          </div>
+          <RemovePill onClick={onRemove} />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Monthly EMI</div>
+          <div style={{ color: C_RED, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{r.emi > 0 ? cur(r.emi) : "—"}</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>{item.years} yr loan · {item.annualRate}% p.a.</div>
+        </div>
+        <KVRow first label="Loan Amount"    value={lakh(item.loanAmount)} />
+        <KVRow       label="Total Interest" value={r.totalInterest > 0 ? lakh(r.totalInterest) : "—"} col={C_AMB} />
+        <KVRow       label="Total Paid"     value={r.totalPaid > 0 ? lakh(r.totalPaid) : "—"} />
+        <KVRow       label="Paid Off By"    value={r.paidOffMonth || "—"} col={C_GRN} />
+      </Card>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
-export default function Dashboard({
-  newTaxState, oldTaxState,
-  sipState, swpState, loanState,
-  font = "'Inter', sans-serif",
-}) {
+export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif" }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  // ── All calculations ───────────────────────────────────────────────────────
-  const newR  = useMemo(() => calcNewTax(newTaxState), [newTaxState]);
-  const oldR  = useMemo(() => calcOldTax(oldTaxState),  [oldTaxState]);
-  const sipR  = useMemo(() => calcSIP(sipState),        [sipState]);
-  const swpR  = useMemo(() => calcSWP(swpState),        [swpState]);
-  const loanR = useMemo(() => calcEMI(loanState),       [loanState]);
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems } = dashboardState;
 
-  // ── Tax winner ─────────────────────────────────────────────────────────────
-  const newMonthly  = newR.monthly.finalInHand;
-  const oldMonthly  = oldR.monthly.finalInHand;
-  const newWins     = newMonthly >= oldMonthly;
-  const monthlyDiff = Math.abs(newMonthly - oldMonthly);
-  const winnerLabel = newWins ? "New Tax Regime" : "Old Tax Regime";
-  const winnerGrad  = newWins ? NEW_GRAD : OLD_GRAD;
-  const winnerAcc   = newWins ? NEW_ACC  : OLD_ACC;
+  const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
+  const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
+  const removeSip    = id => setDashboardState(p => ({ ...p, sip:  p.sip.filter(i => i.id !== id) }));
+  const removeSwp    = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
+  const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
 
-  // ── Loan: outstanding balance based on today vs start date ─────────────────
-  const { outstandingBalance, loanStarted } = useMemo(() => {
-    if (!loanR.rows.length) return { outstandingBalance: loanState.loanAmount, loanStarted: false };
-    const [sm, sy] = loanState.startDate.split("-").map(Number);
-    const now = new Date();
-    const monthsElapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
-    if (monthsElapsed <= 0) return { outstandingBalance: loanState.loanAmount, loanStarted: false };
-    const rowIdx = Math.min(monthsElapsed - 1, loanR.rows.length - 1);
-    return {
-      outstandingBalance: Math.max(0, loanR.rows[rowIdx]?.remaining ?? 0),
-      loanStarted: true,
-    };
-  }, [loanR, loanState]);
+  const hasTax     = !!(newTax || oldTax);
+  const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length;
+  const totalCount = (newTax ? 1 : 0) + (oldTax ? 1 : 0) + sipItems.length + swpItems.length + loanItems.length;
 
-  // ── Bar chart data ─────────────────────────────────────────────────────────
-  const barData = [
-    { name: "Monthly In-Hand", New: Math.round(newMonthly),        Old: Math.round(oldMonthly) },
-    { name: "Monthly Tax",     New: Math.round(newR.monthly.totalTax), Old: Math.round(oldR.monthly.totalTax) },
-  ];
+  // Tax calculations — only if saved instances exist
+  const newR = useMemo(() => newTax ? calcNewTax(newTax) : null, [newTax]);
+  const oldR = useMemo(() => oldTax ? calcOldTax(oldTax) : null,  [oldTax]);
+
+  const bothTax     = !!(newR && oldR);
+  const newWins     = bothTax ? newR.monthly.finalInHand >= oldR.monthly.finalInHand : null;
+  const monthlyDiff = bothTax ? Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand) : 0;
+  const winnerLabel = newWins === null ? (newR ? "New Tax Regime" : "Old Tax Regime") : newWins ? "New Tax Regime" : "Old Tax Regime";
+  const winnerAcc   = newWins !== false ? NEW_ACC : OLD_ACC;
+  const winnerGrad  = newWins !== false ? NEW_GRAD : OLD_GRAD;
+
+  const headerStats = [
+    ["Saved Items", String(totalCount), ACCENT],
+    ...(bothTax ? [["Better Regime", winnerLabel, winnerAcc]] : []),
+    ...(bothTax && monthlyDiff > 0 ? [["Monthly Savings", lakh(monthlyDiff), C_GRN]] : []),
+  ].slice(0, 3);
 
   return (
-    <div style={{
-      minHeight: "100vh", display: "flex", flexDirection: "column",
-      background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)",
-    }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
 
       <CalcHeader
         icon={GRID_ICON}
         title="Dashboard"
         subtitle=""
         grad={DASH_GRAD}
-        stats={[
-          ["Better Regime",   winnerLabel,                                      winnerAcc],
-          ["Monthly Savings", monthlyDiff > 0 ? lakh(monthlyDiff) : "Tied",    C_GRN],
-        ]}
+        stats={headerStats}
       />
 
-      <div style={{
-        maxWidth: 1060, margin: "0 auto",
-        padding: isMobile ? "16px 16px 60px" : "22px 24px 68px",
-        flex: 1, width: "100%",
-      }}>
+      <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 60px" : "22px 24px 68px", flex: 1, width: "100%" }}>
 
-        {/* ══════════════════════════════════════════════════════════════════
-            SALARY & TAX COMPARISON
-        ══════════════════════════════════════════════════════════════════ */}
-        <BlockLabel>💰 Salary &amp; Tax Comparison</BlockLabel>
-
-        {/* Winner banner */}
-        <div style={{
-          background: `${winnerAcc}18`,
-          border: `1.5px solid ${winnerAcc}44`,
-          borderRadius: 16, padding: "16px 20px", marginBottom: 16,
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          flexWrap: "wrap", gap: 12,
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{
-              width: 44, height: 44, borderRadius: 12, background: winnerGrad,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: 22, flexShrink: 0,
-            }}>🏆</div>
-            <div>
-              <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>
-                {winnerLabel} is better for you
-              </div>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, marginTop: 2 }}>
-                {monthlyDiff > 50
-                  ? `You save more in taxes`
-                  : "Both regimes give almost the same in-hand salary"}
-              </div>
+        {isEmpty ? (
+          /* ────────── EMPTY STATE ────────── */
+          <div style={{ textAlign: "center", padding: "60px 24px" }}>
+            <div style={{ fontSize: 56, marginBottom: 16 }}>📋</div>
+            <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22, marginBottom: 10 }}>Your dashboard is empty</div>
+            <div style={{ color: "var(--text-secondary)", fontSize: 15, lineHeight: 1.6, maxWidth: 460, margin: "0 auto 28px" }}>
+              Open any calculator, configure your scenario, then click <strong style={{ color: "var(--text-primary)" }}>📌 Add to Dashboard</strong> to save it here.
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
+              {[
+                ["new-tax", "Salary — New Regime", "linear-gradient(135deg,#0ea5e9,#06b6d4)"],
+                ["old-tax", "Salary — Old Regime", "linear-gradient(135deg,#6366f1,#8b5cf6)"],
+                ["sip",     "SIP Investment",       "linear-gradient(135deg,#10b981,#059669)"],
+                ["swp",     "SWP Withdrawal",       "linear-gradient(135deg,#f59e0b,#f97316)"],
+                ["loan",    "Loan & EMI",            "linear-gradient(135deg,#ef4444,#f43f5e)"],
+              ].map(([id, label, grad]) => (
+                <button key={id} onClick={() => navigate(`/${id}`)} style={{ padding: "10px 22px", borderRadius: 10, border: "none", background: grad, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+                  {label} →
+                </button>
+              ))}
             </div>
           </div>
-        </div>
-
-        {/* Side-by-side regime columns */}
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16, marginBottom: 16 }}>
-          <RegimeCard
-            label="New Tax Regime" r={newR} grad={NEW_GRAD} acc={NEW_ACC}
-            wins={newWins} onEdit={() => navigate("/new-tax")}
-          />
-          <RegimeCard
-            label="Old Tax Regime" r={oldR} grad={OLD_GRAD} acc={OLD_ACC}
-            wins={!newWins} onEdit={() => navigate("/old-tax")}
-          />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════
-            INVESTMENTS & LOANS
-        ══════════════════════════════════════════════════════════════════ */}
-        <BlockLabel>📈 Investments &amp; Loans</BlockLabel>
-
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)",
-          gap: 16,
-        }}>
-
-          {/* ── SIP ──────────────────────────────────────────────────────── */}
-          <Card>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{
-                  width: 30, height: 30, borderRadius: 8,
-                  background: "linear-gradient(135deg, #10b981, #059669)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="15" height="15">
-                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-                    <polyline points="16 7 22 7 22 13"/>
-                  </svg>
-                </div>
-                <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>SIP Investment</span>
-              </div>
-              <EditPill onClick={() => navigate("/sip")} grad="linear-gradient(135deg, #10b981, #059669)" />
-            </div>
-
-            {/* Hero number */}
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>
-                Projected Corpus
-              </div>
-              <div style={{ color: C_GRN, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>
-                {lakh(sipR.finalValue)}
-              </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
-                after {sipState.years} years
-              </div>
-            </div>
-
-            <KVRow first  label="Monthly SIP"    value={cur(sipState.monthlySIP)} />
-            <KVRow        label="Total Invested"  value={lakh(sipR.totalInvested)} />
-            <KVRow        label="Total Gain"      value={lakh(sipR.totalGain)}     col={C_GRN} />
-            <KVRow        label="Return Rate"     value={`${sipState.returnRate}% p.a.`} />
-          </Card>
-
-          {/* ── SWP ──────────────────────────────────────────────────────── */}
-          <Card>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{
-                  width: 30, height: 30, borderRadius: 8,
-                  background: "linear-gradient(135deg, #f59e0b, #f97316)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="15" height="15">
-                    <rect x="2" y="5" width="20" height="16" rx="2"/>
-                    <path d="M2 10h20"/>
-                  </svg>
-                </div>
-                <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>SWP Withdrawal</span>
-              </div>
-              <EditPill onClick={() => navigate("/swp")} grad="linear-gradient(135deg, #f59e0b, #f97316)" />
-            </div>
-
-            {/* Corpus health badge */}
+        ) : (
+          <>
+            {/* ── Quick Add strip — always visible so the user can navigate to calculators ── */}
             <div style={{
-              background: swpR.depletionYear ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)",
-              border: `1px solid ${swpR.depletionYear ? "rgba(239,68,68,0.25)" : "rgba(16,185,129,0.25)"}`,
-              borderRadius: 10, padding: "10px 12px", marginBottom: 14,
+              display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8,
+              padding: "12px 16px", marginBottom: 6,
+              background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)",
+              borderRadius: 14,
             }}>
-              <div style={{ color: swpR.depletionYear ? C_RED : C_GRN, fontWeight: 700, fontSize: 12, marginBottom: 4 }}>
-                {swpR.depletionYear ? `⚠ Depletes in Year ${swpR.depletionYear}` : `✓ Survives ${swpState.years} years`}
-              </div>
-              <div style={{ color: swpR.depletionYear ? C_RED : C_GRN, fontWeight: 900, fontSize: 24, lineHeight: 1 }}>
-                {lakh(swpR.finalValue)}
-              </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 2 }}>final corpus</div>
+              <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.7, flexShrink: 0, marginRight: 4 }}>
+                Add to dashboard:
+              </span>
+              {[
+                {
+                  id: "new-tax",
+                  label:    newTax ? "✓ New Regime" : "+ New Regime",
+                  grad:     NEW_GRAD,
+                  filled:   !!newTax,
+                  full:     false,
+                },
+                {
+                  id: "old-tax",
+                  label:    oldTax ? "✓ Old Regime" : "+ Old Regime",
+                  grad:     OLD_GRAD,
+                  filled:   !!oldTax,
+                  full:     false,
+                },
+                {
+                  id:    "sip",
+                  label: sipItems.length >= 10 ? `SIP (10/10 full)` : `+ SIP (${sipItems.length}/10)`,
+                  grad:  "linear-gradient(135deg,#10b981,#059669)",
+                  filled: false,
+                  full:  sipItems.length >= 10,
+                },
+                {
+                  id:    "swp",
+                  label: swpItems.length >= 10 ? `SWP (10/10 full)` : `+ SWP (${swpItems.length}/10)`,
+                  grad:  "linear-gradient(135deg,#f59e0b,#f97316)",
+                  filled: false,
+                  full:  swpItems.length >= 10,
+                },
+                {
+                  id:    "loan",
+                  label: loanItems.length >= 10 ? `Loan (10/10 full)` : `+ Loan (${loanItems.length}/10)`,
+                  grad:  "linear-gradient(135deg,#ef4444,#f43f5e)",
+                  filled: false,
+                  full:  loanItems.length >= 10,
+                },
+              ].map(({ id, label, grad, filled, full }) => (
+                <button
+                  key={id}
+                  onClick={() => !full && navigate(`/${id}`)}
+                  disabled={full}
+                  title={filled ? "Click to reconfigure and re-add" : full ? "Maximum 10 saved" : undefined}
+                  style={{
+                    padding: "6px 13px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                    cursor: full ? "not-allowed" : "pointer",
+                    background: full ? "var(--chip-bg)" : filled ? "var(--chip-bg)" : grad,
+                    color: full ? "var(--text-disabled)" : filled ? "var(--text-secondary)" : "#fff",
+                    border: full ? "1px solid var(--card-border)" : filled ? "1px solid var(--card-border-hover)" : "none",
+                    opacity: full ? 0.5 : 1,
+                    transition: "opacity 0.2s",
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            <KVRow first  label="Starting Corpus"    value={lakh(swpState.lumpsum)} />
-            <KVRow        label="Monthly Withdrawal"  value={cur(swpState.monthlyWithdrawal)} />
-            <KVRow        label="Total Withdrawn"     value={lakh(swpR.totalWithdrawn)}  col={C_AMB} />
-            <KVRow        label="Return Rate"         value={`${swpState.returnRate}% p.a.`} />
-          </Card>
+            {/* ══════════════════════ SALARY & TAX ══════════════════════ */}
+            {hasTax && (
+              <>
+                <BlockLabel>💰 Salary &amp; Tax Comparison</BlockLabel>
 
-          {/* ── Loan ─────────────────────────────────────────────────────── */}
-          <Card>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{
-                  width: 30, height: 30, borderRadius: 8,
-                  background: "linear-gradient(135deg, #ef4444, #f43f5e)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="15" height="15">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                  </svg>
+                {/* Winner banner — only when both regimes are saved */}
+                {bothTax && (
+                  <div style={{
+                    background: `${winnerAcc}18`, border: `1.5px solid ${winnerAcc}44`,
+                    borderRadius: 16, padding: "16px 20px", marginBottom: 16,
+                    display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap",
+                  }}>
+                    <div style={{ width: 44, height: 44, borderRadius: 12, background: winnerGrad, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🏆</div>
+                    <div>
+                      <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>{winnerLabel} is better for you</div>
+                      <div style={{ color: "var(--text-secondary)", fontSize: 12, marginTop: 2 }}>
+                        {monthlyDiff > 50 ? `Monthly net difference: ${lakh(monthlyDiff)}` : "Both regimes give almost the same in-hand salary"}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 16 }}>
+                  {newTax && newR && (
+                    <RegimeCard
+                      label="New Tax Regime" r={newR} grad={NEW_GRAD} acc={NEW_ACC}
+                      wins={bothTax ? !!newWins : false}
+                      onEdit={() => navigate("/new-tax")}
+                      onRemove={removeNewTax}
+                    />
+                  )}
+                  {oldTax && oldR && (
+                    <RegimeCard
+                      label="Old Tax Regime" r={oldR} grad={OLD_GRAD} acc={OLD_ACC}
+                      wins={bothTax ? !newWins : false}
+                      onEdit={() => navigate("/old-tax")}
+                      onRemove={removeOldTax}
+                    />
+                  )}
                 </div>
-                <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>Loan &amp; EMI</span>
-              </div>
-              <EditPill onClick={() => navigate("/loan")} grad="linear-gradient(135deg, #ef4444, #f43f5e)" />
-            </div>
+              </>
+            )}
 
-            {/* Hero number */}
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>
-                Monthly EMI
-              </div>
-              <div style={{ color: C_RED, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>
-                {loanR.emi > 0 ? cur(loanR.emi) : "—"}
-              </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
-                {loanR.rows.length > 0 ? `${loanR.rows.length} months total` : "No loan configured"}
-              </div>
-            </div>
+            {/* ══════════════════════ SIP INSTANCES ══════════════════════ */}
+            {sipItems.length > 0 && (
+              <>
+                <BlockLabel>📈 SIP Investments ({sipItems.length}/10)</BlockLabel>
+                <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                  {sipItems.map(item => (
+                    <SIPCard key={item.id} item={item} onRemove={() => removeSip(item.id)} />
+                  ))}
+                </div>
+              </>
+            )}
 
-            <KVRow first  label="Loan Amount"       value={lakh(loanState.loanAmount)} />
-            <KVRow
-              label="Outstanding Today"
-              value={!loanStarted ? "Not started yet" : outstandingBalance > 0 ? lakh(outstandingBalance) : "Fully paid"}
-              col={!loanStarted ? "var(--text-muted)" : outstandingBalance > 0 ? C_RED : C_GRN}
-            />
-            <KVRow        label="Total Interest"    value={loanR.totalInterest > 0 ? lakh(loanR.totalInterest) : "—"} col={C_AMB} />
-            <KVRow        label="Paid Off By"        value={loanR.paidOffMonth || "—"} col={C_GRN} />
-          </Card>
+            {/* ══════════════════════ SWP INSTANCES ══════════════════════ */}
+            {swpItems.length > 0 && (
+              <>
+                <BlockLabel>💸 SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
+                <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                  {swpItems.map(item => (
+                    <SWPCard key={item.id} item={item} onRemove={() => removeSwp(item.id)} />
+                  ))}
+                </div>
+              </>
+            )}
 
-        </div>
+            {/* ══════════════════════ LOAN INSTANCES ══════════════════════ */}
+            {loanItems.length > 0 && (
+              <>
+                <BlockLabel>🏠 Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
+                <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                  {loanItems.map(item => (
+                    <LoanCard key={item.id} item={item} onRemove={() => removeLoan(item.id)} />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
       </div>
 
       <FloatingCalculator grad={DASH_GRAD} primary={ACCENT} shadow="rgba(124,58,237,0.45)" />

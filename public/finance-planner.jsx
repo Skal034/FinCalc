@@ -3,10 +3,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useCallback } from "react";
-import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, useNavigate, Navigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
-import { AuthProvider, useAuth, DEFAULTS } from "./auth-context";
+import { AuthProvider, useAuth, DEFAULTS, CALC_DEFAULTS } from "./auth-context";
 import NewTaxCalculator             from "./new-tax-calculator";
 import OldTaxCalculator             from "./old-tax-calculator";
 import SIPCalculator                from "./sip-calculator";
@@ -353,49 +353,121 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
 // Separated from App so it can call useAuth() (which requires being inside
 // AuthProvider).
 // ══════════════════════════════════════════════════════════════════════════════
+// LOGIN REQUIRED — shown at /dashboard when the user is not signed in
+// ══════════════════════════════════════════════════════════════════════════════
+function LoginRequired() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  return (
+    <div style={{
+      minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
+      background: "var(--app-bg)", fontFamily: FONT, padding: 24,
+    }}>
+      <div style={{
+        maxWidth: 400, width: "100%", background: "var(--card-bg)",
+        border: "1.5px solid var(--card-border)", borderRadius: 24,
+        padding: "40px 36px", textAlign: "center",
+        boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
+      }}>
+        <div style={{ fontSize: 52, marginBottom: 18 }}>🔒</div>
+        <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20, marginBottom: 10 }}>
+          Sign in to view your Dashboard
+        </div>
+        <div style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.65, marginBottom: 28 }}>
+          Your dashboard is personal and encrypted. Sign in with Google to access your saved calculations.
+        </div>
+        <button
+          onClick={login}
+          style={{
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            gap: 10, width: "100%", padding: "13px 0", borderRadius: 12, border: "none",
+            background: "linear-gradient(135deg,#7c3aed,#4f46e5)", color: "#fff",
+            fontWeight: 700, fontSize: 15, cursor: "pointer",
+            boxShadow: "0 4px 18px rgba(124,58,237,0.4)",
+          }}
+        >
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={16} height={16} alt="" />
+          Sign in with Google
+        </button>
+        <button
+          onClick={() => navigate("/")}
+          style={{
+            marginTop: 14, background: "none", border: "none", cursor: "pointer",
+            color: "var(--text-muted)", fontSize: 13, fontWeight: 600,
+          }}
+        >
+          ← Back to Home
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ── Small helper to generate a short random ID ──────────────────────────────
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
 function AppInner({ states, setters }) {
   const navigate = useNavigate();
-  const { saveStates } = useAuth();
+  const { saveStates, user } = useAuth();
   const [lightMode, setLightMode] = useState(false);
 
-  // ── Auto-save: fire whenever any calculator state changes ────────────────
-  // We pass all six states as one object so Firestore gets a single write.
+  // ── Auto-save: only the dashboard state is persisted ─────────────────────
   useEffect(() => {
-    saveStates({
-      newTax:  states.newTaxState,
-      oldTax:  states.oldTaxState,
-      sip:     states.sipState,
-      swp:     states.swpState,
-      loan:    states.loanState,
-      returns: states.returnsState,
+    saveStates(states.dashboardState);
+  }, [states.dashboardState]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Add a calculation snapshot to the dashboard ───────────────────────────
+  // type: 'newTax' | 'oldTax' | 'sip' | 'swp' | 'loan'
+  const addToDashboard = useCallback((type, calcState) => {
+    const id = genId();
+    setters.setDashboardState(prev => {
+      if (type === "newTax" || type === "oldTax") {
+        // Replace the single slot (strip the UI-only step field)
+        const { step: _s, ...clean } = calcState;
+        return { ...prev, [type]: { id, savedAt: Date.now(), ...clean } };
+      }
+      // sip / swp / loan — up to 10 instances each
+      if (prev[type].length >= 10) return prev;
+      const labels = { sip: "SIP", swp: "SWP", loan: "Loan" };
+      const n = prev[type].length + 1;
+      return {
+        ...prev,
+        [type]: [...prev[type], { id, savedAt: Date.now(), name: `${labels[type]} #${n}`, ...calcState }],
+      };
     });
-  }, [
-    states.newTaxState,
-    states.oldTaxState,
-    states.sipState,
-    states.swpState,
-    states.loanState,
-    states.returnsState,
-  ]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Reset the calculator back to its defaults after pinning
+    const resetMap = {
+      newTax: () => setters.setNewTaxState(CALC_DEFAULTS.newTax),
+      oldTax: () => setters.setOldTaxState(CALC_DEFAULTS.oldTax),
+      sip:    () => setters.setSipState(CALC_DEFAULTS.sip),
+      swp:    () => setters.setSwpState(CALC_DEFAULTS.swp),
+      loan:   () => setters.setLoanState(CALC_DEFAULTS.loan),
+    };
+    resetMap[type]?.();
+  }, [setters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
       <Routes>
+        {/* Dashboard is only accessible to logged-in users */}
         <Route path="/dashboard" element={
-          <Dashboard
-            newTaxState={states.newTaxState}
-            oldTaxState={states.oldTaxState}
-            sipState={states.sipState}
-            swpState={states.swpState}
-            loanState={states.loanState}
-            font={FONT}
-          />
+          user
+            ? <Dashboard
+                dashboardState={states.dashboardState}
+                setDashboardState={setters.setDashboardState}
+                font={FONT}
+              />
+            : <LoginRequired />
         } />
         <Route path="/new-tax" element={
           <NewTaxCalculator
             state={states.newTaxState}
             setState={setters.setNewTaxState}
+            onAddToDashboard={user ? (s) => addToDashboard("newTax", s) : false}
             font={FONT}
           />
         } />
@@ -403,6 +475,7 @@ function AppInner({ states, setters }) {
           <OldTaxCalculator
             state={states.oldTaxState}
             setState={setters.setOldTaxState}
+            onAddToDashboard={user ? (s) => addToDashboard("oldTax", s) : false}
             font={FONT}
           />
         } />
@@ -410,6 +483,7 @@ function AppInner({ states, setters }) {
           <SIPCalculator
             state={states.sipState}
             setState={setters.setSipState}
+            onAddToDashboard={user ? (s) => addToDashboard("sip", s) : false}
             font={FONT}
           />
         } />
@@ -417,6 +491,7 @@ function AppInner({ states, setters }) {
           <SWPCalculator
             state={states.swpState}
             setState={setters.setSwpState}
+            onAddToDashboard={user ? (s) => addToDashboard("swp", s) : false}
             font={FONT}
           />
         } />
@@ -424,6 +499,7 @@ function AppInner({ states, setters }) {
           <LoanCalculator
             state={states.loanState}
             setState={setters.setLoanState}
+            onAddToDashboard={user ? (s) => addToDashboard("loan", s) : false}
             font={FONT}
           />
         } />
@@ -452,23 +528,20 @@ function AppInner({ states, setters }) {
 // ROOT APP — owns all calculator states + wraps with AuthProvider
 // ══════════════════════════════════════════════════════════════════════════════
 export default function App() {
-  // ── All six calculator states live here, unchanged from before ────────────
-  const [newTaxState,  setNewTaxState]  = useState(DEFAULTS.newTax);
-  const [oldTaxState,  setOldTaxState]  = useState(DEFAULTS.oldTax);
-  const [sipState,     setSipState]     = useState(DEFAULTS.sip);
-  const [swpState,     setSwpState]     = useState(DEFAULTS.swp);
-  const [loanState,    setLoanState]    = useState(DEFAULTS.loan);
-  const [returnsState, setReturnsState] = useState(DEFAULTS.returns);
+  // ── Transient calculator states (session-only, not persisted) ────────────
+  const [newTaxState,  setNewTaxState]  = useState(CALC_DEFAULTS.newTax);
+  const [oldTaxState,  setOldTaxState]  = useState(CALC_DEFAULTS.oldTax);
+  const [sipState,     setSipState]     = useState(CALC_DEFAULTS.sip);
+  const [swpState,     setSwpState]     = useState(CALC_DEFAULTS.swp);
+  const [loanState,    setLoanState]    = useState(CALC_DEFAULTS.loan);
+  const [returnsState, setReturnsState] = useState(CALC_DEFAULTS.returns);
 
-  // Called by AuthProvider after login (with Firestore data) or logout (with
-  // DEFAULTS), atomically updating all six states at once.
+  // ── Dashboard state — the only state persisted to Firestore ─────────────
+  const [dashboardState, setDashboardState] = useState(DEFAULTS.dashboard);
+
+  // Called by AuthProvider after login (loads saved dashboard) or logout (resets it).
   const handleStatesLoaded = useCallback((loaded) => {
-    setNewTaxState(loaded.newTax);
-    setOldTaxState(loaded.oldTax);
-    setSipState(loaded.sip);
-    setSwpState(loaded.swp);
-    setLoanState(loaded.loan);
-    setReturnsState(loaded.returns);
+    setDashboardState(loaded);
   }, []);
 
   // ── Warn on accidental page reload ───────────────────────────────────────
@@ -482,8 +555,8 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
 
-  const states  = { newTaxState, oldTaxState, sipState, swpState, loanState, returnsState };
-  const setters = { setNewTaxState, setOldTaxState, setSipState, setSwpState, setLoanState, setReturnsState };
+  const states  = { newTaxState, oldTaxState, sipState, swpState, loanState, returnsState, dashboardState };
+  const setters = { setNewTaxState, setOldTaxState, setSipState, setSwpState, setLoanState, setReturnsState, setDashboardState };
 
   return (
     <AuthProvider onStatesLoaded={handleStatesLoaded}>

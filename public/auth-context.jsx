@@ -11,7 +11,7 @@
 //   The plaintext never leaves the browser unencrypted.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createContext, useContext, useEffect, useRef, useCallback } from "react";
+import { createContext, useContext, useEffect, useRef, useCallback, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, googleProvider, db } from "./firebase-config";
@@ -20,8 +20,8 @@ import { deriveKey, encryptData, decryptData } from "./crypto-utils";
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
-// ── Default states — must stay in sync with finance-planner.jsx ──────────────
-export const DEFAULTS = {
+// ── Calculator initial states — used by finance-planner to init transient useState ──
+export const CALC_DEFAULTS = {
   newTax: {
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
@@ -63,14 +63,24 @@ export const DEFAULTS = {
   },
 };
 
+// ── Dashboard state — the ONLY thing persisted to Firestore ──────────────────
+// newTax / oldTax: single saved instance (or null)
+// sip / swp / loan: array of saved instances, up to 10 each
+export const DEFAULTS = {
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [] },
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children, onStatesLoaded }) {
+  const [user, setUser] = useState(null);
   const saveTimerRef = useRef(null);
 
   // ── Listen for auth state changes ────────────────────────────────────────
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser ?? null);
+
       if (firebaseUser) {
         try {
           const snap = await getDoc(doc(db, "users", firebaseUser.uid));
@@ -79,31 +89,27 @@ export function AuthProvider({ children, onStatesLoaded }) {
             const { encryptedStates } = snap.data();
 
             if (encryptedStates) {
-              // ── Decrypt before handing states to the app ─────────────────
               const key   = await deriveKey(firebaseUser.uid);
               const saved = await decryptData(encryptedStates, key);
 
-              // Deep-merge with defaults so any newly added fields still exist
-              onStatesLoaded({
-                newTax:  { ...DEFAULTS.newTax,  ...saved.newTax  },
-                oldTax:  { ...DEFAULTS.oldTax,  ...saved.oldTax  },
-                sip:     { ...DEFAULTS.sip,     ...saved.sip     },
-                swp:     { ...DEFAULTS.swp,     ...saved.swp     },
-                loan:    { ...DEFAULTS.loan,    ...saved.loan    },
-                returns: { ...DEFAULTS.returns, ...saved.returns },
-              });
-              return;
+              // Validate new format (sip/swp/loan must be arrays).
+              // Old-format data (pre-refactor) is gracefully discarded.
+              if (Array.isArray(saved.sip)) {
+                onStatesLoaded({ ...DEFAULTS.dashboard, ...saved });
+                return;
+              }
             }
           }
-          // No saved doc, or doc has no encryptedStates — keep defaults
+          // No saved doc, wrong format, or no encryptedStates — use defaults
+          onStatesLoaded(DEFAULTS.dashboard);
         } catch (err) {
-          // Decryption failure (corrupted data, key mismatch after salt change)
-          // Fall back to defaults rather than crashing the app
+          // Decryption failure — fall back to defaults
           console.error("FinCalc: could not load/decrypt saved states", err);
+          onStatesLoaded(DEFAULTS.dashboard);
         }
       } else {
-        // Logged out — reset everything to defaults
-        onStatesLoaded(DEFAULTS);
+        // Logged out — reset to empty dashboard
+        onStatesLoaded(DEFAULTS.dashboard);
       }
     });
     return unsub;
@@ -113,19 +119,18 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const login  = useCallback(() => signInWithPopup(auth, googleProvider), []);
   const logout = useCallback(() => signOut(auth), []);
 
-  // ── Debounced encrypted Firestore save ────────────────────────────────────
-  // Waits 1.5 s after the last change, encrypts everything, then writes once.
-  const saveStates = useCallback((states) => {
+  // ── Debounced encrypted Firestore save (dashboard state only) ────────────
+  const saveStates = useCallback((dashboardState) => {
     if (!auth.currentUser) return;
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
       try {
         const key             = await deriveKey(auth.currentUser.uid);
-        const encryptedStates = await encryptData(states, key);
+        const encryptedStates = await encryptData(dashboardState, key);
 
         await setDoc(
           doc(db, "users", auth.currentUser.uid),
-          { encryptedStates },     // only the ciphertext blob is stored
+          { encryptedStates },
           { merge: true }
         );
       } catch (err) {
@@ -135,7 +140,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ login, logout, saveStates }}>
+    <AuthContext.Provider value={{ user, login, logout, saveStates }}>
       {children}
     </AuthContext.Provider>
   );

@@ -255,7 +255,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }) {
+function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
@@ -263,6 +263,13 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
   const isMobile = useIsMobile();
   const withdrawals = s.extraWithdrawals || [];
   const investments = s.extraInvestments || [];
+
+  const [pinned, setPinned] = useState(false);
+  const handlePin = () => {
+    onAddToDashboard({ ...state });
+    setPinned(true);
+    setTimeout(() => setPinned(false), 2500);
+  };
 
   const result   = useMemo(() => calcSWP(s),     [s]);
   const baseline = useMemo(() => calcSWPBase(s), [s]);
@@ -461,6 +468,18 @@ function SWPCalculator({ state, setState, onBack, font = "'Inter', sans-serif" }
           </div>
         </Card>
       </div>
+
+      {onAddToDashboard !== undefined && (
+        <div style={{ display:"flex", justifyContent:"center", padding:"8px 0 4px" }}>
+          <button
+            onClick={onAddToDashboard ? handlePin : undefined}
+            disabled={!onAddToDashboard}
+            title={!onAddToDashboard ? "Sign in to save to your Dashboard" : undefined}
+            style={{ padding:"13px 36px", borderRadius:12, background:!onAddToDashboard?"var(--chip-bg)":pinned?"#10b981":GRAD, color:!onAddToDashboard?"var(--text-disabled)":"#fff", fontWeight:700, fontSize:15, cursor:!onAddToDashboard?"not-allowed":"pointer", boxShadow:!onAddToDashboard?"none":pinned?"0 4px 20px rgba(16,185,129,0.45)":"0 4px 20px rgba(245,158,11,0.35)", transition:"all 0.3s", letterSpacing:0.2, border:!onAddToDashboard?"1.5px solid var(--input-border)":"none", opacity:!onAddToDashboard?0.6:1 }}>
+            {pinned ? "✓ Added to Dashboard" : "📌 Add to Dashboard"}
+          </button>
+        </div>
+      )}
 
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(245,158,11,0.45)" />
     </div>
