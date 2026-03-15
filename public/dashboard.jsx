@@ -636,7 +636,7 @@ function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsCha
         </div>
       )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="e.g. Zerodha Portfolio, Emergency Fund" style={{ ...inputSt, flex: "2 1 150px" }} />
+        <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="e.g. Stocks Portfolio, Emergency Fund" style={{ ...inputSt, flex: "2 1 150px" }} />
         <select value={holdCat} onChange={e => setHoldCat(e.target.value)} style={{ ...inputSt, flex: "1 1 120px", cursor: "pointer" }}>
           {HOLDING_CATEGORIES.map(c => <option key={c.value} value={c.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.label}</option>)}
         </select>
