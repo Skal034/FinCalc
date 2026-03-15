@@ -15,7 +15,7 @@ import { calcSIP, FUND_CATEGORIES } from "./sip-calculator";
 import { calcSWP }     from "./swp-calculator";
 import { calcEMI }     from "./loan-calculator";
 import {
-  cur, lakh,
+  cur, lakh, fmtINR,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle,
   CalcHeader, ChartTooltip,
@@ -362,6 +362,7 @@ function SWPCard({ item, onRemove, onView }) {
         </div>
         <KVRow first label="Starting Corpus"   value={lakh(item.lumpsum)} />
         <KVRow       label="Monthly Withdrawal" value={cur(item.monthlyWithdrawal)} />
+        {item.startDate && (() => { const [sm, sy] = item.startDate.split("-").map(Number); return <KVRow label="Start Date" value={`${MN[sm]} ${sy}`} />; })()}
         <KVRow       label="Total Withdrawn"    value={lakh(r.totalWithdrawn)} col={C_AMB} />
         <KVRow       label="Return Rate"        value={`${item.returnRate}% p.a.`} />
       </Card>
@@ -452,7 +453,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems }) {
   return (
     <Card style={{ marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-        <div style={{ width: 32, height: 32, borderRadius: 9, background: SCHED_GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}></div>
+        <span style={{ width: 3, height: 20, background: SCHED_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Scheduled Transactions</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Already factored into projections — shown here as a reminder</div>
@@ -562,7 +563,7 @@ function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsCha
     <Card style={{ marginBottom: 8 }}>
       {/* ── Header ── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
-        <div style={{ width: 32, height: 32, borderRadius: 9, background: SNAP_GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}></div>
+        <span style={{ width: 3, height: 20, background: SNAP_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Financial Snapshot</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Estimated net worth · assets minus liabilities</div>
@@ -734,7 +735,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
 
   // ── Add handlers ───────────────────────────────────────────────────────────
   const addExpense = () => {
-    const amt = parseFloat(rawAmt);
+    const amt = parseFloat(rawAmt.replace(/,/g, ""));
     if (!labelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
     onExpensesChange([...expenseItems, { id, label: labelInput.trim(), amount: amt, isInvestment: addAsInvest }]);
@@ -742,7 +743,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
   };
 
   const addYearlyExpense = () => {
-    const amt = parseFloat(yRawAmt);
+    const amt = parseFloat(yRawAmt.replace(/,/g, ""));
     if (!yLabelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
     onYearlyExpensesChange([...yearlyExpenses, { id, label: yLabelInput.trim(), amount: amt, isInvestment: yAddAsInvest }]);
@@ -750,7 +751,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
   };
 
   const addOtherIncome = () => {
-    const amt = parseFloat(incRawAmt);
+    const amt = parseFloat(incRawAmt.replace(/,/g, ""));
     if (!incLabelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
     onOtherIncomesChange([...otherIncomes, { id, label: incLabelInput.trim(), amount: amt }]);
@@ -758,7 +759,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
   };
 
   const addYearlyOtherIncome = () => {
-    const amt = parseFloat(yIncRawAmt);
+    const amt = parseFloat(yIncRawAmt.replace(/,/g, ""));
     if (!yIncLabelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
     onYearlyOtherIncomesChange([...yearlyOtherIncomes, { id, label: yIncLabelInput.trim(), amount: amt }]);
@@ -770,7 +771,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
       {/* Header with toggle */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 9, background: DASH_GRAD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}></div>
+          <span style={{ width: 3, height: 20, background: DASH_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
           <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>
             {isYearly ? "Yearly" : "Monthly"} Budget Summary
           </span>
@@ -915,7 +916,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
             />
             <input
               value={rawAmt}
-              onChange={e => setRawAmt(e.target.value.replace(/[^0-9]/g, ""))}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }}
               onKeyDown={e => e.key === "Enter" && addExpense()}
               placeholder="₹ Amount"
               inputMode="numeric"
@@ -958,7 +959,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
             />
             <input
               value={yRawAmt}
-              onChange={e => setYRawAmt(e.target.value.replace(/[^0-9]/g, ""))}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYRawAmt(s ? fmtINR(s) : ""); }}
               onKeyDown={e => e.key === "Enter" && addYearlyExpense()}
               placeholder="₹ Amount"
               inputMode="numeric"
@@ -1003,7 +1004,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
             />
             <input
               value={incRawAmt}
-              onChange={e => setIncRawAmt(e.target.value.replace(/[^0-9]/g, ""))}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setIncRawAmt(s ? fmtINR(s) : ""); }}
               onKeyDown={e => e.key === "Enter" && addOtherIncome()}
               placeholder="₹ Amount"
               inputMode="numeric"
@@ -1044,7 +1045,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
             />
             <input
               value={yIncRawAmt}
-              onChange={e => setYIncRawAmt(e.target.value.replace(/[^0-9]/g, ""))}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYIncRawAmt(s ? fmtINR(s) : ""); }}
               onKeyDown={e => e.key === "Enter" && addYearlyOtherIncome()}
               placeholder="₹ Amount"
               inputMode="numeric"

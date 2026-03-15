@@ -13,7 +13,7 @@ import {
   inputBase,
   AXIS_TICK,
   Card, SectionTitle, StatCard,
-  Input, Slider,
+  Input, Slider, MonthYearPicker,
   ChartTooltip,
   CalcHeader,
   FloatingCalculator,
@@ -48,7 +48,10 @@ export function calcSWP(s) {
   const extraInv = s.extraInvestments  || [];
   let balance = s.lumpsum, withdrawal = s.monthlyWithdrawal, totalWithdrawn = 0;
   let depletionYear = null, extraWdrTotal = 0, extraInvTotal = 0;
-  const inflWithdrawal = withdrawal / Math.pow(1 + s.inflationRate / 100, s.startYear);
+  const [startM, startY] = (s.startDate || "0-2026").split("-").map(Number);
+  const now = new Date();
+  const yearsFromNow = Math.max(0, (startY - now.getFullYear()) + (startM - now.getMonth()) / 12);
+  const inflWithdrawal = withdrawal / Math.pow(1 + s.inflationRate / 100, yearsFromNow);
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
@@ -321,9 +324,9 @@ function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
             <SectionTitle accent={ACCENT}>SWP Inputs</SectionTitle>
             <Input label="Starting Corpus (Lumpsum)" value={s.lumpsum}            onChange={set("lumpsum")}           accent={ACCENT} />
             <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} />
-            <Slider label="Start after how many years" value={s.startYear}         onChange={set("startYear")}         min={0} max={60} step={1}   suffix=" years" accent={ACCENT} />
+            <MonthYearPicker label="SWP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Inflation adjusted withdrawal</div>
+              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Equivalent withdrawal in today's money</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>
             <Slider label="Step-up % per Year"         value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" accent={ACCENT} />

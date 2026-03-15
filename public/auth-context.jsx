@@ -50,7 +50,7 @@ export const CALC_DEFAULTS = {
   },
   swp: {
     lumpsum: 10000000, monthlyWithdrawal: 30000, stepUp: 10,
-    returnRate: 10, inflationRate: 5, years: 30, startYear: 0,
+    returnRate: 10, inflationRate: 5, years: 30, startDate: "0-2026",
     extraWithdrawals: [], extraInvestments: [],
   },
   loan: {
