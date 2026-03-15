@@ -32,14 +32,30 @@ const ICON_CALC = (
 
 // ── Core calculation ────────────────────────────────────────────────────────
 export function calcOldTax(s) {
-  const flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
-  const actualBase = s.ctc  * s.baseP / 100;
-  const hra        = s.ctc  * s.hraP  / 100;
-  const flex       = s.ctc  * flexP   / 100;
-  const empEPF     = actualBase * s.empEPFp / 100;
-  const beforeTax  = s.ctc - empEPF;
-
-  const metroFactor = s.isMetro ? 0.5 : 0.4;
+  const mode = s.salaryMode ?? "ctc";
+  let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
+  if (mode === "basic") {
+    actualBase        = (s.monthlyBasic ?? 0) * 12;
+    daAmount          = actualBase * (s.daP ?? 55) / 100;
+    hra               = actualBase * (s.hraP ?? 24) / 100;
+    const annualTA    = (s.monthlyTA ?? 0) * 12;
+    const annualOther = (s.monthlyOther ?? 0) * 12;
+    flex              = annualTA + annualOther;
+    flexP             = 0;
+    empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
+    beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
+    base              = beforeTax;
+  } else {
+    daAmount   = 0;
+    flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
+    actualBase = s.ctc  * s.baseP / 100;
+    hra        = s.ctc  * s.hraP  / 100;
+    flex       = s.ctc  * flexP   / 100;
+    empEPF     = actualBase * s.empEPFp / 100;
+    beforeTax  = s.ctc - empEPF;
+    base       = s.ctc;
+  }
+  const metroFactor = mode === "basic" ? (s.hraP >= 24 ? 0.5 : 0.4) : (s.isMetro ? 0.5 : 0.4);
   const hraExempt   = s.rentPaid > 0
     ? Math.min(actualBase*metroFactor, hra, Math.max(0, s.rentPaid - actualBase*0.1))
     : 0;
@@ -49,7 +65,7 @@ export function calcOldTax(s) {
   const d80DDLimit   = s.ddSevere  ? 125000 : 75000;
   const d80DDBLimit  = s.ddbSenior ? 100000 : 40000;
   const d80ULimit    = s.uSevere   ? 125000 : 75000;
-  const d80CCD2Limit = 0.1 * actualBase;
+  const d80CCD2Limit = 0.14 * actualBase;
   const b24BLimit    = s.loanType==="letout" ? Infinity : s.loanType==="repair" ? 30000 : 200000;
 
   const c80C    = Math.min(s.sec80C, 150000);
@@ -98,6 +114,10 @@ export function calcOldTax(s) {
   let rebate = 0;
   if (taxableIncome <= 500000) rebate = baseTax;
   const taxAfterRebate = baseTax - rebate;
+  let marginal_relief = 0;
+  if (taxableIncome > 500000 && taxAfterRebate > taxableIncome - 500000)
+    marginal_relief = taxAfterRebate - (taxableIncome - 500000);
+  const finalTax = taxAfterRebate - marginal_relief;
 
   let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
   if      (taxableIncome > 50_000_000) { surchargeRate=0.37; surchargeThreshold=50_000_000; lowerSurchargeRate=0.25; }
@@ -105,7 +125,7 @@ export function calcOldTax(s) {
   else if (taxableIncome > 10_000_000) { surchargeRate=0.15; surchargeThreshold=10_000_000; lowerSurchargeRate=0.10; }
   else if (taxableIncome >  5_000_000) { surchargeRate=0.10; surchargeThreshold= 5_000_000; lowerSurchargeRate=0.00; }
 
-  let surcharge = taxAfterRebate * surchargeRate;
+  let surcharge = finalTax * surchargeRate;
   if (surchargeRate > 0) {
     let baseTaxAtThreshold = 0;
     for (const sl of slabs) {
@@ -116,22 +136,22 @@ export function calcOldTax(s) {
     }
     const taxAtThreshold = baseTaxAtThreshold*(1+lowerSurchargeRate);
     const maxAllowed = taxAtThreshold + (taxableIncome-surchargeThreshold);
-    if (taxAfterRebate + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - taxAfterRebate);
+    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
   }
 
-  const cess    = (taxAfterRebate + surcharge) * 0.04;
-  const totalTax = taxAfterRebate + surcharge + cess;
+  const cess    = (finalTax + surcharge) * 0.04;
+  const totalTax = finalTax + surcharge + cess;
   const incomeAfterTax = beforeTax - totalTax;
   const empPF   = actualBase * s.empPFp / 100;
-  const optBase   = s.ctc * s.optDedBaseP / 100;
+  const optBase   = base * s.optDedBaseP / 100;
   const optActual = actualBase * s.optDedActualP / 100;
   const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax/beforeTax)*100 : 0;
 
   return {
-    base:s.ctc, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
-    taxableIncome, baseTax, rebate, surcharge, cess, totalTax, hraExempt, flexUsed,
-    incomeAfterTax, empPF, finalInHand, slabBreakdown, effectiveTaxRate,
+    base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
+    taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax, hraExempt, flexUsed,
+    incomeAfterTax, empPF, optBase, optActual, empNPS: c80CCD2, finalInHand, slabBreakdown, effectiveTaxRate,
     selfLimit, parentLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
     c80C, c80CCD, c80CCD2, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
     c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
@@ -148,7 +168,9 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
   const isMobile = useIsMobile();
   const r = useMemo(() => calcOldTax(s), [s]);
 
+  const isBasic = (s.salaryMode ?? "ctc") === "basic";
   const setFlex = field => v => {
+    if (isBasic) { setState(p => ({ ...p, [field]: v })); return; }
     const others = ["lta","carEMI","carIns","fuel","addDed"].filter(f=>f!==field).reduce((a,f)=>a+s[f],0);
     setState(p => ({ ...p, [field]: Math.min(v, Math.max(0, r.flex - others)) }));
   };
@@ -171,7 +193,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
         subtitle="Old Tax Regime"
         grad={GRAD}
         stats={[
-          ["Total CTC",       lakh(r.base),               "#6366f1"],
+          [r.mode==="basic"?"Annual Gross":"Total CTC", lakh(r.base), "#6366f1"],
           ["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],
           ["Monthly Tax",     lakh(r.monthly.totalTax),    "#ef4444"],
         ]}
@@ -184,46 +206,104 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
         {/* STEP 0: Salary & HRA */}
         {step===0 && (
           <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:18 }}>
-            <Card style={{ gridColumn:"1 / -1" }}>
-              <SectionTitle accent={ACCENT}>Annual CTC</SectionTitle>
-              <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} accent={ACCENT} />
-              <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
-                {[["Actual Base (incl. DA)",r.actualBase],["HRA Component",r.hra],["Flexible Benefits",r.flex]].map(([label,val])=>(
-                  <div key={label} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:"12px 14px" }}>
-                    <div style={{ color:"var(--text-muted)", fontSize:11, marginBottom:5, fontWeight:600 }}>{label}</div>
-                    <div style={{ color:"#10b981", fontWeight:700, fontSize:14 }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ yr</span></div>
-                    <div style={{ color:"#a5b4fc", fontWeight:600, fontSize:12, marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ mo</span></div>
-                  </div>
+            {/* Mode selector */}
+            <div style={{ gridColumn:"1 / -1" }}>
+              <div style={{ display:"flex", gap:3, background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:4, width:"fit-content" }}>
+                {[["ctc","🏢 CTC-based (Private)"],["basic","🏛️ Basic-based (Govt/PSU)"]].map(([v,lbl])=>(
+                  <button key={v} onClick={()=>set("salaryMode")(v)} style={{ padding:"6px 16px", borderRadius:9, border:"none", cursor:"pointer", fontWeight:700, fontSize:12, background:(s.salaryMode??"ctc")===v?GRAD:"transparent", color:(s.salaryMode??"ctc")===v?"#fff":"var(--text-muted)", transition:"all 0.2s" }}>{lbl}</button>
                 ))}
               </div>
-            </Card>
-            <Card>
-              <SectionTitle accent={ACCENT}>Component Percentages</SectionTitle>
-              <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={set("baseP")} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} />
-              <Input label="HRA % of CTC (H)" value={s.hraP} onChange={set("hraP")} prefix="" suffix="%" accent={ACCENT} />
-              <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
-            </Card>
-            <Card>
-              <SectionTitle accent={ACCENT}>EPF & HRA</SectionTitle>
-              <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
-              <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
-              <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} />
-              <Toggle label="Metro City? (Mumbai / Delhi / Chennai / Kolkata)" value={s.isMetro} onChange={set("isMetro")} accent={ACCENT} />
-              {s.rentPaid>0 && (
-                <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
-                  <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:8 }}>HRA Exemption Breakdown</div>
-                  <Row label={`(i) ${s.isMetro?"50":"40"}% of Basic`}       value={cur(r.actualBase*(s.isMetro?0.5:0.4))} />
-                  <Row label="(ii) HRA Received"                             value={cur(r.hra)} />
-                  <Row label="(iii) Rent Paid – 10% of Basic"               value={cur(Math.max(0,s.rentPaid-r.actualBase*0.1))} />
-                  <Row label="HRA Exemption (min of i, ii, iii)"             value={cur(r.hraExempt)} bold highlight="green" />
+              {isBasic && <div style={{ marginTop:10, padding:"9px 13px", background:"rgba(99,102,241,0.06)", border:"1px solid rgba(99,102,241,0.15)", borderRadius:10, color:"var(--text-secondary)", fontSize:12, lineHeight:1.6 }}>💡 <strong>Basic-based mode:</strong> For government employees, PSU staff, or any structure where Basic Pay is the anchor and DA, HRA, TA are defined on top of it.</div>}
+            </div>
+            {isBasic ? (<>
+              {/* Basic mode — pay components */}
+              <Card style={{ gridColumn:"1 / -1" }}>
+                <SectionTitle accent={ACCENT}>Monthly Pay Components</SectionTitle>
+                <Input label="Monthly Basic Pay" value={s.monthlyBasic??50000} onChange={set("monthlyBasic")} accent={ACCENT} />
+                <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
+                  {[["DA Component (Annual)",r.daAmount],["HRA Component (Annual)",r.hra],["TA + Allowances (Annual)",r.flex]].map(([lbl,val])=>(
+                    <div key={lbl} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:"12px 14px" }}>
+                      <div style={{ color:"var(--text-muted)", fontSize:11, marginBottom:5, fontWeight:600 }}>{lbl}</div>
+                      <div style={{ color:"#10b981", fontWeight:700, fontSize:14 }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ yr</span></div>
+                      <div style={{ color:"#a5b4fc", fontWeight:600, fontSize:12, marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ mo</span></div>
+                    </div>
+                  ))}
                 </div>
-              )}
-              <div style={{ background:"rgba(99,102,241,0.08)", border:"1px solid rgba(99,102,241,0.2)", borderRadius:10, padding:"11px 14px", marginTop:8 }}>
-                <div style={{ color:"#818cf8", fontSize:12, fontWeight:700, marginBottom:3 }}>💡 Before-Tax Gross</div>
-                <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:18 }}>{lakh(r.beforeTax)}</div>
-                <div style={{ color:"var(--text-muted)", fontSize:12 }}>CTC – Employer EPF</div>
-              </div>
-            </Card>
+                <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:12, padding:"12px 16px", marginTop:12, display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:16 }}>
+                  <div><div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Annual Gross</div><div style={{ color:"#10b981", fontWeight:800, fontSize:20 }}>{lakh(r.beforeTax)}</div></div>
+                  <div><div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Monthly Gross</div><div style={{ color:"#a5b4fc", fontWeight:800, fontSize:20 }}>{lakh(r.beforeTax/12)}</div></div>
+                </div>
+              </Card>
+              {/* Allowances */}
+              <Card>
+                <SectionTitle accent={ACCENT}>DA, HRA &amp; Allowances</SectionTitle>
+                <Input label="Dearness Allowance (DA %)" value={s.daP??55} onChange={set("daP")} prefix="" suffix="%" hint="Central Govt: ~55–60%" accent={ACCENT} />
+                <Select label="HRA City Class" value={String(s.hraP??24)} onChange={v=>set("hraP")(Number(v))} options={[["24","X City (Metro) — 24% of Basic"],["16","Y City — 16% of Basic"],["8","Z City — 8% of Basic"]]} accent={ACCENT} />
+                <Input label="Monthly Transport Allowance" value={s.monthlyTA??3600} onChange={set("monthlyTA")} hint="Taxable transport allowance" accent={ACCENT} />
+                <Input label="Other Monthly Allowances" value={s.monthlyOther??0} onChange={set("monthlyOther")} hint="Medical, special duty, grade pay, etc." accent={ACCENT} />
+              </Card>
+              {/* EPF / NPS + HRA */}
+              <Card>
+                <SectionTitle accent={ACCENT}>EPF / NPS &amp; HRA</SectionTitle>
+                <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
+                <div style={{ background:"rgba(99,102,241,0.07)", border:"1px solid rgba(99,102,241,0.18)", borderRadius:10, padding:"10px 13px", margin:"8px 0", fontSize:12, color:"var(--text-secondary)", lineHeight:1.6 }}>
+                  <span style={{ color:ACCENT, fontWeight:700 }}>NPS (Central Govt):</span> Set Employer EPF % to 0. Claim employer NPS (14% of basic) under §80CCD(2) in Step 1.
+                </div>
+                <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
+                <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} />
+                {s.rentPaid>0 && (
+                  <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
+                    <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:8 }}>HRA Exemption Breakdown</div>
+                    <Row label={`(i) ${s.hraP>=24?"50":"40"}% of Basic`}     value={cur(r.actualBase*(s.hraP>=24?0.5:0.4))} />
+                    <Row label="(ii) HRA Received"                             value={cur(r.hra)} />
+                    <Row label="(iii) Rent Paid – 10% of Basic"               value={cur(Math.max(0,s.rentPaid-r.actualBase*0.1))} />
+                    <Row label="HRA Exemption (min of i, ii, iii)"             value={cur(r.hraExempt)} bold highlight="green" />
+                  </div>
+                )}
+              </Card>
+            </>) : (<>
+              {/* CTC mode — original layout */}
+              <Card style={{ gridColumn:"1 / -1" }}>
+                <SectionTitle accent={ACCENT}>Annual CTC</SectionTitle>
+                <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} accent={ACCENT} />
+                <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
+                  {[["Actual Base (incl. DA)",r.actualBase],["HRA Component",r.hra],["Flexible Benefits",r.flex]].map(([label,val])=>(
+                    <div key={label} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:"12px 14px" }}>
+                      <div style={{ color:"var(--text-muted)", fontSize:11, marginBottom:5, fontWeight:600 }}>{label}</div>
+                      <div style={{ color:"#10b981", fontWeight:700, fontSize:14 }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ yr</span></div>
+                      <div style={{ color:"#a5b4fc", fontWeight:600, fontSize:12, marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ mo</span></div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+              <Card>
+                <SectionTitle accent={ACCENT}>Component Percentages</SectionTitle>
+                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={set("baseP")} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} />
+                <Input label="HRA % of CTC (H)" value={s.hraP} onChange={set("hraP")} prefix="" suffix="%" accent={ACCENT} />
+                <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
+              </Card>
+              <Card>
+                <SectionTitle accent={ACCENT}>EPF &amp; HRA</SectionTitle>
+                <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
+                <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
+                <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} />
+                <Toggle label="Metro City? (Mumbai / Delhi / Chennai / Kolkata)" value={s.isMetro} onChange={set("isMetro")} accent={ACCENT} />
+                {s.rentPaid>0 && (
+                  <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
+                    <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:8 }}>HRA Exemption Breakdown</div>
+                    <Row label={`(i) ${s.isMetro?"50":"40"}% of Basic`}       value={cur(r.actualBase*(s.isMetro?0.5:0.4))} />
+                    <Row label="(ii) HRA Received"                             value={cur(r.hra)} />
+                    <Row label="(iii) Rent Paid – 10% of Basic"               value={cur(Math.max(0,s.rentPaid-r.actualBase*0.1))} />
+                    <Row label="HRA Exemption (min of i, ii, iii)"             value={cur(r.hraExempt)} bold highlight="green" />
+                  </div>
+                )}
+                <div style={{ background:"rgba(99,102,241,0.08)", border:"1px solid rgba(99,102,241,0.2)", borderRadius:10, padding:"11px 14px", marginTop:8 }}>
+                  <div style={{ color:"#818cf8", fontSize:12, fontWeight:700, marginBottom:3 }}>💡 Before-Tax Gross</div>
+                  <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:18 }}>{lakh(r.beforeTax)}</div>
+                  <div style={{ color:"var(--text-muted)", fontSize:12 }}>CTC – Employer EPF</div>
+                </div>
+              </Card>
+            </>)}
           </div>
         )}
 
@@ -234,7 +314,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               <SectionTitle accent={ACCENT}>Primary Deductions</SectionTitle>
               <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="PF+PPF+ELSS+LIC etc." accent={ACCENT} />
               <CappedInput label="Section 80CCD(1B) — Additional NPS" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="over & above 80C" accent={ACCENT} />
-              <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.sec80CCD2} onChange={set("sec80CCD2")} limit={r.d80CCD2Limit} hint="up to 10% of basic" accent={ACCENT} />
+              <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.sec80CCD2} onChange={set("sec80CCD2")} limit={r.d80CCD2Limit} hint="up to 14% of basic" accent={ACCENT} />
 
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius:12, padding:14, marginBottom:16 }}>
                 <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80D — Mediclaim</div>
@@ -295,7 +375,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               <Input label="Car Insurance"           value={s.carIns} onChange={setFlex("carIns")} hint="up to flex" accent={ACCENT} />
               <Input label="Fuel & Maintenance"      value={s.fuel}   onChange={setFlex("fuel")}   hint="as per policy" accent={ACCENT} />
               <Input label="Other Deductions"        value={s.addDed} onChange={setFlex("addDed")} accent={ACCENT} />
-              <FlexBar used={r.flexUsed} total={r.flex} grad={GRAD} accent={ACCENT} />
+              {!isBasic && <FlexBar used={r.flexUsed} total={r.flex} grad={GRAD} accent={ACCENT} />}
               <div style={{ marginTop:16, background:"rgba(245,158,11,0.07)", border:"1px solid rgba(245,158,11,0.2)", borderRadius:10, padding:"11px 14px" }}>
                 <div style={{ color:"#f59e0b", fontSize:12, fontWeight:700, marginBottom:6 }}>📌 Auto-applied Deductions</div>
                 <Row label="Standard Deduction"  value={cur(r.stdDed)} sub />
@@ -369,12 +449,21 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:isMobile?0:"0 40px" }}>
                 <div>
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Salary Structure</div>
-                  <Row label="Total CTC"                                    value={lakh(s.ctc)} />
-                  <Row label="Actual Base"                                  value={cur(r.actualBase)} />
-                  <Row label="HRA Component"                                value={cur(r.hra)} />
-                  <Row label={`Flexible Benefits (${r.flexP.toFixed(2)}%)`} value={cur(r.flex)} />
-                  <Row label="Employer EPF (deducted)"                      value={`– ${cur(r.empEPF)}`} />
-                  <Row label="Before-Tax Gross"                             value={lakh(r.beforeTax)} bold />
+                  {isBasic ? (<>
+                    <Row label="Annual Basic Pay"                             value={lakh(r.actualBase)} />
+                    {r.daAmount > 0 && <Row label="Dearness Allowance (DA)"  value={cur(r.daAmount)} />}
+                    <Row label="HRA Component"                                value={cur(r.hra)} />
+                    {r.flex > 0 && <Row label="TA + Other Allowances"         value={cur(r.flex)} />}
+                    {r.empEPF > 0 && <Row label="Employer EPF / NPS"          value={cur(r.empEPF)} />}
+                    <Row label="Annual Gross Salary"                          value={lakh(r.beforeTax)} bold />
+                  </>) : (<>
+                    <Row label="Total CTC"                                    value={lakh(s.ctc)} />
+                    <Row label="Actual Base"                                  value={cur(r.actualBase)} />
+                    <Row label="HRA Component"                                value={cur(r.hra)} />
+                    <Row label={`Flexible Benefits (${r.flexP.toFixed(2)}%)`} value={cur(r.flex)} />
+                    <Row label="Employer EPF (deducted)"                      value={`\u2013 ${cur(r.empEPF)}`} />
+                    <Row label="Before-Tax Gross"                             value={lakh(r.beforeTax)} bold />
+                  </>)}
                   <div style={{ height:12 }} />
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Deductions Summary</div>
                   <Row label="Standard Deduction"                           value={cur(r.stdDed)} />
@@ -391,17 +480,20 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                 <div style={{ marginTop:isMobile?16:0 }}>
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Tax Computation</div>
                   {r.slabBreakdown.filter(sb=>sb.tax>0).map((sb,i)=><Row key={i} label={`Slab @ ${sb.rate}%`} value={cur(sb.tax)} />)}
-                  <Row label="Rebate u/s 87A" value={r.rebate>0?`– ${cur(r.rebate)}`:"Nil"} muted={r.rebate===0} />
-                  <Row label="Surcharge"      value={r.surcharge>0?cur(r.surcharge):"Nil"} muted={r.surcharge===0} />
-                  <Row label="Cess (4%)"      value={cur(r.cess)} />
-                  <Row label="Total Tax"      value={lakh(r.totalTax)} bold highlight="red" />
+                  <Row label="Rebate u/s 87A"   value={r.rebate>0?`– ${cur(r.rebate)}`:"|Nil"} muted={r.rebate===0} />
+                  <Row label="Marginal Relief"  value={r.marginal_relief>0?`– ${cur(r.marginal_relief)}`:"|Nil"} muted={!r.marginal_relief||r.marginal_relief===0} />
+                  <Row label="Surcharge"        value={r.surcharge>0?cur(r.surcharge):"|Nil"} muted={r.surcharge===0} />
+                  <Row label="Cess (4%)"        value={cur(r.cess)} />
+                  <Row label="Total Tax"        value={lakh(r.totalTax)} bold highlight="red" />
                   <div style={{ height:12 }} />
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Take-Home</div>
-                  <Row label="Income After Tax" value={lakh(r.incomeAfterTax)} />
-                  <Row label="Employee PF"      value={`– ${cur(r.empPF)}`} />
-                  <Row label="Professional Tax" value={`– ${cur(s.profTax)}`} />
-                  <Row label="Annual In-Hand"   value={lakh(r.finalInHand)} bold highlight="green" />
-                  <Row label="Monthly In-Hand"  value={lakh(r.monthly.finalInHand)} bold highlight="green" />
+                  <Row label="Income After Tax"    value={lakh(r.incomeAfterTax)} />
+                  <Row label="Employee PF"         value={`– ${cur(r.empPF)}`} />
+                  <Row label="Professional Tax"    value={`– ${cur(s.profTax)}`} />
+                  {s.otherCharges > 0 && <Row label="Other Charges"      value={`– ${cur(s.otherCharges)}`} />}
+                  {(r.optBase + r.optActual) > 0 && <Row label="Optional Deductions" value={`– ${cur(r.optBase + r.optActual)}`} />}
+                  <Row label="Annual In-Hand"      value={lakh(r.finalInHand)} bold highlight="green" />
+                  <Row label="Monthly In-Hand"     value={lakh(r.monthly.finalInHand)} bold highlight="green" />
                 </div>
               </div>
             </Card>

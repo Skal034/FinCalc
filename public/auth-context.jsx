@@ -23,12 +23,14 @@ export const useAuth = () => useContext(AuthContext);
 // ── Calculator initial states — used by finance-planner to init transient useState ──
 export const CALC_DEFAULTS = {
   newTax: {
+    salaryMode: "ctc", monthlyBasic: 50000, daP: 55, monthlyTA: 3600, monthlyOther: 0,
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0,
     optDedBaseP: 0, optDedActualP: 0, step: 0,
   },
   oldTax: {
+    salaryMode: "ctc", monthlyBasic: 50000, daP: 55, monthlyTA: 3600, monthlyOther: 0,
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     rentPaid: 0, isMetro: false,
     sec80C: 0, sec80CCD: 0, sec80CCD2: 0,
@@ -67,7 +69,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [] },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [] },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

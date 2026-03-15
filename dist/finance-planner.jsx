@@ -233,7 +233,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
           style={{
             position: "absolute", top: 8, left: 8,
             background: "var(--card-bg)", border: "1px solid var(--card-border)",
-            borderRadius: 10, width: 40, height: 40, cursor: "pointer",
+            borderRadius: 10, width: 40, height: 30, cursor: "pointer",
             display: "flex", flexDirection: "column",
             alignItems: "center", justifyContent: "center", gap: 4,
             backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
@@ -250,17 +250,17 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
 
         {/* Auth pill — top right, scrolls with the page */}
         {user !== undefined && (
-          <div style={{ position: "absolute", top: 8, right: 8 }}>
+          <div style={{ position: "absolute", top: 8, right: 8, height: 30 }}>
             {user === null ? (
               <button
                 onClick={handleLogin}
-                style={{ display:"flex", alignItems:"center", gap:7, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"7px 14px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}
+                style={{ height: 30, display:"flex", alignItems:"center", gap:7, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"7px 14px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}
               >
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={13} height={13} alt="" />
                 Sign in
               </button>
             ) : (
-              <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}>
+              <div style={{ height: 30,display:"flex", alignItems:"center", gap:8, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}>
                 <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:26, height:26, borderRadius:"50%", flexShrink:0 }} />
                 <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</span>
                 <button onClick={handleLogout} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 4px", fontWeight:600, lineHeight:1 }}>✕</button>
@@ -284,7 +284,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
         {/* Logged-in welcome note */}
         {user && (
           <p style={{ marginTop: 14, color: "var(--text-secondary)", fontSize: 13 }}>
-            Welcome back, <b style={{ color: "var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</b>!
+            Welcome, <b style={{ color: "var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</b>!
           </p>
         )}
       </div>
