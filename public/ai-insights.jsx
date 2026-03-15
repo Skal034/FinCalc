@@ -190,6 +190,8 @@ ${yNonInvest > 0 ? `  One-time expenses: ${fmt(yNonInvest)}/yr\n${yNonInvestLine
 === SIP INVESTMENTS ===
 ${sipLines}
 
+Keep in mind the categories and risk levels of the SIP funds, and whether they are balanced/diversified or overlapping in nature.
+
 === ACTIVE LOANS ===
 ${loanLines}
 
@@ -234,18 +236,18 @@ ${nwTotalLiabilities > 0 ? `  Outstanding loan principal: \u2212${fmt(nwTotalLia
 Please respond with exactly these four sections (use ## for each header):
 
 ## Overall Financial Health
-Give a score out of 10 and a concise 2–3 sentence verdict.
+Give a score out of 10 and a concise 4–5 sentence verdict.
 
-## Top 3 Recommendations
-Number them 1, 2, 3. Be specific and reference actual numbers from the data above. Include at least one tax-optimization tip if relevant.
+## Top 4 Recommendations
+Number them 1, 2, 3, 4. Be specific and reference actual numbers from the data above. Include at least one tax-optimization tip if relevant.
 
 ## Risks & Blind Spots
 List any concerns briefly. If there are none, say so in one line.
 
 ## What's Working Well
-List 1–2 genuine positives.
+List 2 - 3 genuine positives.
 
-Keep the total response under 400 words. Use Indian financial context (80C, NPS, ELSS, HRA, etc.) where relevant. Do not use ** for bullet points — use plain dashes or numbers.`;
+Keep the total response under 600 words. Use Indian financial context (80C, NPS, ELSS, HRA, etc.) where relevant. Do not use ** for bullet points — use plain dashes or numbers.`;
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
