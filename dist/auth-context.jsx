@@ -69,7 +69,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [] },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { pfBalance: 0, npsBalance: 0, items: [] }, otherIncomes: [], yearlyOtherIncomes: [] },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

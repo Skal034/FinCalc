@@ -68,7 +68,7 @@ function AiText({ text }) {
 }
 
 // ── Prompt builder ────────────────────────────────────────────────────────────
-function buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly }) {
+function buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings = { pfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [] }) {
   const fmt = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
   const salary = (newR && oldR)
@@ -87,7 +87,9 @@ function buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, 
   const yInvest     = yearlyExpenses.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
   const yNonInvest  = yearlyExpenses.reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
 
-  const totalInflow   = salary + swpMonthly + epfMonthly;
+  const mOtherIncome  = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const yOtherIncome  = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalInflow   = salary + swpMonthly + epfMonthly + mOtherIncome;
   const totalOutflow  = mEmi + mSip + epfMonthly + mInvest + mNonInvest;
   const surplus       = totalInflow - totalOutflow;
 
@@ -97,7 +99,7 @@ function buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, 
   const investRate   = totalInflow > 0 ? (investTotal / totalInflow) * 100 : 0;
 
   const yearlyOutflow  = totalOutflow * 12 + yInvest + yNonInvest;
-  const yearlySurplus  = totalInflow * 12 - yearlyOutflow;
+  const yearlySurplus  = totalInflow * 12 + yOtherIncome - yearlyOutflow;
 
   const sipLines = sipItems.map(i => {
     const r   = calcSIP(i);
@@ -128,6 +130,29 @@ function buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, 
       : `  Using: ${winnerLabel}`,
   ].filter(Boolean).join("\n");
 
+  // ── Net worth snapshot ─────────────────────────────────────────────────────
+  const nwGetRemaining = (loanItem) => {
+    const now = new Date();
+    const [sm, sy] = loanItem.startDate.split("-").map(Number);
+    const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
+    if (elapsed <= 0) return loanItem.loanAmount;
+    const { rows: lrows } = calcEMI(loanItem);
+    if (!lrows.length || elapsed >= lrows.length) return 0;
+    return lrows[Math.min(elapsed - 1, lrows.length - 1)].remaining;
+  };
+  const nwSipCap           = sipItems.reduce((s, i) => s + (i.lumpsum || 0), 0);
+  const nwPF               = parseFloat(holdings?.pfBalance)  || 0;
+  const nwNPS              = parseFloat(holdings?.npsBalance) || 0;
+  const nwOtherItems       = holdings?.items || [];
+  const nwTotalLiabilities = loanItems.reduce((s, i) => s + nwGetRemaining(i), 0);
+  const nwTotalAssets      = nwSipCap + nwPF + nwNPS + nwOtherItems.reduce((s, it) => s + (it.amount || 0), 0);
+  const nwAssetLines       = [
+    nwSipCap > 0 && `  - SIP Invested Capital: ${fmt(nwSipCap)}`,
+    nwPF     > 0 && `  - Provident Fund (accumulated): ${fmt(nwPF)}`,
+    nwNPS    > 0 && `  - NPS (accumulated): ${fmt(nwNPS)}`,
+    ...nwOtherItems.map(it => `  - ${it.label}: ${fmt(it.amount)}`),
+  ].filter(Boolean).join("\n") || "  No assets recorded yet — add lumpsum in SIP calculator or use Financial Snapshot";
+
   return `You are a certified financial planner (CFP) specializing in Indian personal finance. Analyze this person's financial dashboard data and provide structured, actionable insights.
 
 === TAX & INCOME ===
@@ -138,6 +163,7 @@ Inflows:
   - Salary (${winnerLabel}): ${fmt(salary)}/mo
 ${epfMonthly > 0 ? `  - EPF (employer + employee, counted as investment): ${fmt(epfMonthly)}/mo` : ""}
 ${swpMonthly > 0 ? `  - SWP portfolio withdrawals: ${fmt(swpMonthly)}/mo` : ""}
+${mOtherIncome > 0 ? otherIncomes.map(e => `  - ${e.label}: ${fmt(e.amount)}/mo`).join("\n") : ""}
   Total Monthly Inflow: ${fmt(totalInflow)}/mo
 
 Outflows:
@@ -150,7 +176,8 @@ ${mNonInvest > 0 ? `  - Living expenses: ${fmt(mNonInvest)}/mo\n${regularExpLine
   Net Monthly Surplus/Deficit: ${fmt(surplus)}/mo
 
 === YEARLY PROJECTION ===
-  Annual Inflow: ${fmt(totalInflow * 12)}/yr
+  Annual Inflow: ${fmt(totalInflow * 12 + yOtherIncome)}/yr
+${yOtherIncome > 0 ? `  One-time income: ${fmt(yOtherIncome)}/yr\n${yearlyOtherIncomes.map(e => `    \u2022 ${e.label}: ${fmt(e.amount)}/yr`).join("\n")}` : ""}
 ${yInvest > 0 ? `  One-time investments: ${fmt(yInvest)}/yr\n${yInvestLines}` : ""}
 ${yNonInvest > 0 ? `  One-time expenses: ${fmt(yNonInvest)}/yr\n${yNonInvestLines}` : ""}
   Net Annual Surplus/Deficit: ${fmt(yearlySurplus)}/yr
@@ -165,6 +192,43 @@ ${sipLines}
 
 === ACTIVE LOANS ===
 ${loanLines}
+
+=== SCHEDULED TRANSACTIONS ===
+${(() => {
+  const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const sipSchedLines = sipItems
+    .filter(i => (i.extraInvestments?.length || 0) + (i.extraWithdrawals?.length || 0) > 0)
+    .flatMap(i => [
+      `  [SIP: ${i.name}]`,
+      ...(i.extraInvestments || []).map(e =>
+        e.type === "onetime"
+          ? `    + ${fmt(e.amount)} one-off in ${MNA[e.month - 1]} of Year ${e.year}`
+          : `    + ${fmt(e.amount)}/yr recurring every ${MNA[e.recMonth - 1]}, Yr ${e.fromYear}\u2013${e.toYear}`),
+      ...(i.extraWithdrawals || []).map(e =>
+        e.type === "onetime"
+          ? `    \u2212 ${fmt(e.amount)} withdrawal in ${MNA[e.month - 1]} of Year ${e.year}`
+          : `    \u2212 ${fmt(e.amount)}/yr withdrawal every ${MNA[e.recMonth - 1]}, Yr ${e.fromYear}\u2013${e.toYear}`),
+    ]);
+  const loanSchedLines = loanItems
+    .filter(i => (i.extraPayments?.length || 0) > 0)
+    .flatMap(i => [
+      `  [Loan: ${i.name}]`,
+      ...(i.extraPayments || []).map(e =>
+        e.type === "onetime"
+          ? `    \u2212 ${fmt(e.amount)} prepayment in ${MNA[e.month]} ${e.year} (${e.mode === "reduce_emi" ? "reduce EMI" : "shorten loan"})`
+          : `    \u2212 ${fmt(e.amount)}/yr every ${MNA[e.recMonth]}, ${e.recStartYear}\u2013${e.recEndYear} (${e.mode === "reduce_emi" ? "reduce EMI" : "shorten loan"})`),
+    ]);
+  const all = [...sipSchedLines, ...loanSchedLines];
+  return all.length ? all.join("\n") : "  None";
+})()}
+
+=== NET WORTH SNAPSHOT (as of today) ===
+Assets:
+${nwAssetLines}
+  Total Assets: ${fmt(nwTotalAssets)}
+Liabilities:
+${nwTotalLiabilities > 0 ? `  Outstanding loan principal: \u2212${fmt(nwTotalLiabilities)}` : "  None"}
+  Estimated Net Worth: ${fmt(nwTotalAssets - nwTotalLiabilities)}
 
 ---
 Please respond with exactly these four sections (use ## for each header):
@@ -190,6 +254,8 @@ export default function AIInsightsCard({
   sipItems = [], swpItems = [], loanItems = [],
   expenseItems = [], yearlyExpenses = [],
   epfMonthly = 0,
+  holdings = { pfBalance: 0, npsBalance: 0, items: [] },
+  otherIncomes = [], yearlyOtherIncomes = [],
 }) {
   const [insights, setInsights] = useState("");
   const [loading,  setLoading]  = useState(false);
@@ -206,7 +272,7 @@ export default function AIInsightsCard({
       const { app } = await import("./firebase-config");
       const ai    = getAI(app, { backend: new GoogleAIBackend() });
       const model = getGenerativeModel(ai, { model: "gemini-3-flash-preview" });
-      const prompt = buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly });
+      const prompt = buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes });
       const stream = await model.generateContentStream(prompt);
       let text = "";
       for await (const chunk of stream.stream) {
