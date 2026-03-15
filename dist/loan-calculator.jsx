@@ -212,13 +212,13 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.month} onChange={e => sf("month")(+e.target.value)} style={selStyle}>
-                {mOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Year</div>
               <select value={form.year} onChange={e => sf("year")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
           </>
@@ -227,19 +227,19 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.recMonth} onChange={e => sf("recMonth")(+e.target.value)} style={selStyle}>
-                {mOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
               <select value={form.recStartYear} onChange={e => sf("recStartYear")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
               <select value={form.recEndYear} onChange={e => sf("recEndYear")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
           </>

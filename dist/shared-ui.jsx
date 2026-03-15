@@ -759,7 +759,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
     <>
       {!open && (
         <div onClick={()=>setOpen(true)} title="Open Calculator"
-          style={{ position:"fixed",right:0,top:"50%",transform:"translateY(-50%)",zIndex:500,
+          style={{ position:"fixed",right:0,top:"75%",transform:"translateY(-50%)",zIndex:500,
             cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",
             display:"flex",flexDirection:"column",alignItems:"center",gap:6,
             boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
@@ -884,12 +884,12 @@ export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#
       onClick={!isDisabled ? handleClick : undefined}
       title={isDisabled ? disabledTitle : pinned ? "Added to Dashboard!" : "Add to Dashboard"}
       style={{
-        position: "fixed", right: 0, top: "34%", transform: "translateY(-50%)",
+        position: "fixed", right: 0, top: "60%", transform: "translateY(-50%)",
         zIndex: 500,
         cursor: isDisabled ? "not-allowed" : pinned ? "default" : "pointer",
         background: isDisabled ? "var(--chip-bg)" : pinned ? "#10b981" : grad,
         borderRadius: "12px 0 0 12px",
-        padding: "14px 10px",
+        padding: "10px 7px",
         display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
         boxShadow: isDisabled ? "-2px 0 8px rgba(0,0,0,0.12)" : pinned ? "-4px 0 20px rgba(16,185,129,0.5)" : `-4px 0 20px ${shadow}`,
         transition: "all 0.2s",
@@ -900,7 +900,7 @@ export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#
       onMouseEnter={e => { if (!isDisabled && !pinned) e.currentTarget.style.transform = "translateY(-50%) scale(1.05)"; }}
       onMouseLeave={e => { e.currentTarget.style.transform = "translateY(-50%)"; }}
     >
-      <span style={{ fontSize: 16, lineHeight: 1 }}>{pinned ? "✓" : "📌"}</span>
+      <span style={{ fontSize: 16, lineHeight: 1 }}>{pinned ? "✓" : "➕"}</span>
       <span style={{
         fontSize: 9, fontWeight: 800,
         color: isDisabled ? "var(--text-muted)" : "#fff",

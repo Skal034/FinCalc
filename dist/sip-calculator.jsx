@@ -173,13 +173,13 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Year</div>
               <select value={form.year} onChange={e => sf("year")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.month} onChange={e => sf("month")(+e.target.value)} style={selStyle}>
-                {mOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
           </>
@@ -188,19 +188,19 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.recMonth} onChange={e => sf("recMonth")(+e.target.value)} style={selStyle}>
-                {mOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
               <select value={form.fromYear} onChange={e => sf("fromYear")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
               <select value={form.toYear} onChange={e => sf("toYear")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
           </>
@@ -329,7 +329,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
                 onChange={e => set("category")(e.target.value)}
                 style={{ ...selStyle, borderColor: (FUND_CATEGORIES.find(c => c.value === (s.category ?? "index"))?.riskCol ?? ACCENT) + "88" }}
               >
-                {FUND_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                {FUND_CATEGORIES.map(c => <option key={c.value} value={c.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.label}</option>)}
               </select>
               {(() => {
                 const cat = FUND_CATEGORIES.find(c => c.value === (s.category ?? "index"));

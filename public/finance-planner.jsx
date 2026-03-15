@@ -69,6 +69,8 @@ const THEME_STYLE = `
     --text-faint:      #94a3b8;
     --text-disabled:   #94a3b8;
   }
+  :root input, :root select, :root textarea,
+  [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { color-scheme: dark; }
   [data-theme="light"] input,
   [data-theme="light"] select,
   [data-theme="light"] textarea { color-scheme: light; }
