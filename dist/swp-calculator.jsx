@@ -259,7 +259,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Inter', sans-serif" }) {
+function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font = "'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
@@ -469,6 +469,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(245,158,11,0.45)" />
       <FloatingAddToDashboard
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
+        isEditing={isEditing}
         grad={GRAD}
         shadow="rgba(245,158,11,0.45)"
       />

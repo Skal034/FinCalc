@@ -315,7 +315,7 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'Inter', sans-serif" }) {
+function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font = "'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setExtras = fn => setState(p => ({ ...p, extraPayments: fn(p.extraPayments || []) }));
@@ -532,6 +532,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'In
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(239,68,68,0.45)" />
       <FloatingAddToDashboard
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
+        isEditing={isEditing}
         grad={GRAD}
         shadow="rgba(239,68,68,0.45)"
       />

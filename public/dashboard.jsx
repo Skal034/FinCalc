@@ -599,18 +599,18 @@ function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsCha
           {hasPF && (
             <div style={{ marginBottom: 10 }}>
               <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Provident Fund Balance (Employee + Employer)</div>
-              <input type="number" min="0" placeholder="0"
-                value={h.pfBalance || ""}
-                onChange={e => upd(p => ({ ...p, pfBalance: parseFloat(e.target.value) || 0 }))}
+              <input type="text" inputMode="numeric" placeholder="0"
+                value={h.pfBalance ? fmtINR(h.pfBalance) : ""}
+                onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, pfBalance: s ? parseFloat(s) : 0 })); }}
                 style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
             </div>
           )}
           {hasNPS && (
             <div>
               <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>NPS Accumulated Balance</div>
-              <input type="number" min="0" placeholder="0"
-                value={h.npsBalance || ""}
-                onChange={e => upd(p => ({ ...p, npsBalance: parseFloat(e.target.value) || 0 }))}
+              <input type="text" inputMode="numeric" placeholder="0"
+                value={h.npsBalance ? fmtINR(h.npsBalance) : ""}
+                onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, npsBalance: s ? parseFloat(s) : 0 })); }}
                 style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
             </div>
           )}
@@ -640,7 +640,7 @@ function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsCha
         <select value={holdCat} onChange={e => setHoldCat(e.target.value)} style={{ ...inputSt, flex: "1 1 120px", cursor: "pointer" }}>
           {HOLDING_CATEGORIES.map(c => <option key={c.value} value={c.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.label}</option>)}
         </select>
-        <input value={rawAmt} onChange={e => setRawAmt(e.target.value.replace(/[^0-9]/g, ""))} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="₹ Amount" inputMode="numeric" style={{ ...inputSt, flex: "1 1 90px" }} />
+        <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="₹ Amount" inputMode="numeric" style={{ ...inputSt, flex: "1 1 90px" }} />
         <button onClick={addHolding} style={{ flexShrink: 0, background: SNAP_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
       </div>
 
@@ -1122,7 +1122,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
         {isEmpty ? (
           /* ────────── EMPTY STATE ────────── */
           <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div style={{ fontSize: 56, marginBottom: 16 }}>📋</div>
+            <div style={{ fontSize: 56, marginBottom: 16 }}></div>
             <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22, marginBottom: 10 }}>Your dashboard is empty</div>
             <div style={{ color: "var(--text-secondary)", fontSize: 15, lineHeight: 1.6, maxWidth: 460, margin: "0 auto 28px" }}>
               Open any calculator, configure your scenario, then click <strong style={{ color: "var(--text-primary)" }}>Add to Dashboard</strong> to save it here.

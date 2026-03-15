@@ -863,7 +863,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
 // onPin: undefined = hidden | false = sign-in required | "filled" = slot taken
 //        "full" = at 10/10 limit | function = active
 // ══════════════════════════════════════════════════════════════════════════════
-export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#7c3aed,#4f46e5)", shadow = "rgba(124,58,237,0.45)" }) {
+export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#7c3aed,#4f46e5)", shadow = "rgba(124,58,237,0.45)", isEditing = false }) {
   const [pinned, setPinned] = useState(false);
   if (onPin === undefined) return null;
   const isDisabled = onPin !== false && onPin !== "filled" && onPin !== "full" ? false : true;
@@ -881,7 +881,7 @@ export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#
   return (
     <div
       onClick={!isDisabled ? handleClick : undefined}
-      title={isDisabled ? disabledTitle : pinned ? "Added to Dashboard!" : "Add to Dashboard"}
+      title={isDisabled ? disabledTitle : pinned ? (isEditing ? "Updated!" : "Added to Dashboard!") : (isEditing ? "Update Dashboard" : "Add to Dashboard")}
       style={{
         position: "fixed", right: 0, top: "60%", transform: "translateY(-50%)",
         zIndex: 500,
@@ -899,14 +899,14 @@ export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#
       onMouseEnter={e => { if (!isDisabled && !pinned) e.currentTarget.style.transform = "translateY(-50%) scale(1.05)"; }}
       onMouseLeave={e => { e.currentTarget.style.transform = "translateY(-50%)"; }}
     >
-      <span style={{ fontSize: 16, lineHeight: 1 }}>{pinned ? "✓" : "➕"}</span>
+      <span style={{ fontSize: 16, lineHeight: 1 }}>{pinned ? "✓" : isEditing ? "✎" : "➕"}</span>
       <span style={{
         fontSize: 9, fontWeight: 800,
         color: isDisabled ? "var(--text-muted)" : "#fff",
         writingMode: "vertical-rl", transform: "rotate(180deg)",
         letterSpacing: 1, textTransform: "uppercase", whiteSpace: "nowrap",
       }}>
-        {pinned ? "Saved!" : "Dashboard"}
+        {pinned ? (isEditing ? "Updated!" : "Saved!") : isEditing ? "Update" : "Dashboard"}
       </span>
     </div>
   );

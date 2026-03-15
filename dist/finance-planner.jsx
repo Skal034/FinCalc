@@ -415,20 +415,26 @@ function AppInner({ states, setters }) {
   // ── Add a calculation snapshot to the dashboard ───────────────────────────
   // type: 'newTax' | 'oldTax' | 'sip' | 'swp' | 'loan'
   const addToDashboard = useCallback((type, calcState) => {
-    const id = genId();
     setters.setDashboardState(prev => {
       if (type === "newTax" || type === "oldTax") {
         // Replace the single slot (strip the UI-only step field)
         const { step: _s, ...clean } = calcState;
-        return { ...prev, [type]: { id, savedAt: Date.now(), ...clean } };
+        return { ...prev, [type]: { id: genId(), savedAt: Date.now(), ...clean } };
       }
-      // sip / swp / loan — up to 10 instances each
+      // sip / swp / loan — update in place if id already exists
+      const existingIdx = prev[type].findIndex(i => i.id === calcState.id);
+      if (existingIdx !== -1) {
+        const updated = [...prev[type]];
+        updated[existingIdx] = { ...calcState, savedAt: Date.now() };
+        return { ...prev, [type]: updated };
+      }
+      // New item — up to 10 instances each
       if (prev[type].length >= 10) return prev;
       const labels = { sip: "SIP", swp: "SWP", loan: "Loan" };
       const n = prev[type].length + 1;
       return {
         ...prev,
-        [type]: [...prev[type], { id, savedAt: Date.now(), name: `${labels[type]} #${n}`, ...calcState }],
+        [type]: [...prev[type], { name: `${labels[type]} #${n}`, ...calcState, id: genId(), savedAt: Date.now() }],
       };
     });
     // Reset the calculator back to its defaults after pinning
@@ -484,30 +490,42 @@ function AppInner({ states, setters }) {
             font={FONT}
           />
         } />
-        <Route path="/sip" element={
-          <SIPCalculator
-            state={states.sipState}
-            setState={setters.setSipState}
-            onAddToDashboard={user ? (states.dashboardState.sip.length >= 10 ? "full" : (s) => addToDashboard("sip", s)) : false}
-            font={FONT}
-          />
-        } />
-        <Route path="/swp" element={
-          <SWPCalculator
-            state={states.swpState}
-            setState={setters.setSwpState}
-            onAddToDashboard={user ? (states.dashboardState.swp.length >= 10 ? "full" : (s) => addToDashboard("swp", s)) : false}
-            font={FONT}
-          />
-        } />
-        <Route path="/loan" element={
-          <LoanCalculator
-            state={states.loanState}
-            setState={setters.setLoanState}
-            onAddToDashboard={user ? (states.dashboardState.loan.length >= 10 ? "full" : (s) => addToDashboard("loan", s)) : false}
-            font={FONT}
-          />
-        } />
+        <Route path="/sip" element={(() => {
+          const isEditing = !!states.sipState.id && states.dashboardState.sip.some(i => i.id === states.sipState.id);
+          return (
+            <SIPCalculator
+              state={states.sipState}
+              setState={setters.setSipState}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= 10 ? "full" : (s) => addToDashboard("sip", s)) : false}
+              isEditing={isEditing}
+              font={FONT}
+            />
+          );
+        })()} />
+        <Route path="/swp" element={(() => {
+          const isEditing = !!states.swpState.id && states.dashboardState.swp.some(i => i.id === states.swpState.id);
+          return (
+            <SWPCalculator
+              state={states.swpState}
+              setState={setters.setSwpState}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= 10 ? "full" : (s) => addToDashboard("swp", s)) : false}
+              isEditing={isEditing}
+              font={FONT}
+            />
+          );
+        })()} />
+        <Route path="/loan" element={(() => {
+          const isEditing = !!states.loanState.id && states.dashboardState.loan.some(i => i.id === states.loanState.id);
+          return (
+            <LoanCalculator
+              state={states.loanState}
+              setState={setters.setLoanState}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= 10 ? "full" : (s) => addToDashboard("loan", s)) : false}
+              isEditing={isEditing}
+              font={FONT}
+            />
+          );
+        })()}  />
         <Route path="/returns" element={
           <ReturnsCalculator
             state={states.returnsState}

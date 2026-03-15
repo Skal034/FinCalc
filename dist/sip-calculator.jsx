@@ -276,7 +276,7 @@ const selStyle = {
 };
 
 // ── Main component ──────────────────────────────────────────────────────────
-function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Inter', sans-serif" }) {
+function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font = "'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setInvestments = fn => setState(p => ({ ...p, extraInvestments: fn(p.extraInvestments || []) }));
@@ -497,6 +497,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(16,185,129,0.45)" />
       <FloatingAddToDashboard
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
+        isEditing={isEditing}
         grad={GRAD}
         shadow="rgba(16,185,129,0.45)"
       />
