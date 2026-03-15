@@ -276,7 +276,7 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
       {/* Mode selector for new entry */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
         <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700 }}>Effect:</span>
-        {[["shorten", "📅 Shorten Loan"], ["reduce_emi", "💳 Reduce EMI"]].map(([v, l]) => (
+        {[["shorten", "Shorten Loan"], ["reduce_emi", "Reduce EMI"]].map(([v, l]) => (
           <button key={v} style={modeStyle(form.mode === v)} onClick={() => sf("mode")(v)}>{l}</button>
         ))}
       </div>
@@ -362,7 +362,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'In
         {hasImpact && (
           <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)",
             borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <div style={{ fontSize: 22 }}>🎉</div>
+            <div style={{ fontSize: 22 }}></div>
             <div>
               <div style={{ color: C_GRN, fontWeight: 700, fontSize: 14 }}>Prepayments are making a difference!</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
@@ -416,14 +416,14 @@ function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'In
           </Card>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard icon="💳" label="Monthly EMI"        value={cur(emi)}            col={ACCENT}  bg="rgba(239,68,68,0.08)"  border="rgba(239,68,68,0.25)" />
-            <StatCard icon="💰" label="Total Amount Paid"  value={lakh(totalPaid)}     col={C_AMB}   bg="rgba(245,158,11,0.08)" border="rgba(245,158,11,0.25)" />
-            <StatCard icon="📊" label="Total Interest"     value={lakh(totalInterest)} col={C_ORG}   bg="rgba(249,115,22,0.08)" border="rgba(249,115,22,0.25)" sub={`${interestPct}% of total payment`} />
-            <StatCard icon="🏠" label="Principal Amount"   value={lakh(s.loanAmount)}  col={C_BLUE}  bg="rgba(56,189,248,0.08)" border="rgba(56,189,248,0.25)" />
-            <StatCard icon="📅" label="Loan Duration"      value={`${rows.length} EMIs`} col={C_PUR} bg="rgba(139,92,246,0.08)" border="rgba(139,92,246,0.25)" sub={monthsSaved > 0 ? `${monthsSaved} months saved 🎉` : `Original: ${s.years} yrs`} />
-            <StatCard icon="✅" label="Paid Off By"        value={paidOffMonth}         col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
+            <StatCard label="Monthly EMI"        value={cur(emi)}            col={ACCENT}  bg="rgba(239,68,68,0.08)"  border="rgba(239,68,68,0.25)" />
+            <StatCard label="Total Amount Paid"  value={lakh(totalPaid)}     col={C_AMB}   bg="rgba(245,158,11,0.08)" border="rgba(245,158,11,0.25)" />
+            <StatCard label="Total Interest"     value={lakh(totalInterest)} col={C_ORG}   bg="rgba(249,115,22,0.08)" border="rgba(249,115,22,0.25)" sub={`${interestPct}% of total payment`} />
+            <StatCard label="Principal Amount"   value={lakh(s.loanAmount)}  col={C_BLUE}  bg="rgba(56,189,248,0.08)" border="rgba(56,189,248,0.25)" />
+            <StatCard label="Loan Duration"      value={`${rows.length} EMIs`} col={C_PUR} bg="rgba(139,92,246,0.08)" border="rgba(139,92,246,0.25)" sub={monthsSaved > 0 ? `${monthsSaved} months saved` : `Original: ${s.years} yrs`} />
+            <StatCard label="Paid Off By"        value={paidOffMonth}         col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
             {totalPrepaid > 0 && (
-              <StatCard icon="⚡" label="Total Prepaid"    value={lakh(totalPrepaid)}   col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub={`Saved ${lakh(interestSaved)} interest`} />
+              <StatCard label="Total Prepaid"    value={lakh(totalPrepaid)}   col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub={`Saved ${lakh(interestSaved)} interest`} />
             )}
           </div>
         </div>
@@ -502,7 +502,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, onBack, font = "'In
                 {pageRows.map((row, i) => (
                   <tr key={row.idx} style={{ background: row.isPrepay ? "rgba(16,185,129,0.07)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700 }}>{row.idx}</td>
-                    <td style={{ padding: "8px 12px", textAlign: "right", color: row.isPrepay ? C_GRN : "var(--text-secondary)", fontWeight: row.isPrepay ? 700 : 400 }}>{row.month}{row.isPrepay ? " ⚡" : ""}</td>
+                    <td style={{ padding: "8px 12px", textAlign: "right", color: row.isPrepay ? C_GRN : "var(--text-secondary)", fontWeight: row.isPrepay ? 700 : 400 }}>{row.month}{row.isPrepay ? "" : ""}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-primary)" }}>{row.monthEmi > 0 ? cur(row.monthEmi) : "—"}</td>
                     {hasExtras && <td style={{ padding: "8px 12px", textAlign: "right", color: C_GRN, fontWeight: row.prepaid > 0 ? 700 : 400 }}>{row.prepaid > 0 ? cur(row.prepaid) : "—"}</td>}
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startVal)}</td>

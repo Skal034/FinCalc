@@ -177,11 +177,11 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
             {/* Mode selector */}
             <div style={{ gridColumn:"1 / -1" }}>
               <div style={{ display:"flex", gap:3, background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:4, width:"fit-content" }}>
-                {[["ctc","🏢 CTC-based (Private)"],["basic","🏛️ Basic-based (Govt/PSU)"]].map(([v,lbl])=>(
+                {[["ctc","CTC-based (Private)"],["basic","Basic-based (Govt/PSU)"]].map(([v,lbl])=>(
                   <button key={v} onClick={()=>set("salaryMode")(v)} style={{ padding:"6px 16px", borderRadius:9, border:"none", cursor:"pointer", fontWeight:700, fontSize:12, background:(s.salaryMode??"ctc")===v?GRAD:"transparent", color:(s.salaryMode??"ctc")===v?"#fff":"var(--text-muted)", transition:"all 0.2s" }}>{lbl}</button>
                 ))}
               </div>
-              {isBasic && <div style={{ marginTop:10, padding:"9px 13px", background:"rgba(14,165,233,0.06)", border:"1px solid rgba(14,165,233,0.15)", borderRadius:10, color:"var(--text-secondary)", fontSize:12, lineHeight:1.6 }}>💡 <strong>Basic-based mode:</strong> For government employees, PSU staff, or any structure where Basic Pay is the anchor and DA, HRA, TA are defined on top of it.</div>}
+              {isBasic && <div style={{ marginTop:10, padding:"9px 13px", background:"rgba(14,165,233,0.06)", border:"1px solid rgba(14,165,233,0.15)", borderRadius:10, color:"var(--text-secondary)", fontSize:12, lineHeight:1.6 }}><strong>Basic-based mode:</strong> For government employees, PSU staff, or any structure where Basic Pay is the anchor and DA, HRA, TA are defined on top of it.</div>}
             </div>
             {isBasic ? (<>
               {/* Basic mode — pay components */}
@@ -243,7 +243,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                 <SectionTitle accent={ACCENT}>EPF</SectionTitle>
                 <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
                 <div style={{ background:"rgba(14,165,233,0.08)", border:"1px solid rgba(14,165,233,0.2)", borderRadius:10, padding:"11px 14px", marginTop:8 }}>
-                  <div style={{ color:"#38bdf8", fontSize:12, fontWeight:700, marginBottom:3 }}>💡 Before-Tax Gross</div>
+                  <div style={{ color:"#38bdf8", fontSize:12, fontWeight:700, marginBottom:3 }}>Before-Tax Gross</div>
                   <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:18 }}>{lakh(r.beforeTax)}</div>
                   <div style={{ color:"var(--text-muted)", fontSize:12 }}>CTC – Employer EPF</div>
                 </div>
@@ -259,7 +259,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               <SectionTitle accent={ACCENT}>NPS Deduction</SectionTitle>
               <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint="up to 14% of basic" accent={ACCENT} />
               <div style={{ background:"rgba(14,165,233,0.07)", border:"1px solid rgba(14,165,233,0.18)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
-                <div style={{ color:ACCENT, fontSize:12, fontWeight:700, marginBottom:4 }}>📌 Auto-applied Deductions</div>
+                <div style={{ color:ACCENT, fontSize:12, fontWeight:700, marginBottom:4 }}>Auto-applied Deductions</div>
                 <Row label="Standard Deduction" value={cur(r.stdDed)} />
                 <Row label="Employer NPS (entered above)" value={cur(r.nps)} muted={r.nps===0} />
               </div>
@@ -290,7 +290,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               <Input label="Optional Deductions (% of CTC)"   value={s.optDedBaseP}   onChange={set("optDedBaseP")}   prefix="" suffix="%" accent={ACCENT} />
               <Input label="Optional Deductions (% of Basic)" value={s.optDedActualP} onChange={set("optDedActualP")} prefix="" suffix="%" accent={ACCENT} />
               <div style={{ background:"rgba(16,185,129,0.08)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"12px 14px", marginTop:8 }}>
-                <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:4 }}>💰 Estimated Monthly In-Hand</div>
+                <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:4 }}>Estimated Monthly In-Hand</div>
                 <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:24 }}>{lakh(r.monthly.finalInHand)}</div>
                 <div style={{ color:"var(--text-muted)", fontSize:12 }}>After all deductions & taxes</div>
               </div>
@@ -303,12 +303,12 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
           <div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(165px,1fr))", gap:14, marginBottom:20 }}>
               {[
-                {label:"Annual In-Hand",  val:lakh(r.finalInHand),              col:"#10b981", bg:"rgba(16,185,129,0.1)",  border:"rgba(16,185,129,0.2)",  icon:"💰"},
-                {label:"Monthly In-Hand", val:lakh(r.monthly.finalInHand),      col:"#38bdf8", bg:"rgba(56,189,248,0.1)",  border:"rgba(56,189,248,0.2)",  icon:"📅"},
-                {label:"Total Tax",       val:lakh(r.totalTax),                 col:"#ef4444", bg:"rgba(239,68,68,0.1)",   border:"rgba(239,68,68,0.2)",   icon:"🧾"},
-                {label:"Eff. Tax Rate",   val:`${r.effectiveTaxRate.toFixed(2)}%`, col:"#f59e0b", bg:"rgba(245,158,11,0.1)", border:"rgba(245,158,11,0.2)", icon:"📊"},
-              ].map(({label,val,col,bg,border,icon})=>(
-                <StatCard key={label} icon={icon} label={label} value={val} col={col} bg={bg} border={border} />
+                {label:"Annual In-Hand",  val:lakh(r.finalInHand),              col:"#10b981", bg:"rgba(16,185,129,0.1)",  border:"rgba(16,185,129,0.2)"},
+                {label:"Monthly In-Hand", val:lakh(r.monthly.finalInHand),      col:"#38bdf8", bg:"rgba(56,189,248,0.1)",  border:"rgba(56,189,248,0.2)"},
+                {label:"Total Tax",       val:lakh(r.totalTax),                 col:"#ef4444", bg:"rgba(239,68,68,0.1)",   border:"rgba(239,68,68,0.2)"},
+                {label:"Eff. Tax Rate",   val:`${r.effectiveTaxRate.toFixed(2)}%`, col:"#f59e0b", bg:"rgba(245,158,11,0.1)", border:"rgba(245,158,11,0.2)"},
+              ].map(({label,val,col,bg,border})=>(
+                <StatCard key={label} label={label} value={val} col={col} bg={bg} border={border} />
               ))}
             </div>
 
@@ -396,7 +396,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"flex-end" }}>
             {step<3
               ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", boxShadow:"0 4px 16px rgba(14,165,233,0.4)" }}>Next →</button>
-              :<button onClick={()=>setStep(0)} style={{ padding:"11px 26px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer" }}>Edit Inputs ✏️</button>
+              :<button onClick={()=>setStep(0)} style={{ padding:"11px 26px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer" }}>Edit Inputs</button>
             }
           </div>
         </div>

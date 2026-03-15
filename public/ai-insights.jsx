@@ -334,7 +334,7 @@ export default function AIInsightsCard({
             transition: "all 0.2s", flexShrink: 0,
           }}
         >
-          {loading ? "Analyzing…" : done ? "🔄 Regenerate" : "✨ Get Insights"}
+          {loading ? "Analyzing…" : done ? "Regenerate" : "Get Insights"}
         </button>
       </div>
 

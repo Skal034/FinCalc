@@ -323,7 +323,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
             <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} />
             <Slider label="Start after how many years" value={s.startYear}         onChange={set("startYear")}         min={0} max={60} step={1}   suffix=" years" accent={ACCENT} />
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Inflation adjusted withdrawal</div>
+              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Inflation adjusted withdrawal</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>
             <Slider label="Step-up % per Year"         value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" accent={ACCENT} />
@@ -331,7 +331,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
             <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Withdrawal Duration"        value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Year-1 Monthly Withdrawal</div>
+              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly Withdrawal</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
                 Year-{s.years}: {lakh(s.monthlyWithdrawal * Math.pow(1 + s.stepUp / 100, s.years - 1))} / mo
@@ -353,7 +353,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
                 border: `1px solid ${corpusDelta >= 0 ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
                 borderRadius: 10, padding: "11px 14px" }}>
                 <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
-                  {corpusDelta >= 0 ? "🚀" : "📉"} Extra transactions impact
+                  {corpusDelta >= 0 ? "➕" : "➖"} Extra transactions impact
                 </div>
                 {extraWdrTotal > 0 && (
                   <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
@@ -383,12 +383,12 @@ function SWPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
           </Card>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard icon="🏦" label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
-            <StatCard icon="💸" label="Total Withdrawn"      value={lakh(totalWithdrawn)} col={C_GRN}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub={`Over ${s.years} years`} />
-            <StatCard icon="🏁" label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(56,189,248,0.08)" : "rgba(239,68,68,0.08)"} border={corpusHealthy ? "rgba(56,189,248,0.25)" : "rgba(239,68,68,0.25)"} />
-            <StatCard icon="🌡️" label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(139,92,246,0.08)"  border="rgba(139,92,246,0.25)"  sub="Real value in today's money" />
-            <StatCard icon="📅" label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"} border={depletionYear ? "rgba(239,68,68,0.25)" : "rgba(16,185,129,0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
-            <StatCard icon="📈" label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : ACCENT} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
+            <StatCard label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
+            <StatCard label="Total Withdrawn"      value={lakh(totalWithdrawn)} col={C_GRN}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub={`Over ${s.years} years`} />
+            <StatCard label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(56,189,248,0.08)" : "rgba(239,68,68,0.08)"} border={corpusHealthy ? "rgba(56,189,248,0.25)" : "rgba(239,68,68,0.25)"} />
+            <StatCard label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(139,92,246,0.08)"  border="rgba(139,92,246,0.25)"  sub="Real value in today's money" />
+            <StatCard label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"} border={depletionYear ? "rgba(239,68,68,0.25)" : "rgba(16,185,129,0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
+            <StatCard label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : ACCENT} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
           </div>
         </div>
 

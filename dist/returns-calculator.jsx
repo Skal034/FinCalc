@@ -146,7 +146,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
           {/* Inputs */}
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Card>
-              <SectionTitle accent={ACCENT}>💸 Investment (Outflow)</SectionTitle>
+              <SectionTitle accent={ACCENT}>Investment (Outflow)</SectionTitle>
               <Input label="Periodic Investment Amount" value={s.invAmount} onChange={set("invAmount")} accent={ACCENT} />
               <MonthYearPicker label="Start Date" value={`${s.invStartM}-${s.invStartY}`} onChange={setMY("invStart")} accent={ACCENT} yearCount={31} />
               <Slider label="No. of Payments" value={s.invCount} onChange={set("invCount")} min={1} max={50} step={1} suffix="" accent={ACCENT} />
@@ -159,7 +159,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
               </div>
             </Card>
             <Card>
-              <SectionTitle accent={ACCENT}>💰 Withdrawal (Inflow)</SectionTitle>
+              <SectionTitle accent={ACCENT}>Withdrawal (Inflow)</SectionTitle>
               <Input label="Periodic Withdrawal Amount" value={s.withAmount} onChange={set("withAmount")} hint="0 = no withdrawals" accent={ACCENT} />
               <MonthYearPicker label="Start Date" value={`${s.withStartM}-${s.withStartY}`} onChange={setMY("withStart")} accent={ACCENT} yearCount={31} />
               <Slider label="No. of Withdrawals" value={s.withCount} onChange={set("withCount")} min={0} max={50} step={1} suffix="" accent={ACCENT} />
@@ -174,7 +174,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
               )}
             </Card>
             <Card>
-              <SectionTitle accent={ACCENT}>🏁 Maturity / Final Value</SectionTitle>
+              <SectionTitle accent={ACCENT}>Maturity / Final Value</SectionTitle>
               <Input label="Maturity / Final Amount" value={s.maturityAmount} onChange={set("maturityAmount")} accent={ACCENT} />
               <div style={{ background:"rgba(245,158,11,0.07)", border:"1px solid rgba(245,158,11,0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
                 <span style={{ color:"var(--text-secondary)" }}>Auto-calculated date: </span>
@@ -194,10 +194,10 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
             </div>
 
             <div style={{ display:"grid", gridTemplateColumns:"1fr", gridAutoRows:"1fr", gap:10, alignSelf:"stretch", flex:1 }}>
-              <StatCard icon="📥" label="Total Invested"   value={lakh(totalInvested)}  col={ACCENT}   bg="rgba(236,72,153,0.08)" border="rgba(236,72,153,0.25)" sub={`${s.invCount} payments`} />
-              <StatCard icon="📤" label="Total Received"   value={lakh(totalReceived)}  col={C_GRN}    bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
-              <StatCard icon="📊" label="Net Return"       value={lakh(netReturn)}      col={netColor} bg={netReturn>=0?"rgba(16,185,129,0.08)":"rgba(239,68,68,0.08)"} border={netReturn>=0?"rgba(16,185,129,0.25)":"rgba(239,68,68,0.25)"} />
-              <StatCard icon="📅" label="Total Cash Flows" value={rows.length}          col={C_BLUE}   bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)" sub={`${s.invCount} in · ${rows.length-s.invCount} out`} />
+              <StatCard label="Total Invested"   value={lakh(totalInvested)}  col={ACCENT}   bg="rgba(236,72,153,0.08)" border="rgba(236,72,153,0.25)" sub={`${s.invCount} payments`} />
+              <StatCard label="Total Received"   value={lakh(totalReceived)}  col={C_GRN}    bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
+              <StatCard label="Net Return"       value={lakh(netReturn)}      col={netColor} bg={netReturn>=0?"rgba(16,185,129,0.08)":"rgba(239,68,68,0.08)"} border={netReturn>=0?"rgba(16,185,129,0.25)":"rgba(239,68,68,0.25)"} />
+              <StatCard label="Total Cash Flows" value={rows.length}          col={C_BLUE}   bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)" sub={`${s.invCount} in · ${rows.length-s.invCount} out`} />
             </div>
 
             <Card>

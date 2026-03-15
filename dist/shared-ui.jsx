@@ -111,10 +111,9 @@ export const Row = ({ label, value, bold, highlight, muted, sub }) => (
 );
 
 /** Summary stat card — uniform height/padding across all calculators. */
-export const StatCard = ({ icon, label, value, sub, col, bg, border }) => (
+export const StatCard = ({ label, value, sub, col, bg, border }) => (
   <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:12, padding:"10px 14px", height:"100%", boxSizing:"border-box", display:"flex", flexDirection:"column", justifyContent:"center" }}>
-    <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:4 }}>
-      <span style={{ fontSize:16, lineHeight:1 }}>{icon}</span>
+    <div style={{ marginBottom:4 }}>
       <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, letterSpacing:0.2 }}>{label}</div>
     </div>
     <div style={{ color:col, fontWeight:800, fontSize:18, lineHeight:1.15, marginBottom:sub?2:0 }}>{value}</div>

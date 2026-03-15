@@ -356,7 +356,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
             <Slider label="Rate of Inflation"            value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Investment Duration"          value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
             <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📌 Year-1 Monthly SIP</div>
+              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly SIP</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlySIP)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
                 Year-{s.years} SIP: {lakh(s.monthlySIP * Math.pow(1 + s.stepUp / 100, s.years - 1))} / mo
@@ -378,7 +378,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
                 border: `1px solid ${corpusBoost >= 0 ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
                 borderRadius: 10, padding: "11px 14px" }}>
                 <div style={{ color: corpusBoost >= 0 ? ACCENT : "#ef4444", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
-                  {corpusBoost >= 0 ? "🚀" : "📉"} Extra transactions impact
+                  {corpusBoost >= 0 ? "➕" : "➖"} Extra transactions impact
                 </div>
                 {extraInvTotal > 0 && (
                   <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
@@ -399,13 +399,13 @@ function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
 
           {/* Stat cards */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard icon="🏦" label="Final Corpus"           value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
-            <StatCard icon="🌡️" label="Inflation-Adj. Value"   value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
-            <StatCard icon="💸" label="Total Amount Invested"   value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
-            <StatCard icon="📊" label="Total Gain"              value={lakh(totalGain)}     col={G2}       bg="rgba(52,211,153,0.08)"  border="rgba(52,211,153,0.25)" />
-            <StatCard icon="📈" label="Absolute Return"         value={pct(absoluteReturn)} col="#f472b6"  bg="rgba(244,114,182,0.08)" border="rgba(244,114,182,0.25)" sub={`Over ${s.years} years`} />
+            <StatCard label="Final Corpus"           value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
+            <StatCard label="Inflation-Adj. Value"   value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
+            <StatCard label="Total Amount Invested"   value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
+            <StatCard label="Total Gain"              value={lakh(totalGain)}     col={G2}       bg="rgba(52,211,153,0.08)"  border="rgba(52,211,153,0.25)" />
+            <StatCard label="Absolute Return"         value={pct(absoluteReturn)} col="#f472b6"  bg="rgba(244,114,182,0.08)" border="rgba(244,114,182,0.25)" sub={`Over ${s.years} years`} />
             {hasExtras && (
-              <StatCard icon="⚡" label="Extra Corpus Impact"   value={`${corpusBoost >= 0 ? "+" : ""}${lakh(corpusBoost)}`}   col={corpusBoost >= 0 ? ACCENT : "#ef4444"}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" sub={extraInvTotal > 0 && extraWdrTotal > 0 ? `+${lakh(extraInvTotal)} in / –${lakh(extraWdrTotal)} out` : extraInvTotal > 0 ? `From ${lakh(extraInvTotal)} extra invested` : `After ${lakh(extraWdrTotal)} withdrawn`} />
+              <StatCard label="Extra Corpus Impact"   value={`${corpusBoost >= 0 ? "+" : ""}${lakh(corpusBoost)}`}   col={corpusBoost >= 0 ? ACCENT : "#ef4444"}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" sub={extraInvTotal > 0 && extraWdrTotal > 0 ? `+${lakh(extraInvTotal)} in / –${lakh(extraWdrTotal)} out` : extraInvTotal > 0 ? `From ${lakh(extraInvTotal)} extra invested` : `After ${lakh(extraWdrTotal)} withdrawn`} />
             )}
           </div>
         </div>
