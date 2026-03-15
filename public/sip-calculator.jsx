@@ -28,6 +28,21 @@ const BLUE   = "#38bdf8";
 const PURPLE = "#a855f7";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
+// ── Fund category definitions (exported for dashboard & AI insights) ────────
+export const FUND_CATEGORIES = [
+  { value: "index",         label: "Index Fund",              risk: "Low-Med",  riskCol: "#38bdf8",  hint: "Tracks Nifty/Sensex — low cost, tax-efficient.  Typical CAGR: 11–13%",  typicalReturn: 12  },
+  { value: "large_cap",     label: "Large Cap",               risk: "Low-Med",  riskCol: "#38bdf8",  hint: "Blue-chip companies — stable and resilient.  Typical CAGR: 10–13%",     typicalReturn: 11  },
+  { value: "mid_cap",       label: "Mid Cap",                 risk: "Medium",   riskCol: "#f59e0b",  hint: "Mid-sized companies — higher growth potential.  Typical CAGR: 13–17%",   typicalReturn: 15  },
+  { value: "small_cap",     label: "Small Cap",               risk: "High",     riskCol: "#ef4444",  hint: "Small companies — aggressive growth, volatile.  Typical CAGR: 14–19%",   typicalReturn: 16  },
+  { value: "multi_cap",     label: "Multi / Flexi Cap",       risk: "Medium",   riskCol: "#f59e0b",  hint: "Diversified across large, mid & small cap.  Typical CAGR: 12–16%",       typicalReturn: 14  },
+  { value: "hybrid",        label: "Hybrid / Balanced",       risk: "Low-Med",  riskCol: "#38bdf8",  hint: "Equity + Debt mix — moderate growth & stability.  Typical CAGR: 9–12%",  typicalReturn: 10  },
+  { value: "elss",          label: "ELSS (Tax Saver)",        risk: "Medium",   riskCol: "#f59e0b",  hint: "Equity-linked, 80C deduction, 3-yr lock-in.  Typical CAGR: 12–15%",      typicalReturn: 13  },
+  { value: "debt",          label: "Debt Fund",               risk: "Low",      riskCol: "#10b981",  hint: "Bonds, G-Secs — low risk, capital preservation.  Typical CAGR: 6–8%",   typicalReturn: 7   },
+  { value: "gold",          label: "Gold / Silver Fund",      risk: "Medium",   riskCol: "#f59e0b",  hint: "Commodity hedge — inflation protection.  Typical CAGR: 8–12%",           typicalReturn: 10  },
+  { value: "international", label: "International Fund",      risk: "Med-High",     riskCol: "#a855f7",  hint: "Global diversification, currency risk.  Typical CAGR: 10–15%",          typicalReturn: 12   },
+  { value: "general",       label: "General / Other",         risk: "Unspecified",  riskCol: "#94a3b8",  hint: "",                                                                      typicalReturn: null },
+];
+
 const ICON = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
     <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
@@ -306,6 +321,34 @@ function SIPCalculator({ state, setState, onAddToDashboard, onBack, font = "'Int
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Investment Inputs</SectionTitle>
+            {/* Fund category selector */}
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Fund Category</div>
+              <select
+                value={s.category ?? "index"}
+                onChange={e => set("category")(e.target.value)}
+                style={{ ...selStyle, borderColor: (FUND_CATEGORIES.find(c => c.value === (s.category ?? "index"))?.riskCol ?? ACCENT) + "88" }}
+              >
+                {FUND_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+              {(() => {
+                const cat = FUND_CATEGORIES.find(c => c.value === (s.category ?? "index"));
+                if (!cat) return null;
+                return (
+                  <div style={{ marginTop: 8, padding: "9px 12px", background: "var(--card-bg-subtle)", border: `1px solid ${cat.riskCol}33`, borderRadius: 9, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <div style={{ flex: 1 }}>
+                      <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontWeight: 700, fontSize: 10, padding: "2px 8px", borderRadius: 999, marginRight: cat.hint ? 7 : 0 }}>RISK: {cat.risk}</span>
+                      {cat.hint && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{cat.hint}</span>}
+                    </div>
+                    {cat.typicalReturn != null && s.returnRate !== cat.typicalReturn && (
+                      <button onClick={() => set("returnRate")(cat.typicalReturn)} style={{ padding: "4px 11px", borderRadius: 8, border: `1px solid ${cat.riskCol}55`, background: cat.riskCol + "18", color: cat.riskCol, fontWeight: 700, fontSize: 11, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+                        Use {cat.typicalReturn}%
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
             <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} />
             <Input label="Starting Lumpsum Balance"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} />
             <Slider label="Step-up % per Year"           value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={30} step={1}   suffix="%" accent={ACCENT} />

@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import { calcNewTax } from "./new-tax-calculator";
 import { calcOldTax }  from "./old-tax-calculator";
-import { calcSIP }     from "./sip-calculator";
+import { calcSIP, FUND_CATEGORIES } from "./sip-calculator";
 import { calcSWP }     from "./swp-calculator";
 import { calcEMI }     from "./loan-calculator";
 import {
@@ -279,16 +279,20 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
 // INSTANCE CARDS — SIP, SWP, Loan
 // ══════════════════════════════════════════════════════════════════════════════
 function SIPCard({ item, onRemove, onView }) {
-  const r = useMemo(() => calcSIP(item), [item]);
+  const r   = useMemo(() => calcSIP(item), [item]);
+  const cat = FUND_CATEGORIES.find(c => c.value === (item.category ?? "index"));
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
       <Card style={{ height: "100%", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <div style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "linear-gradient(135deg,#10b981,#059669)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" width="13" height="13"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
             </div>
-            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</div>
+              {cat && <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>{cat.label}</span>}
+            </div>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#10b981,#059669)" />}

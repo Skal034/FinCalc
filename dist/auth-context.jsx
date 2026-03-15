@@ -44,7 +44,7 @@ export const CALC_DEFAULTS = {
     optDedBaseP: 0, optDedActualP: 0, step: 0,
   },
   sip: {
-    monthlySIP: 10000, stepUp: 0, returnRate: 10,
+    monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
     inflationRate: 5, lumpsum: 0, years: 30,
     extraInvestments: [], extraWithdrawals: [],
   },

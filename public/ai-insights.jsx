@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { calcEMI } from "./loan-calculator";
-import { calcSIP } from "./sip-calculator";
+import { calcSIP, FUND_CATEGORIES } from "./sip-calculator";
 import { lakh, cur, Card } from "./shared-ui";
 
 const DASH_GRAD = "linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%)";
@@ -100,8 +100,10 @@ function buildPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, 
   const yearlySurplus  = totalInflow * 12 - yearlyOutflow;
 
   const sipLines = sipItems.map(i => {
-    const r = calcSIP(i);
-    return `  - ${i.name}: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} corpus in ${i.years} yrs @ ${i.returnRate}% p.a.`;
+    const r   = calcSIP(i);
+    const cat = FUND_CATEGORIES.find(c => c.value === (i.category ?? "index"));
+    const tag = cat ? ` [${cat.label} · ${cat.risk} risk]` : "";
+    return `  - ${i.name}${tag}: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} corpus in ${i.years} yrs @ ${i.returnRate}% p.a.`;
   }).join("\n") || "  None";
 
   const loanLines = loanItems.map(i => {
