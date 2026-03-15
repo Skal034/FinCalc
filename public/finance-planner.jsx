@@ -4,8 +4,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, useNavigate, Navigate, useLocation } from "react-router-dom";
-import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
-import { auth, googleProvider } from "./firebase-config";
 import { AuthProvider, useAuth, DEFAULTS, CALC_DEFAULTS } from "./auth-context";
 import NewTaxCalculator             from "./new-tax-calculator";
 import OldTaxCalculator             from "./old-tax-calculator";
@@ -205,14 +203,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
   const [hovered,     setHovered]     = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Auth state — managed locally so LandingPage is self-contained
-  const [user, setUser] = useState(undefined);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
-    return unsub;
-  }, []);
-  const handleLogin  = () => signInWithPopup(auth, googleProvider);
-  const handleLogout = () => signOut(auth);
+  const { user, authLoaded, login: handleLogin, logout: handleLogout } = useAuth();
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
@@ -251,7 +242,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
         </button>
 
         {/* Auth pill — top right, scrolls with the page */}
-        {user !== undefined && (
+        {authLoaded && (
           <div style={{ position: "absolute", top: 8, right: 8, height: 30 }}>
             {user === null ? (
               <button
@@ -418,8 +409,8 @@ function AppInner({ states, setters }) {
 
   // ── Auto-save: only the dashboard state is persisted ─────────────────────
   useEffect(() => {
-    saveStates(states.dashboardState);
-  }, [states.dashboardState]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (user) saveStates(states.dashboardState);
+  }, [states.dashboardState, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Add a calculation snapshot to the dashboard ───────────────────────────
   // type: 'newTax' | 'oldTax' | 'sip' | 'swp' | 'loan'

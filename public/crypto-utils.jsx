@@ -58,7 +58,7 @@ export async function deriveKey(uid) {
   const key = await crypto.subtle.deriveKey(
     {
       name:       "PBKDF2",
-      salt:       enc.encode(APP_SALT),
+      salt:       enc.encode(uid + APP_SALT),
       iterations: 100_000,
       hash:       "SHA-256",
     },
@@ -96,8 +96,10 @@ export async function encryptData(data, key) {
   combined.set(iv, 0);
   combined.set(new Uint8Array(cipherBuf), iv.byteLength);
 
-  // btoa works on latin-1; spread the bytes through fromCharCode
-  return btoa(String.fromCharCode(...combined));
+  // btoa works on latin-1; iterate to avoid spread argument-count limit on large payloads
+  let binary = "";
+  for (let i = 0; i < combined.byteLength; i++) binary += String.fromCharCode(combined[i]);
+  return btoa(binary);
 }
 
 /**

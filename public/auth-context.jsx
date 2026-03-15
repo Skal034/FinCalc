@@ -76,12 +76,14 @@ export const DEFAULTS = {
 
 export function AuthProvider({ children, onStatesLoaded }) {
   const [user, setUser] = useState(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
   const saveTimerRef = useRef(null);
 
   // ── Listen for auth state changes ────────────────────────────────────────
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser ?? null);
+      setAuthLoaded(true);
 
       if (firebaseUser) {
         try {
@@ -123,15 +125,16 @@ export function AuthProvider({ children, onStatesLoaded }) {
 
   // ── Debounced encrypted Firestore save (dashboard state only) ────────────
   const saveStates = useCallback((dashboardState) => {
-    if (!auth.currentUser) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
       try {
-        const key             = await deriveKey(auth.currentUser.uid);
+        const key             = await deriveKey(currentUser.uid);
         const encryptedStates = await encryptData(dashboardState, key);
 
         await setDoc(
-          doc(db, "users", auth.currentUser.uid),
+          doc(db, "users", currentUser.uid),
           { encryptedStates },
           { merge: true }
         );
@@ -142,7 +145,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, saveStates }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates }}>
       {children}
     </AuthContext.Provider>
   );
