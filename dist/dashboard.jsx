@@ -1065,7 +1065,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
-export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan }) {
+export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
@@ -1234,7 +1234,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {/* ══════════════════════ SIP INSTANCES ══════════════════════ */}
             <BlockLabel>SIP Investments ({sipItems.length}/10)</BlockLabel>
             <div style={{ marginBottom: 16 }}>
-              <button onClick={() => sipItems.length < 10 && navigate("/sip")} disabled={sipItems.length >= 10}
+              <button onClick={() => sipItems.length < 10 && onAddSip?.()} disabled={sipItems.length >= 10}
                 title={sipItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
                 style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
                   cursor: sipItems.length >= 10 ? "not-allowed" : "pointer",
@@ -1260,7 +1260,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {/* ══════════════════════ SWP INSTANCES ══════════════════════ */}
             <BlockLabel>SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
             <div style={{ marginBottom: 16 }}>
-              <button onClick={() => swpItems.length < 10 && navigate("/swp")} disabled={swpItems.length >= 10}
+              <button onClick={() => swpItems.length < 10 && onAddSwp?.()} disabled={swpItems.length >= 10}
                 title={swpItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
                 style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
                   cursor: swpItems.length >= 10 ? "not-allowed" : "pointer",
@@ -1286,7 +1286,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {/* ══════════════════════ LOAN INSTANCES ══════════════════════ */}
             <BlockLabel>Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
             <div style={{ marginBottom: 16 }}>
-              <button onClick={() => loanItems.length < 10 && navigate("/loan")} disabled={loanItems.length >= 10}
+              <button onClick={() => loanItems.length < 10 && onAddLoan?.()} disabled={loanItems.length >= 10}
                 title={loanItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
                 style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
                   cursor: loanItems.length >= 10 ? "not-allowed" : "pointer",

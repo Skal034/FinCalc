@@ -12,6 +12,7 @@ import SWPCalculator                from "./swp-calculator";
 import LoanCalculator               from "./loan-calculator";
 import ReturnsCalculator            from "./returns-calculator";
 import Dashboard, { DashboardHeroCard } from "./dashboard";
+import { NameInputModal }            from "./name-input-modal";
 
 // ── Global Font ───────────────────────────────────────────────────────────────
 const FONT = "'Inter', sans-serif";
@@ -407,6 +408,10 @@ function AppInner({ states, setters }) {
   const { saveStates, user } = useAuth();
   const [lightMode, setLightMode] = useState(false);
 
+  // ── Modal state for naming new items ─────────────────────────────────────
+  const [modalOpen, setModalOpen] = useState(false);
+  const [pendingAdd, setPendingAdd] = useState(null); // { type, calcState }
+
   // ── Auto-save: only the dashboard state is persisted ─────────────────────
   useEffect(() => {
     if (user) saveStates(states.dashboardState);
@@ -414,7 +419,7 @@ function AppInner({ states, setters }) {
 
   // ── Add a calculation snapshot to the dashboard ───────────────────────────
   // type: 'newTax' | 'oldTax' | 'sip' | 'swp' | 'loan'
-  const addToDashboard = useCallback((type, calcState) => {
+  const addToDashboard = useCallback((type, calcState, customName = null) => {
     setters.setDashboardState(prev => {
       if (type === "newTax" || type === "oldTax") {
         // Replace the single slot (strip the UI-only step field)
@@ -425,16 +430,22 @@ function AppInner({ states, setters }) {
       const existingIdx = prev[type].findIndex(i => i.id === calcState.id);
       if (existingIdx !== -1) {
         const updated = [...prev[type]];
-        updated[existingIdx] = { ...calcState, savedAt: Date.now() };
+        const existingItem = updated[existingIdx];
+        // Preserve the existing name when updating an item
+        updated[existingIdx] = { ...existingItem, ...calcState, savedAt: Date.now() };
         return { ...prev, [type]: updated };
       }
       // New item — up to 10 instances each
       if (prev[type].length >= 10) return prev;
-      const labels = { sip: "SIP", swp: "SWP", loan: "Loan" };
-      const n = prev[type].length + 1;
+      // Use custom name if provided, otherwise use auto-generated
+      const itemName = customName || (() => {
+        const labels = { sip: "SIP", swp: "SWP", loan: "Loan" };
+        const n = prev[type].length + 1;
+        return `${labels[type]} #${n}`;
+      })();
       return {
         ...prev,
-        [type]: [...prev[type], { name: `${labels[type]} #${n}`, ...calcState, id: genId(), savedAt: Date.now() }],
+        [type]: [...prev[type], { name: itemName, ...calcState, id: genId(), savedAt: Date.now() }],
       };
     });
     // Reset the calculator back to its defaults after pinning
@@ -448,10 +459,60 @@ function AppInner({ states, setters }) {
     resetMap[type]?.();
   }, [setters]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Wrapper that triggers the naming modal for multi-item calculators ─────
+  const createAddToDashboardHandler = useCallback((type, isEditing) => {
+    if (type === "newTax" || type === "oldTax") {
+      // Tax calculators don't need naming — just add directly
+      return (calcState) => addToDashboard(type, calcState);
+    }
+    // SIP, SWP, Loan need names — but only when adding new items
+    if (isEditing) {
+      // When editing, preserve the existing name by adding directly
+      return (calcState) => addToDashboard(type, calcState);
+    }
+    // Adding new item — show naming modal
+    return (calcState) => {
+      setPendingAdd({ type, calcState });
+      setModalOpen(true);
+    };
+  }, [addToDashboard]);
+
+  // ── Handle modal confirmation ────────────────────────────────────────────
+  const handleNameConfirm = (name) => {
+    if (pendingAdd) {
+      addToDashboard(pendingAdd.type, pendingAdd.calcState, name);
+      setModalOpen(false);
+      setPendingAdd(null);
+    }
+  };
+
+  // ── Get list of existing names for the pending type (for validation) ──────
+  const existingNames = pendingAdd
+    ? states.dashboardState[pendingAdd.type]?.map(item => item.name) || []
+    : [];
+
   return (
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
       <ScrollToTop />
+
+      {/* ── Naming Modal ── */}
+      <NameInputModal
+        isOpen={modalOpen}
+        title={pendingAdd ? `Name Your ${pendingAdd.type.toUpperCase()}` : "Name Your Item"}
+        placeholder={pendingAdd ? (
+          pendingAdd.type === "sip" ? "e.g., Aggressive Growth SIP" :
+          pendingAdd.type === "swp" ? "e.g., Retirement SWP" :
+          "e.g., Home Loan #1"
+        ) : ""}
+        onConfirm={handleNameConfirm}
+        onCancel={() => {
+          setModalOpen(false);
+          setPendingAdd(null);
+        }}
+        existingNames={existingNames}
+      />
+
       <Routes>
         {/* Dashboard is only accessible to logged-in users */}
         <Route path="/dashboard" element={
@@ -471,6 +532,18 @@ function AppInner({ states, setters }) {
                 onViewSip={item => { setters.setSipState(item); navigate("/sip"); }}
                 onViewSwp={item => { setters.setSwpState(item); navigate("/swp"); }}
                 onViewLoan={item => { setters.setLoanState(item); navigate("/loan"); }}
+                onAddSip={() => {
+                  setters.setSipState(CALC_DEFAULTS.sip);
+                  navigate("/sip");
+                }}
+                onAddSwp={() => {
+                  setters.setSwpState(CALC_DEFAULTS.swp);
+                  navigate("/swp");
+                }}
+                onAddLoan={() => {
+                  setters.setLoanState(CALC_DEFAULTS.loan);
+                  navigate("/loan");
+                }}
               />
             : <LoginRequired />
         } />
@@ -479,6 +552,10 @@ function AppInner({ states, setters }) {
             state={states.newTaxState}
             setState={setters.setNewTaxState}
             onAddToDashboard={user ? (states.dashboardState.newTax ? "filled" : (s) => addToDashboard("newTax", s)) : false}
+            onBack={() => {
+              setters.setNewTaxState(CALC_DEFAULTS.newTax);
+              navigate("/dashboard");
+            }}
             font={FONT}
           />
         } />
@@ -487,6 +564,10 @@ function AppInner({ states, setters }) {
             state={states.oldTaxState}
             setState={setters.setOldTaxState}
             onAddToDashboard={user ? (states.dashboardState.oldTax ? "filled" : (s) => addToDashboard("oldTax", s)) : false}
+            onBack={() => {
+              setters.setOldTaxState(CALC_DEFAULTS.oldTax);
+              navigate("/dashboard");
+            }}
             font={FONT}
           />
         } />
@@ -496,8 +577,12 @@ function AppInner({ states, setters }) {
             <SIPCalculator
               state={states.sipState}
               setState={setters.setSipState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= 10 ? "full" : (s) => addToDashboard("sip", s)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= 10 ? "full" : createAddToDashboardHandler("sip", isEditing)) : false}
               isEditing={isEditing}
+              onBack={() => {
+                setters.setSipState(CALC_DEFAULTS.sip);
+                navigate("/dashboard");
+              }}
               font={FONT}
             />
           );
@@ -508,8 +593,12 @@ function AppInner({ states, setters }) {
             <SWPCalculator
               state={states.swpState}
               setState={setters.setSwpState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= 10 ? "full" : (s) => addToDashboard("swp", s)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= 10 ? "full" : createAddToDashboardHandler("swp", isEditing)) : false}
               isEditing={isEditing}
+              onBack={() => {
+                setters.setSwpState(CALC_DEFAULTS.swp);
+                navigate("/dashboard");
+              }}
               font={FONT}
             />
           );
@@ -520,8 +609,12 @@ function AppInner({ states, setters }) {
             <LoanCalculator
               state={states.loanState}
               setState={setters.setLoanState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= 10 ? "full" : (s) => addToDashboard("loan", s)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= 10 ? "full" : createAddToDashboardHandler("loan", isEditing)) : false}
               isEditing={isEditing}
+              onBack={() => {
+                setters.setLoanState(CALC_DEFAULTS.loan);
+                navigate("/dashboard");
+              }}
               font={FONT}
             />
           );
@@ -535,7 +628,19 @@ function AppInner({ states, setters }) {
         } />
         <Route path="/" element={
           <LandingPage
-            onNavigate={id => navigate(`/${id}`)}
+            onNavigate={id => {
+              // Reset the specific calculator state to defaults when navigating from landing page
+              const resetMap = {
+                "sip": () => setters.setSipState(CALC_DEFAULTS.sip),
+                "swp": () => setters.setSwpState(CALC_DEFAULTS.swp),
+                "loan": () => setters.setLoanState(CALC_DEFAULTS.loan),
+                "new-tax": () => setters.setNewTaxState(CALC_DEFAULTS.newTax),
+                "old-tax": () => setters.setOldTaxState(CALC_DEFAULTS.oldTax),
+                "returns": () => setters.setReturnsState(CALC_DEFAULTS.returns),
+              };
+              resetMap[id]?.();
+              navigate(`/${id}`);
+            }}
             lightMode={lightMode}
             setLightMode={setLightMode}
             newTaxState={states.newTaxState}
