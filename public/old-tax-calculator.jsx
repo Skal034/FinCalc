@@ -9,7 +9,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend,
 } from "recharts";
 import {
-  cur, lakh,
+  cur, lakh, fmtINR, inputBase,
   PIE_COLORS, BAR_RADIUS, CHART_HEIGHT, AXIS_TICK, yFmt,
   Card, SectionTitle, Row, StatCard,
   Input, CappedInput, ReadOnlyField, EPFDropdown, Select, Toggle, FlexBar,
@@ -29,6 +29,126 @@ const ICON_CALC = (
     <path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/>
   </svg>
 );
+
+// ── Helper: Calculate tax liability only (Old Regime) ─────────────────────────
+function calculateTaxLiabilityOldRegime(taxableIncome) {
+  const slabs = [
+    {min:0,       max:250000,   rate:0},
+    {min:250000,  max:500000,   rate:0.05},
+    {min:500000,  max:1000000,  rate:0.20},
+    {min:1000000, max:Infinity, rate:0.30},
+  ];
+  let baseTax = 0;
+  for (const sl of slabs) {
+    if (taxableIncome > sl.min) {
+      const upper = sl.max===Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
+      baseTax += (upper - sl.min) * sl.rate;
+    }
+  }
+
+  let rebate = 0;
+  if (taxableIncome <= 500000) rebate = baseTax;
+  const taxAfterRebate = baseTax - rebate;
+  
+  let marginal_relief = 0;
+  if (taxableIncome > 500000 && taxAfterRebate > taxableIncome - 500000)
+    marginal_relief = taxAfterRebate - (taxableIncome - 500000);
+  
+  const finalTax = taxAfterRebate - marginal_relief;
+
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 50_000_000) { surchargeRate=0.37; surchargeThreshold=50_000_000; lowerSurchargeRate=0.25; }
+  else if (taxableIncome > 20_000_000) { surchargeRate=0.25; surchargeThreshold=20_000_000; lowerSurchargeRate=0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate=0.15; surchargeThreshold=10_000_000; lowerSurchargeRate=0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate=0.10; surchargeThreshold= 5_000_000; lowerSurchargeRate=0.00; }
+
+  let surcharge = finalTax * surchargeRate;
+  if (surchargeRate > 0) {
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max===Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper-sl.min)*sl.rate;
+      }
+    }
+    const taxAtThreshold = baseTaxAtThreshold*(1+lowerSurchargeRate);
+    const maxAllowed = taxAtThreshold + (taxableIncome-surchargeThreshold);
+    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
+  }
+
+  const cess = (finalTax + surcharge) * 0.04;
+  return finalTax + surcharge + cess;
+}
+
+// ── Bonus Management Component ──────────────────────────────────────────────
+function BonusPanel({ bonuses=[], setBonuses, accent }) {
+  const [label, setLabel] = useState("");
+  const [amount, setAmount] = useState("");
+
+  const add = () => {
+    if (!label.trim() || !amount || bonuses.length >= 5) return;
+    const val = parseFloat(amount.replace(/,/g, ""));
+    if (!val) return;
+    setBonuses([...bonuses, { id: Date.now(), label: label.trim(), amount: val }]);
+    setLabel(""); setAmount("");
+  };
+  const remove = (id) => setBonuses(bonuses.filter(b => b.id !== id));
+  const totalBonus = bonuses.reduce((s,b) => s + b.amount, 0);
+
+  const handleAmountChange = (e) => {
+    const val = e.target.value.replace(/,/g, "");
+    if (val === "" || /^\d*\.?\d*$/.test(val)) {
+      setAmount(val ? fmtINR(val) : "");
+    }
+  };
+
+  return (
+    <div style={{ background:"var(--card-bg-subtle)", borderRadius:12, padding:"12px 14px", border:"1px solid var(--row-border)", marginTop:16 }}>
+      <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>
+        Optional Annual Bonuses (Max 5)
+      </div>
+      <div style={{ display:"flex", gap:8, marginBottom:10 }}>
+        <input 
+          placeholder="Bonus Name" 
+          value={label} onChange={e=>setLabel(e.target.value)}
+          onKeyDown={e=>e.key==="Enter"&&add()}
+          onFocus={e=>e.target.style.borderColor=accent}
+          onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+          style={{ ...inputBase, flex:1, padding:"8px 10px", fontSize:13 }}
+        />
+        <input 
+          inputMode="decimal" placeholder="₹ Amount" 
+          value={amount} onChange={handleAmountChange}
+          onKeyDown={e=>e.key==="Enter"&&add()}
+          onFocus={e=>e.target.style.borderColor=accent}
+          onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+          style={{ ...inputBase, width:130, padding:"8px 10px", fontSize:13 }}
+        />
+        <button onClick={add} disabled={bonuses.length>=5} style={{ padding:"0 12px", background:accent, color:"#fff", border:"none", borderRadius:10, fontWeight:700, cursor:"pointer", fontSize:18, opacity:bonuses.length>=5?0.5:1 }}>+</button>
+      </div>
+      {bonuses.length > 0 ? (
+        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+          {bonuses.map(b => (
+            <div key={b.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", fontSize:12 }}>
+              <span style={{ color:"var(--text-secondary)" }}>{b.label}</span>
+              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                <span style={{ fontWeight:600 }}>{lakh(b.amount)}</span>
+                <button onClick={()=>remove(b.id)} style={{ color:"#ef4444", background:"transparent", border:"none", cursor:"pointer", fontSize:14 }}>×</button>
+              </div>
+            </div>
+          ))}
+          <div style={{ height:1, background:"var(--row-border)", margin:"4px 0" }} />
+          <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, fontWeight:700 }}>
+            <span>Total Bonus</span>
+            <span style={{ color:accent }}>{lakh(totalBonus)}</span>
+          </div>
+        </div>
+      ) : (
+        <div style={{ fontSize:11, color:"var(--text-faint)", fontStyle:"italic" }}>No bonuses added. Tax will be calculated marginally.</div>
+      )}
+    </div>
+  );
+}
 
 // ── Core calculation ────────────────────────────────────────────────────────
 export function calcOldTax(s) {
@@ -148,6 +268,16 @@ export function calcOldTax(s) {
   const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax/beforeTax)*100 : 0;
 
+  // Bonus Calculation (Marginal Tax)
+  const bonuses = s.bonuses || [];
+  const totalBonus = bonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  let bonusTax = 0;
+  if (totalBonus > 0) {
+    const taxWithBonus = calculateTaxLiabilityOldRegime(taxableIncome + totalBonus);
+    bonusTax = taxWithBonus - totalTax; // Marginal tax on bonus
+  }
+  const netBonus = totalBonus - bonusTax;
+
   return {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
     taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax, hraExempt, flexUsed,
@@ -155,6 +285,7 @@ export function calcOldTax(s) {
     selfLimit, parentLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
     c80C, c80CCD, c80CCD2, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
     c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
+    bonuses, totalBonus, bonusTax, netBonus,
     monthly:{finalInHand:finalInHand/12, totalTax:totalTax/12},
   };
 }
@@ -304,6 +435,16 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                 </div>
               </Card>
             </>)}
+
+            <div style={{ gridColumn:"1 / -1" }}>
+              <Card>
+                 <SectionTitle accent={ACCENT}>Optional Annual Bonuses</SectionTitle>
+                 <div style={{ fontSize:12, color:"var(--text-secondary)", marginBottom:4, lineHeight:1.4 }}>
+                    Add irregular income components (e.g., Performance Bonus). These are taxed at your highest slab rate (Marginal Tax).
+                 </div>
+                 <BonusPanel bonuses={s.bonuses||[]} setBonuses={v => set("bonuses")(v)} accent={ACCENT} />
+              </Card>
+            </div>
           </div>
         )}
 
@@ -492,8 +633,24 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                   <Row label="Professional Tax"    value={`– ${cur(s.profTax)}`} />
                   {s.otherCharges > 0 && <Row label="Other Charges"      value={`– ${cur(s.otherCharges)}`} />}
                   {(r.optBase + r.optActual) > 0 && <Row label="Optional Deductions" value={`– ${cur(r.optBase + r.optActual)}`} />}
-                  <Row label="Annual In-Hand"      value={lakh(r.finalInHand)} bold highlight="green" />
-                  <Row label="Monthly In-Hand"     value={lakh(r.monthly.finalInHand)} bold highlight="green" />
+                  <div style={{ height:1, background:"var(--row-border)", margin:"6px 0" }} />
+                  
+                  <Row label="Annual In-Hand (Regular)"       value={lakh(r.finalInHand)} bold highlight="green" />
+                  <Row label="Monthly In-Hand (Regular)"      value={cur(r.monthly.finalInHand)} bold highlight="green" />
+
+                  {r.totalBonus > 0 && (
+                    <div style={{ marginTop:12, padding:"10px 12px", background:"rgba(16,185,129,0.06)", border:"1px solid rgba(16,185,129,0.15)", borderRadius:10 }}>
+                      <div style={{ color:"#10b981", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:6 }}>Bonus Impact (Marginal Tax)</div>
+                      <Row label="Total Gross Bonus" value={cur(r.totalBonus)} />
+                      <Row label="Tax on Bonus"      value={`– ${cur(r.bonusTax)}`} highlight="red" />
+                      <div style={{ height:1, background: "rgba(16,185,129,0.2)", margin:"4px 0" }} />
+                      <Row label="Net Annual Bonus"  value={cur(r.netBonus)} bold highlight="green" />
+                      <div style={{ marginTop:6, paddingTop:6, borderTop:"1px dashed rgba(16,185,129,0.3)", display:"flex", justifyContent:"space-between" }}>
+                        <span style={{ fontSize:11, fontWeight:700, color:"var(--text-secondary)" }}>Total Annual In-Hand</span>
+                        <span style={{ fontSize:13, fontWeight:800, color:"#10b981" }}>{lakh(r.finalInHand + r.netBonus)}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </Card>

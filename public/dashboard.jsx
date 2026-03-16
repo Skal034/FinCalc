@@ -681,13 +681,13 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
   const isYearly = view === "yearly";
 
   // ── Salary source ──────────────────────────────────────────────────────────
-  const salarySource = (newR && oldR)
-    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand
-      ? { amount: newR.monthly.finalInHand, label: "Salary · New Regime" }
-      : { amount: oldR.monthly.finalInHand, label: "Salary · Old Regime" })
-    : newR ? { amount: newR.monthly.finalInHand, label: "Salary · New Regime" }
-    : oldR ? { amount: oldR.monthly.finalInHand, label: "Salary · Old Regime" }
-    : null;
+  const salarySource = useMemo(() => {
+    const get = (r, label) => ({ amount: r.monthly.finalInHand, label, netBonus: r.netBonus || 0 });
+    if (newR && oldR) return newR.monthly.finalInHand >= oldR.monthly.finalInHand ? get(newR, "Salary · New Regime") : get(oldR, "Salary · Old Regime");
+    if (newR) return get(newR, "Salary · New Regime");
+    if (oldR) return get(oldR, "Salary · Old Regime");
+    return null;
+  }, [newR, oldR]);
 
   // ── Monthly base figures ───────────────────────────────────────────────────
   const swpMonthly   = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
@@ -708,7 +708,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
   const mult          = isYearly ? 12 : 1;
   const mOtherIncome  = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
   const yOtherIncome  = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
-  const totalInflow   = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome : 0);
+  const totalInflow   = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : 0);
   const totalOutflow  = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : 0);
   const netSurplus  = totalInflow - totalOutflow;
   const hasSurplus  = netSurplus >= 0;
@@ -854,7 +854,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
             ↑ Inflows{isYearly ? " (Annual)" : ""}
           </div>
           {salarySource
-            ? <KVRow first label={salarySource.label} value={lakh(salarySource.amount * mult)} col={C_GRN} />
+            ? <>
+              <KVRow first label={salarySource.label} value={lakh(salarySource.amount * mult)} col={C_GRN} />
+              {isYearly && salarySource.netBonus > 0 && <KVRow label="Net Annual Bonus" value={lakh(salarySource.netBonus)} col={C_GRN} />}
+            </>
             : <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No salary saved yet</div>
           }
           {epfMonthly > 0 && <KVRow label="EPF (Emp + Employer)" value={lakh(epfMonthly * mult)} col="#0d9488" />}

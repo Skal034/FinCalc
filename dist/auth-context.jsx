@@ -27,7 +27,7 @@ export const CALC_DEFAULTS = {
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0,
-    optDedBaseP: 0, optDedActualP: 0, step: 0,
+    optDedBaseP: 0, optDedActualP: 0, bonuses: [], step: 0,
   },
   oldTax: {
     salaryMode: "ctc", monthlyBasic: 50000, daP: 55, monthlyTA: 3600, monthlyOther: 0,
@@ -41,7 +41,7 @@ export const CALC_DEFAULTS = {
     sec24B: 0, loanType: "selfoccupied", sec80EE: 0, sec80EEA: 0,
     lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0,
-    optDedBaseP: 0, optDedActualP: 0, step: 0,
+    optDedBaseP: 0, optDedActualP: 0, bonuses: [], step: 0,
   },
   sip: {
     monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
