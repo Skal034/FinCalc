@@ -4,17 +4,22 @@
 // Provides:
 //   login()     — open Google sign-in popup
 //   logout()    — sign out and reset all calculator states to defaults
-//   saveStates  — debounced, encrypted Firestore write
+//   saveStates  — debounced save; encrypts client-side before sending to server
+//
+// End-to-end encryption model:
+//   key = PBKDF2(passphrase, uid, 250_000 iter, SHA-256, 32 bytes)
+//   The passphrase lives only in memory. The server stores an opaque base64
+//   blob and has no access to the key — even the developer cannot decrypt.
 //
 // Data stored in Firestore:
-//   { encryptedStates: "<base64 AES-256-GCM ciphertext>" }
-//   The plaintext never leaves the browser unencrypted.
+//   { clientEncryptedData: "<base64 AES-256-GCM ciphertext>" }
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createContext, useContext, useEffect, useRef, useCallback, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { apiFetch } from "./api";
+import { deriveKey, encryptData, decryptData } from "./crypto-utils";
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -44,7 +49,7 @@ export const CALC_DEFAULTS = {
   },
   sip: {
     monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
-    inflationRate: 5, lumpsum: 0, years: 30,
+    inflationRate: 5, lumpsum: 0, years: 30, startDate: "0-2026",
     extraInvestments: [], extraWithdrawals: [],
   },
   swp: {
@@ -71,34 +76,255 @@ export const DEFAULTS = {
   dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { pfBalance: 0, npsBalance: 0, items: [] }, otherIncomes: [], yearlyOtherIncomes: [] },
 };
 
+// ── Schema versioning ─────────────────────────────────────────────────────────
+// Increment SCHEMA_VERSION and add a case to migrate() whenever a saved field
+// is renamed, moved, split, or its type changes. Adding brand-new fields with
+// a default value in DEFAULTS does NOT require a migration — the merge below
+// handles that automatically.
+const SCHEMA_VERSION = 1;
+
+// Merges saved state with current defaults so new top-level and nested fields
+// are always present, then runs any pending migrations in order.
+function normalizeState(saved) {
+  // Deep-merge known nested objects so new sub-fields get their defaults
+  const holdings = {
+    ...DEFAULTS.dashboard.holdings,
+    ...(saved.holdings || {}),
+    items: Array.isArray(saved.holdings?.items) ? saved.holdings.items : [],
+  };
+
+  // Shallow-merge top-level, then override nested objects with deep-merged copies
+  const merged = {
+    ...DEFAULTS.dashboard,
+    ...saved,
+    holdings,
+  };
+
+  // ── Run migrations in order ───────────────────────────────────────────────
+  // Each case transforms the shape for users still on that version.
+  // Always fall through (no break) so users skip straight to current version.
+  let v = merged.schemaVersion ?? 0;
+  while (v < SCHEMA_VERSION) {
+    switch (v) {
+      case 0:
+        // v0 → v1: initial versioned release — no structural changes needed,
+        // just stamp the version. Add future migrations as new cases above this.
+        break;
+      default:
+        break;
+    }
+    v++;
+  }
+  merged.schemaVersion = SCHEMA_VERSION;
+  return merged;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── Passphrase modal ──────────────────────────────────────────────────────────
+function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
+  const [pass,    setPass]    = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [hintVal, setHintVal] = useState("");
+  const [busy,    setBusy]    = useState(false);
+  const isNew = mode === "new" || mode === "migrate";
+
+  // Reset busy spinner when an error is surfaced (wrong passphrase retry)
+  useEffect(() => { if (error) setBusy(false); }, [error]);
+
+  const handle = async e => {
+    e.preventDefault();
+    if (!pass || busy) return;
+    setBusy(true);
+    await onSubmit(pass, isNew ? confirm : pass, isNew ? hintVal : "");
+    // If modal stays mounted (validation error), useEffect above resets busy
+  };
+
+  const overlay = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter',sans-serif" };
+  const card    = { background: "var(--card-bg)", borderRadius: 16, padding: "32px 28px", maxWidth: 430, width: "90%", boxShadow: "0 24px 64px rgba(0,0,0,0.6)" };
+  const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: 14, outline: "none", boxSizing: "border-box" };
+
+  return (
+    <div style={overlay}>
+      <div style={card}>
+        <div style={{ fontSize: 32, marginBottom: 8 }}>{isNew ? "🔒" : "🔑"}</div>
+        <h2 style={{ color: "var(--text-primary)", margin: "0 0 8px", fontSize: 20, fontWeight: 800 }}>
+          {mode === "existing" ? "Unlock your data" : mode === "migrate" ? "Upgrade to E2E encryption" : "Protect your data"}
+        </h2>
+        <p style={{ color: "var(--text-muted)", fontSize: 13, margin: "0 0 20px", lineHeight: 1.6 }}>
+          {mode === "existing"
+            ? "Enter your passphrase to decrypt your saved financial data."
+            : mode === "migrate"
+              ? "Your data will now be encrypted on your device before saving. Set a passphrase — only you can decrypt it. If you forget it, your data cannot be recovered."
+              : "Your financial data is encrypted on your device before being saved. Choose a passphrase to protect it — it never leaves your browser. If you forget it, your data cannot be recovered."}
+        </p>
+        {/* Show stored hint in existing mode */}
+        {mode === "existing" && hint && (
+          <div style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
+            <div style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
+            <div style={{ color: "var(--text-primary)", fontSize: 14 }}>{hint}</div>
+          </div>
+        )}
+        <form onSubmit={handle}>
+          <input
+            type="password"
+            placeholder={mode === "existing" ? "Passphrase" : "Choose a passphrase (min. 4 characters)"}
+            value={pass}
+            onChange={e => setPass(e.target.value)}
+            autoFocus
+            disabled={busy}
+            style={inp}
+          />
+          {isNew && (
+            <>
+              <input
+                type="password"
+                placeholder="Confirm passphrase"
+                value={confirm}
+                onChange={e => setConfirm(e.target.value)}
+                disabled={busy}
+                style={inp}
+              />
+              <input
+                type="text"
+                placeholder="Hint to jog your memory (optional, stored unencrypted)"
+                value={hintVal}
+                onChange={e => setHintVal(e.target.value.slice(0, 200))}
+                disabled={busy}
+                style={{ ...inp, color: hintVal ? "var(--text-primary)" : undefined }}
+              />
+            </>
+          )}
+          {error && <p style={{ color: "#ef4444", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
+          <button
+            type="submit"
+            disabled={busy}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: 10, border: "none", background: "#10b981", color: "#fff", fontWeight: 700, fontSize: 15, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
+          >
+            {busy ? "Processing…" : mode === "existing" ? "Unlock" : "Set Passphrase & Continue"}
+          </button>
+        </form>
+        {onForgot && (
+          <button
+            onClick={onForgot}
+            style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0 }}
+          >
+            Forgot passphrase? Delete all saved data and start fresh
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children, onStatesLoaded }) {
-  const [user, setUser] = useState(null);
-  const [authLoaded, setAuthLoaded] = useState(false);
-  const saveTimerRef = useRef(null);
+  const [user,        setUser]        = useState(null);
+  const [authLoaded,  setAuthLoaded]  = useState(false);
+  const [cryptoPhase, setCryptoPhase] = useState(null);
+  // cryptoPhase: null | { mode: "new"|"existing"|"migrate", pendingData: null|any, error: null|string, hint: null|string }
+
+  const encKey         = useRef(null); // in-memory CryptoKey; never persisted anywhere
+  const hintRef        = useRef(null); // plain-text hint stored for round-trips
+  const saveTimerRef   = useRef(null);
+  const userRef        = useRef(null);
+  const onLoadedRef    = useRef(onStatesLoaded);
+  useEffect(() => { onLoadedRef.current = onStatesLoaded; }, [onStatesLoaded]);
+
+  // ── Passphrase submission handler ─────────────────────────────────────────
+  const handlePassphraseSubmit = async (pass, confirm, hint) => {
+    const uid = userRef.current?.uid;
+    if (!uid || !cryptoPhase) return;
+    const { mode, pendingData } = cryptoPhase;
+
+    if (mode !== "existing") {
+      if (pass.length < 4) {
+        setCryptoPhase(p => ({ ...p, error: "Passphrase must be at least 4 characters" }));
+        return;
+      }
+      if (pass !== confirm) {
+        setCryptoPhase(p => ({ ...p, error: "Passphrases do not match" }));
+        return;
+      }
+    }
+
+    try {
+      const key = await deriveKey(uid, pass);
+
+      if (mode === "existing") {
+        // decryptData throws DOMException on wrong key — caught below
+        const state = await decryptData(pendingData, key);
+        encKey.current = key;
+        hintRef.current = cryptoPhase.hint ?? null;
+        setCryptoPhase(null);
+        onLoadedRef.current(normalizeState(state));
+      } else {
+        encKey.current = key;
+        hintRef.current = hint || null;
+        setCryptoPhase(null);
+        onLoadedRef.current(pendingData ? normalizeState(pendingData) : { ...DEFAULTS.dashboard });
+        // New/migrate: save with the chosen hint (may be empty string — that's fine)
+        if (mode === "new" || (mode === "migrate" && pendingData)) {
+          try {
+            const dataToEncrypt = mode === "new" ? DEFAULTS.dashboard : pendingData;
+            const blob = await encryptData(dataToEncrypt, key);
+            const payload = { clientEncryptedData: blob };
+            if (hint) payload.passphraseHint = hint;
+            await apiFetch("/api/state", payload);
+          } catch (saveErr) {
+            console.error("FinCalc: initial save failed", saveErr);
+          }
+        }
+      }
+    } catch {
+      setCryptoPhase(p => ({
+        ...p,
+        error: mode === "existing"
+          ? "Wrong passphrase — please try again"
+          : "Could not process passphrase. Please try again.",
+      }));
+    }
+  };
+
+  // ── Forgot passphrase: wipe server data and restart as new user ───────────
+  const handleForgotPassphrase = async () => {
+    try { await apiFetch("/api/state/reset", {}); } catch {}
+    setCryptoPhase({ mode: "new", pendingData: null, error: null });
+  };
 
   // ── Listen for auth state changes ────────────────────────────────────────
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser ?? null);
+      userRef.current = firebaseUser ?? null;
       setAuthLoaded(true);
 
       if (firebaseUser) {
         try {
-          const saved = await apiFetch("/api/state");
-          if (saved && Array.isArray(saved.sip)) {
-            onStatesLoaded({ ...DEFAULTS.dashboard, ...saved });
-            return;
+          const snap = await apiFetch("/api/state");
+          if (!snap) {
+            // New user — ask them to set a passphrase
+            setCryptoPhase({ mode: "new", pendingData: null, error: null });
+          } else if (snap.migrated) {
+            // Legacy server-encrypted data — prompt to re-encrypt client-side
+            setCryptoPhase({ mode: "migrate", pendingData: snap.data, error: null });
+          } else if (snap.clientEncryptedData) {
+            // Client-encrypted data — ask for passphrase to decrypt
+            setCryptoPhase({ mode: "existing", pendingData: snap.clientEncryptedData, hint: snap.passphraseHint || null, error: null });
+          } else {
+            setCryptoPhase({ mode: "new", pendingData: null, hint: null, error: null });
           }
-          onStatesLoaded(DEFAULTS.dashboard);
         } catch (err) {
           console.error("FinCalc: could not load saved states", err);
-          onStatesLoaded(DEFAULTS.dashboard);
+          onLoadedRef.current(DEFAULTS.dashboard);
         }
       } else {
-        // Logged out — reset to empty dashboard
-        onStatesLoaded(DEFAULTS.dashboard);
+        // Logged out — clear key from memory and reset
+        encKey.current = null;
+        hintRef.current = null;
+        setCryptoPhase(null);
+        onLoadedRef.current(DEFAULTS.dashboard);
       }
     });
     return unsub;
@@ -108,13 +334,16 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const login  = useCallback(() => signInWithPopup(auth, googleProvider), []);
   const logout = useCallback(() => signOut(auth), []);
 
-  // ── Debounced encrypted server-side save (dashboard state only) ─────────────
+  // ── Debounced client-side-encrypted save ──────────────────────────────────
   const saveStates = useCallback((dashboardState) => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser || !encKey.current) return;
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
       try {
-        await apiFetch("/api/state", dashboardState);
+        const clientEncryptedData = await encryptData(dashboardState, encKey.current);
+        const payload = { clientEncryptedData };
+        if (hintRef.current) payload.passphraseHint = hintRef.current;
+        await apiFetch("/api/state", payload);
       } catch (err) {
         console.error("FinCalc: failed to save states", err);
       }
@@ -123,6 +352,15 @@ export function AuthProvider({ children, onStatesLoaded }) {
 
   return (
     <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates }}>
+      {cryptoPhase && (
+        <PassphraseModal
+          mode={cryptoPhase.mode}
+          error={cryptoPhase.error ?? null}
+          hint={cryptoPhase.hint ?? null}
+          onSubmit={handlePassphraseSubmit}
+          onForgot={cryptoPhase.mode === "existing" ? handleForgotPassphrase : null}
+        />
+      )}
       {children}
     </AuthContext.Provider>
   );

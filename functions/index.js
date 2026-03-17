@@ -45,8 +45,55 @@ const db = admin.firestore();
 // ─────────────────────────────────────────────────────────────────────────────
 const app = express();
 
-app.use(cors({ origin: true }));
-app.use(express.json({ limit: "2mb" }));
+// ── CORS — restrict to Firebase Hosting domains only ──────────────────────────
+const CORS_ALLOWED = (origin, callback) => {
+  if (!origin) return callback(null, true); // server-to-server / same-origin rewrites
+  const ok =
+    origin.endsWith(".web.app") ||
+    origin.endsWith(".firebaseapp.com") ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  callback(ok ? null : new Error("CORS: origin not allowed"), ok);
+};
+app.use(cors({ origin: CORS_ALLOWED, credentials: true }));
+app.use(express.json({ limit: "256kb" }));
+
+// ── Input validation ──────────────────────────────────────────────────────────
+const MAX_ARRAY = 20; // max items per list
+const MAX_INNER = 50; // max extra payments/investments per item
+function validateCalcInput(body) {
+  const lists = ["sipItems", "swpItems", "loanItems"];
+  for (const key of lists) {
+    const arr = body[key];
+    if (arr !== undefined && (!Array.isArray(arr) || arr.length > MAX_ARRAY))
+      throw new Error(`${key} must be an array of at most ${MAX_ARRAY} items`);
+  }
+  // Inner arrays on individual items
+  const innerKeys = ["extraInvestments", "extraWithdrawals", "extraPayments", "bonuses"];
+  for (const key of lists) {
+    for (const item of (body[key] || [])) {
+      for (const inner of innerKeys) {
+        if (item[inner] !== undefined && (!Array.isArray(item[inner]) || item[inner].length > MAX_INNER))
+          throw new Error(`${key}[].${inner} must be an array of at most ${MAX_INNER} items`);
+      }
+    }
+  }
+}
+
+// ── AI rate limiter (per UID, in-memory) ──────────────────────────────────────
+const AI_MAX_PER_HOUR = 10;
+const AI_WINDOW_MS    = 60 * 60 * 1000;
+const aiUsage = new Map(); // uid -> { count, windowStart }
+function checkAiRateLimit(uid) {
+  const now = Date.now();
+  const entry = aiUsage.get(uid);
+  if (!entry || now - entry.windowStart > AI_WINDOW_MS) {
+    aiUsage.set(uid, { count: 1, windowStart: now });
+    return true;
+  }
+  if (entry.count >= AI_MAX_PER_HOUR) return false;
+  entry.count++;
+  return true;
+}
 
 // ── Auth Middleware ───────────────────────────────────────────────────────────
 async function verifyAuth(req, res, next) {
@@ -132,6 +179,7 @@ app.post("/api/calc/returns", (req, res) => {
 // Batched dashboard calculations — avoids many parallel calls from dashboard.jsx
 app.post("/api/calc/dashboard", (req, res) => {
   try {
+    validateCalcInput(req.body);
     const { newTax, oldTax, sipItems = [], swpItems = [], loanItems = [] } = req.body;
 
     const newR  = newTax ? calcNewTax(newTax)   : null;
@@ -155,10 +203,15 @@ app.post("/api/calc/dashboard", (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {
+  if (!checkAiRateLimit(req.uid)) {
+    return res.status(429).json({ error: "Too many AI requests. Please wait an hour before trying again." });
+  }
+
   const apiKey = GEMINI_API_KEY.value();
   if (!apiKey) return res.status(503).json({ error: "GEMINI_API_KEY secret not configured" });
 
   try {
+    validateCalcInput(req.body);
     const prompt = buildAiPrompt(req.body);
     const genAI  = new GoogleGenerativeAI(apiKey);
     const model  = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
@@ -187,45 +240,78 @@ app.post("/api/ai-insights", verifyAuth, async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// State persistence  (authenticated — reads/writes encrypted Firestore doc)
+// State persistence  (authenticated)
+//
+// V2 — zero-knowledge / client-side encryption:
+//   The client encrypts data with AES-256-GCM before sending. The server
+//   stores the opaque ciphertext and has no access to the key.
+//   Stored as: { clientEncryptedData: "<base64>" }
+//
+// V1 legacy migration:
+//   Older records were server-encrypted with FINCALC_APP_SALT. On first load
+//   the server decrypts and returns the plaintext so the client can
+//   re-encrypt with the user’s passphrase and save as V2.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// GET /api/state  →  decrypt and return the user's stored calculator state
+// GET /api/state → return client-encrypted blob (or migrate v1 legacy data)
 app.get("/api/state", verifyAuth, async (req, res) => {
-  const appSalt = FINCALC_APP_SALT.value();
-  if (!appSalt) return res.status(503).json({ error: "APP_SALT secret not configured" });
-
   try {
-    const docRef = db.collection("users").doc(req.uid);
-    const snap   = await docRef.get();
-    if (!snap.exists) return res.json(null); // new user — no state yet
+    const snap = await db.collection("users").doc(req.uid).get();
+    if (!snap.exists) return res.json(null);
 
-    const { encryptedData } = snap.data() || {};
-    if (!encryptedData) return res.json(null);
+    const data = snap.data() || {};
 
-    const key    = await deriveKey(req.uid, appSalt);
-    const state  = decryptData(encryptedData, key);
-    res.json(state);
+    // V2: already client-encrypted — return blob and hint (hint is plain text, always safe to return)
+    if (data.clientEncryptedData) {
+      const resp = { clientEncryptedData: data.clientEncryptedData };
+      if (data.passphraseHint) resp.passphraseHint = data.passphraseHint;
+      return res.json(resp);
+    }
+
+    // V1 legacy: server-encrypted — decrypt once and flag for client re-encryption
+    if (data.encryptedData) {
+      const appSalt = FINCALC_APP_SALT.value();
+      if (!appSalt) return res.status(503).json({ error: "APP_SALT secret not configured" });
+      const key   = await deriveKey(req.uid, appSalt);
+      const state = decryptData(data.encryptedData, key);
+      return res.json({ migrated: true, data: state });
+    }
+
+    return res.json(null);
   } catch (err) {
     console.error("GET /api/state error:", err);
     res.status(500).json({ error: "Failed to load state" });
   }
 });
 
-// POST /api/state  →  encrypt and store the user's calculator state
+// POST /api/state → store client-encrypted blob as-is (zero-knowledge)
 app.post("/api/state", verifyAuth, async (req, res) => {
-  const appSalt = FINCALC_APP_SALT.value();
-  if (!appSalt) return res.status(503).json({ error: "APP_SALT secret not configured" });
-
   try {
-    const key           = await deriveKey(req.uid, appSalt);
-    const encryptedData = encryptData(req.body, key);
-
-    await db.collection("users").doc(req.uid).set({ encryptedData });
+    const { clientEncryptedData, passphraseHint } = req.body;
+    if (typeof clientEncryptedData !== "string" || clientEncryptedData.length > 400_000) {
+      return res.status(400).json({ error: "Invalid payload" });
+    }
+    if (passphraseHint !== undefined && (typeof passphraseHint !== "string" || passphraseHint.length > 200)) {
+      return res.status(400).json({ error: "Invalid hint" });
+    }
+    const doc = { clientEncryptedData };
+    if (passphraseHint) doc.passphraseHint = passphraseHint;
+    await db.collection("users").doc(req.uid).set(doc);
     res.json({ ok: true });
   } catch (err) {
     console.error("POST /api/state error:", err);
     res.status(500).json({ error: "Failed to save state" });
+  }
+});
+
+// POST /api/state/reset → permanently delete all saved data for this user
+app.post("/api/state/reset", verifyAuth, async (req, res) => {
+  try {
+    await db.collection("users").doc(req.uid).delete();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /api/state/reset error:", err);
+    res.status(500).json({ error: "Failed to reset state" });
   }
 });
 

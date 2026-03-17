@@ -14,7 +14,7 @@ import {
   inputBase,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
-  Input, Slider,
+  Input, Slider, MonthYearPicker,
   ChartTooltip,
   CalcHeader,
   FloatingCalculator,
@@ -110,7 +110,8 @@ function calcSIP(s) {
 // (baseline computed via API — see SIPCalculator below)
 
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
-function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent }) {
+function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate }) {
+  const [startM, startY] = (startDate || "0-2026").split("-").map(Number);
   const BLANK_ONE = { type: "onetime",   amount: 0, year: 1, month: 1 };
   const BLANK_REC = { type: "recurring", amount: 0, recMonth: 1, fromYear: 1, toYear: years };
   const [kind, setKind] = useState("investment"); // "investment" | "withdrawal"
@@ -133,7 +134,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
   const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
 
-  const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), `Year ${i + 1}`]);
+  const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
 
   const tabStyle = active => ({
@@ -255,8 +256,8 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                   </span>
                   <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
                     {e.type === "onetime"
-                      ? `${MONTH_NAMES[e.month - 1]} of Year ${e.year}`
-                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`}
+                      ? `${MONTH_NAMES[e.month - 1]} ${startY + e.year - 1}`
+                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, ${startY + e.fromYear - 1}–${startY + e.toYear - 1}`}
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -355,6 +356,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             </div>
             <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} />
             <Input label="Starting Lumpsum Balance"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} />
+            <MonthYearPicker label="SIP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             <Slider label="Step-up % per Year"           value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={30} step={1}   suffix="%" accent={ACCENT} />
             <Slider label="Expected Rate of Return"      value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={30} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Rate of Inflation"            value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
@@ -372,7 +374,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <ExtraTransactionsPanel
                 investments={investments} setInvestments={setInvestments}
                 withdrawals={withdrawals}  setWithdrawals={setWithdrawals}
-                years={s.years} accent={ACCENT}
+                years={s.years} accent={ACCENT} startDate={s.startDate || "0-2026"}
               />
             </CollapsibleSection>
 

@@ -107,7 +107,8 @@ const selStyle = {
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
 
-function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent }) {
+function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate }) {
+  const [startM, startY] = (startDate || "0-2026").split("-").map(Number);
   const BLANK_ONE = { type: "onetime",   amount: 0, year: 1, month: 1 };
   const BLANK_REC = { type: "recurring", amount: 0, recMonth: 1, fromYear: 1, toYear: years };
   const [kind, setKind] = useState("withdrawal"); // default to withdrawal for SWP
@@ -130,7 +131,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
   const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
 
-  const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), `Year ${i + 1}`]);
+  const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
   const tabStyle = active => ({
     padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
@@ -247,8 +248,8 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                   </span>
                   <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
                     {e.type === "onetime"
-                      ? `${MONTH_NAMES[e.month - 1]} of Year ${e.year}`
-                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`}
+                      ? `${MONTH_NAMES[e.month - 1]} ${startY + e.year - 1}`
+                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, ${startY + e.fromYear - 1}–${startY + e.toYear - 1}`}
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -353,7 +354,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <ExtraTransactionsPanel
                 investments={investments} setInvestments={setInvestments}
                 withdrawals={withdrawals}  setWithdrawals={setWithdrawals}
-                years={s.years} accent={ACCENT}
+                years={s.years} accent={ACCENT} startDate={s.startDate || "0-2026"}
               />
             </CollapsibleSection>
 

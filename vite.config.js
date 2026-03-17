@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // Only copy true static assets (images, favicon) — NOT the source files in public/
+  publicDir: 'static',
   server: {
     port: 8080,
     open: true,
