@@ -46,9 +46,9 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
         style={{
           position: "fixed",
           inset: 0,
-          background: "rgba(0,0,0,0.5)",
-          backdropFilter: "blur(4px)",
-          WebkitBackdropFilter: "blur(4px)",
+          background: "rgba(0,0,0,0.75)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
           zIndex: 999,
         }}
       />
@@ -67,7 +67,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
           padding: "32px",
           maxWidth: 400,
           width: "calc(100% - 48px)",
-          boxShadow: "0 20px 64px rgba(0,0,0,0.3)",
+          boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
           fontFamily: "'Inter', sans-serif",
         }}
       >

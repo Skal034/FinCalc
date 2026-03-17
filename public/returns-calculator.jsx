@@ -53,6 +53,16 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
 const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT);
   const { rows, totalInvested, totalReceived, netReturn, xirr, calculatedMaturityDate } = result;
 
+  const freqMonths = f => ({ Monthly: 1, Quarterly: 3, "Half-yearly": 6, Yearly: 12 }[f] ?? 1);
+  const addMonths = (m, y, count) => {
+    const total = m + count;
+    return { month: ((total % 12) + 12) % 12, year: y + Math.floor(total / 12) };
+  };
+  const lastInvDate  = addMonths(s.invStartM,  s.invStartY,  (s.invCount  - 1) * freqMonths(s.frequency));
+  const lastWithDate = s.withCount > 0 && s.withAmount > 0
+    ? addMonths(s.withStartM, s.withStartY, (s.withCount - 1) * freqMonths(s.withFrequency))
+    : null;
+
   const chartData = rows.map(r => ({
     label: fmtMonth(r.month, r.year),
     "Total Invested":  r.amount<0 ? Math.round(r.totalInvested) : undefined,

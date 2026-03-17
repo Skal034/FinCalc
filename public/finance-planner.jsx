@@ -107,8 +107,8 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
           onClick={onClose}
           style={{
             position: "fixed", inset: 0, zIndex: 400,
-            background: "rgba(0,0,0,0.45)",
-            backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
+            background: "rgba(0,0,0,0.75)",
+            backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
           }}
         />
       )}

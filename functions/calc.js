@@ -262,6 +262,7 @@ function calcOldTax(s) {
   const d80DDBLimit  = s.ddbSenior ? 100000 : 40000;
   const d80ULimit    = s.uSevere   ? 125000 : 75000;
   const d80CCD2Limit = (s.govtEmployee ? 0.14 : 0.10) * actualBase;
+  const b24BLimit    = s.loanType === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
 
   const c80C    = Math.min(s.sec80C,     150000);
   const c80CCD  = Math.min(s.sec80CCD,   50000);
