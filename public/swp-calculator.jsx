@@ -2,7 +2,8 @@
 // SWP — SYSTEMATIC WITHDRAWAL PLAN CALCULATOR  •  with Extra One-off & Recurring Withdrawals
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
+import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -42,7 +43,13 @@ function matchExtra(e, yr, m) {
   return false;
 }
 
-export function calcSWP(s) {
+// ── Default SWP result shape ─────────────────────────────────────────────────
+const DEFAULT_SWP_RESULT = {
+  rows: [], inflWithdrawal: 0, finalValue: 0, finalInflAdj: 0,
+  totalWithdrawn: 0, depletionYear: null, extraWdrTotal: 0, extraInvTotal: 0,
+};
+
+function calcSWP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
   const extraWdr = s.extraWithdrawals  || [];
   const extraInv = s.extraInvestments  || [];
@@ -91,7 +98,7 @@ export function calcSWP(s) {
   };
 }
 
-function calcSWPBase(s) { return calcSWP({ ...s, extraWithdrawals: [] }); }
+// (baseline computed via API — see SWPCalculator below)
 
 // ── Extra Withdrawals UI ─────────────────────────────────────────────────────
 const selStyle = {
@@ -268,8 +275,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const withdrawals = s.extraWithdrawals || [];
   const investments = s.extraInvestments || [];
 
-  const result   = useMemo(() => calcSWP(s),     [s]);
-  const baseline = useMemo(() => calcSWPBase(s), [s]);
+  const { result }   = useCalcResult("/api/calc/swp", s, DEFAULT_SWP_RESULT);
+  const { result: baseline } = useCalcResult("/api/calc/swp", { ...s, extraWithdrawals: [] }, DEFAULT_SWP_RESULT);
   const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear, inflWithdrawal, extraWdrTotal, extraInvTotal } = result;
 
   const corpusDelta   = finalValue - baseline.finalValue;

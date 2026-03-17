@@ -2,7 +2,8 @@
 // SIP INVESTMENT CALCULATOR  •  with Extra One-off & Recurring Investments
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
+import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -56,7 +57,13 @@ function matchExtra(e, yr, m) {
   return false;
 }
 
-export function calcSIP(s) {
+// ── Default SIP result shape ─────────────────────────────────────────────────
+const DEFAULT_SIP_RESULT = {
+  rows: [], totalInvested: 0, finalValue: 0, finalInflAdj: 0,
+  totalGain: 0, extraInvTotal: 0, extraWdrTotal: 0, absoluteReturn: 0,
+};
+
+function calcSIP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
   const extraInv = s.extraInvestments  || [];
   const extraWdr = s.extraWithdrawals  || [];
@@ -100,10 +107,7 @@ export function calcSIP(s) {
   };
 }
 
-// Baseline without extras (for impact calc)
-function calcSIPBase(s) {
-  return calcSIP({ ...s, extraInvestments: [] });
-}
+// (baseline computed via API — see SIPCalculator below)
 
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
 function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent }) {
@@ -285,8 +289,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const investments = s.extraInvestments || [];
   const withdrawals = s.extraWithdrawals || [];
 
-  const result   = useMemo(() => calcSIP(s),      [s]);
-  const baseline = useMemo(() => calcSIPBase(s),  [s]);
+  const { result }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
+  const { result: baseline } = useCalcResult("/api/calc/sip", { ...s, extraInvestments: [] }, DEFAULT_SIP_RESULT);
   const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal } = result;
 
   const corpusBoost   = finalValue - baseline.finalValue;

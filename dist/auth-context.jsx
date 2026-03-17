@@ -13,9 +13,8 @@
 
 import { createContext, useContext, useEffect, useRef, useCallback, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { auth, googleProvider, db } from "./firebase-config";
-import { deriveKey, encryptData, decryptData } from "./crypto-utils";
+import { auth, googleProvider } from "./firebase-config";
+import { apiFetch } from "./api";
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -87,28 +86,14 @@ export function AuthProvider({ children, onStatesLoaded }) {
 
       if (firebaseUser) {
         try {
-          const snap = await getDoc(doc(db, "users", firebaseUser.uid));
-
-          if (snap.exists()) {
-            const { encryptedStates } = snap.data();
-
-            if (encryptedStates) {
-              const key   = await deriveKey(firebaseUser.uid);
-              const saved = await decryptData(encryptedStates, key);
-
-              // Validate new format (sip/swp/loan must be arrays).
-              // Old-format data (pre-refactor) is gracefully discarded.
-              if (Array.isArray(saved.sip)) {
-                onStatesLoaded({ ...DEFAULTS.dashboard, ...saved });
-                return;
-              }
-            }
+          const saved = await apiFetch("/api/state");
+          if (saved && Array.isArray(saved.sip)) {
+            onStatesLoaded({ ...DEFAULTS.dashboard, ...saved });
+            return;
           }
-          // No saved doc, wrong format, or no encryptedStates — use defaults
           onStatesLoaded(DEFAULTS.dashboard);
         } catch (err) {
-          // Decryption failure — fall back to defaults
-          console.error("FinCalc: could not load/decrypt saved states", err);
+          console.error("FinCalc: could not load saved states", err);
           onStatesLoaded(DEFAULTS.dashboard);
         }
       } else {
@@ -123,23 +108,15 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const login  = useCallback(() => signInWithPopup(auth, googleProvider), []);
   const logout = useCallback(() => signOut(auth), []);
 
-  // ── Debounced encrypted Firestore save (dashboard state only) ────────────
+  // ── Debounced encrypted server-side save (dashboard state only) ─────────────
   const saveStates = useCallback((dashboardState) => {
-    const currentUser = auth.currentUser;
-    if (!currentUser) return;
+    if (!auth.currentUser) return;
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
       try {
-        const key             = await deriveKey(currentUser.uid);
-        const encryptedStates = await encryptData(dashboardState, key);
-
-        await setDoc(
-          doc(db, "users", currentUser.uid),
-          { encryptedStates },
-          { merge: true }
-        );
+        await apiFetch("/api/state", dashboardState);
       } catch (err) {
-        console.error("FinCalc: failed to encrypt/save states", err);
+        console.error("FinCalc: failed to save states", err);
       }
     }, 1500);
   }, []);

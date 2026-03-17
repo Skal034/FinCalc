@@ -1,0 +1,831 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// BACKEND CALCULATIONS  •  functions/calc.js
+// Pure JavaScript ports of every calculation from the frontend.
+// No React, no browser APIs — just plain Node.js.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── Fund categories (used for AI prompt building) ────────────────────────────
+const FUND_CATEGORIES = [
+  { value: "index",         label: "Index Fund",            risk: "Low-Med"    },
+  { value: "large_cap",     label: "Large Cap",             risk: "Low-Med"    },
+  { value: "mid_cap",       label: "Mid Cap",               risk: "Medium"     },
+  { value: "small_cap",     label: "Small Cap",             risk: "High"       },
+  { value: "multi_cap",     label: "Multi / Flexi Cap",     risk: "Medium"     },
+  { value: "hybrid",        label: "Hybrid / Balanced",     risk: "Low-Med"    },
+  { value: "elss",          label: "ELSS (Tax Saver)",      risk: "Medium"     },
+  { value: "debt",          label: "Debt Fund",             risk: "Low"        },
+  { value: "gold",          label: "Gold / Silver Fund",    risk: "Medium"     },
+  { value: "international", label: "International Fund",    risk: "Med-High"   },
+  { value: "general",       label: "General / Other",       risk: "Unspecified"},
+];
+
+// ── NEW TAX REGIME ────────────────────────────────────────────────────────────
+
+function calculateTaxLiabilityNewRegime(taxableIncome) {
+  const slabs = [
+    { min: 0,       max: 400000,   rate: 0    },
+    { min: 400000,  max: 800000,   rate: 0.05 },
+    { min: 800000,  max: 1200000,  rate: 0.10 },
+    { min: 1200000, max: 1600000,  rate: 0.15 },
+    { min: 1600000, max: 2000000,  rate: 0.20 },
+    { min: 2000000, max: 2400000,  rate: 0.25 },
+    { min: 2400000, max: Infinity, rate: 0.30 },
+  ];
+  let baseTax = 0;
+  for (const sl of slabs) {
+    if (taxableIncome > sl.min) {
+      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
+      baseTax += (upper - sl.min) * sl.rate;
+    }
+  }
+
+  let rebate = 0;
+  if (taxableIncome <= 1200000) rebate = baseTax;
+  const taxAfterRebate = baseTax - rebate;
+
+  let marginal_relief = 0;
+  if (taxableIncome > 1200000 && taxableIncome - taxAfterRebate < 1200000)
+    marginal_relief = 1200000 - (taxableIncome - taxAfterRebate);
+  const finalTax = taxAfterRebate - marginal_relief;
+
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 20_000_000) { surchargeRate = 0.25; surchargeThreshold = 20_000_000; lowerSurchargeRate = 0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate = 0.15; surchargeThreshold = 10_000_000; lowerSurchargeRate = 0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate = 0.10; surchargeThreshold =  5_000_000; lowerSurchargeRate = 0.00; }
+
+  let surcharge = finalTax * surchargeRate;
+  if (surchargeRate > 0) {
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max === Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper - sl.min) * sl.rate;
+      }
+    }
+    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
+    const maxAllowed = taxAtThreshold + (taxableIncome - surchargeThreshold);
+    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
+  }
+
+  const cess = (finalTax + surcharge) * 0.04;
+  return finalTax + surcharge + cess;
+}
+
+function calcNewTax(s) {
+  const mode = s.salaryMode ?? "ctc";
+  let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
+  if (mode === "basic") {
+    actualBase        = (s.monthlyBasic ?? 0) * 12;
+    daAmount          = actualBase * (s.daP ?? 55) / 100;
+    hra               = actualBase * (s.hraP ?? 24) / 100;
+    const annualTA    = (s.monthlyTA ?? 0) * 12;
+    const annualOther = (s.monthlyOther ?? 0) * 12;
+    flex              = annualTA + annualOther;
+    flexP             = 0;
+    empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
+    beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
+    base              = beforeTax;
+  } else {
+    daAmount   = 0;
+    flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
+    actualBase = s.ctc  * s.baseP / 100;
+    hra        = s.ctc  * s.hraP  / 100;
+    flex       = s.ctc  * flexP   / 100;
+    empEPF     = actualBase * s.empEPFp / 100;
+    beforeTax  = s.ctc - empEPF;
+    base       = s.ctc;
+  }
+  const stdDed    = 75000;
+  const npsLimit  = actualBase * 0.14;
+  const nps       = Math.min(s.nps, npsLimit);
+  const flexUsed  = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
+  const totalExempt = stdDed + nps + flexUsed;
+  const taxableIncome = Math.max(0, beforeTax - totalExempt);
+
+  const slabs = [
+    { min: 0,       max: 400000,   rate: 0,    label: "₹0–4L"     },
+    { min: 400000,  max: 800000,   rate: 0.05, label: "₹4L–8L"    },
+    { min: 800000,  max: 1200000,  rate: 0.10, label: "₹8L–12L"   },
+    { min: 1200000, max: 1600000,  rate: 0.15, label: "₹12L–16L"  },
+    { min: 1600000, max: 2000000,  rate: 0.20, label: "₹16L–20L"  },
+    { min: 2000000, max: 2400000,  rate: 0.25, label: "₹20L–24L"  },
+    { min: 2400000, max: Infinity, rate: 0.30, label: ">₹24L"     },
+  ];
+  let baseTax = 0;
+  const slabBreakdown = [];
+  for (const sl of slabs) {
+    if (taxableIncome > sl.min) {
+      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
+      const tax   = (upper - sl.min) * sl.rate;
+      baseTax += tax;
+      slabBreakdown.push({ name: `${sl.label}(${sl.rate * 100}%)`, tax: Math.round(tax), rate: sl.rate * 100 });
+    }
+  }
+
+  let rebate = 0;
+  if (taxableIncome <= 1200000) rebate = baseTax;
+  const taxAfterRebate = baseTax - rebate;
+  let marginal_relief = 0;
+  if (taxableIncome > 1200000 && taxableIncome - taxAfterRebate < 1200000)
+    marginal_relief = 1200000 - (taxableIncome - taxAfterRebate);
+  const finalTax = taxAfterRebate - marginal_relief;
+
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 20_000_000) { surchargeRate = 0.25; surchargeThreshold = 20_000_000; lowerSurchargeRate = 0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate = 0.15; surchargeThreshold = 10_000_000; lowerSurchargeRate = 0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate = 0.10; surchargeThreshold =  5_000_000; lowerSurchargeRate = 0.00; }
+
+  let surcharge = finalTax * surchargeRate;
+  if (surchargeRate > 0) {
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max === Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper - sl.min) * sl.rate;
+      }
+    }
+    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
+    const maxAllowed = taxAtThreshold + (taxableIncome - surchargeThreshold);
+    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
+  }
+
+  const cess      = (finalTax + surcharge) * 0.04;
+  const totalTax  = finalTax + surcharge + cess;
+  const incomeAfterTax = beforeTax - totalTax;
+  const empPF     = actualBase * s.empPFp / 100;
+  const optBase   = base * s.optDedBaseP / 100;
+  const optActual = actualBase * s.optDedActualP / 100;
+  const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
+  const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
+
+  const bonuses    = s.bonuses || [];
+  const totalBonus = bonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  let bonusTax = 0;
+  if (totalBonus > 0) {
+    const taxWithBonus = calculateTaxLiabilityNewRegime(taxableIncome + totalBonus);
+    bonusTax = taxWithBonus - totalTax;
+  }
+  const netBonus = totalBonus - bonusTax;
+
+  return {
+    base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed,
+    totalExempt, flexUsed, npsLimit, nps, empNPS: nps,
+    taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax,
+    incomeAfterTax, empPF, optBase, optActual, finalInHand, slabBreakdown, effectiveTaxRate,
+    bonuses, totalBonus, bonusTax, netBonus,
+    monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
+  };
+}
+
+// ── OLD TAX REGIME ────────────────────────────────────────────────────────────
+
+function calculateTaxLiabilityOldRegime(taxableIncome) {
+  const slabs = [
+    { min: 0,       max: 250000,   rate: 0    },
+    { min: 250000,  max: 500000,   rate: 0.05 },
+    { min: 500000,  max: 1000000,  rate: 0.20 },
+    { min: 1000000, max: Infinity, rate: 0.30 },
+  ];
+  let baseTax = 0;
+  for (const sl of slabs) {
+    if (taxableIncome > sl.min) {
+      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
+      baseTax += (upper - sl.min) * sl.rate;
+    }
+  }
+  let rebate = 0;
+  if (taxableIncome <= 500000) rebate = baseTax;
+  const taxAfterRebate = baseTax - rebate;
+  let marginal_relief = 0;
+  if (taxableIncome > 500000 && taxAfterRebate > taxableIncome - 500000)
+    marginal_relief = taxAfterRebate - (taxableIncome - 500000);
+  const finalTax = taxAfterRebate - marginal_relief;
+
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 50_000_000) { surchargeRate = 0.37; surchargeThreshold = 50_000_000; lowerSurchargeRate = 0.25; }
+  else if (taxableIncome > 20_000_000) { surchargeRate = 0.25; surchargeThreshold = 20_000_000; lowerSurchargeRate = 0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate = 0.15; surchargeThreshold = 10_000_000; lowerSurchargeRate = 0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate = 0.10; surchargeThreshold =  5_000_000; lowerSurchargeRate = 0.00; }
+
+  let surcharge = finalTax * surchargeRate;
+  if (surchargeRate > 0) {
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max === Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper - sl.min) * sl.rate;
+      }
+    }
+    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
+    const maxAllowed = taxAtThreshold + (taxableIncome - surchargeThreshold);
+    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
+  }
+
+  const cess = (finalTax + surcharge) * 0.04;
+  return finalTax + surcharge + cess;
+}
+
+function calcOldTax(s) {
+  const mode = s.salaryMode ?? "ctc";
+  let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
+  if (mode === "basic") {
+    actualBase        = (s.monthlyBasic ?? 0) * 12;
+    daAmount          = actualBase * (s.daP ?? 55) / 100;
+    hra               = actualBase * (s.hraP ?? 24) / 100;
+    const annualTA    = (s.monthlyTA ?? 0) * 12;
+    const annualOther = (s.monthlyOther ?? 0) * 12;
+    flex              = annualTA + annualOther;
+    flexP             = 0;
+    empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
+    beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
+    base              = beforeTax;
+  } else {
+    daAmount   = 0;
+    flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
+    actualBase = s.ctc  * s.baseP / 100;
+    hra        = s.ctc  * s.hraP  / 100;
+    flex       = s.ctc  * flexP   / 100;
+    empEPF     = actualBase * s.empEPFp / 100;
+    beforeTax  = s.ctc - empEPF;
+    base       = s.ctc;
+  }
+  const metroFactor = mode === "basic"
+    ? (s.hraP >= 24 ? 0.5 : 0.4)
+    : (s.isMetro ? 0.5 : 0.4);
+  const hraExempt = s.rentPaid > 0
+    ? Math.min(actualBase * metroFactor, hra, Math.max(0, s.rentPaid - actualBase * 0.1))
+    : 0;
+
+  const selfLimit    = s.selfSenior  ? 50000  : 25000;
+  const parentLimit  = s.parentAge === "none" ? 0 : (s.parentAge === "senior" ? 50000 : 25000);
+  const d80DDLimit   = s.ddSevere  ? 125000 : 75000;
+  const d80DDBLimit  = s.ddbSenior ? 100000 : 40000;
+  const d80ULimit    = s.uSevere   ? 125000 : 75000;
+  const d80CCD2Limit = 0.14 * actualBase;
+  const b24BLimit    = s.loanType === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
+
+  const c80C    = Math.min(s.sec80C,     150000);
+  const c80CCD  = Math.min(s.sec80CCD,   50000);
+  const c80CCD2 = Math.min(s.sec80CCD2,  d80CCD2Limit);
+  const c80DSelf   = Math.min(s.sec80DSelf,   selfLimit);
+  const c80DParent = Math.min(s.sec80DParent, parentLimit);
+  const c80DD  = Math.min(s.sec80DD,   d80DDLimit);
+  const c80DDB = Math.min(s.sec80DDB,  d80DDBLimit);
+  const c80E   = s.sec80E;
+  const c80U   = Math.min(s.sec80U,    d80ULimit);
+  const c80TTA = Math.min(s.sec80TTA, 10000);
+  const c80EEB = Math.min(s.sec80EEB, 150000);
+  const c80GGA = s.sec80GGA;
+  const c80GGC = s.sec80GGC;
+  const c24B   = b24BLimit === Infinity ? s.sec24B : Math.min(s.sec24B, b24BLimit);
+  const c80EE  = Math.min(s.sec80EE,  50000);
+  const c80EEA = Math.min(s.sec80EEA, 150000);
+
+  const flexUsed = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
+  const stdDed   = 50000;
+  const totalExempt =
+    c80C + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
+    c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
+    flexUsed + stdDed + s.profTax + hraExempt;
+
+  const taxableIncome = Math.max(0, beforeTax - totalExempt);
+
+  const slabs = [
+    { min: 0,       max: 250000,   rate: 0,    label: "₹0–2.5L"  },
+    { min: 250000,  max: 500000,   rate: 0.05, label: "₹2.5–5L"  },
+    { min: 500000,  max: 1000000,  rate: 0.20, label: "₹5–10L"   },
+    { min: 1000000, max: Infinity, rate: 0.30, label: ">₹10L"    },
+  ];
+  let baseTax = 0;
+  const slabBreakdown = [];
+  for (const sl of slabs) {
+    if (taxableIncome > sl.min) {
+      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
+      const tax   = (upper - sl.min) * sl.rate;
+      baseTax += tax;
+      slabBreakdown.push({ name: `${sl.label}(${sl.rate * 100}%)`, tax: Math.round(tax), rate: sl.rate * 100 });
+    }
+  }
+
+  let rebate = 0;
+  if (taxableIncome <= 500000) rebate = baseTax;
+  const taxAfterRebate = baseTax - rebate;
+  let marginal_relief = 0;
+  if (taxableIncome > 500000 && taxAfterRebate > taxableIncome - 500000)
+    marginal_relief = taxAfterRebate - (taxableIncome - 500000);
+  const finalTax = taxAfterRebate - marginal_relief;
+
+  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
+  if      (taxableIncome > 50_000_000) { surchargeRate = 0.37; surchargeThreshold = 50_000_000; lowerSurchargeRate = 0.25; }
+  else if (taxableIncome > 20_000_000) { surchargeRate = 0.25; surchargeThreshold = 20_000_000; lowerSurchargeRate = 0.15; }
+  else if (taxableIncome > 10_000_000) { surchargeRate = 0.15; surchargeThreshold = 10_000_000; lowerSurchargeRate = 0.10; }
+  else if (taxableIncome >  5_000_000) { surchargeRate = 0.10; surchargeThreshold =  5_000_000; lowerSurchargeRate = 0.00; }
+
+  let surcharge = finalTax * surchargeRate;
+  if (surchargeRate > 0) {
+    let baseTaxAtThreshold = 0;
+    for (const sl of slabs) {
+      if (surchargeThreshold > sl.min) {
+        const upper = sl.max === Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
+        baseTaxAtThreshold += (upper - sl.min) * sl.rate;
+      }
+    }
+    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
+    const maxAllowed = taxAtThreshold + (taxableIncome - surchargeThreshold);
+    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
+  }
+
+  const cess      = (finalTax + surcharge) * 0.04;
+  const totalTax  = finalTax + surcharge + cess;
+  const incomeAfterTax = beforeTax - totalTax;
+  const empPF     = actualBase * s.empPFp / 100;
+  const optBase   = base * s.optDedBaseP / 100;
+  const optActual = actualBase * s.optDedActualP / 100;
+  const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
+  const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
+
+  const bonuses    = s.bonuses || [];
+  const totalBonus = bonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  let bonusTax = 0;
+  if (totalBonus > 0) {
+    const taxWithBonus = calculateTaxLiabilityOldRegime(taxableIncome + totalBonus);
+    bonusTax = taxWithBonus - totalTax;
+  }
+  const netBonus = totalBonus - bonusTax;
+
+  return {
+    base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
+    taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax, hraExempt, flexUsed,
+    incomeAfterTax, empPF, optBase, optActual, empNPS: c80CCD2, finalInHand, slabBreakdown, effectiveTaxRate,
+    selfLimit, parentLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
+    c80C, c80CCD, c80CCD2, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
+    c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
+    bonuses, totalBonus, bonusTax, netBonus,
+    monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
+  };
+}
+
+// ── SIP CALCULATOR ────────────────────────────────────────────────────────────
+
+function matchExtra(e, yr, m) {
+  if (e.type === "onetime")   return e.year === yr && e.month === m;
+  if (e.type === "recurring") return e.recMonth === m && yr >= e.fromYear && yr <= e.toYear;
+  return false;
+}
+
+function calcSIP(s) {
+  const monthlyRate = s.returnRate / 100 / 12;
+  const extraInv = s.extraInvestments || [];
+  const extraWdr = s.extraWithdrawals || [];
+  let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum;
+  let extraInvTotal = 0, extraWdrTotal = 0;
+  const rows = [];
+
+  for (let yr = 1; yr <= s.years; yr++) {
+    const startValue = balance;
+    const sipThisYear = monthlySIP;
+    let yearExtraInv = 0, yearExtraWdr = 0;
+
+    for (let m = 1; m <= 12; m++) {
+      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (wdrAmt > 0) { balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
+      balance = balance * (1 + monthlyRate) + monthlySIP;
+    }
+    totalInvested += sipThisYear * 12;
+
+    rows.push({
+      year: yr,
+      monthlySIP: sipThisYear,
+      startValue,
+      endValue: balance,
+      inflAdj: balance / Math.pow(1 + s.inflationRate / 100, yr),
+      totalInvested,
+      extraInvThisYear: yearExtraInv,
+      extraWdrThisYear: yearExtraWdr,
+    });
+    monthlySIP = monthlySIP * (1 + s.stepUp / 100);
+  }
+
+  const last = rows[rows.length - 1];
+  const totalGain = last.endValue - last.totalInvested;
+  return {
+    rows, totalInvested: last.totalInvested, finalValue: last.endValue,
+    finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
+    absoluteReturn: (totalGain / last.totalInvested) * 100,
+  };
+}
+
+// ── SWP CALCULATOR ────────────────────────────────────────────────────────────
+
+function calcSWP(s) {
+  const monthlyRate = s.returnRate / 100 / 12;
+  const extraWdr = s.extraWithdrawals || [];
+  const extraInv = s.extraInvestments || [];
+  let balance = s.lumpsum, withdrawal = s.monthlyWithdrawal, totalWithdrawn = 0;
+  let depletionYear = null, extraWdrTotal = 0, extraInvTotal = 0;
+  const [startM, startY] = (s.startDate || "0-2026").split("-").map(Number);
+  const now = new Date();
+  const yearsFromNow = Math.max(0, (startY - now.getFullYear()) + (startM - now.getMonth()) / 12);
+  const inflWithdrawal = withdrawal / Math.pow(1 + s.inflationRate / 100, yearsFromNow);
+  const rows = [];
+
+  for (let yr = 1; yr <= s.years; yr++) {
+    const startValue = balance;
+    const wThisYear = withdrawal;
+    let yearExtraWdr = 0, yearExtraInv = 0;
+
+    for (let m = 1; m <= 12; m++) {
+      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (wdrAmt > 0) { balance -= wdrAmt; totalWithdrawn += wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
+      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+      if (invAmt > 0) { balance += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+      balance = balance * (1 + monthlyRate) - withdrawal;
+    }
+
+    totalWithdrawn += wThisYear * 12;
+    const endValue = balance;
+    if (depletionYear === null && endValue <= 0) depletionYear = yr;
+
+    rows.push({
+      year: yr,
+      monthlyWithdrawal: wThisYear,
+      startValue,
+      endValue,
+      inflAdj: endValue / Math.pow(1 + s.inflationRate / 100, yr),
+      totalWithdrawn,
+      extraWdrThisYear: yearExtraWdr,
+      extraInvThisYear: yearExtraInv,
+    });
+    withdrawal = withdrawal * (1 + s.stepUp / 100);
+  }
+
+  const last = rows[rows.length - 1];
+  return {
+    rows, inflWithdrawal, finalValue: last.endValue, finalInflAdj: last.inflAdj,
+    totalWithdrawn, depletionYear, extraWdrTotal, extraInvTotal,
+  };
+}
+
+// ── LOAN / EMI CALCULATOR ─────────────────────────────────────────────────────
+
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function monthLabel(startMonth, startYear, offset) {
+  const d = new Date(startYear, startMonth + offset);
+  return `${MONTHS[d.getMonth()]}-${d.getFullYear()}`;
+}
+
+const EMPTY_EMI_RESULT = {
+  emi: 0, baseEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0,
+  paidOffMonth: "—", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0,
+};
+
+function calcEMI(s) {
+  if (!s.loanAmount || s.loanAmount <= 0 || !s.years || s.years <= 0 || !s.annualRate || s.annualRate <= 0)
+    return EMPTY_EMI_RESULT;
+
+  const r   = s.annualRate / 100 / 12;
+  const n   = s.years * 12;
+  const [sm, sy] = s.startDate.split("-").map(Number);
+
+  const baseEmi = r === 0
+    ? s.loanAmount / n
+    : s.loanAmount * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+
+  const prepayments = s.extraPayments || [];
+  const getExtras = (curM, curY) => prepayments.filter(e => {
+    if (e.type === "onetime")   return e.month === curM && e.year === curY;
+    if (e.type === "recurring") return e.recMonth === curM && curY >= e.recStartYear && curY <= e.recEndYear;
+    return false;
+  });
+
+  let balance = s.loanAmount;
+  let currentEmi = baseEmi;
+  const rows = [];
+
+  for (let i = 0; i < n && balance > 0.005; i++) {
+    const totalM = sm + i;
+    const curM   = totalM % 12;
+    const curY   = sy + Math.floor(totalM / 12);
+    const startVal = balance;
+
+    const monthExtras = getExtras(curM, curY);
+    let prepaidThisMonth = 0;
+    for (const ep of monthExtras) {
+      const amt = Math.min(ep.amount, balance);
+      balance -= amt;
+      prepaidThisMonth += amt;
+      if (ep.mode === "reduce_emi") {
+        const remEMIs = n - i - 1;
+        if (remEMIs > 0 && balance > 0.005) {
+          currentEmi = r === 0
+            ? balance / remEMIs
+            : balance * r * Math.pow(1 + r, remEMIs) / (Math.pow(1 + r, remEMIs) - 1);
+        }
+      }
+    }
+
+    if (balance <= 0.005) {
+      rows.push({ idx: i + 1, monthEmi: 0, startVal, principal: 0, interest: 0,
+        remaining: 0, month: monthLabel(sm, sy, i), prepaid: prepaidThisMonth, isPrepay: true });
+      break;
+    }
+
+    const interest  = balance * r;
+    const principal = Math.min(currentEmi - interest, balance);
+    balance = Math.max(0, balance - principal);
+
+    rows.push({
+      idx: i + 1, monthEmi: currentEmi, startVal, principal, interest,
+      remaining: balance, month: monthLabel(sm, sy, i),
+      prepaid: prepaidThisMonth, isPrepay: prepaidThisMonth > 0,
+    });
+  }
+
+  const totalPaid     = rows.reduce((a, r) => a + r.monthEmi + r.prepaid, 0);
+  const totalInterest = rows.reduce((a, r) => a + r.interest, 0);
+  const totalPrepaid  = rows.reduce((a, r) => a + r.prepaid, 0);
+  const paidOffMonth  = rows.length > 0 ? rows[rows.length - 1].month : "—";
+  const baseInterest  = baseEmi * n - s.loanAmount;
+  const interestSaved = Math.max(0, baseInterest - totalInterest);
+  const monthsSaved   = Math.max(0, n - rows.length);
+
+  const yearly = [];
+  for (let y = 0; y < Math.ceil(rows.length / 12); y++) {
+    const slice = rows.slice(y * 12, (y + 1) * 12);
+    if (!slice.length) break;
+    yearly.push({
+      year: y + 1,
+      principal: Math.round(slice.reduce((a, r) => a + r.principal, 0)),
+      interest:  Math.round(slice.reduce((a, r) => a + r.interest, 0)),
+      balance:   Math.round(slice[slice.length - 1].remaining),
+      prepaid:   Math.round(slice.reduce((a, r) => a + r.prepaid, 0)),
+    });
+  }
+
+  return { emi: baseEmi, currentEmi, rows, totalPaid, totalInterest, totalPrepaid,
+    paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved };
+}
+
+// ── XIRR / RETURNS CALCULATOR ─────────────────────────────────────────────────
+
+function addPeriods(startM, startY, count, freq) {
+  const step = freq === "Monthly" ? 1 : freq === "Quarterly" ? 3 : freq === "Half-yearly" ? 6 : 12;
+  const dates = [];
+  let m = startM, y = startY;
+  for (let i = 0; i < count; i++) {
+    dates.push({ month: m, year: y });
+    m += step;
+    while (m >= 12) { m -= 12; y++; }
+  }
+  return dates;
+}
+
+function dateToDecimalYear(m, y) { return y + m / 12; }
+
+function calcXIRR(cashFlows) {
+  if (!cashFlows.length) return 0;
+  const base = cashFlows[0].decYear;
+  const t    = cashFlows.map(c => c.decYear - base);
+  const npv  = r => cashFlows.reduce((s, c, i) => s + c.amount / Math.pow(1 + r, t[i]), 0);
+  const dnpv = r => cashFlows.reduce((s, c, i) => s - t[i] * c.amount / Math.pow(1 + r, t[i] + 1), 0);
+  let r = 0.1;
+  for (let iter = 0; iter < 200; iter++) {
+    const f = npv(r), df = dnpv(r);
+    if (Math.abs(df) < 1e-12) break;
+    const nr = r - f / df;
+    if (Math.abs(nr - r) < 1e-8) { r = nr; break; }
+    r = Math.max(-0.999, nr);
+  }
+  return isFinite(r) ? r * 100 : null;
+}
+
+function calcReturns(s) {
+  const calculatedMaturityDate = (() => {
+    const invDates = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency);
+    const lastInv  = invDates[invDates.length - 1];
+    let lastWith   = lastInv;
+    if (s.withAmount > 0 && s.withCount > 0) {
+      const wDates = addPeriods(s.withStartM, s.withStartY, s.withCount, s.withFrequency);
+      lastWith = wDates[wDates.length - 1];
+    }
+    const invDY  = dateToDecimalYear(lastInv.month, lastInv.year);
+    const withDY = dateToDecimalYear(lastWith.month, lastWith.year);
+    const maxDY  = Math.max(invDY, withDY);
+    let m = Math.floor((maxDY % 1) * 12) + 1, y = Math.floor(maxDY);
+    if (m >= 12) { m = 0; y++; }
+    return { month: m, year: y };
+  })();
+
+  const rows = [];
+  const invDates = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency);
+  for (const d of invDates)
+    rows.push({ label: "Investment", month: d.month, year: d.year, amount: -s.invAmount, decYear: dateToDecimalYear(d.month, d.year) });
+
+  if (s.withAmount > 0 && s.withCount > 0) {
+    const wDates = addPeriods(s.withStartM, s.withStartY, s.withCount, s.withFrequency);
+    for (const d of wDates)
+      rows.push({ label: "Withdrawal", month: d.month, year: d.year, amount: +s.withAmount, decYear: dateToDecimalYear(d.month, d.year) });
+  }
+  if (s.maturityAmount > 0)
+    rows.push({ label: "Maturity", month: calculatedMaturityDate.month, year: calculatedMaturityDate.year, amount: +s.maturityAmount, decYear: dateToDecimalYear(calculatedMaturityDate.month, calculatedMaturityDate.year) });
+
+  rows.sort((a, b) => a.decYear - b.decYear);
+
+  let totalInvested = 0, totalReceived = 0, idx = 0;
+  const numbered = rows.map(r => {
+    if (r.amount < 0) totalInvested += Math.abs(r.amount);
+    else              totalReceived += r.amount;
+    return { ...r, idx: ++idx, totalInvested, totalReceived };
+  });
+
+  const xirr = calcXIRR(numbered.map(r => ({ amount: r.amount, decYear: r.decYear })));
+  return { rows: numbered, totalInvested, totalReceived, netReturn: totalReceived - totalInvested, xirr, calculatedMaturityDate };
+}
+
+// ── REMAINING LOAN BALANCE (for net worth) ────────────────────────────────────
+
+function getRemainingBalance(loanItem) {
+  const now = new Date();
+  const [sm, sy] = loanItem.startDate.split("-").map(Number);
+  const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
+  if (elapsed <= 0) return loanItem.loanAmount;
+  const { rows } = calcEMI(loanItem);
+  if (!rows.length || elapsed >= rows.length) return 0;
+  return rows[Math.min(elapsed - 1, rows.length - 1)].remaining;
+}
+
+// ── AI PROMPT BUILDER ─────────────────────────────────────────────────────────
+
+function buildAiPrompt({ newTaxState, oldTaxState, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes }) {
+  const newR = newTaxState ? calcNewTax(newTaxState) : null;
+  const oldR = oldTaxState ? calcOldTax(oldTaxState) : null;
+  const fmt  = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+  const salary = (newR && oldR)
+    ? Math.max(newR.monthly.finalInHand, oldR.monthly.finalInHand)
+    : (newR?.monthly.finalInHand ?? oldR?.monthly.finalInHand ?? 0);
+
+  const winnerLabel = (newR && oldR)
+    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? "New Regime" : "Old Regime")
+    : (newR ? "New Regime" : "Old Regime");
+
+  const swpMonthly = swpItems.reduce((s, i) => s + i.monthlyWithdrawal, 0);
+  const mEmi       = loanItems.reduce((s, i) => s + calcEMI(i).emi, 0);
+  const mSip       = sipItems.reduce((s, i) => s + i.monthlySIP, 0);
+  const mInvest    = expenseItems.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
+  const mNonInvest = expenseItems.reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
+  const yInvest    = yearlyExpenses.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
+  const yNonInvest = yearlyExpenses.reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
+  const mOtherIncome = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const yOtherIncome = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalInflow  = salary + swpMonthly + epfMonthly + mOtherIncome;
+  const totalOutflow = mEmi + mSip + epfMonthly + mInvest + mNonInvest;
+  const surplus      = totalInflow - totalOutflow;
+
+  const savingsRate = totalInflow > 0 ? (surplus / totalInflow) * 100 : 0;
+  const dti         = totalInflow > 0 ? (mEmi / totalInflow) * 100 : 0;
+  const investTotal = mSip + epfMonthly + mInvest;
+  const investRate  = totalInflow > 0 ? (investTotal / totalInflow) * 100 : 0;
+  const yearlyOutflow  = totalOutflow * 12 + yInvest + yNonInvest;
+  const yearlySurplus  = totalInflow * 12 + yOtherIncome - yearlyOutflow;
+
+  const sipLines = sipItems.map(i => {
+    const r   = calcSIP(i);
+    const cat = FUND_CATEGORIES.find(c => c.value === (i.category ?? "index"));
+    const tag = cat ? ` [${cat.label} · ${cat.risk} risk]` : "";
+    return `  - ${i.name}${tag}: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} corpus in ${i.years} yrs @ ${i.returnRate}% p.a.`;
+  }).join("\n") || "  None";
+
+  const loanLines = loanItems.map(i => {
+    const r = calcEMI(i);
+    return `  - ${i.name}: EMI ${fmt(r.emi)}/mo | Principal ${fmt(i.loanAmount)} @ ${i.annualRate}% p.a. over ${i.years} yrs`;
+  }).join("\n") || "  None";
+
+  const investExpLines  = expenseItems.filter(e => e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/mo`).join("\n");
+  const regularExpLines = expenseItems.filter(e => !e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/mo`).join("\n");
+  const yInvestLines    = yearlyExpenses.filter(e => e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n");
+  const yNonInvestLines = yearlyExpenses.filter(e => !e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n");
+
+  const taxBlock = [
+    newR ? `  New Regime: ${fmt(newR.monthly.finalInHand)}/mo in-hand | CTC ${fmt(newR.base)}/yr | Tax ${fmt(newR.totalTax)}/yr` : "",
+    oldR ? `  Old Regime: ${fmt(oldR.monthly.finalInHand)}/mo in-hand | CTC ${fmt(oldR.base)}/yr | Tax ${fmt(oldR.totalTax)}/yr` : "",
+    (newR && oldR)
+      ? `  Best Regime: ${winnerLabel} (saves ${fmt(Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand))}/mo vs the other)`
+      : `  Using: ${winnerLabel}`,
+  ].filter(Boolean).join("\n");
+
+  const nwSipCap           = sipItems.reduce((s, i) => s + (i.lumpsum || 0), 0);
+  const nwPF               = parseFloat(holdings?.pfBalance)  || 0;
+  const nwNPS              = parseFloat(holdings?.npsBalance) || 0;
+  const nwOtherItems       = holdings?.items || [];
+  const nwTotalLiabilities = loanItems.reduce((s, i) => s + getRemainingBalance(i), 0);
+  const nwTotalAssets      = nwSipCap + nwPF + nwNPS + nwOtherItems.reduce((s, it) => s + (it.amount || 0), 0);
+  const nwAssetLines       = [
+    nwSipCap > 0 && `  - SIP Invested Capital: ${fmt(nwSipCap)}`,
+    nwPF     > 0 && `  - Provident Fund (accumulated): ${fmt(nwPF)}`,
+    nwNPS    > 0 && `  - NPS (accumulated): ${fmt(nwNPS)}`,
+    ...nwOtherItems.map(it => `  - ${it.label}: ${fmt(it.amount)}`),
+  ].filter(Boolean).join("\n") || "  No assets recorded yet";
+
+  const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const sipSchedLines = sipItems
+    .filter(i => (i.extraInvestments?.length || 0) + (i.extraWithdrawals?.length || 0) > 0)
+    .flatMap(i => [
+      `  [SIP: ${i.name}]`,
+      ...(i.extraInvestments || []).map(e =>
+        e.type === "onetime"
+          ? `    + ${fmt(e.amount)} one-off in ${MNA[e.month - 1]} of Year ${e.year}`
+          : `    + ${fmt(e.amount)}/yr recurring every ${MNA[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`),
+      ...(i.extraWithdrawals || []).map(e =>
+        e.type === "onetime"
+          ? `    − ${fmt(e.amount)} withdrawal in ${MNA[e.month - 1]} of Year ${e.year}`
+          : `    − ${fmt(e.amount)}/yr withdrawal every ${MNA[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`),
+    ]);
+  const loanSchedLines = loanItems
+    .filter(i => (i.extraPayments?.length || 0) > 0)
+    .flatMap(i => [
+      `  [Loan: ${i.name}]`,
+      ...(i.extraPayments || []).map(e =>
+        e.type === "onetime"
+          ? `    − ${fmt(e.amount)} prepayment in ${MNA[e.month]} ${e.year} (${e.mode === "reduce_emi" ? "reduce EMI" : "shorten loan"})`
+          : `    − ${fmt(e.amount)}/yr every ${MNA[e.recMonth]}, ${e.recStartYear}–${e.recEndYear} (${e.mode === "reduce_emi" ? "reduce EMI" : "shorten loan"})`),
+    ]);
+  const schedBlock = [...sipSchedLines, ...loanSchedLines].join("\n") || "  None";
+
+  return `You are a certified financial planner (CFP) specializing in Indian personal finance. Analyze this person's financial dashboard data and provide structured, actionable insights.
+
+=== TAX & INCOME ===
+${taxBlock || "  No salary data provided yet"}
+
+=== MONTHLY CASH FLOW ===
+Inflows:
+  - Salary (${winnerLabel}): ${fmt(salary)}/mo
+${epfMonthly > 0 ? `  - EPF (employer + employee, counted as investment): ${fmt(epfMonthly)}/mo` : ""}
+${swpMonthly > 0 ? `  - SWP portfolio withdrawals: ${fmt(swpMonthly)}/mo` : ""}
+${mOtherIncome > 0 ? otherIncomes.map(e => `  - ${e.label}: ${fmt(e.amount)}/mo`).join("\n") : ""}
+  Total Monthly Inflow: ${fmt(totalInflow)}/mo
+
+Outflows:
+${mEmi > 0    ? `  - EMIs (${loanItems.length} loan${loanItems.length !== 1 ? "s" : ""}): ${fmt(mEmi)}/mo` : ""}
+${mSip > 0    ? `  - SIP investments (${sipItems.length} fund${sipItems.length !== 1 ? "s" : ""}): ${fmt(mSip)}/mo` : ""}
+${epfMonthly > 0 ? `  - EPF investment: ${fmt(epfMonthly)}/mo` : ""}
+${mInvest > 0 ? `  - Other tagged investments: ${fmt(mInvest)}/mo\n${investExpLines}` : ""}
+${mNonInvest > 0 ? `  - Living expenses: ${fmt(mNonInvest)}/mo\n${regularExpLines}` : ""}
+  Total Monthly Outflow: ${fmt(totalOutflow)}/mo
+  Net Monthly Surplus/Deficit: ${fmt(surplus)}/mo
+
+=== YEARLY PROJECTION ===
+  Annual Inflow: ${fmt(totalInflow * 12 + yOtherIncome)}/yr
+${yOtherIncome > 0 ? `  One-time income: ${fmt(yOtherIncome)}/yr\n${yearlyOtherIncomes.map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n")}` : ""}
+${yInvest > 0 ? `  One-time investments: ${fmt(yInvest)}/yr\n${yInvestLines}` : ""}
+${yNonInvest > 0 ? `  One-time expenses: ${fmt(yNonInvest)}/yr\n${yNonInvestLines}` : ""}
+  Net Annual Surplus/Deficit: ${fmt(yearlySurplus)}/yr
+
+=== KEY RATIOS ===
+  Savings Rate:    ${savingsRate.toFixed(1)}%  (Benchmark: ≥20% healthy, ≥30% excellent)
+  Debt-to-Income:  ${dti.toFixed(1)}%  (Benchmark: ≤30% safe, ≤40% caution, >40% high risk)
+  Investment Rate: ${investRate.toFixed(1)}%  (incl. SIP + EPF + tagged investments; Benchmark: ≥15%)
+
+=== SIP INVESTMENTS ===
+${sipLines}
+
+=== ACTIVE LOANS ===
+${loanLines}
+
+=== SCHEDULED TRANSACTIONS ===
+${schedBlock}
+
+=== NET WORTH SNAPSHOT (as of today) ===
+Assets:
+${nwAssetLines}
+  Total Assets: ${fmt(nwTotalAssets)}
+Liabilities:
+${nwTotalLiabilities > 0 ? `  Outstanding loan principal: −${fmt(nwTotalLiabilities)}` : "  None"}
+  Estimated Net Worth: ${fmt(nwTotalAssets - nwTotalLiabilities)}
+
+---
+Please respond with exactly these four sections (use ## for each header):
+
+## Overall Financial Health
+Give a score out of 10 and a concise 4–5 sentence verdict.
+
+## Top 4 Recommendations
+Number them 1, 2, 3, 4. Be specific and reference actual numbers from the data above. Include at least one tax-optimization tip if relevant.
+
+## Risks & Blind Spots
+List any concerns briefly. If there are none, say so in one line.
+
+## What's Working Well
+List 2 - 3 genuine positives.
+
+Keep the total response under 600 words. Use Indian financial context (80C, NPS, ELSS, HRA, etc.) where relevant. Do not use ** for bullet points — use plain dashes or numbers.`;
+}
+
+module.exports = {
+  calcNewTax, calcOldTax, calcSIP, calcSWP, calcEMI,
+  calcReturns, buildAiPrompt, getRemainingBalance,
+  FUND_CATEGORIES,
+};

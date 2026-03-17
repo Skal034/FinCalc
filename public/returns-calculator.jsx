@@ -2,7 +2,7 @@
 // RETURNS / XIRR CALCULATOR  •  Absolute & Annualised Returns
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo } from "react";
+import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -35,34 +35,11 @@ const ICON = (
 
 const fmtMonth = (m, y) => `${MONTH_NAMES[m]}-${y}`;
 
-function addPeriods(startM, startY, count, freq) {
-  const step = freq==="Monthly"?1:freq==="Quarterly"?3:freq==="Half-yearly"?6:12;
-  const dates = []; let m = startM, y = startY;
-  for (let i = 0; i < count; i++) {
-    dates.push({month:m, year:y});
-    m += step; while (m >= 12) { m -= 12; y++; }
-  }
-  return dates;
-}
-
-function dateToDecimalYear(m, y) { return y + m/12; }
-
-function calcXIRR(cashFlows) {
-  if (!cashFlows.length) return 0;
-  const base = cashFlows[0].decYear;
-  const t = cashFlows.map(c => c.decYear - base);
-  const npv  = r => cashFlows.reduce((s,c,i) => s + c.amount/Math.pow(1+r,t[i]), 0);
-  const dnpv = r => cashFlows.reduce((s,c,i) => s - t[i]*c.amount/Math.pow(1+r,t[i]+1), 0);
-  let r = 0.1;
-  for (let iter = 0; iter < 200; iter++) {
-    const f=npv(r), df=dnpv(r);
-    if (Math.abs(df)<1e-12) break;
-    const nr = r - f/df;
-    if (Math.abs(nr-r)<1e-8) { r=nr; break; }
-    r = Math.max(-0.999, nr);
-  }
-  return isFinite(r) ? r*100 : null;
-}
+// ── Default returns result shape ─────────────────────────────────────────────────
+const DEFAULT_RETURNS_RESULT = {
+  rows: [], totalInvested: 0, totalReceived: 0, netReturn: 0,
+  xirr: null, calculatedMaturityDate: { month: 0, year: new Date().getFullYear() },
+};
 
 function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif" }) {
   const s   = { ...state };
@@ -73,41 +50,8 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
     setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y }));
   };
 
-  const lastInvDate = (() => { const d=addPeriods(s.invStartM,s.invStartY,s.invCount,s.frequency); return d[d.length-1]; })();
-  const lastWithDate = s.withAmount>0 && s.withCount>0
-    ? (() => { const d=addPeriods(s.withStartM,s.withStartY,s.withCount,s.withFrequency); return d[d.length-1]; })()
-    : null;
-
-  const calculatedMaturityDate = (() => {
-    const invDY = dateToDecimalYear(lastInvDate.month, lastInvDate.year);
-    const withDY = lastWithDate ? dateToDecimalYear(lastWithDate.month, lastWithDate.year) : invDY;
-    const maxDY = Math.max(invDY, withDY);
-    let m = Math.floor((maxDY%1)*12)+1, y = Math.floor(maxDY);
-    if (m>=12) { m=0; y++; }
-    return {month:m, year:y};
-  })();
-
-  const { rows, totalInvested, totalReceived, netReturn, xirr } = useMemo(() => {
-    const rows = [];
-    const invDates = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency);
-    for (const d of invDates)
-      rows.push({label:"Investment", month:d.month, year:d.year, amount:-s.invAmount, decYear:dateToDecimalYear(d.month,d.year)});
-    if (s.withAmount>0 && s.withCount>0) {
-      const wDates = addPeriods(s.withStartM, s.withStartY, s.withCount, s.withFrequency);
-      for (const d of wDates)
-        rows.push({label:"Withdrawal", month:d.month, year:d.year, amount:+s.withAmount, decYear:dateToDecimalYear(d.month,d.year)});
-    }
-    if (s.maturityAmount>0)
-      rows.push({label:"Maturity", month:calculatedMaturityDate.month, year:calculatedMaturityDate.year, amount:+s.maturityAmount, decYear:dateToDecimalYear(calculatedMaturityDate.month, calculatedMaturityDate.year)});
-    rows.sort((a,b) => a.decYear-b.decYear);
-    let totalInvested=0, totalReceived=0, idx=0;
-    const numbered = rows.map(r => {
-      if (r.amount<0) totalInvested+=Math.abs(r.amount); else totalReceived+=r.amount;
-      return {...r, idx:++idx, totalInvested, totalReceived};
-    });
-    const xirr = calcXIRR(numbered.map(r=>({amount:r.amount, decYear:r.decYear})));
-    return { rows:numbered, totalInvested, totalReceived, netReturn:totalReceived-totalInvested, xirr };
-  }, [s, calculatedMaturityDate]);
+const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT);
+  const { rows, totalInvested, totalReceived, netReturn, xirr, calculatedMaturityDate } = result;
 
   const chartData = rows.map(r => ({
     label: fmtMonth(r.month, r.year),

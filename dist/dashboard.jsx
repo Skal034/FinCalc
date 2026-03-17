@@ -9,11 +9,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
-import { calcNewTax } from "./new-tax-calculator";
-import { calcOldTax }  from "./old-tax-calculator";
-import { calcSIP, FUND_CATEGORIES } from "./sip-calculator";
-import { calcSWP }     from "./swp-calculator";
-import { calcEMI }     from "./loan-calculator";
+import { FUND_CATEGORIES } from "./sip-calculator";
+import { useCalcResult } from "./api";
 import {
   cur, lakh, fmtINR,
   BAR_RADIUS, AXIS_TICK,
@@ -46,16 +43,14 @@ const HOLDING_CATEGORIES = [
   { value: "other",     label: "Other Asset",            col: "#94a3b8" },
 ];
 
-// Estimated remaining principal on a loan as of today
-function getRemainingBalance(loanItem) {
-  const now = new Date();
-  const [sm, sy] = loanItem.startDate.split("-").map(Number);
-  const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
-  if (elapsed <= 0) return loanItem.loanAmount;
-  const { rows } = calcEMI(loanItem);
-  if (!rows.length || elapsed >= rows.length) return 0;
-  return rows[Math.min(elapsed - 1, rows.length - 1)].remaining;
-}
+// ── Default calculation result shapes ────────────────────────────────────────
+const DEFAULT_TAX_RESULT   = { base: 0, mode: "ctc", flex: 0, finalInHand: 0, totalTax: 0,
+  empEPF: 0, empPF: 0, empNPS: 0, taxableIncome: 0, totalExempt: 0, netBonus: 0,
+  monthly: { finalInHand: 0, totalTax: 0 } };
+const DEFAULT_SIP_RESULT   = { rows: [], totalInvested: 0, finalValue: 0, totalGain: 0, absoluteReturn: 0, extraInvTotal: 0, extraWdrTotal: 0, finalInflAdj: 0 };
+const DEFAULT_SWP_RESULT   = { rows: [], finalValue: 0, totalWithdrawn: 0, depletionYear: null, inflWithdrawal: 0, extraWdrTotal: 0, extraInvTotal: 0, finalInflAdj: 0 };
+const DEFAULT_EMI_RESULT   = { emi: 0, currentEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0, paidOffMonth: "\u2014", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0 };
+const DEFAULT_DASH_RESULT  = { newR: null, oldR: null, sipResults: [], swpResults: [], loanResults: [] };
 
 // ── Icons ────────────────────────────────────────────────────────────────────
 const GRID_ICON = (
@@ -126,8 +121,8 @@ export function DashboardHeroCard({ onNavigate, newTaxState, oldTaxState }) {
   const [hovered, setHovered] = useState(false);
   const isMobile = useIsMobile();
 
-  const newR = useMemo(() => calcNewTax(newTaxState), [newTaxState]);
-  const oldR = useMemo(() => calcOldTax(oldTaxState),  [oldTaxState]);
+  const { result: newR } = useCalcResult("/api/calc/new-tax", newTaxState, DEFAULT_TAX_RESULT);
+  const { result: oldR } = useCalcResult("/api/calc/old-tax", oldTaxState, DEFAULT_TAX_RESULT);
 
   const newWins     = newR.monthly.finalInHand >= oldR.monthly.finalInHand;
   const diff        = Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand);
@@ -300,8 +295,8 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // INSTANCE CARDS — SIP, SWP, Loan
 // ══════════════════════════════════════════════════════════════════════════════
-function SIPCard({ item, onRemove, onView }) {
-  const r   = useMemo(() => calcSIP(item), [item]);
+function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
+  const r   = result;
   const cat = FUND_CATEGORIES.find(c => c.value === (item.category ?? "index"));
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
@@ -335,8 +330,8 @@ function SIPCard({ item, onRemove, onView }) {
   );
 }
 
-function SWPCard({ item, onRemove, onView }) {
-  const r = useMemo(() => calcSWP(item), [item]);
+function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView }) {
+  const r = result;
   const healthy = r.finalValue > 0;
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
@@ -370,8 +365,8 @@ function SWPCard({ item, onRemove, onView }) {
   );
 }
 
-function LoanCard({ item, onRemove, onView }) {
-  const r = useMemo(() => calcEMI(item), [item]);
+function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView }) {
+  const r = result;
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
       <Card style={{ height: "100%", boxSizing: "border-box" }}>
@@ -509,7 +504,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsChange }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange }) {
   const h   = holdings ?? { pfBalance: 0, npsBalance: 0, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput, setLabelInput] = useState("");
@@ -520,11 +515,17 @@ function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsCha
   const sipCapItems = sipItems.filter(i => (i.lumpsum || 0) > 0);
   const sipCapital  = sipCapItems.reduce((s, i) => s + i.lumpsum, 0);
 
-  // ── Auto-detected: remaining loan balances ─────────────────────────────────
-  const loanBalances = useMemo(
-    () => loanItems.map(i => ({ name: i.name, remaining: getRemainingBalance(i) })),
-    [loanItems]
-  );
+  // ── Auto-detected: remaining loan balances (from batch API result rows) ─────
+  const loanBalances = loanItems.map((item, i) => {
+    const res = loanResults[i];
+    if (!res?.rows?.length) return { name: item.name, remaining: item.loanAmount };
+    const now = new Date();
+    const [sm, sy] = (item.startDate || "0-2025").split("-").map(Number);
+    const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
+    if (elapsed <= 0) return { name: item.name, remaining: item.loanAmount };
+    if (elapsed >= res.rows.length) return { name: item.name, remaining: 0 };
+    return { name: item.name, remaining: res.rows[Math.min(elapsed - 1, res.rows.length - 1)].remaining };
+  });
   const totalLiabilities = loanBalances.reduce((s, l) => s + l.remaining, 0);
 
   // ── PF / NPS visibility ────────────────────────────────────────────────────
@@ -665,7 +666,7 @@ function HoldingsCard({ sipItems, loanItems, newR, oldR, holdings, onHoldingsCha
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange }) {
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
   const [rawAmt,     setRawAmt]       = useState("");
@@ -691,7 +692,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, expenseI
 
   // ── Monthly base figures ───────────────────────────────────────────────────
   const swpMonthly   = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
-  const mEmi         = useMemo(() => loanItems.reduce((s, item) => s + calcEMI(item).emi, 0), [loanItems]);
+  const mEmi         = loanResults.reduce((s, r) => s + r.emi, 0);
   const mSip         = sipItems.reduce((s, item) => s + item.monthlySIP, 0);
   const mInvest         = expenseItems.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const mLiving         = expenseItems.reduce((s, e) => s + (e.amount || 0), 0);
@@ -1084,9 +1085,10 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
   const totalCount = (newTax ? 1 : 0) + (oldTax ? 1 : 0) + sipItems.length + swpItems.length + loanItems.length;
 
-  // Tax calculations — only if saved instances exist
-  const newR = useMemo(() => newTax ? calcNewTax(newTax) : null, [newTax]);
-  const oldR = useMemo(() => oldTax ? calcOldTax(oldTax) : null,  [oldTax]);
+  // Batch calculations via backend API
+  const dashBatchInput = { newTax, oldTax, sipItems, swpItems: swpItems, loanItems };
+  const { result: dashCalcs } = useCalcResult("/api/calc/dashboard", dashBatchInput, DEFAULT_DASH_RESULT);
+  const { newR, oldR, sipResults, swpResults, loanResults } = dashCalcs;
 
   // EPF: use the winning (or only available) regime's data
   const epfMonthly = useMemo(() => {
@@ -1152,6 +1154,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
               sipItems={sipItems}
               swpItems={swpItems}
               loanItems={loanItems}
+              loanResults={loanResults}
               expenseItems={expenseItems}
               yearlyExpenses={yearlyExpenses}
               epfMonthly={epfMonthly}
@@ -1166,6 +1169,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             <HoldingsCard
               sipItems={sipItems}
               loanItems={loanItems}
+              loanResults={loanResults}
               newR={newR}
               oldR={oldR}
               holdings={holdings}
@@ -1250,8 +1254,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             </div>
             {sipItems.length > 0 ? (
               <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                {sipItems.map(item => (
-                  <SIPCard key={item.id} item={item} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} />
+                {sipItems.map((item, i) => (
+                  <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} />
                 ))}
               </div>
             ) : (
@@ -1276,8 +1280,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             </div>
             {swpItems.length > 0 ? (
               <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                {swpItems.map(item => (
-                  <SWPCard key={item.id} item={item} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} />
+                {swpItems.map((item, i) => (
+                  <SWPCard key={item.id} item={item} result={swpResults?.[i] ?? DEFAULT_SWP_RESULT} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} />
                 ))}
               </div>
             ) : (
@@ -1302,8 +1306,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             </div>
             {loanItems.length > 0 ? (
               <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                {loanItems.map(item => (
-                  <LoanCard key={item.id} item={item} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} />
+                {loanItems.map((item, i) => (
+                  <LoanCard key={item.id} item={item} result={loanResults?.[i] ?? DEFAULT_EMI_RESULT} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} />
                 ))}
               </div>
             ) : (

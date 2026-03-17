@@ -2,7 +2,8 @@
 // OLD TAX REGIME SALARY CALCULATOR  •  FY 2025–26
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -29,7 +30,19 @@ const ICON_CALC = (
     <path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/>
   </svg>
 );
-
+// ── Default result shape — shown while the first API response is in-flight ───
+const DEFAULT_OLD_TAX_RESULT = {
+  base: 0, mode: "ctc", daAmount: 0, actualBase: 0, hra: 0, flex: 0, flexP: 0,
+  empEPF: 0, beforeTax: 0, stdDed: 50000, totalExempt: 0, flexUsed: 0,
+  npsLimit: 0, nps: 0, empNPS: 0, taxableIncome: 0, baseTax: 0, rebate: 0,
+  marginal_relief: 0, surcharge: 0, cess: 0, totalTax: 0, incomeAfterTax: 0,
+  empPF: 0, optBase: 0, optActual: 0, finalInHand: 0, slabBreakdown: [],
+  effectiveTaxRate: 0, bonuses: [], totalBonus: 0, bonusTax: 0, netBonus: 0,
+  hraExempt: 0, total80C: 0, sec80D: 0, sec80DD: 0, sec80DDB: 0,
+  sec80U: 0, sec80E: 0, sec80EEB: 0, sec80GGA: 0, sec80GGC: 0,
+  sec80EE: 0, sec80EEA: 0, sec24B: 0, sec80TTA: 0, sec80CCD2: 0,
+  monthly: { finalInHand: 0, totalTax: 0 },
+};
 // ── Helper: Calculate tax liability only (Old Regime) ─────────────────────────
 function calculateTaxLiabilityOldRegime(taxableIncome) {
   const slabs = [
@@ -151,7 +164,7 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
 }
 
 // ── Core calculation ────────────────────────────────────────────────────────
-export function calcOldTax(s) {
+function calcOldTax(s) {
   const mode = s.salaryMode ?? "ctc";
   let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
   if (mode === "basic") {
@@ -297,7 +310,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
   const setStep = v => setState(p => ({ ...p, step: v }));
   const step    = state.step || 0;
   const isMobile = useIsMobile();
-  const r = useMemo(() => calcOldTax(s), [s]);
+  const { result: r } = useCalcResult("/api/calc/old-tax", s, DEFAULT_OLD_TAX_RESULT);
 
   const isBasic = (s.salaryMode ?? "ctc") === "basic";
   const setFlex = field => v => {

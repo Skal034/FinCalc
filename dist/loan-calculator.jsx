@@ -2,7 +2,8 @@
 // LOAN & EMI CALCULATOR  •  with Extra Prepayments (Shorten / Reduce EMI)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
+import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -50,8 +51,14 @@ const EMPTY_RESULT = {
   paidOffMonth: "—", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0,
 };
 
-// ── Core calculation (full month-by-month with prepayments) ──────────────────
-export function calcEMI(s) {
+// ── Default EMI result shape ─────────────────────────────────────────────────
+const DEFAULT_EMI_RESULT = {
+  emi: 0, currentEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0,
+  paidOffMonth: "—", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0,
+};
+
+// ── Core calculation (full month-by-month with prepayments) ────────────────
+function calcEMI(s) {
   // Guard: return safe zeros when any required input is missing or zero
   // (e.g. user has cleared the loan amount field mid-edit)
   if (!s.loanAmount || s.loanAmount <= 0 || !s.years || s.years <= 0 || !s.annualRate || s.annualRate <= 0) {
@@ -322,8 +329,9 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
   const isMobile = useIsMobile();
   const extras = s.extraPayments || [];
 
+  const { result: loanResult } = useCalcResult("/api/calc/loan", s, DEFAULT_EMI_RESULT);
   const { emi, currentEmi, rows, totalPaid, totalInterest, totalPrepaid,
-    paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved } = useMemo(() => calcEMI(s), [s]);
+    paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved } = loanResult;
 
   const [activePage, setActivePage] = useState(1);
   const PAGE = 12, totalPages = Math.ceil(rows.length / PAGE);
