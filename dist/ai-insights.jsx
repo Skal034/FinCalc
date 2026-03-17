@@ -1,9 +1,8 @@
 ﻿// ─────────────────────────────────────────────────────────────────────────────
-// AI FINANCIAL INSIGHTS  •  Powered by Firebase AI Logic (free tier)
+// AI FINANCIAL INSIGHTS  •  Powered by Google Gemini (via Cloud Function)
 //
-// The backend builds the prompt via POST /api/ai-prompt.
-// The actual Gemini call is made here using the firebase/ai client SDK so no
-// Gemini API key is required — Firebase AI Logic handles auth for free.
+// The backend builds the prompt and streams the Gemini response via
+// POST /api/ai-insights (SSE). The GEMINI_API_KEY is stored server-side.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState } from "react";

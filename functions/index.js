@@ -9,9 +9,9 @@
 //                      compatible with existing encrypted Firestore data
 //
 // AI Analysis:
-//   The /api/ai-prompt endpoint builds and returns the Gemini prompt.
-//   The actual Gemini call is made client-side via Firebase AI Logic
-//   (free tier) — no GEMINI_API_KEY required.
+//   The /api/ai-insights endpoint builds the Gemini prompt and streams the
+//   response as SSE. The GEMINI_API_KEY secret must be set via:
+//   firebase functions:secrets:set GEMINI_API_KEY
 // ─────────────────────────────────────────────────────────────────────────────
 
 "use strict";

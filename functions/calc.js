@@ -659,9 +659,8 @@ function getRemainingBalance(loanItem) {
 
 // ── AI PROMPT BUILDER ─────────────────────────────────────────────────────────
 
-function buildAiPrompt({ newTaxState, oldTaxState, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes }) {
-  const newR = newTaxState ? calcNewTax(newTaxState) : null;
-  const oldR = oldTaxState ? calcOldTax(oldTaxState) : null;
+function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes }) {
+  // newR / oldR are pre-computed results from the dashboard batch API (or null if regime not configured)
   const fmt  = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
   const salary = (newR && oldR)
@@ -671,6 +670,11 @@ function buildAiPrompt({ newTaxState, oldTaxState, sipItems, swpItems, loanItems
   const winnerLabel = (newR && oldR)
     ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? "New Regime" : "Old Regime")
     : (newR ? "New Regime" : "Old Regime");
+
+  // Net annual bonus from the winner regime (matches dashboard yearly inflow formula)
+  const winnerNetBonus = (newR && oldR)
+    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR).netBonus || 0
+    : (newR?.netBonus ?? oldR?.netBonus ?? 0);
 
   const swpMonthly = swpItems.reduce((s, i) => s + i.monthlyWithdrawal, 0);
   const mEmi       = loanItems.reduce((s, i) => s + calcEMI(i).emi, 0);
@@ -685,12 +689,16 @@ function buildAiPrompt({ newTaxState, oldTaxState, sipItems, swpItems, loanItems
   const totalOutflow = mEmi + mSip + epfMonthly + mInvest + mNonInvest;
   const surplus      = totalInflow - totalOutflow;
 
-  const savingsRate = totalInflow > 0 ? (surplus / totalInflow) * 100 : 0;
-  const dti         = totalInflow > 0 ? (mEmi / totalInflow) * 100 : 0;
-  const investTotal = mSip + epfMonthly + mInvest;
-  const investRate  = totalInflow > 0 ? (investTotal / totalInflow) * 100 : 0;
+  // Yearly inflow includes net annual bonus — identical to dashboard's yearly formula
+  const yearlyInflow   = totalInflow * 12 + yOtherIncome + winnerNetBonus;
   const yearlyOutflow  = totalOutflow * 12 + yInvest + yNonInvest;
-  const yearlySurplus  = totalInflow * 12 + yOtherIncome - yearlyOutflow;
+  const yearlySurplus  = yearlyInflow - yearlyOutflow;
+
+  // Ratios based on yearly view (includes one-off income, investments & expenses)
+  const savingsRate  = yearlyInflow > 0 ? (yearlySurplus / yearlyInflow) * 100 : 0;
+  const dti          = yearlyInflow > 0 ? ((mEmi * 12) / yearlyInflow) * 100 : 0;
+  const yInvestTotal = (mSip + epfMonthly + mInvest) * 12 + yInvest;
+  const investRate   = yearlyInflow > 0 ? (yInvestTotal / yearlyInflow) * 100 : 0;
 
   const sipLines = sipItems.map(i => {
     const r   = calcSIP(i);
@@ -778,13 +786,14 @@ ${mNonInvest > 0 ? `  - Living expenses: ${fmt(mNonInvest)}/mo\n${regularExpLine
   Net Monthly Surplus/Deficit: ${fmt(surplus)}/mo
 
 === YEARLY PROJECTION ===
-  Annual Inflow: ${fmt(totalInflow * 12 + yOtherIncome)}/yr
+  Annual Inflow: ${fmt(yearlyInflow)}/yr
+${winnerNetBonus > 0 ? `  - Net Annual Bonus (after tax): ${fmt(winnerNetBonus)}/yr` : ""}
 ${yOtherIncome > 0 ? `  One-time income: ${fmt(yOtherIncome)}/yr\n${yearlyOtherIncomes.map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n")}` : ""}
 ${yInvest > 0 ? `  One-time investments: ${fmt(yInvest)}/yr\n${yInvestLines}` : ""}
 ${yNonInvest > 0 ? `  One-time expenses: ${fmt(yNonInvest)}/yr\n${yNonInvestLines}` : ""}
   Net Annual Surplus/Deficit: ${fmt(yearlySurplus)}/yr
 
-=== KEY RATIOS ===
+=== KEY RATIOS (annualised — includes one-off yearly items) ===
   Savings Rate:    ${savingsRate.toFixed(1)}%  (Benchmark: ≥20% healthy, ≥30% excellent)
   Debt-to-Income:  ${dti.toFixed(1)}%  (Benchmark: ≤30% safe, ≤40% caution, >40% high risk)
   Investment Rate: ${investRate.toFixed(1)}%  (incl. SIP + EPF + tagged investments; Benchmark: ≥15%)
