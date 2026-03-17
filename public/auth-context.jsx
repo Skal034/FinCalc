@@ -36,7 +36,7 @@ export const CALC_DEFAULTS = {
   oldTax: {
     salaryMode: "ctc", monthlyBasic: 50000, daP: 55, monthlyTA: 3600, monthlyOther: 0,
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
-    rentPaid: 0, isMetro: false,
+    rentPaid: 0, isMetro: false, govtEmployee: false,
     sec80C: 0, sec80CCD: 0, sec80CCD2: 0,
     sec80DSelf: 0, sec80DParent: 0, parentAge: "none",
     sec80DD: 0, ddSevere: false, sec80DDB: 0, ddbSenior: false,

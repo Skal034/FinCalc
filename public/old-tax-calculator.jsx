@@ -198,7 +198,7 @@ function calcOldTax(s) {
   const d80DDLimit   = s.ddSevere  ? 125000 : 75000;
   const d80DDBLimit  = s.ddbSenior ? 100000 : 40000;
   const d80ULimit    = s.uSevere   ? 125000 : 75000;
-  const d80CCD2Limit = 0.14 * actualBase;
+  const d80CCD2Limit = (s.govtEmployee ? 0.14 : 0.10) * actualBase;
   const b24BLimit    = s.loanType==="letout" ? Infinity : s.loanType==="repair" ? 30000 : 200000;
 
   const c80C    = Math.min(s.sec80C, 150000);
@@ -466,9 +466,39 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
           <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:18 }}>
             <Card>
               <SectionTitle accent={ACCENT}>Primary Deductions</SectionTitle>
-              <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="PF+PPF+ELSS+LIC etc." accent={ACCENT} />
-              <CappedInput label="Section 80CCD(1B) — Additional NPS" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="over & above 80C" accent={ACCENT} />
-              <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.sec80CCD2} onChange={set("sec80CCD2")} limit={r.d80CCD2Limit} hint="up to 14% of basic" accent={ACCENT} />
+              {/* 80C with breakdown panel */}
+              <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="Max ₹1.5L — see breakdown below" accent={ACCENT} />
+              <details style={{ marginBottom:16 }}>
+                <summary style={{ cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-muted)", letterSpacing:0.3, userSelect:"none", listStyle:"none", display:"flex", alignItems:"center", gap:6 }}>
+                  <span style={{ fontSize:14 }}>ℹ️</span> What counts under Section 80C?
+                </summary>
+                <div style={{ marginTop:8, background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius:10, padding:"12px 14px", fontSize:12, color:"var(--text-secondary)", lineHeight:1.8 }}>
+                  {[
+                    ["Employee PF (EPF/GPF)",        "Auto-included in your PF deduction"],
+                    ["PPF (Public Provident Fund)",   "Up to ₹1.5L/year into PPF account"],
+                    ["ELSS Mutual Fund",              "3-year lock-in; no inner limit"],
+                    ["LIC / Term / ULIP premiums",   "Life insurance premiums paid"],
+                    ["Home loan — principal repaid", "Principal component of EMI only"],
+                    ["NPS own contribution §80CCD(1)","Included within this ₹1.5L cap; add extra ₹50K via §80CCD(1B) below"],
+                    ["NSC (National Savings Cert.)",  "Accrued interest also qualifies"],
+                    ["Sukanya Samriddhi (SSY)",       "Up to ₹1.5L/year"],
+                    ["5-year Tax-Saver FD",          "At any scheduled bank"],
+                    ["Tuition fees (2 children)",    "Full-time education in India"],
+                  ].map(([item, note]) => (
+                    <div key={item} style={{ display:"flex", gap:8, borderBottom:"1px solid var(--row-border)", paddingBottom:4, marginBottom:4 }}>
+                      <span style={{ color:ACCENT, fontWeight:700, minWidth:8 }}>•</span>
+                      <span><b style={{ color:"var(--text-primary)" }}>{item}</b> — {note}</span>
+                    </div>
+                  ))}
+                  <div style={{ marginTop:6, color:"var(--text-muted)", fontSize:11 }}>Combined ceiling across all items: ₹1,50,000. Employee PF is auto-deducted by your employer and already reduces your take-home — include it here only if it isn't reflected in your CTC structure above.</div>
+                </div>
+              </details>
+              <CappedInput label="Section 80CCD(1B) — Additional NPS (Self)" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="Extra ₹50K over & above the ₹1.5L 80C limit" accent={ACCENT} />
+              {/* Govt employee toggle — affects 80CCD(2) cap */}
+              <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
+                <Toggle label="Central / State Government employee?" value={!!s.govtEmployee} onChange={set("govtEmployee")} accent={ACCENT} />
+              </div>
+              <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.sec80CCD2} onChange={set("sec80CCD2")} limit={r.d80CCD2Limit} hint={s.govtEmployee ? "up to 14% of basic (govt employees)" : "up to 10% of basic (private sector — select govt above for 14%)"} accent={ACCENT} />
 
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius:12, padding:14, marginBottom:16 }}>
                 <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80D — Mediclaim</div>
