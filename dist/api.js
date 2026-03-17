@@ -42,6 +42,54 @@ export async function apiFetch(path, body = null) {
   return response.json();
 }
 
+/**
+ * POST to a streaming SSE backend endpoint.
+ * Calls onChunk(textPiece) for each streamed text fragment until [DONE].
+ */
+export async function apiFetchStream(path, body, onChunk) {
+  const user = auth.currentUser;
+  const token = user ? await user.getIdToken() : null;
+
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const response = await fetch(path, {
+    method:  "POST",
+    headers,
+    body:    JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    let message = response.statusText;
+    try { message = (await response.json()).error || message; } catch (_) {}
+    throw new Error(message);
+  }
+
+  const reader  = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop(); // keep any incomplete trailing line
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      const data = line.slice(6).trim();
+      if (data === "[DONE]") return;
+      try {
+        const parsed = JSON.parse(data);
+        if (parsed.error) throw new Error(parsed.error);
+        if (parsed.text)  onChunk(parsed.text);
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+      }
+    }
+  }
+}
+
 // ── Debounced calculation hook ────────────────────────────────────────────────
 
 const DEBOUNCE_MS = 350;

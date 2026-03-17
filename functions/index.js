@@ -30,9 +30,11 @@ const {
 } = require("./calc");
 
 const { deriveKey, encryptData, decryptData } = require("./crypto");
+const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // ── Firebase secrets ──────────────────────────────────────────────────────────
 const FINCALC_APP_SALT = defineSecret("FINCALC_APP_SALT");
+const GEMINI_API_KEY   = defineSecret("GEMINI_API_KEY");
 
 // ── Firebase Admin ────────────────────────────────────────────────────────────
 admin.initializeApp();
@@ -146,17 +148,41 @@ app.post("/api/calc/dashboard", (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AI prompt builder  — returns the prompt string so the client can call
-// Firebase AI Logic (free tier) directly without a Gemini API key
+// ── AI insights  — builds prompt, streams Gemini response via SSE
+// The GEMINI_API_KEY secret must be set via:
+//   firebase functions:secrets:set GEMINI_API_KEY
+// Get a free key at https://aistudio.google.com/app/apikey
 // ─────────────────────────────────────────────────────────────────────────────
 
-app.post("/api/ai-prompt", (req, res) => {
+app.post("/api/ai-insights", verifyAuth, async (req, res) => {
+  const apiKey = GEMINI_API_KEY.value();
+  if (!apiKey) return res.status(503).json({ error: "GEMINI_API_KEY secret not configured" });
+
   try {
     const prompt = buildAiPrompt(req.body);
-    res.json({ prompt });
+    const genAI  = new GoogleGenerativeAI(apiKey);
+    const model  = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+
+    const result = await model.generateContentStream(prompt);
+    for await (const chunk of result.stream) {
+      const text = chunk.text();
+      if (text) res.write(`data: ${JSON.stringify({ text })}\n\n`);
+    }
+    res.write("data: [DONE]\n\n");
+    res.end();
   } catch (err) {
-    console.error("buildAiPrompt error:", err);
-    res.status(400).json({ error: err.message });
+    console.error("ai-insights error:", err);
+    if (res.headersSent) {
+      res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+      res.end();
+    } else {
+      res.status(500).json({ error: err.message });
+    }
   }
 });
 
@@ -208,7 +234,7 @@ app.post("/api/state", verifyAuth, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.api = onRequest(
   {
-    secrets:  [FINCALC_APP_SALT],
+    secrets:  [FINCALC_APP_SALT, GEMINI_API_KEY],
     cors:     true,
     region:   "us-central1",
     invoker:  "public",

@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { Card } from "./shared-ui";
-import { apiFetch } from "./api";
+import { apiFetchStream } from "./api";
 
 const DASH_GRAD = "linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%)";
 const C_RED     = "#ef4444";
@@ -90,36 +90,19 @@ export default function AIInsightsCard({
     setInsights("");
     setDone(false);
     try {
-      // 1. Get the pre-built prompt from the backend
-      const { prompt } = await apiFetch("/api/ai-prompt", {
+      // Stream the AI analysis from the backend (Gemini via Cloud Function)
+      let text = "";
+      await apiFetchStream("/api/ai-insights", {
         newR, oldR, sipItems, swpItems, loanItems,
         expenseItems, yearlyExpenses, epfMonthly,
         holdings, otherIncomes, yearlyOtherIncomes,
-      });
-
-      // 2. Call Firebase AI Logic (free tier) — no API key needed
-      const { getAI, getGenerativeModel, GoogleAIBackend } = await import("firebase/ai");
-      const { app } = await import("./firebase-config");
-      const ai    = getAI(app, { backend: new GoogleAIBackend() });
-      const model = getGenerativeModel(ai, { model: "gemini-2.0-flash" });
-      const stream = await model.generateContentStream(prompt);
-      let text = "";
-      for await (const chunk of stream.stream) {
-        text += chunk.text();
+      }, (chunk) => {
+        text += chunk;
         setInsights(text);
-      }
+      });
       setDone(true);
     } catch (e) {
-      const msg = e?.message || "Unknown error";
-      if (/not.enabled|API_NOT_ENABLED|SERVICE_DISABLED/i.test(msg)) {
-        setError(
-          "Firebase AI Logic is not enabled for this project. " +
-          "Go to Firebase Console \u2192 AI Logic, click \u2018Get started\u2019, and enable the Gemini Developer API. " +
-          "No billing is required for the free tier."
-        );
-      } else {
-        setError(msg);
-      }
+      setError(e?.message || "Unknown error");
     } finally {
       setLoading(false);
     }
