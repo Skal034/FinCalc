@@ -1314,10 +1314,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                       borderRadius: "6px 6px 0 0",
                       transition: "color 0.15s",
                       whiteSpace: "nowrap",
-                      display: "flex", alignItems: "center", gap: 6,
                     }}>
-                    <span>{tab.icon}</span>
-                    <span>{tab.label}</span>
+                    {tab.label}
                   </button>
                 );
               })}

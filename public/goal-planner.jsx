@@ -293,31 +293,29 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
         {/* Two-column layout — SVG sits over this */}
         <div style={{ display: "flex", justifyContent: "space-between", position: "relative" }}>
           {/* Sources column */}
-          <div style={{ width: 200, flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
+          <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
             <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Sources</div>
             {sources.length === 0 && (
               <div style={{ color: "var(--text-muted)", fontSize: 12 }}>Add SIPs or holdings to link</div>
             )}
             {sources.map(src => (
               <div key={src.key} ref={el => sourceRefs.current[src.key] = el}
-                style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: 9, padding: "9px 12px", fontSize: 12, color: "var(--text-secondary)", fontWeight: 600, display: "flex", alignItems: "center", gap: 7 }}>
-                <span style={{ fontSize: 15, flexShrink: 0 }}>{src.icon}</span>
+                style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: 9, padding: "7px 10px", fontSize: 11, color: "var(--text-secondary)", fontWeight: 600, display: "flex", alignItems: "center" }}>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</span>
               </div>
             ))}
           </div>
 
           {/* Goals column */}
-          <div style={{ width: 200, flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
+          <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
             <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2, textAlign: "right" }}>Goals</div>
             {goals.map((goal, gi) => {
               const col = GOAL_COLORS[gi % GOAL_COLORS.length];
               return (
                 <div key={goal.id} ref={el => goalRefs.current[goal.id] = el}
                   onClick={() => onEditGoal(goal)}
-                  style={{ background: col + "18", border: `1.5px solid ${col}44`, borderRadius: 9, padding: "9px 12px", fontSize: 12, color: "var(--text-primary)", fontWeight: 700, display: "flex", alignItems: "center", gap: 7, cursor: "pointer", justifyContent: "flex-end" }}>
+                  style={{ background: col + "18", border: `1.5px solid ${col}44`, borderRadius: 9, padding: "7px 10px", fontSize: 11, color: "var(--text-primary)", fontWeight: 700, display: "flex", alignItems: "center", cursor: "pointer", justifyContent: "flex-end" }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</span>
-                  <span style={{ fontSize: 15, flexShrink: 0 }}>{goal.type === "retirement" ? "🌅" : "🎯"}</span>
                 </div>
               );
             })}
@@ -337,9 +335,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove }) {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <div style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: `linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>
-              {goal.type === "retirement" ? "🌅" : "🎯"}
-            </div>
+            <span style={{ width: 3, height: 20, background: `linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`, borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
             <div style={{ minWidth: 0 }}>
               <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
               <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>
@@ -392,14 +388,14 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove }) {
         {/* Shortfall or ✓ */}
         {shortfall > 0 ? (
           <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "8px 10px" }}>
-            <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>⚠ Shortfall: {lakh(shortfall)}</div>
+            <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
             {suggestedSIP > 0 && (
               <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Add ~{cur(suggestedSIP)}/mo SIP to close gap</div>
             )}
           </div>
         ) : (
           <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 8, padding: "8px 10px" }}>
-            <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>✓ Goal fully funded</div>
+            <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Goal fully funded</div>
           </div>
         )}
       </Card>
@@ -484,10 +480,10 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
 
         {/* Type selector */}
         <div style={{ display: "flex", gap: 8, marginBottom: 20, marginTop: 4 }}>
-          {[{ v: "target", icon: "🎯", label: "Target Amount" }, { v: "retirement", icon: "🌅", label: "Retirement Income" }].map(t => (
+          {[{ v: "target", label: "Target Amount" }, { v: "retirement", label: "Retirement Income" }].map(t => (
             <button key={t.v} onClick={() => upd("type")(t.v)}
               style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 700, fontSize: 12, cursor: "pointer", border: `1.5px solid ${goal.type === t.v ? MODAL_ACC : "var(--input-border)"}`, background: goal.type === t.v ? MODAL_ACC : "var(--chip-bg)", color: goal.type === t.v ? "#fff" : "var(--text-secondary)" }}>
-              {t.icon} {t.label}
+              {t.label}
             </button>
           ))}
         </div>
@@ -588,9 +584,9 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
             <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}>{progress.currentPct.toFixed(1)}% today · {progress.percent.toFixed(1)}% projected</span>
             {progress.shortfall > 0 ? (
-              <span style={{ color: "#ef4444", fontSize: 11 }}>⚠ {lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
+              <span style={{ color: "#ef4444", fontSize: 11 }}>{lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
             ) : progress.totalCovered > 0 ? (
-              <span style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>✓ Fully funded</span>
+              <span style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Fully funded</span>
             ) : null}
           </div>
 
