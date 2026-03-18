@@ -61,49 +61,72 @@ function matchExtra(e, yr, m) {
 const DEFAULT_SIP_RESULT = {
   rows: [], totalInvested: 0, finalValue: 0, finalInflAdj: 0,
   totalGain: 0, extraInvTotal: 0, extraWdrTotal: 0, absoluteReturn: 0,
+  totalCGTax: 0, totalLTCGGain: 0, totalSTCGGain: 0, cgIsDebt: false,
 };
 
 function calcSIP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
   const extraInv = s.extraInvestments  || [];
   const extraWdr = s.extraWithdrawals  || [];
+  const isDebt = (s.category ?? "index") === "debt";
   let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum;
+  let costBasis = s.lumpsum; // tracks remaining cost basis for capital gains
   let extraInvTotal = 0, extraWdrTotal = 0;
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
-    const startValue = balance;
+    const startValue  = balance;
     const sipThisYear = monthlySIP;
     let yearExtraInv = 0, yearExtraWdr = 0;
+    let yearLTCGGain = 0, yearSTCGGain = 0;
 
     for (let m = 1; m <= 12; m++) {
       const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
       const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (wdrAmt > 0) { balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
+      if (wdrAmt > 0) {
+        const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
+        const wdrCost     = costBasis * costFrac;
+        const wdrGain     = Math.max(0, wdrAmt - wdrCost);
+        const totalMonths = (yr - 1) * 12 + m;
+        const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
+        yearLTCGGain += wdrGain * ltcgFrac;
+        yearSTCGGain += wdrGain * (1 - ltcgFrac);
+        costBasis = Math.max(0, costBasis - wdrCost);
+        balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
+      }
+      costBasis += monthlySIP;
       balance = balance * (1 + monthlyRate) + monthlySIP;
     }
     totalInvested += sipThisYear * 12;
 
+    const yearCGTax = isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20;
     rows.push({
       year: yr,
-      monthlySIP: sipThisYear,
+      monthlySIP:       sipThisYear,
       startValue,
-      endValue: balance,
-      inflAdj: balance / Math.pow(1 + s.inflationRate / 100, yr),
+      endValue:         balance,
+      inflAdj:          balance / Math.pow(1 + s.inflationRate / 100, yr),
       totalInvested,
       extraInvThisYear: yearExtraInv,
       extraWdrThisYear: yearExtraWdr,
+      cgLTCGGain:       yearLTCGGain,
+      cgSTCGGain:       yearSTCGGain,
+      cgTax:            yearCGTax,
     });
     monthlySIP = monthlySIP * (1 + s.stepUp / 100);
   }
 
-  const last = rows[rows.length - 1];
-  const totalGain = last.endValue - last.totalInvested;
+  const last          = rows[rows.length - 1];
+  const totalGain     = last.endValue - last.totalInvested;
+  const totalCGTax    = rows.reduce((sum, r) => sum + r.cgTax, 0);
+  const totalLTCGGain = rows.reduce((sum, r) => sum + r.cgLTCGGain, 0);
+  const totalSTCGGain = rows.reduce((sum, r) => sum + r.cgSTCGGain, 0);
   return {
     rows, totalInvested: last.totalInvested, finalValue: last.endValue,
     finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
     absoluteReturn: (totalGain / last.totalInvested) * 100,
+    totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt: isDebt,
   };
 }
 
@@ -292,7 +315,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
   const { result }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
   const { result: baseline } = useCalcResult("/api/calc/sip", { ...s, extraInvestments: [] }, DEFAULT_SIP_RESULT);
-  const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal } = result;
+  const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal, totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt } = result;
 
   const corpusBoost   = finalValue - baseline.finalValue;
   const hasExtras     = investments.length > 0 || withdrawals.length > 0;
@@ -460,7 +483,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested"].map(h => (
+                <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested", ...(extraWdrTotal > 0 ? ["Cap. Gains Tax"] : [])].map(h => (
                   <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                 ))}</tr>
               </thead>
@@ -483,6 +506,17 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                       <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "#f59e0b" }}>{lakh(row.totalInvested)}</td>
+                      {extraWdrTotal > 0 && (
+                        <td style={{ padding: "9px 14px", textAlign: "right" }}>
+                          {row.extraWdrThisYear > 0
+                            ? cgIsDebt
+                              ? <span style={{ color: "#f59e0b", fontSize: 11 }}>Slab·{cur(row.cgLTCGGain + row.cgSTCGGain)} gain</span>
+                              : row.cgTax > 0
+                                ? <span style={{ color: "#ef4444", fontWeight: 700 }}>{cur(row.cgTax)}</span>
+                                : <span style={{ color: ACCENT, fontSize: 11 }}>₹0 (exempt)</span>
+                            : <span style={{ color: "var(--text-muted)" }}>—</span>}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -493,11 +527,45 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
                   <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
                   <td style={{ padding: "11px 14px", textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>{lakh(totalInvested)}</td>
+                  {extraWdrTotal > 0 && (
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: cgIsDebt ? "#f59e0b" : "#ef4444", fontWeight: 700 }}>
+                      {cgIsDebt ? "Slab rate" : cur(totalCGTax)}
+                    </td>
+                  )}
                 </tr>
               </tfoot>
             </table>
           </div>
         </Card>
+
+        {/* Capital Gains Tax Summary */}
+        {extraWdrTotal > 0 && (
+          <Card style={{ marginTop: 20 }}>
+            <SectionTitle accent={ACCENT}>Capital Gains Tax Estimate</SectionTitle>
+            {cgIsDebt ? (
+              <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 10, padding: "14px 16px" }}>
+                <div style={{ color: "#f59e0b", fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Debt Fund — Slab Rate Taxation</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+                  Total withdrawal gains: <b style={{ color: "var(--text-primary)" }}>{cur(totalLTCGGain + totalSTCGGain)}</b>
+                </div>
+                <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 8 }}>
+                  Debt fund gains are taxed at your income tax slab rate — not a flat rate. Consult a tax advisor for your exact liability.
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: 10, marginBottom: 14 }}>
+                  <StatCard label="LTCG Gains"  value={cur(totalLTCGGain)} col={BLUE}    bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="≥12 months · 12.5% above ₹1.25L/yr" />
+                  <StatCard label="STCG Gains"  value={cur(totalSTCGGain)} col="#f59e0b" bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" sub="<12 months · flat 20%" />
+                  <StatCard label="Est. CG Tax" value={cur(totalCGTax)}    col="#ef4444" bg="rgba(239,68,68,0.08)"   border="rgba(239,68,68,0.25)"  sub="₹1.25L exemption applied/yr" />
+                </div>
+                <div style={{ background: "rgba(148,163,184,0.08)", border: "1px solid var(--chip-bg)", borderRadius: 9, padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
+                  <b style={{ color: "var(--text-secondary)" }}>Note:</b> Estimated using weighted-average cost basis with a portfolio-age LTCG/STCG split. ₹1.25L LTCG exemption applied per calendar year. Actual tax depends on specific unit purchase dates and all other equity transactions in the year. Not tax advice.
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
       </div>
 
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(16,185,129,0.45)" />

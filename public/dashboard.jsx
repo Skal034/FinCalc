@@ -47,7 +47,7 @@ const HOLDING_CATEGORIES = [
 const DEFAULT_TAX_RESULT   = { base: 0, mode: "ctc", flex: 0, finalInHand: 0, totalTax: 0,
   empEPF: 0, empPF: 0, empNPS: 0, taxableIncome: 0, totalExempt: 0, netBonus: 0,
   monthly: { finalInHand: 0, totalTax: 0 } };
-const DEFAULT_SIP_RESULT   = { rows: [], totalInvested: 0, finalValue: 0, totalGain: 0, absoluteReturn: 0, extraInvTotal: 0, extraWdrTotal: 0, finalInflAdj: 0 };
+const DEFAULT_SIP_RESULT   = { rows: [], totalInvested: 0, finalValue: 0, totalGain: 0, absoluteReturn: 0, extraInvTotal: 0, extraWdrTotal: 0, finalInflAdj: 0, totalCGTax: 0, totalLTCGGain: 0, totalSTCGGain: 0, cgIsDebt: false };
 const DEFAULT_SWP_RESULT   = { rows: [], finalValue: 0, totalWithdrawn: 0, depletionYear: null, inflWithdrawal: 0, extraWdrTotal: 0, extraInvTotal: 0, finalInflAdj: 0 };
 const DEFAULT_EMI_RESULT   = { emi: 0, currentEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0, paidOffMonth: "\u2014", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0 };
 const DEFAULT_DASH_RESULT  = { newR: null, oldR: null, sipResults: [], swpResults: [], loanResults: [] };
@@ -401,7 +401,7 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView }) {
 // ══════════════════════════════════════════════════════════════════════════════
 const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-function ScheduledTransactionsCard({ sipItems, loanItems }) {
+function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [] }) {
   const sipWithExtras  = sipItems.filter(i => (i.extraInvestments?.length || 0) + (i.extraWithdrawals?.length || 0) > 0);
   const loanWithExtras = loanItems.filter(i => (i.extraPayments?.length || 0) > 0);
   if (!sipWithExtras.length && !loanWithExtras.length) return null;
@@ -458,6 +458,8 @@ function ScheduledTransactionsCard({ sipItems, loanItems }) {
       {sipWithExtras.map((i, idx) => {
         const invs = i.extraInvestments || [];
         const wdrs = i.extraWithdrawals || [];
+        const origIdx = sipItems.indexOf(i);
+        const r = (origIdx >= 0 ? sipResults[origIdx] : null) ?? DEFAULT_SIP_RESULT;
         return (
           <div key={i.id} style={{ marginBottom: 12, paddingBottom: 4, borderBottom: idx < sipWithExtras.length - 1 || loanWithExtras.length > 0 ? "1px solid var(--row-border)" : "none" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
@@ -475,6 +477,22 @@ function ScheduledTransactionsCard({ sipItems, loanItems }) {
               <div style={{ paddingLeft: 12, marginTop: invs.length ? 6 : 0 }}>
                 <div style={{ color: C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Extra Withdrawals</div>
                 {wdrs.map(e => renderSIPEntry(e, true))}
+                {/* CG Tax summary */}
+                <div style={{ marginTop: 8, padding: "8px 10px", background: r.cgIsDebt ? "rgba(245,158,11,0.07)" : "rgba(239,68,68,0.07)", border: `1px solid ${r.cgIsDebt ? "rgba(245,158,11,0.25)" : "rgba(239,68,68,0.25)"}`, borderRadius: 8 }}>
+                  <div style={{ color: r.cgIsDebt ? C_AMB : C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Est. Capital Gains Tax</div>
+                  {r.cgIsDebt ? (
+                    <div style={{ color: "var(--text-secondary)", fontSize: 11 }}>
+                      Total gains: <b style={{ color: "var(--text-primary)" }}>{cur(r.totalLTCGGain + r.totalSTCGGain)}</b>
+                      <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>· taxed at slab rate</span>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>LTCG: <b style={{ color: C_BLUE }}>{cur(r.totalLTCGGain)}</b></span>
+                      <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>STCG: <b style={{ color: C_AMB }}>{cur(r.totalSTCGGain)}</b></span>
+                      <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>Tax: <b style={{ color: C_RED }}>{cur(r.totalCGTax)}</b></span>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1247,7 +1265,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
               onOtherIncomesChange={newInc => setDashboardState(p => ({ ...p, otherIncomes: newInc }))}
               onYearlyOtherIncomesChange={newYInc => setDashboardState(p => ({ ...p, yearlyOtherIncomes: newYInc }))}
             />
-            <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} />
+            <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} />
             <HoldingsCard
               sipItems={sipItems}
               loanItems={loanItems}

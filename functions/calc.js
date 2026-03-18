@@ -388,43 +388,65 @@ function calcSIP(s) {
   const monthlyRate = s.returnRate / 100 / 12;
   const extraInv = s.extraInvestments || [];
   const extraWdr = s.extraWithdrawals || [];
+  const isDebt = (s.category ?? "index") === "debt";
   let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum;
+  let costBasis = s.lumpsum; // tracks remaining cost basis for capital gains
   let extraInvTotal = 0, extraWdrTotal = 0;
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
-    const startValue = balance;
+    const startValue  = balance;
     const sipThisYear = monthlySIP;
     let yearExtraInv = 0, yearExtraWdr = 0;
+    let yearLTCGGain = 0, yearSTCGGain = 0;
 
     for (let m = 1; m <= 12; m++) {
       const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
       const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (wdrAmt > 0) { balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
+      if (wdrAmt > 0) {
+        const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
+        const wdrCost     = costBasis * costFrac;
+        const wdrGain     = Math.max(0, wdrAmt - wdrCost);
+        const totalMonths = (yr - 1) * 12 + m;
+        const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
+        yearLTCGGain += wdrGain * ltcgFrac;
+        yearSTCGGain += wdrGain * (1 - ltcgFrac);
+        costBasis = Math.max(0, costBasis - wdrCost);
+        balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
+      }
+      costBasis += monthlySIP;
       balance = balance * (1 + monthlyRate) + monthlySIP;
     }
     totalInvested += sipThisYear * 12;
 
+    const yearCGTax = isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20;
     rows.push({
       year: yr,
-      monthlySIP: sipThisYear,
+      monthlySIP:       sipThisYear,
       startValue,
-      endValue: balance,
-      inflAdj: balance / Math.pow(1 + s.inflationRate / 100, yr),
+      endValue:         balance,
+      inflAdj:          balance / Math.pow(1 + s.inflationRate / 100, yr),
       totalInvested,
       extraInvThisYear: yearExtraInv,
       extraWdrThisYear: yearExtraWdr,
+      cgLTCGGain:       yearLTCGGain,
+      cgSTCGGain:       yearSTCGGain,
+      cgTax:            yearCGTax,
     });
     monthlySIP = monthlySIP * (1 + s.stepUp / 100);
   }
 
-  const last = rows[rows.length - 1];
-  const totalGain = last.endValue - last.totalInvested;
+  const last          = rows[rows.length - 1];
+  const totalGain     = last.endValue - last.totalInvested;
+  const totalCGTax    = rows.reduce((sum, r) => sum + r.cgTax, 0);
+  const totalLTCGGain = rows.reduce((sum, r) => sum + r.cgLTCGGain, 0);
+  const totalSTCGGain = rows.reduce((sum, r) => sum + r.cgSTCGGain, 0);
   return {
     rows, totalInvested: last.totalInvested, finalValue: last.endValue,
     finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
     absoluteReturn: (totalGain / last.totalInvested) * 100,
+    totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt: isDebt,
   };
 }
 
