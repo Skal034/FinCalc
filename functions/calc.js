@@ -153,9 +153,11 @@ function calcNewTax(s) {
   const totalTax  = finalTax + surcharge + cess;
   const incomeAfterTax = beforeTax - totalTax;
   const empPF     = actualBase * s.empPFp / 100;
-  const optBase   = base * s.optDedBaseP / 100;
-  const optActual = actualBase * s.optDedActualP / 100;
-  const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
+  const otherPayrollDed = s.otherPayrollDed ?? 0;
+  const vpf = s.vpf ?? 0;
+  const empNPSSelf = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
+  const empNPS1B   = Math.min(s.empNPS1B   ?? 0, 50000);
+  const finalInHand = incomeAfterTax - empPF - nps - vpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
   const bonuses    = s.bonuses || [];
@@ -171,7 +173,8 @@ function calcNewTax(s) {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed,
     totalExempt, flexUsed, npsLimit, nps, empNPS: nps,
     taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax,
-    incomeAfterTax, empPF, optBase, optActual, finalInHand, slabBreakdown, effectiveTaxRate,
+    incomeAfterTax, empPF, otherPayrollDed, vpf, empNPSSelf, empNPS1B, finalInHand,
+    slabBreakdown, effectiveTaxRate,
     bonuses, totalBonus, bonusTax, netBonus,
     monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
   };
@@ -265,8 +268,16 @@ function calcOldTax(s) {
   const b24BLimit    = s.loanType === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
 
   const c80C    = Math.min(s.sec80C,     150000);
-  const c80CCD  = Math.min(s.sec80CCD,   50000);
+  const c80CCD  = Math.min(s.sec80CCD,   50000);  // §80CCD(1B) own NPS — also deducted in-hand
   const c80CCD2 = Math.min(s.sec80CCD2,  d80CCD2Limit);
+  // Employee own NPS §80CCD(1) — capped at 10% of actualBase, counts within 80C aggregate
+  const empNPSSelf     = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
+  // §80CCD(1B) in-hand deduction = same as what was entered as sec80CCD (Step 1)
+  const empNPS1B       = c80CCD;
+  const vpf            = s.vpf ?? 0;
+  const gpf            = s.gpf ?? 0;
+  // VPF + GPF + Employee NPS §80CCD(1) all count within the ₹1.5L §80C ceiling
+  const c80CAggregate  = Math.min(c80C + vpf + gpf + empNPSSelf, 150000);
   const c80DSelf   = Math.min(s.sec80DSelf,   selfLimit);
   const c80DParent = Math.min(s.sec80DParent, parentLimit);
   const c80DD  = Math.min(s.sec80DD,   d80DDLimit);
@@ -284,7 +295,7 @@ function calcOldTax(s) {
   const flexUsed = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
   const stdDed   = 50000;
   const totalExempt =
-    c80C + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
+    c80CAggregate + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
     c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
     flexUsed + stdDed + s.profTax + hraExempt;
 
@@ -339,9 +350,8 @@ function calcOldTax(s) {
   const totalTax  = finalTax + surcharge + cess;
   const incomeAfterTax = beforeTax - totalTax;
   const empPF     = actualBase * s.empPFp / 100;
-  const optBase   = base * s.optDedBaseP / 100;
-  const optActual = actualBase * s.optDedActualP / 100;
-  const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
+  const otherPayrollDed = s.otherPayrollDed ?? 0;
+  const finalInHand = incomeAfterTax - empPF - c80CCD2 - vpf - gpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
   const bonuses    = s.bonuses || [];
@@ -356,9 +366,10 @@ function calcOldTax(s) {
   return {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
     taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax, hraExempt, flexUsed,
-    incomeAfterTax, empPF, optBase, optActual, empNPS: c80CCD2, finalInHand, slabBreakdown, effectiveTaxRate,
+    incomeAfterTax, empPF, otherPayrollDed, empNPS: c80CCD2,
+    vpf, gpf, empNPSSelf, empNPS1B, finalInHand, slabBreakdown, effectiveTaxRate,
     selfLimit, parentLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
-    c80C, c80CCD, c80CCD2, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
+    c80C, c80CCD, c80CCD2, c80CAggregate, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
     c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
     bonuses, totalBonus, bonusTax, netBonus,
     monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },

@@ -31,7 +31,8 @@ export const CALC_DEFAULTS = {
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     nps: 0, lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0,
-    optDedBaseP: 0, optDedActualP: 0, bonuses: [], step: 0,
+    otherPayrollDed: 0, bonuses: [], step: 0,
+    vpf: 0, gpf: 0, empNPSSelf: 0, empNPS1B: 0,
   },
   oldTax: {
     salaryMode: "ctc", monthlyBasic: 50000, daP: 55, monthlyTA: 3600, monthlyOther: 0,
@@ -46,6 +47,7 @@ export const CALC_DEFAULTS = {
     lta: 0, carEMI: 0, carIns: 0, fuel: 0, addDed: 0,
     empPFp: 12, profTax: 2400, otherCharges: 0,
     optDedBaseP: 0, optDedActualP: 0, bonuses: [], step: 0,
+    vpf: 0, gpf: 0, empNPSSelf: 0, empNPS1B: 0,
   },
   sip: {
     monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
@@ -73,7 +75,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { pfBalance: 0, npsBalance: 0, items: [] }, otherIncomes: [], yearlyOtherIncomes: [] },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] }, otherIncomes: [], yearlyOtherIncomes: [] },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
@@ -81,7 +83,7 @@ export const DEFAULTS = {
 // is renamed, moved, split, or its type changes. Adding brand-new fields with
 // a default value in DEFAULTS does NOT require a migration — the merge below
 // handles that automatically.
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 // Merges saved state with current defaults so new top-level and nested fields
 // are always present, then runs any pending migrations in order.
@@ -109,6 +111,22 @@ function normalizeState(saved) {
       case 0:
         // v0 → v1: initial versioned release — no structural changes needed,
         // just stamp the version. Add future migrations as new cases above this.
+        break;
+      case 1:
+        // v1 → v2: pfBalance (old combined PF field) was split into epfBalance +
+        // vpfBalance + gpfBalance. If the user hasn't re-entered the split values
+        // yet, seed epfBalance from the old field; otherwise discard it.
+        if (merged.holdings?.pfBalance) {
+          const old = parseFloat(merged.holdings.pfBalance) || 0;
+          const alreadySplit = (parseFloat(merged.holdings.epfBalance) || 0)
+                             + (parseFloat(merged.holdings.vpfBalance) || 0)
+                             + (parseFloat(merged.holdings.gpfBalance) || 0);
+          merged.holdings = {
+            ...merged.holdings,
+            epfBalance: alreadySplit > 0 ? (merged.holdings.epfBalance || 0) : old,
+            pfBalance: undefined,
+          };
+        }
         break;
       default:
         break;

@@ -37,7 +37,8 @@ const DEFAULT_NEW_TAX_RESULT = {
   empEPF: 0, beforeTax: 0, stdDed: 75000, totalExempt: 0, flexUsed: 0,
   npsLimit: 0, nps: 0, empNPS: 0, taxableIncome: 0, baseTax: 0, rebate: 0,
   marginal_relief: 0, surcharge: 0, cess: 0, totalTax: 0, incomeAfterTax: 0,
-  empPF: 0, optBase: 0, optActual: 0, finalInHand: 0, slabBreakdown: [],
+  empPF: 0, otherPayrollDed: 0, vpf: 0, empNPSSelf: 0, empNPS1B: 0,
+  finalInHand: 0, slabBreakdown: [],
   effectiveTaxRate: 0, bonuses: [], totalBonus: 0, bonusTax: 0, netBonus: 0,
   monthly: { finalInHand: 0, totalTax: 0 },
 };
@@ -250,7 +251,10 @@ function calcNewTax(s) {
   const empPF  = actualBase * s.empPFp / 100;
   const optBase   = base * s.optDedBaseP / 100;
   const optActual = actualBase * s.optDedActualP / 100;
-  const finalInHand = incomeAfterTax - empPF - s.profTax - s.otherCharges - optBase - optActual;
+  const vpf        = s.vpf ?? 0;
+  const empNPSSelf = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
+  const empNPS1B   = Math.min(s.empNPS1B   ?? 0, 50000);
+  const finalInHand = incomeAfterTax - empPF - nps - vpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - optBase - optActual;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax/beforeTax)*100 : 0;
 
   // Bonus Calculation (Marginal Tax)
@@ -267,7 +271,8 @@ function calcNewTax(s) {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt, flexUsed, npsLimit, nps,
     empNPS: nps,
     taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax,
-    incomeAfterTax, empPF, optBase, optActual, finalInHand, slabBreakdown, effectiveTaxRate,
+    incomeAfterTax, empPF, otherPayrollDed, vpf, empNPSSelf, empNPS1B, finalInHand,
+    slabBreakdown, effectiveTaxRate,
     bonuses, totalBonus, bonusTax, netBonus,
     monthly:{finalInHand:finalInHand/12, totalTax:totalTax/12},
   };
@@ -326,7 +331,6 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                   <button key={v} onClick={()=>set("salaryMode")(v)} style={{ padding:"6px 16px", borderRadius:9, border:"none", cursor:"pointer", fontWeight:700, fontSize:12, background:(s.salaryMode??"ctc")===v?GRAD:"transparent", color:(s.salaryMode??"ctc")===v?"#fff":"var(--text-muted)", transition:"all 0.2s" }}>{lbl}</button>
                 ))}
               </div>
-              {isBasic && <div style={{ marginTop:10, padding:"9px 13px", background:"rgba(14,165,233,0.06)", border:"1px solid rgba(14,165,233,0.15)", borderRadius:10, color:"var(--text-secondary)", fontSize:12, lineHeight:1.6 }}><strong>Basic-based mode:</strong> For government employees, PSU staff, or any structure where Basic Pay is the anchor and DA, HRA, TA are defined on top of it.</div>}
             </div>
             {isBasic ? (<>
               {/* Basic mode — pay components */}
@@ -351,7 +355,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               <Card>
                 <SectionTitle accent={ACCENT}>DA, HRA &amp; Allowances</SectionTitle>
                 <Input label="Dearness Allowance (DA %)" value={s.daP??55} onChange={set("daP")} prefix="" suffix="%" hint="Central Govt: ~55–60%" accent={ACCENT} />
-                <Select label="HRA City Class" value={String(s.hraP??24)} onChange={v=>set("hraP")(Number(v))} options={[["24","X City (Metro) — 24% of Basic"],["16","Y City — 16% of Basic"],["8","Z City — 8% of Basic"]]} accent={ACCENT} />
+                <Input label="HRA % of Basic" value={s.hraP??24} onChange={set("hraP")} prefix="" suffix="%" hint="X City (Metro): 24% · Y City: 16% · Z City: 8%" accent={ACCENT} />
                 <Input label="Monthly Transport Allowance" value={s.monthlyTA??3600} onChange={set("monthlyTA")} hint="Taxable transport allowance" accent={ACCENT} />
                 <Input label="Other Monthly Allowances" value={s.monthlyOther??0} onChange={set("monthlyOther")} hint="Medical, special duty, grade pay, etc." accent={ACCENT} />
               </Card>
@@ -380,13 +384,21 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               </Card>
               <Card>
                 <SectionTitle accent={ACCENT}>Component Percentages</SectionTitle>
-                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={set("baseP")} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} />
-                <Input label="HRA % of CTC (H)" value={s.hraP} onChange={set("hraP")} prefix="" suffix="%" accent={ACCENT} />
+                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={v => set("baseP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} />
+                <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} />
                 <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
+                {r.flexP < 0 && (
+                  <div style={{ color:"#ef4444", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(239,68,68,0.08)", borderRadius:8, border:"1px solid rgba(239,68,68,0.2)" }}>
+                    ⚠ Component percentages exceed 100% — reduce Base % or HRA %.
+                  </div>
+                )}
               </Card>
               <Card>
                 <SectionTitle accent={ACCENT}>EPF</SectionTitle>
                 <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
+                <div style={{ background:"rgba(14,165,233,0.07)", border:"1px solid rgba(14,165,233,0.18)", borderRadius:10, padding:"10px 13px", marginTop:8, fontSize:12, color:"var(--text-secondary)", lineHeight:1.6 }}>
+                  <span style={{ color:ACCENT, fontWeight:700 }}>NPS (Private/PSU):</span> Set Employer EPF % to 0. Claim employer NPS (up to 10% of basic) under §80CCD(2) in Step 1.
+                </div>
                 <div style={{ background:"rgba(14,165,233,0.08)", border:"1px solid rgba(14,165,233,0.2)", borderRadius:10, padding:"11px 14px", marginTop:8 }}>
                   <div style={{ color:"#38bdf8", fontSize:12, fontWeight:700, marginBottom:3 }}>Before-Tax Gross</div>
                   <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:18 }}>{lakh(r.beforeTax)}</div>
@@ -438,13 +450,18 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
             <Card>
               <SectionTitle accent={ACCENT}>Employee Salary Deductions</SectionTitle>
               <Input label="Employee PF % of Basic"    value={s.empPFp}       onChange={set("empPFp")}       prefix="" suffix="%" accent={ACCENT} />
+              <Input label="VPF — Voluntary PF (Annual)" value={s.vpf ?? 0}   onChange={set("vpf")}          hint="goes into EPF account, earns 8.15%" accent={ACCENT} />
+              <Input label="Own NPS §80CCD(1) (Annual)" value={s.empNPSSelf ?? 0} onChange={set("empNPSSelf")}
+                hint={`max ₹${Math.round((r.actualBase||0)*0.10/100)*100 || "10% of basic"} · in-hand deduction only (no tax benefit in new regime)`} accent={ACCENT} />
+              <Input label="Own NPS §80CCD(1B) (Annual)" value={s.empNPS1B ?? 0} onChange={set("empNPS1B")}
+                hint="extra ₹50,000 · in-hand deduction only (no tax benefit in new regime)" accent={ACCENT} />
               <Input label="Professional Tax (Annual)" value={s.profTax}      onChange={set("profTax")}      accent={ACCENT} />
               <Input label="Other Charges (Annual)"    value={s.otherCharges} onChange={set("otherCharges")} accent={ACCENT} />
             </Card>
             <Card>
-              <SectionTitle accent={ACCENT}>Optional Deductions</SectionTitle>
-              <Input label="Optional Deductions (% of CTC)"   value={s.optDedBaseP}   onChange={set("optDedBaseP")}   prefix="" suffix="%" accent={ACCENT} />
-              <Input label="Optional Deductions (% of Basic)" value={s.optDedActualP} onChange={set("optDedActualP")} prefix="" suffix="%" accent={ACCENT} />
+              <SectionTitle accent={ACCENT}>Other Payroll Deductions</SectionTitle>
+              <Input label="Other Payroll Deductions (Annual)" value={s.otherPayrollDed ?? 0} onChange={set("otherPayrollDed")}
+                hint="ESPP, salary advance recovery, club membership, or any other employer-deducted amount" accent={ACCENT} />
               <div style={{ background:"rgba(16,185,129,0.08)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"12px 14px", marginTop:8 }}>
                 <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:4 }}>Estimated Monthly In-Hand</div>
                 <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:24 }}>{lakh(r.monthly.finalInHand)}</div>
@@ -535,9 +552,13 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Take-Home</div>
                   <Row label="Income After Tax"     value={lakh(r.incomeAfterTax)} />
                   <Row label="Employee PF"          value={`– ${cur(r.empPF)}`} />
+                  {r.nps > 0 && <Row label="Employer NPS §80CCD(2)" value={`– ${cur(r.nps)}`} />}
+                  {(r.vpf ?? 0) > 0 && <Row label="VPF" value={`– ${cur(r.vpf)}`} />}
+                  {(r.empNPSSelf ?? 0) > 0 && <Row label="Own NPS §80CCD(1)" value={`– ${cur(r.empNPSSelf)}`} />}
+                  {(r.empNPS1B ?? 0) > 0 && <Row label="Own NPS §80CCD(1B)" value={`– ${cur(r.empNPS1B)}`} />}
                   <Row label="Professional Tax"     value={`– ${cur(s.profTax)}`} />
                   {s.otherCharges > 0 && <Row label="Other Charges"      value={`– ${cur(s.otherCharges)}`} />}
-                  {(r.optBase + r.optActual) > 0 && <Row label="Optional Deductions" value={`– ${cur(r.optBase + r.optActual)}`} />}
+                  {(r.otherPayrollDed ?? 0) > 0 && <Row label="Other Payroll Deductions" value={`– ${cur(r.otherPayrollDed)}`} />}
                   <div style={{ height:1, background:"var(--row-border)", margin:"6px 0" }} />
                   
                   <Row label="Annual In-Hand (Regular)"       value={lakh(r.finalInHand)} bold highlight="green" />
@@ -559,6 +580,8 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                 </div>
               </div>
             </Card>
+
+
           </div>
         )}
 

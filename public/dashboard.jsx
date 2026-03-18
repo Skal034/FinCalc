@@ -505,7 +505,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems }) {
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
 function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange }) {
-  const h   = holdings ?? { pfBalance: 0, npsBalance: 0, items: [] };
+  const h   = holdings ?? { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput, setLabelInput] = useState("");
   const [rawAmt,     setRawAmt]     = useState("");
@@ -533,14 +533,36 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
     : (newR || oldR);
   const hasPF  = winner ? (winner.empEPF ?? 0) + (winner.empPF ?? 0) > 0 : false;
+  const hasVPF = winner ? (winner.vpf  ?? 0) > 0 : false;
+  const hasGPF = winner ? (winner.gpf  ?? 0) > 0 : false;
   const hasNPS = winner ? (winner.empNPS ?? 0) > 0 : false;
 
   // ── Totals ─────────────────────────────────────────────────────────────────
-  const pfVal       = parseFloat(h.pfBalance)  || 0;
+  const pfVal       = (parseFloat(h.epfBalance) || 0) + (parseFloat(h.vpfBalance) || 0) + (parseFloat(h.gpfBalance) || 0);
   const npsVal      = parseFloat(h.npsBalance) || 0;
   const otherAssets = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
   const totalAssets = sipCapital + pfVal + npsVal + otherAssets;
   const netWorth    = totalAssets - totalLiabilities;
+
+  // ── Retirement projection (uses winner annual contributions + holdings accumulated) ──
+  const retSalaryGrowth = (parseFloat(h.salaryGrowth) || 8) / 100;
+  const retYears        = Math.max(1, parseFloat(h.retirementYears) || 30);
+  const pfRate          = 0.0815;
+  const npsRate         = 0.10;
+  let pfProjected  = pfVal;
+  let npsProjected = npsVal;
+  const showRetirement = (winner && ((winner.empPF || 0) + (winner.empEPF || 0) + (winner.empNPS || 0) + (winner.vpf || 0) + (winner.gpf || 0)) > 0)
+    || (pfVal + npsVal) > 0;
+  if (showRetirement && winner) {
+    const annualPF     = (winner.empPF || 0) + (winner.empEPF || 0);
+    const annualVPFGPF = (winner.vpf || 0) + (winner.gpf || 0);
+    const annualNPS    = (winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0);
+    for (let y = 0; y < retYears; y++) {
+      const g = Math.pow(1 + retSalaryGrowth, y);
+      pfProjected  = (pfProjected  + (annualPF + annualVPFGPF) * g) * (1 + pfRate);
+      npsProjected = (npsProjected + annualNPS * g)                  * (1 + npsRate);
+    }
+  }
 
   const addHolding = () => {
     const amt = parseFloat(rawAmt.replace(/,/g, "")) || 0;
@@ -592,29 +614,89 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       )}
 
       {/* ── PF & NPS ── */}
-      {(hasPF || hasNPS) && (
+      {
         <>
           <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
           {secHead("PF & NPS Accumulated", "MANUAL", C_AMB)}
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>Enter the total corpus accumulated so far.</div>
-          {hasPF && (
-            <div style={{ marginBottom: 10 }}>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Provident Fund Balance (Employee + Employer)</div>
-              <input type="text" inputMode="numeric" placeholder="0"
-                value={h.pfBalance ? fmtINR(h.pfBalance) : ""}
-                onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, pfBalance: s ? parseFloat(s) : 0 })); }}
-                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>Enter any corpus accumulated in these accounts, even if you are not currently contributing.</div>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>EPF Balance (Employee + Employer)</div>
+            <input type="text" inputMode="numeric" placeholder="0"
+              value={h.epfBalance ? fmtINR(h.epfBalance) : ""}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, epfBalance: s ? parseFloat(s) : 0 })); }}
+              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+          </div>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>VPF Balance (Voluntary PF)</div>
+            <input type="text" inputMode="numeric" placeholder="0"
+              value={h.vpfBalance ? fmtINR(h.vpfBalance) : ""}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, vpfBalance: s ? parseFloat(s) : 0 })); }}
+              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+          </div>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>GPF Balance (General PF — Govt employees)</div>
+            <input type="text" inputMode="numeric" placeholder="0"
+              value={h.gpfBalance ? fmtINR(h.gpfBalance) : ""}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, gpfBalance: s ? parseFloat(s) : 0 })); }}
+              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+          </div>
+          <div>
+            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>NPS Accumulated Balance</div>
+            <input type="text" inputMode="numeric" placeholder="0"
+              value={h.npsBalance ? fmtINR(h.npsBalance) : ""}
+              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, npsBalance: s ? parseFloat(s) : 0 })); }}
+              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+          </div>
+
+          {/* ── Retirement Projection settings ── */}
+          {showRetirement && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Retirement Projection Settings</div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <div style={{ flex: "1 1 140px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Salary Growth % / yr</div>
+                  <input type="number" placeholder="8" min="0" max="30"
+                    value={h.salaryGrowth ?? 8}
+                    onChange={e => upd(p => ({ ...p, salaryGrowth: parseFloat(e.target.value) || 0 }))}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+                <div style={{ flex: "1 1 140px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Years to Retirement</div>
+                  <input type="number" placeholder="30" min="1" max="50"
+                    value={h.retirementYears ?? 30}
+                    onChange={e => upd(p => ({ ...p, retirementYears: parseInt(e.target.value) || 1 }))}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+              </div>
             </div>
           )}
-          {hasNPS && (
-            <div>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>NPS Accumulated Balance</div>
-              <input type="text" inputMode="numeric" placeholder="0"
-                value={h.npsBalance ? fmtINR(h.npsBalance) : ""}
-                onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, npsBalance: s ? parseFloat(s) : 0 })); }}
-                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+        </>
+      }
+
+      {/* ── Retirement Corpus Projection ── */}
+      {showRetirement && (
+        <>
+          <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+          {secHead("Retirement Corpus Projection", "PROJECTED", SNAP_ACC)}
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
+            At {h.salaryGrowth ?? 8}% salary growth · EPF/VPF/GPF @ 8.15% p.a. · NPS @ 10% p.a. · {h.retirementYears ?? 30} years
+            {(pfVal + npsVal) > 0 && " · Includes existing balances"}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+            <div style={{ background: "rgba(139,92,246,0.07)", border: "1px solid rgba(139,92,246,0.2)", borderRadius: 12, padding: "14px 16px" }}>
+              <div style={{ color: "#8b5cf6", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>EPF + VPF + GPF Corpus</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22 }}>{lakh(Math.round(pfProjected))}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Employee + Employer PF + voluntary contributions</div>
             </div>
-          )}
+            <div style={{ background: "rgba(99,102,241,0.07)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 12, padding: "14px 16px" }}>
+              <div style={{ color: SNAP_ACC, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>NPS Corpus</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22 }}>{lakh(Math.round(npsProjected))}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Employer + own NPS contributions</div>
+            </div>
+          </div>
+          <div style={{ color: "var(--text-muted)", fontSize: 10 }}>
+            * Illustrative only. Actual corpus depends on fund performance, withdrawal rules, and tax treatment at maturity.
+          </div>
         </>
       )}
 
@@ -1073,7 +1155,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { pfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [] } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [] } = dashboardState;
 
   const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
   const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
