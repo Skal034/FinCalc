@@ -1,0 +1,692 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// GOAL PLANNER  •  Target Amount Goals + Retirement Income Goals
+//
+// Exports:
+//   DEFAULT_GOAL              — starter shape for a new goal
+//   computeRetirementCorpora  — shared PF/NPS projection (mirrors HoldingsCard)
+//   computeGoalProgress       — returns coverage %, shortfall, SIP suggestion
+//   AllocationMapCard         — SVG connecting-lines allocation overview
+//   GoalSection               — full dashboard section (map + tiles + modal)
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { useState, useRef, useLayoutEffect } from "react";
+import { cur, lakh, Card, Input, Slider } from "./shared-ui";
+
+// ── Color palette (one per goal, cycles) ─────────────────────────────────────
+const GOAL_COLORS = [
+  "#10b981", "#38bdf8", "#a855f7", "#f59e0b",
+  "#ef4444", "#ec4899", "#14b8a6", "#f97316",
+];
+
+// Growth % defaults by holding category value (mirroring HOLDING_CATEGORIES in dashboard.jsx)
+const HOLDING_GROWTH = {
+  stocks: 12, property: 8, emergency: 4,
+  fd: 7, savings: 3.5, crypto: 15, other: 7,
+};
+
+// ── Default new-goal shape ────────────────────────────────────────────────────
+export const DEFAULT_GOAL = {
+  type: "target",
+  name: "",
+  targetAmount: 5000000,
+  targetYears: 10,
+  monthlyIncome: 50000,
+  retirementYears: 25,
+  yearsToRetirement: 25,
+  returnRate: 10,
+  inflationRate: 6,
+  allocations: [],
+};
+
+// ── shared: PF/NPS corpus projection ─────────────────────────────────────────
+// Mirrors the logic in HoldingsCard so the Dashboard can pass values downstream.
+export function computeRetirementCorpora(holdings, winner) {
+  const h      = holdings ?? {};
+  const pfVal  = (parseFloat(h.epfBalance) || 0)
+               + (parseFloat(h.vpfBalance) || 0)
+               + (parseFloat(h.gpfBalance) || 0);
+  const npsVal = parseFloat(h.npsBalance) || 0;
+  const salG   = (parseFloat(h.salaryGrowth) || 8) / 100;
+  const yrs    = Math.max(1, parseFloat(h.retirementYears) || 30);
+  let pf = pfVal, nps = npsVal;
+  if (winner) {
+    const aPF  = (winner.empPF  || 0) + (winner.empEPF  || 0);
+    const aVGPF= (winner.vpf    || 0) + (winner.gpf     || 0);
+    const aNPS = (winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0);
+    for (let y = 0; y < yrs; y++) {
+      const g = Math.pow(1 + salG, y);
+      pf  = (pf  + (aPF + aVGPF) * g) * 1.0815;
+      nps = (nps + aNPS * g)           * 1.10;
+    }
+  }
+  return { pfCorpus: pf, npsCorpus: nps, pfCurrentValue: pfVal, npsCurrentValue: npsVal };
+}
+
+// ── Pure computation helpers ──────────────────────────────────────────────────
+
+// Required lump-sum corpus to sustain inflation-adjusted monthly income
+// (growing annuity PV formula — maps directly to SWP with step-up)
+// monthlyIncome is in today's ₹; we first inflate it to retirement start date
+// so the corpus reflects the actual nominal withdrawals needed at that point.
+function requiredRetirementCorpus(goal) {
+  const annualInfl = (goal.inflationRate || 6) / 100;
+  const yrsToRet   = goal.yearsToRetirement || 25;
+  // Inflate today's income to the nominal first withdrawal at retirement
+  const W = (goal.monthlyIncome || 0) * Math.pow(1 + annualInfl, yrsToRet);
+  const r = (goal.returnRate    || 10) / 100 / 12;
+  const g = annualInfl / 12;   // monthly step-up during the withdrawal phase
+  const n = (goal.retirementYears || 25) * 12;
+  if (Math.abs(r - g) < 1e-10) return W * n;
+  return W * (1 - Math.pow((1 + g) / (1 + r), n)) / (r - g);
+}
+
+// SIP corpus at evalYear, net of capital gains tax on a hypothetical full liquidation.
+// If evalYear exceeds the SIP's configured duration, the matured corpus is compounded
+// forward at the SIP's own return rate with no new contributions.
+function sipNetValueAtYear(sipResult, sipItem, evalYear) {
+  if (!sipResult?.rows?.length || evalYear < 1) return 0;
+  const isDebt   = (sipItem?.category ?? "index") === "debt";
+  const sipYears = sipResult.rows.length;
+
+  let gross, totalInvested;
+  if (evalYear <= sipYears) {
+    // Goal year falls within the SIP's run — use the simulation row directly
+    const row  = sipResult.rows[evalYear - 1];
+    gross         = row.endValue;
+    totalInvested = row.totalInvested;
+  } else {
+    // Goal year is beyond the SIP's maturity — corpus sits and grows, no new contributions
+    const lastRow    = sipResult.rows[sipYears - 1];
+    const extraYears = evalYear - sipYears;
+    const annualRate = (sipItem?.returnRate ?? 12) / 100;
+    gross         = lastRow.endValue * Math.pow(1 + annualRate, extraYears);
+    totalInvested = lastRow.totalInvested;   // no further capital deployed
+  }
+
+  const gain = Math.max(0, gross - totalInvested);
+  if (isDebt || gain <= 0) return gross;
+  // Use actual evalYear for LTCG/STCG split (beyond SIP maturity everything is long-held)
+  const ltcgFrac = evalYear > 1 ? Math.min((evalYear * 12 - 12) / (evalYear * 12), 1) : 0;
+  const ltcg     = gain * ltcgFrac;
+  const stcg     = gain * (1 - ltcgFrac);
+  const cgTax    = Math.max(0, ltcg - 125000) * 0.125 + stcg * 0.20;
+  return Math.max(0, gross - cgTax);
+}
+
+// Holding value projected forward at its category-default growth rate
+function holdingProjectedValue(item, years) {
+  const growth = item.growthRate ?? (HOLDING_GROWTH[item.category ?? "other"] ?? 7);
+  return (item.amount || 0) * Math.pow(1 + growth / 100, years);
+}
+
+// Monthly SIP needed to accumulate `shortfall` more in `years` at `returnRate`%
+function monthlyToClose(shortfall, years, returnRate) {
+  if (shortfall <= 0 || years <= 0) return 0;
+  const r = returnRate / 100 / 12;
+  const n = years * 12;
+  if (r === 0) return shortfall / n;
+  return shortfall / ((Math.pow(1 + r, n) - 1) / r);
+}
+
+// Main goal-progress function — exported so dashboard can display summaries
+export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue) {
+  const targetAmount = goal.type === "retirement"
+    ? requiredRetirementCorpus(goal)
+    : (goal.targetAmount || 0);
+  const goalYears = goal.type === "retirement"
+    ? (goal.yearsToRetirement || 25)
+    : (goal.targetYears || 10);
+
+  let totalCovered = 0;
+  let currentCovered = 0;  // today's value of linked sources (no projection)
+  const breakdown  = [];
+
+  for (const alloc of (goal.allocations || [])) {
+    if ((alloc.percent || 0) <= 0) continue;
+    const frac = alloc.percent / 100;
+    let grossValue = 0, currentGross = 0, label = "";
+
+    if (alloc.sourceType === "sip") {
+      const idx = sipItems.findIndex(s => String(s.id) === String(alloc.sourceId));
+      if (idx >= 0) {
+        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItems[idx], goalYears);
+        currentGross = sipResults?.[idx]?.rows?.[0]?.startValue ?? 0;  // startValue = lumpsum = today's corpus before any future growth
+        label = sipItems[idx].name;
+      }
+    } else if (alloc.sourceType === "holding") {
+      const itm = holdingItems.find(h => String(h.id) === String(alloc.sourceId));
+      if (itm) {
+        grossValue   = holdingProjectedValue(itm, goalYears);
+        currentGross = itm.amount || 0;
+        label = itm.label;
+      }
+    } else if (alloc.sourceType === "epf") {
+      grossValue   = pfCorpus  || 0; label = "EPF / PF";
+      currentGross = pfCurrentValue ?? pfCorpus ?? 0;
+    } else if (alloc.sourceType === "nps") {
+      grossValue   = npsCorpus || 0; label = "NPS";
+      currentGross = npsCurrentValue ?? npsCorpus ?? 0;
+    }
+
+    const contribution = grossValue * frac;
+    totalCovered   += contribution;
+    currentCovered += currentGross * frac;
+    breakdown.push({ label, percent: alloc.percent, contribution, grossValue });
+  }
+
+  const percent      = targetAmount > 0 ? Math.min(100, (totalCovered   / targetAmount) * 100) : 0;
+  const currentPct   = targetAmount > 0 ? Math.min(100, (currentCovered / targetAmount) * 100) : 0;
+  const shortfall    = Math.max(0, targetAmount - totalCovered);
+  const suggestedSIP = monthlyToClose(shortfall, goalYears, goal.returnRate ?? 10);
+  return { targetAmount, goalYears, totalCovered, currentCovered, percent, currentPct, shortfall, breakdown, suggestedSIP };
+}
+
+// ── Inline pills (avoid importing from dashboard which doesn't export them) ──
+const RemovePill = ({ onClick }) => (
+  <button onClick={onClick} style={{ background: "rgba(239,68,68,0.12)", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#ef4444", fontWeight: 700, fontSize: 11, lineHeight: 1 }}>✕</button>
+);
+const EditPill = ({ onClick, grad }) => (
+  <button onClick={onClick} style={{ border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "linear-gradient(135deg,#a855f7,#7c3aed)" }}>✎</button>
+);
+
+// ── Allocation Map — SVG connecting lines ─────────────────────────────────────
+export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, npsCorpus, onEditGoal }) {
+  const containerRef = useRef(null);
+  const sourceRefs   = useRef({});
+  const goalRefs     = useRef({});
+  const [lines, setLines] = useState([]);
+
+  // Build deduplicated source list
+  const sources = [];
+  const seen    = new Set();
+  sipItems.forEach(sip => {
+    const k = `sip_${sip.id}`;
+    if (!seen.has(k)) { sources.push({ key: k, type: "sip",     id: sip.id, label: sip.name,  icon: "📈" }); seen.add(k); }
+  });
+  if ((pfCorpus  || 0) > 0) sources.push({ key: "epf", type: "epf", id: null, label: "EPF / PF", icon: "🏛" });
+  if ((npsCorpus || 0) > 0) sources.push({ key: "nps", type: "nps", id: null, label: "NPS",      icon: "🏦" });
+  holdingItems.forEach(h => {
+    const k = `holding_${h.id}`;
+    if (!seen.has(k)) { sources.push({ key: k, type: "holding", id: h.id, label: h.label, icon: "💼" }); seen.add(k); }
+  });
+
+  // Measure DOM positions and compute bezier lines
+  const recalcLines = useRef(null);
+  recalcLines.current = () => {
+    if (!containerRef.current) return;
+    const cRect    = containerRef.current.getBoundingClientRect();
+    const newLines = [];
+    goals.forEach((goal, gi) => {
+      const color = GOAL_COLORS[gi % GOAL_COLORS.length];
+      (goal.allocations || []).forEach(alloc => {
+        if ((alloc.percent || 0) <= 0) return;
+        const srcKey = alloc.sourceType === "epf" ? "epf"
+                     : alloc.sourceType === "nps" ? "nps"
+                     : `${alloc.sourceType}_${alloc.sourceId}`;
+        const srcEl  = sourceRefs.current[srcKey];
+        const goalEl = goalRefs.current[goal.id];
+        if (!srcEl || !goalEl) return;
+        const sR = srcEl.getBoundingClientRect();
+        const gR = goalEl.getBoundingClientRect();
+        newLines.push({
+          x1: sR.right - cRect.left,  y1: sR.top + sR.height / 2 - cRect.top,
+          x2: gR.left  - cRect.left,  y2: gR.top + gR.height / 2 - cRect.top,
+          percent: alloc.percent, color,
+        });
+      });
+    });
+    // Avoid infinite re-render: only update state when positions actually changed
+    setLines(prev => {
+      const sig = l => `${Math.round(l.x1)},${Math.round(l.y1)},${Math.round(l.x2)},${Math.round(l.y2)},${l.percent},${l.color}`;
+      return JSON.stringify(newLines.map(sig)) === JSON.stringify(prev.map(sig)) ? prev : newLines;
+    });
+  };
+
+  // Re-run on data changes
+  useLayoutEffect(() => { recalcLines.current(); }, [goals, sipItems, holdingItems, pfCorpus, npsCorpus]);
+
+  // Re-run on any resize of the container (covers window resize, sidebar collapse, etc.)
+  useLayoutEffect(() => {
+    if (!containerRef.current) return;
+    const ro = new ResizeObserver(() => recalcLines.current());
+    ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  if (!goals.length) return null;
+  const minH = Math.max(sources.length, goals.length) * 58 + 50;
+
+  return (
+    <Card style={{ marginBottom: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+        <span style={{ width: 3, height: 20, background: "linear-gradient(135deg,#a855f7,#7c3aed)", borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
+        <div>
+          <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Goal Allocation Map</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Your sources linked to each goal — click a goal to edit its allocations</div>
+        </div>
+      </div>
+
+      <div ref={containerRef} style={{ position: "relative", minHeight: minH }}>
+        {/* SVG overlay — drawn over both column divs */}
+        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible" }}>
+          {lines.map((l, i) => {
+            const cx  = Math.abs(l.x2 - l.x1) * 0.42;
+            const mx  = (l.x1 + l.x2) / 2;
+            const my  = (l.y1 + l.y2) / 2;
+            const sw  = Math.max(1.5, l.percent / 25 + 1.5);
+            return (
+              <g key={i}>
+                <path
+                  d={`M ${l.x1},${l.y1} C ${l.x1+cx},${l.y1} ${l.x2-cx},${l.y2} ${l.x2},${l.y2}`}
+                  stroke={l.color} strokeWidth={sw} fill="none" opacity={0.55}
+                />
+                {/* % label pill on the midpoint */}
+                <rect x={mx - 14} y={my - 10} width={28} height={18} rx={5} fill={l.color + "25"} />
+                <text x={mx} y={my + 3} textAnchor="middle" fill={l.color} fontSize="10" fontWeight="800" style={{ userSelect: "none" }}>
+                  {l.percent}%
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        {/* Two-column layout — SVG sits over this */}
+        <div style={{ display: "flex", justifyContent: "space-between", position: "relative" }}>
+          {/* Sources column */}
+          <div style={{ width: 200, flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Sources</div>
+            {sources.length === 0 && (
+              <div style={{ color: "var(--text-muted)", fontSize: 12 }}>Add SIPs or holdings to link</div>
+            )}
+            {sources.map(src => (
+              <div key={src.key} ref={el => sourceRefs.current[src.key] = el}
+                style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: 9, padding: "9px 12px", fontSize: 12, color: "var(--text-secondary)", fontWeight: 600, display: "flex", alignItems: "center", gap: 7 }}>
+                <span style={{ fontSize: 15, flexShrink: 0 }}>{src.icon}</span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Goals column */}
+          <div style={{ width: 200, flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2, textAlign: "right" }}>Goals</div>
+            {goals.map((goal, gi) => {
+              const col = GOAL_COLORS[gi % GOAL_COLORS.length];
+              return (
+                <div key={goal.id} ref={el => goalRefs.current[goal.id] = el}
+                  onClick={() => onEditGoal(goal)}
+                  style={{ background: col + "18", border: `1.5px solid ${col}44`, borderRadius: 9, padding: "9px 12px", fontSize: 12, color: "var(--text-primary)", fontWeight: 700, display: "flex", alignItems: "center", gap: 7, cursor: "pointer", justifyContent: "flex-end" }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</span>
+                  <span style={{ fontSize: 15, flexShrink: 0 }}>{goal.type === "retirement" ? "🌅" : "🎯"}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ── Goal summary card (dashboard tile) ───────────────────────────────────────
+function GoalCard({ goal, progress, goalColor, onEdit, onRemove }) {
+  const { targetAmount, goalYears, totalCovered, currentCovered, percent, currentPct, shortfall, suggestedSIP } = progress;
+  return (
+    <div style={{ width: 265, flexShrink: 0 }}>
+      <Card style={{ height: "100%", boxSizing: "border-box" }}>
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12, gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: `linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>
+              {goal.type === "retirement" ? "🌅" : "🎯"}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
+              <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>
+                {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${goalYears}Y`}
+              </span>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+            <EditPill onClick={onEdit} grad={`linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`} />
+            <RemovePill onClick={onRemove} />
+          </div>
+        </div>
+
+        {/* Target amount */}
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>
+            {goal.type === "retirement" ? "Required Corpus" : "Target Amount"}
+          </div>
+          <div style={{ color: goalColor, fontWeight: 900, fontSize: 22, lineHeight: 1 }}>{lakh(targetAmount)}</div>
+          {goal.type === "retirement" && (
+            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+              {cur(goal.monthlyIncome)}/mo · {goal.retirementYears} yrs in retirement
+            </div>
+          )}
+        </div>
+
+        {/* Progress bar — dual layer: bright = today's value, dim = projected at goal year */}
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Goal progress</span>
+            <span style={{ color: goalColor, fontWeight: 700, fontSize: 12 }}>{percent.toFixed(1)}% projected</span>
+          </div>
+          <div style={{ height: 8, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", position: "relative" }}>
+            {/* Dim layer — projected value at goal year */}
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, percent)}%`, background: `linear-gradient(90deg, ${goalColor}33, ${goalColor}55)`, borderRadius: 4, transition: "width 0.4s ease" }} />
+            {/* Bright layer — current value today */}
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, currentPct)}%`, background: `linear-gradient(90deg, ${goalColor}aa, ${goalColor})`, borderRadius: 4, transition: "width 0.4s ease" }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
+            <span style={{ fontSize: 11 }}>
+              <span style={{ color: goalColor, fontWeight: 600 }}>{lakh(currentCovered)}</span>
+              <span style={{ color: "var(--text-muted)" }}> today · </span>
+              <span style={{ color: goalColor + "99" }}>{lakh(totalCovered)}</span>
+              <span style={{ color: "var(--text-muted)" }}> projected</span>
+            </span>
+            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>{lakh(targetAmount)}</span>
+          </div>
+        </div>
+
+        {/* Shortfall or ✓ */}
+        {shortfall > 0 ? (
+          <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "8px 10px" }}>
+            <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>⚠ Shortfall: {lakh(shortfall)}</div>
+            {suggestedSIP > 0 && (
+              <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Add ~{cur(suggestedSIP)}/mo SIP to close gap</div>
+            )}
+          </div>
+        ) : (
+          <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 8, padding: "8px 10px" }}>
+            <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>✓ Goal fully funded</div>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+// ── Goal form modal (add / edit) ──────────────────────────────────────────────
+function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, onSave, onClose }) {
+  const [goal, setGoal] = useState(() => initialGoal ? { ...initialGoal } : { ...DEFAULT_GOAL, id: Date.now() });
+  const upd = k => v => setGoal(p => ({ ...p, [k]: v }));
+  const MODAL_ACC = "#a855f7";
+
+  // Build source list for allocation UI
+  const sources = [
+    ...sipItems.map(s => ({ key: `sip_${s.id}`,     type: "sip",     id: s.id, label: s.name,   icon: "📈" })),
+    ...((pfCorpus  || 0) > 0 ? [{ key: "epf", type: "epf", id: null, label: "EPF / PF", icon: "🏛" }] : []),
+    ...((npsCorpus || 0) > 0 ? [{ key: "nps", type: "nps", id: null, label: "NPS",      icon: "🏦" }] : []),
+    ...holdingItems.map(h  => ({ key: `holding_${h.id}`, type: "holding", id: h.id, label: h.label, icon: "💼" })),
+  ];
+
+  // % of this source already committed to OTHER goals (not the goal currently being edited)
+  const usedElsewhere = (type, id) => {
+    const sid = id ?? type;
+    return allGoals
+      .filter(g => g.id !== goal.id)
+      .reduce((sum, g) => {
+        const found = (g.allocations || []).find(a =>
+          a.sourceType === type && String(a.sourceId ?? a.sourceType) === String(sid)
+        );
+        return sum + (found?.percent || 0);
+      }, 0);
+  };
+
+  const getAllocPct = (type, id) => {
+    const sid = id ?? type;
+    return (goal.allocations || []).find(a =>
+      a.sourceType === type && String(a.sourceId ?? a.sourceType) === String(sid)
+    )?.percent ?? 0;
+  };
+
+  const setAllocPct = (type, id, rawPct) => {
+    const sid      = id ?? type;
+    const maxAvail = Math.max(0, 100 - usedElsewhere(type, id));
+    const capped   = Math.max(0, Math.min(Math.round(rawPct), maxAvail));
+    setGoal(p => {
+      const rest = (p.allocations || []).filter(a =>
+        !(a.sourceType === type && String(a.sourceId ?? a.sourceType) === String(sid))
+      );
+      if (capped === 0) return { ...p, allocations: rest };
+      return { ...p, allocations: [...rest, { sourceType: type, sourceId: id, percent: capped }] };
+    });
+  };
+
+  const progress       = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
+
+  return (
+    <div
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div style={{ background: "var(--card-bg)", borderRadius: 16, width: "100%", maxWidth: 560, maxHeight: "90vh", overflowY: "auto", padding: "24px 24px 28px", position: "relative" }}>
+        {/* Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 18 }}>
+            {initialGoal ? "Edit Goal" : "Add Goal"}
+          </div>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 22, lineHeight: 1, padding: 4 }}>✕</button>
+        </div>
+
+        {/* Goal name */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: "block", color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 5, letterSpacing: 0.5, textTransform: "uppercase" }}>Goal Name</label>
+          <input
+            type="text"
+            value={goal.name}
+            onChange={e => upd("name")(e.target.value)}
+            placeholder="e.g. House Down Payment, Kids College, Retire at 55"
+            style={{ width: "100%", background: "var(--input-bg)", border: `1.5px solid ${MODAL_ACC}55`, borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600, padding: "10px 12px", outline: "none", boxSizing: "border-box", marginBottom: 0 }}
+          />
+        </div>
+
+        {/* Type selector */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 20, marginTop: 4 }}>
+          {[{ v: "target", icon: "🎯", label: "Target Amount" }, { v: "retirement", icon: "🌅", label: "Retirement Income" }].map(t => (
+            <button key={t.v} onClick={() => upd("type")(t.v)}
+              style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 700, fontSize: 12, cursor: "pointer", border: `1.5px solid ${goal.type === t.v ? MODAL_ACC : "var(--input-border)"}`, background: goal.type === t.v ? MODAL_ACC : "var(--chip-bg)", color: goal.type === t.v ? "#fff" : "var(--text-secondary)" }}>
+              {t.icon} {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Goal-specific parameters */}
+        {goal.type === "target" ? (
+          <>
+            <Input label="Target Amount (₹)" value={goal.targetAmount} onChange={upd("targetAmount")} accent={MODAL_ACC} />
+            <Slider label="Years to Goal" value={goal.targetYears} onChange={upd("targetYears")} min={1} max={40} step={1} suffix=" yrs" accent={MODAL_ACC} />
+            <Slider label="Assumed Return (for shortfall SIP estimate)" value={goal.returnRate} onChange={upd("returnRate")} min={1} max={20} step={0.5} suffix="%" accent={MODAL_ACC} />
+          </>
+        ) : (
+          <>
+            <Input label="Monthly Income Needed (₹ in today's ₹)" value={goal.monthlyIncome} onChange={upd("monthlyIncome")} accent={MODAL_ACC} />
+            <Slider label="Years to Retirement (investment horizon)" value={goal.yearsToRetirement} onChange={upd("yearsToRetirement")} min={1} max={40} step={1} suffix=" yrs" accent={MODAL_ACC} />
+            <Slider label="Years in Retirement (withdrawal phase)" value={goal.retirementYears} onChange={upd("retirementYears")} min={5} max={50} step={1} suffix=" yrs" accent={MODAL_ACC} />
+            <Slider label="Expected Return During Retirement" value={goal.returnRate} onChange={upd("returnRate")} min={1} max={20} step={0.5} suffix="%" accent={MODAL_ACC} />
+            <Slider label="Withdrawal Step-up / Inflation % per Year" value={goal.inflationRate} onChange={upd("inflationRate")} min={1} max={15} step={0.5} suffix="%" accent={MODAL_ACC} />
+            <div style={{ background: "rgba(168,85,247,0.08)", border: "1px solid rgba(168,85,247,0.2)", borderRadius: 9, padding: "10px 13px", marginBottom: 8 }}>
+              <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Required corpus: </span>
+              <b style={{ color: MODAL_ACC, fontSize: 13 }}>{lakh(requiredRetirementCorpus(goal))}</b>
+              <span style={{ color: "var(--text-muted)", fontSize: 11, marginLeft: 6 }}>
+                to sustain {cur((goal.monthlyIncome||0) * Math.pow(1+(goal.inflationRate||6)/100, goal.yearsToRetirement||25))}/mo at retirement
+                &nbsp;(today's {cur(goal.monthlyIncome)}/mo inflated {goal.yearsToRetirement||25} yrs @ {goal.inflationRate||6}%)
+                &nbsp;for {goal.retirementYears} yrs
+              </span>
+            </div>
+          </>
+        )}
+
+        {/* Source allocations */}
+        <div style={{ borderTop: "1px solid var(--row-border)", marginTop: 16, paddingTop: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <div style={{ color: "var(--text-secondary)", fontSize: 13, fontWeight: 700 }}>Link Sources</div>
+          </div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
+            Set what % of each source is directed toward this goal. Each source can't exceed 100% total across all goals.
+          </div>
+
+          {sources.length === 0 ? (
+            <div style={{ color: "var(--text-muted)", fontSize: 12, padding: "8px 0" }}>
+              Add SIPs or holdings to the dashboard first.
+            </div>
+          ) : sources.map(src => {
+            const pct      = getAllocPct(src.type, src.id);
+            const used     = usedElsewhere(src.type, src.id);
+            const maxAvail = Math.max(0, 100 - used);
+            const overCap  = used >= 100;
+            return (
+              <div key={src.key}
+                style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: pct > 0 ? "#a855f712" : "var(--chip-bg)", borderRadius: 9, border: `1px solid ${pct > 0 ? "#a855f740" : "var(--input-border)"}` }}>
+                <span style={{ fontSize: 16, flexShrink: 0 }}>{src.icon}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
+                  {used > 0 && (
+                    <div style={{ fontSize: 10, color: overCap ? "#ef4444" : "var(--text-muted)", marginTop: 1 }}>
+                      {used}% used in other goals · {maxAvail}% available
+                    </div>
+                  )}
+                </div>
+                <input type="range" min={0} max={maxAvail} step={1} value={pct}
+                  disabled={overCap}
+                  onChange={e => setAllocPct(src.type, src.id, Number(e.target.value))}
+                  style={{ width: 72, accentColor: MODAL_ACC, flexShrink: 0, opacity: overCap ? 0.4 : 1 }} />
+                <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
+                  <input type="text" inputMode="numeric" value={pct || ""} placeholder="0"
+                    disabled={overCap}
+                    onChange={e => { const v = e.target.value.replace(/[^0-9]/g, ""); setAllocPct(src.type, src.id, v === "" ? 0 : Number(v)); }}
+                    style={{ width: 52, background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, padding: "4px 6px", textAlign: "right", outline: "none", opacity: overCap ? 0.4 : 1 }} />
+                  <span style={{ color: "var(--text-muted)", fontSize: 12 }}>%</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Live progress preview */}
+        <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--input-border)", borderRadius: 10, padding: "14px 16px", marginTop: 16 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 }}>Progress Preview</div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Target</span>
+            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 12 }}>{lakh(progress.targetAmount)}</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Today's value</span>
+            <span style={{ color: MODAL_ACC, fontWeight: 700, fontSize: 12 }}>{lakh(progress.currentCovered)}</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Projected at goal year (tax-adjusted)</span>
+            <span style={{ color: MODAL_ACC + "aa", fontWeight: 700, fontSize: 12 }}>{lakh(progress.totalCovered)}</span>
+          </div>
+          <div style={{ height: 8, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", marginBottom: 6, position: "relative" }}>
+            {/* Dim layer — projected */}
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, progress.percent)}%`, background: `linear-gradient(90deg, ${MODAL_ACC}33, ${MODAL_ACC}55)`, borderRadius: 4, transition: "width 0.3s ease" }} />
+            {/* Bright layer — today */}
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, progress.currentPct)}%`, background: `linear-gradient(90deg, ${MODAL_ACC}aa, ${MODAL_ACC})`, borderRadius: 4, transition: "width 0.3s ease" }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}>{progress.currentPct.toFixed(1)}% today · {progress.percent.toFixed(1)}% projected</span>
+            {progress.shortfall > 0 ? (
+              <span style={{ color: "#ef4444", fontSize: 11 }}>⚠ {lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
+            ) : progress.totalCovered > 0 ? (
+              <span style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>✓ Fully funded</span>
+            ) : null}
+          </div>
+
+          {/* Per-source breakdown */}
+          {progress.breakdown.length > 0 && (
+            <div style={{ marginTop: 10, borderTop: "1px solid var(--row-border)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+              {progress.breakdown.map((b, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-muted)" }}>
+                  <span>{b.label} ({b.percent}% of {lakh(b.grossValue)})</span>
+                  <span style={{ color: MODAL_ACC, fontWeight: 600 }}>{lakh(b.contribution)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Save */}
+        <button
+          onClick={() => { if (goal.name.trim()) onSave(goal); }}
+          disabled={!goal.name.trim()}
+          style={{ marginTop: 20, width: "100%", padding: "13px", borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: goal.name.trim() ? "pointer" : "not-allowed", border: "none", background: goal.name.trim() ? `linear-gradient(135deg, ${MODAL_ACC}, #7c3aed)` : "var(--chip-bg)", color: goal.name.trim() ? "#fff" : "var(--text-muted)" }}>
+          {initialGoal ? "Save Changes" : "Add Goal"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Goal Section — rendered inside Dashboard ──────────────────────────────────
+export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue }) {
+  const [editingGoal, setEditingGoal] = useState(null);
+  const [showModal,   setShowModal]   = useState(false);
+
+  const openNew  = ()  => { setEditingGoal(null); setShowModal(true); };
+  const openEdit = (g) => { setEditingGoal(g);    setShowModal(true); };
+
+  const saveGoal = updated => {
+    const idx = goals.findIndex(g => g.id === updated.id);
+    onGoalsChange(idx >= 0 ? goals.map(g => g.id === updated.id ? updated : g) : [...goals, updated]);
+    setShowModal(false);
+  };
+  const removeGoal = id => onGoalsChange(goals.filter(g => g.id !== id));
+
+  return (
+    <>
+      {showModal && (
+        <GoalFormModal
+          initialGoal={editingGoal}
+          allGoals={goals}
+          sipItems={sipItems}
+          sipResults={sipResults}
+          holdingItems={holdingItems}
+          pfCorpus={pfCorpus}
+          npsCorpus={npsCorpus}
+          pfCurrentValue={pfCurrentValue}
+          npsCurrentValue={npsCurrentValue}
+          onSave={saveGoal}
+          onClose={() => setShowModal(false)}
+        />
+      )}
+
+      {/* Allocation map (only when there are goals to show) */}
+      <AllocationMapCard
+        goals={goals}
+        sipItems={sipItems}
+        holdingItems={holdingItems}
+        pfCorpus={pfCorpus}
+        npsCorpus={npsCorpus}
+        onEditGoal={openEdit}
+      />
+
+      {/* Goal tiles + Add button */}
+      <div style={{ display: "flex", gap: 14, overflowX: "auto", paddingBottom: 8, flexWrap: "wrap" }}>
+        {goals.map((goal, i) => {
+          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
+          return (
+            <GoalCard
+              key={goal.id}
+              goal={goal}
+              progress={progress}
+              goalColor={GOAL_COLORS[i % GOAL_COLORS.length]}
+              onEdit={() => openEdit(goal)}
+              onRemove={() => removeGoal(goal.id)}
+            />
+          );
+        })}
+        {goals.length < 8 && (
+          <div style={{ width: 265, flexShrink: 0 }}>
+            <button onClick={openNew}
+              style={{ width: "100%", height: "100%", minHeight: 140, border: "2px dashed var(--input-border)", borderRadius: 12, background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <span style={{ fontSize: 28 }}>＋</span>
+              <span>Add Goal ({goals.length}/8)</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

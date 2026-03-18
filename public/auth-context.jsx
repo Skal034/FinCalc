@@ -75,7 +75,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] }, otherIncomes: [], yearlyOtherIncomes: [] },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [] },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
@@ -100,6 +100,7 @@ function normalizeState(saved) {
     ...DEFAULTS.dashboard,
     ...saved,
     holdings,
+    goals: Array.isArray(saved.goals) ? saved.goals : [],
   };
 
   // ── Run migrations in order ───────────────────────────────────────────────
@@ -138,6 +139,34 @@ function normalizeState(saved) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+
+// ── Full-screen loading overlay shown while fetching / decrypting data ────────
+function LoadingOverlay() {
+  return (
+    <>
+      <style>{`@keyframes _fc_spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{
+        position: "fixed", inset: 0,
+        background: "var(--app-bg)",
+        zIndex: 9998,
+        display: "flex", flexDirection: "column",
+        alignItems: "center", justifyContent: "center",
+        fontFamily: "'Inter', sans-serif",
+      }}>
+        <div style={{
+          width: 32, height: 32,
+          border: "3px solid rgba(255,255,255,0.12)",
+          borderTopColor: "#10b981",
+          borderRadius: "50%",
+          animation: "_fc_spin 0.8s linear infinite",
+        }} />
+        <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, marginTop: 14, fontWeight: 500 }}>
+          Loading your data…
+        </div>
+      </div>
+    </>
+  );
+}
 
 // ── Passphrase modal ──────────────────────────────────────────────────────────
 function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
@@ -241,6 +270,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [user,        setUser]        = useState(null);
   const [authLoaded,  setAuthLoaded]  = useState(false);
   const [cryptoPhase, setCryptoPhase] = useState(null);
+  const [dataLoading, setDataLoading] = useState(false);
   // cryptoPhase: null | { mode: "new"|"existing"|"migrate", pendingData: null|any, error: null|string, hint: null|string }
 
   const encKey         = useRef(null); // in-memory CryptoKey; never persisted anywhere
@@ -277,11 +307,13 @@ export function AuthProvider({ children, onStatesLoaded }) {
         hintRef.current = cryptoPhase.hint ?? null;
         setCryptoPhase(null);
         onLoadedRef.current(normalizeState(state));
+        setDataLoading(false);
       } else {
         encKey.current = key;
         hintRef.current = hint || null;
         setCryptoPhase(null);
         onLoadedRef.current(pendingData ? normalizeState(pendingData) : { ...DEFAULTS.dashboard });
+        setDataLoading(false);
         // New/migrate: save with the chosen hint (may be empty string — that's fine)
         if (mode === "new" || (mode === "migrate" && pendingData)) {
           try {
@@ -319,6 +351,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
       setAuthLoaded(true);
 
       if (firebaseUser) {
+        setDataLoading(true);
         try {
           const snap = await apiFetch("/api/state");
           if (!snap) {
@@ -336,6 +369,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
         } catch (err) {
           console.error("FinCalc: could not load saved states", err);
           onLoadedRef.current(DEFAULTS.dashboard);
+          setDataLoading(false);
         }
       } else {
         // Logged out — clear key from memory and reset
@@ -370,6 +404,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
 
   return (
     <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates }}>
+      {dataLoading && !cryptoPhase && <LoadingOverlay />}
       {cryptoPhase && (
         <PassphraseModal
           mode={cryptoPhase.mode}

@@ -687,16 +687,6 @@ export default function App() {
   }, []);
 
   // ── Warn on accidental page reload ───────────────────────────────────────
-  useEffect(() => {
-    const handler = e => {
-      e.preventDefault();
-      e.returnValue = "Your calculations will be lost. Are you sure you want to leave?";
-      return e.returnValue;
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, []);
-
   const states  = { newTaxState, oldTaxState, sipState, swpState, loanState, returnsState, dashboardState };
   const setters = { setNewTaxState, setOldTaxState, setSipState, setSwpState, setLoanState, setReturnsState, setDashboardState };
 

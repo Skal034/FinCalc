@@ -19,6 +19,7 @@ import {
   FloatingCalculator,
 } from "./shared-ui";
 import AIInsightsCard from "./ai-insights";
+import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 
 // ── Theme ────────────────────────────────────────────────────────────────────
 const DASH_GRAD = "linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%)";
@@ -34,13 +35,13 @@ const C_BLUE    = "#38bdf8";
 
 // ── Holding category definitions (Financial Snapshot card) ───────────────────
 const HOLDING_CATEGORIES = [
-  { value: "stocks",    label: "Stocks / Direct Equity", col: "#10b981" },
-  { value: "property",  label: "Real Estate / Property", col: "#f59e0b" },
-  { value: "emergency", label: "Emergency Fund",         col: "#38bdf8" },
-  { value: "fd",        label: "Fixed Deposit / Bonds",  col: "#8b5cf6" },
-  { value: "savings",   label: "Savings / Cash",         col: "#06b6d4" },
-  { value: "crypto",    label: "Crypto / Alternative",   col: "#f97316" },
-  { value: "other",     label: "Other Asset",            col: "#94a3b8" },
+  { value: "stocks",    label: "Stocks / Direct Equity", col: "#10b981", growth: 12  },
+  { value: "property",  label: "Real Estate / Property", col: "#f59e0b", growth: 8   },
+  { value: "emergency", label: "Emergency Fund",         col: "#38bdf8", growth: 4   },
+  { value: "fd",        label: "Fixed Deposit / Bonds",  col: "#8b5cf6", growth: 7   },
+  { value: "savings",   label: "Savings / Cash",         col: "#06b6d4", growth: 3.5 },
+  { value: "crypto",    label: "Crypto / Alternative",   col: "#f97316", growth: 15  },
+  { value: "other",     label: "Other Asset",            col: "#94a3b8", growth: 7   },
 ];
 
 // ── Default calculation result shapes ────────────────────────────────────────
@@ -724,13 +725,45 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       {(h.items || []).length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
           {(h.items || []).map(it => {
-            const cat = HOLDING_CATEGORIES.find(c => c.value === it.category) ?? HOLDING_CATEGORIES[HOLDING_CATEGORIES.length - 1];
+            const cat        = HOLDING_CATEGORIES.find(c => c.value === it.category) ?? HOLDING_CATEGORIES[HOLDING_CATEGORIES.length - 1];
+            const defaultGr  = cat.growth;
+            const effectiveGr = it.growthRate ?? defaultGr;
+            const isCustom   = it.growthRate != null;
             return (
-              <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "7px 10px", borderLeft: `3px solid ${cat.col}` }}>
-                <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.label}>{it.label}</span>
-                <span style={{ color: cat.col, fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{cat.label}</span>
-                <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{lakh(it.amount)}</span>
-                <RemovePill onClick={() => upd(p => ({ ...p, items: (p.items || []).filter(i => i.id !== it.id) }))} />
+              <div key={it.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "7px 10px", borderLeft: `3px solid ${cat.col}` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.label}>{it.label}</span>
+                  <span style={{ color: cat.col, fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{cat.label}</span>
+                  <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{lakh(it.amount)}</span>
+                  <RemovePill onClick={() => upd(p => ({ ...p, items: (p.items || []).filter(i => i.id !== it.id) }))} />
+                </div>
+                {/* Growth rate row */}
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
+                  <span style={{ color: "var(--text-muted)", fontSize: 10 }}>Growth rate used for goal projections:</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                    <input
+                      type="text" inputMode="decimal"
+                      value={effectiveGr}
+                      onChange={e => {
+                        const raw = e.target.value.replace(/[^0-9.]/g, "");
+                        const v = parseFloat(raw);
+                        upd(p => ({ ...p, items: (p.items || []).map(i => i.id === it.id ? { ...i, growthRate: raw === "" || isNaN(v) ? undefined : v } : i) }));
+                      }}
+                      style={{ width: 56, background: "var(--input-bg)", border: `1px solid ${isCustom ? cat.col + "88" : "var(--input-border)"}`, borderRadius: 5, color: isCustom ? cat.col : "var(--text-secondary)", fontSize: 11, fontWeight: 700, padding: "2px 6px", outline: "none", textAlign: "right" }}
+                    />
+                    <span style={{ color: "var(--text-muted)", fontSize: 11 }}>%</span>
+                  </div>
+                  {isCustom ? (
+                    <button
+                      onClick={() => upd(p => ({ ...p, items: (p.items || []).map(i => i.id === it.id ? { ...i, growthRate: undefined } : i) }))}
+                      title={`Reset to category default (${defaultGr}%)`}
+                      style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 10, cursor: "pointer", padding: "1px 4px", borderRadius: 4, textDecoration: "underline" }}>
+                      reset to {defaultGr}%
+                    </button>
+                  ) : (
+                    <span style={{ color: "var(--text-muted)", fontSize: 10, fontStyle: "italic" }}>category default</span>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -1169,11 +1202,19 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
+const DASH_TABS = [
+  { id: "overview",     label: "Overview",      icon: "📊" },
+  { id: "goals",        label: "Goals",         icon: "🎯" },
+  { id: "instruments",  label: "Instruments",   icon: "📈" },
+  { id: "tax",          label: "Tax & Salary",  icon: "🧾" },
+];
+
 export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const [activeTab, setActiveTab] = useState("overview");
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [] } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [] } = dashboardState;
 
   const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
   const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
@@ -1198,6 +1239,13 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
     if (!winner) return 0;
     return Math.round((winner.empEPF + winner.empPF) / 12);
   }, [newR, oldR]);
+
+  const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
+    const winner = (newR && oldR)
+      ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
+      : (newR || oldR);
+    return computeRetirementCorpora(holdings, winner);
+  }, [newR, oldR, holdings]);
 
   const bothTax     = !!(newR && oldR);
   const newWins     = bothTax ? newR.monthly.finalInHand >= oldR.monthly.finalInHand : null;
@@ -1248,172 +1296,232 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           </div>
         ) : (
           <>
-            <BudgetSummaryCard
-              newR={newR}
-              oldR={oldR}
-              sipItems={sipItems}
-              swpItems={swpItems}
-              loanItems={loanItems}
-              loanResults={loanResults}
-              expenseItems={expenseItems}
-              yearlyExpenses={yearlyExpenses}
-              epfMonthly={epfMonthly}
-              onExpensesChange={newExpenses => setDashboardState(p => ({ ...p, expenses: newExpenses }))}
-              onYearlyExpensesChange={newYearly => setDashboardState(p => ({ ...p, yearlyExpenses: newYearly }))}
-              otherIncomes={otherIncomes}
-              yearlyOtherIncomes={yearlyOtherIncomes}
-              onOtherIncomesChange={newInc => setDashboardState(p => ({ ...p, otherIncomes: newInc }))}
-              onYearlyOtherIncomesChange={newYInc => setDashboardState(p => ({ ...p, yearlyOtherIncomes: newYInc }))}
-            />
-            <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} />
-            <HoldingsCard
-              sipItems={sipItems}
-              loanItems={loanItems}
-              loanResults={loanResults}
-              newR={newR}
-              oldR={oldR}
-              holdings={holdings}
-              onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
-            />
-            <AIInsightsCard
-              newR={newR}
-              oldR={oldR}
-              sipItems={sipItems}
-              swpItems={swpItems}
-              loanItems={loanItems}
-              expenseItems={expenseItems}
-              yearlyExpenses={yearlyExpenses}
-              epfMonthly={epfMonthly}
-              holdings={holdings}
-              otherIncomes={otherIncomes}
-              yearlyOtherIncomes={yearlyOtherIncomes}
-            />
-            {/* ══════════════════════ SALARY & TAX ══════════════════════ */}
-            <BlockLabel>Salary &amp; Tax Comparison</BlockLabel>
-            <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-              {[
-                { id: "new-tax", label: newTax ? "✓ New Regime" : "+ New Regime", grad: NEW_GRAD, inactive: !!newTax, title: newTax ? "Remove this card first to replace it" : undefined },
-                { id: "old-tax", label: oldTax ? "✓ Old Regime" : "+ Old Regime", grad: OLD_GRAD, inactive: !!oldTax, title: oldTax ? "Remove this card first to replace it" : undefined },
-              ].map(({ id, label, grad, inactive, title }) => (
-                <button key={id} onClick={() => !inactive && navigate(`/${id}`)} disabled={inactive} title={title}
-                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                    cursor: inactive ? "not-allowed" : "pointer",
-                    background: inactive ? "var(--chip-bg)" : grad,
-                    color: inactive ? "var(--text-secondary)" : "#fff",
-                    border: inactive ? "1px solid var(--card-border-hover)" : "none",
-                    opacity: inactive ? 0.7 : 1, transition: "opacity 0.2s" }}>
-                  {label}
-                </button>
-              ))}
+            {/* ── Tab bar ─────────────────────────────────────────────── */}
+            <div style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto" }}>
+              {DASH_TABS.map(tab => {
+                const active = activeTab === tab.id;
+                return (
+                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                    style={{
+                      padding: isMobile ? "8px 12px" : "9px 18px",
+                      border: "none",
+                      borderBottom: active ? "2.5px solid " + ACCENT : "2.5px solid transparent",
+                      background: "none",
+                      color: active ? ACCENT : "var(--text-muted)",
+                      fontWeight: active ? 800 : 600,
+                      fontSize: isMobile ? 12 : 13,
+                      cursor: "pointer",
+                      borderRadius: "6px 6px 0 0",
+                      transition: "color 0.15s",
+                      whiteSpace: "nowrap",
+                      display: "flex", alignItems: "center", gap: 6,
+                    }}>
+                    <span>{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
-            {hasTax ? (
+
+            {/* ── Overview tab ────────────────────────────────────────── */}
+            {activeTab === "overview" && (
               <>
-                {bothTax && (
-                  <div style={{ background: `${winnerAcc}18`, border: `1.5px solid ${winnerAcc}44`,
-                    borderRadius: 16, padding: "16px 20px", marginBottom: 16,
-                    display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 12, background: winnerGrad, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🏆</div>
-                    <div>
-                      <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>{winnerLabel} is better for you</div>
-                      <div style={{ color: "var(--text-secondary)", fontSize: 12, marginTop: 2 }}>
-                        {monthlyDiff > 50 ? `Monthly net difference: ${lakh(monthlyDiff)}` : "Both regimes give almost the same in-hand salary"}
-                      </div>
-                    </div>
+                <BudgetSummaryCard
+                  newR={newR}
+                  oldR={oldR}
+                  sipItems={sipItems}
+                  swpItems={swpItems}
+                  loanItems={loanItems}
+                  loanResults={loanResults}
+                  expenseItems={expenseItems}
+                  yearlyExpenses={yearlyExpenses}
+                  epfMonthly={epfMonthly}
+                  onExpensesChange={newExpenses => setDashboardState(p => ({ ...p, expenses: newExpenses }))}
+                  onYearlyExpensesChange={newYearly => setDashboardState(p => ({ ...p, yearlyExpenses: newYearly }))}
+                  otherIncomes={otherIncomes}
+                  yearlyOtherIncomes={yearlyOtherIncomes}
+                  onOtherIncomesChange={newInc => setDashboardState(p => ({ ...p, otherIncomes: newInc }))}
+                  onYearlyOtherIncomesChange={newYInc => setDashboardState(p => ({ ...p, yearlyOtherIncomes: newYInc }))}
+                />
+                <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} />
+                <HoldingsCard
+                  sipItems={sipItems}
+                  loanItems={loanItems}
+                  loanResults={loanResults}
+                  newR={newR}
+                  oldR={oldR}
+                  holdings={holdings}
+                  onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
+                />
+                <AIInsightsCard
+                  newR={newR}
+                  oldR={oldR}
+                  sipItems={sipItems}
+                  swpItems={swpItems}
+                  loanItems={loanItems}
+                  expenseItems={expenseItems}
+                  yearlyExpenses={yearlyExpenses}
+                  epfMonthly={epfMonthly}
+                  holdings={holdings}
+                  otherIncomes={otherIncomes}
+                  yearlyOtherIncomes={yearlyOtherIncomes}
+                />
+              </>
+            )}
+
+            {/* ── Goals tab ───────────────────────────────────────────── */}
+            {activeTab === "goals" && (
+              <>
+                <BlockLabel>Financial Goals ({goals.length}/8)</BlockLabel>
+                <GoalSection
+                  goals={goals}
+                  onGoalsChange={newGoals => setDashboardState(p => ({ ...p, goals: newGoals }))}
+                  sipItems={sipItems}
+                  sipResults={sipResults}
+                  holdingItems={holdings.items || []}
+                  pfCorpus={pfCorpus}
+                  npsCorpus={npsCorpus}
+                  pfCurrentValue={pfCurrentValue}
+                  npsCurrentValue={npsCurrentValue}
+                />
+              </>
+            )}
+
+            {/* ── Instruments tab ─────────────────────────────────────── */}
+            {activeTab === "instruments" && (
+              <>
+                {/* SIP */}
+                <BlockLabel>SIP Investments ({sipItems.length}/10)</BlockLabel>
+                <div style={{ marginBottom: 16 }}>
+                  <button onClick={() => sipItems.length < 10 && onAddSip?.()} disabled={sipItems.length >= 10}
+                    title={sipItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                    style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                      cursor: sipItems.length >= 10 ? "not-allowed" : "pointer",
+                      background: sipItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#10b981,#059669)",
+                      color: sipItems.length >= 10 ? "var(--text-disabled)" : "#fff",
+                      border: sipItems.length >= 10 ? "1px solid var(--card-border)" : "none",
+                      opacity: sipItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {sipItems.length >= 10 ? "SIP (10/10 full)" : `+ Add SIP (${sipItems.length}/10)`}
+                  </button>
+                </div>
+                {sipItems.length > 0 ? (
+                  <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                    {sipItems.map((item, i) => (
+                      <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} />
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                    No SIP investments saved yet — click above to add one.
                   </div>
                 )}
-                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 16 }}>
-                  {newTax && newR && (
-                    <RegimeCard label="New Tax Regime" r={newR} grad={NEW_GRAD} acc={NEW_ACC}
-                      wins={bothTax ? !!newWins : false} onEdit={onEditNewTax} onRemove={removeNewTax} />
-                  )}
-                  {oldTax && oldR && (
-                    <RegimeCard label="Old Tax Regime" r={oldR} grad={OLD_GRAD} acc={OLD_ACC}
-                      wins={bothTax ? !newWins : false} onEdit={onEditOldTax} onRemove={removeOldTax} />
-                  )}
+
+                {/* SWP */}
+                <BlockLabel>SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
+                <div style={{ marginBottom: 16 }}>
+                  <button onClick={() => swpItems.length < 10 && onAddSwp?.()} disabled={swpItems.length >= 10}
+                    title={swpItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                    style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                      cursor: swpItems.length >= 10 ? "not-allowed" : "pointer",
+                      background: swpItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#f59e0b,#f97316)",
+                      color: swpItems.length >= 10 ? "var(--text-disabled)" : "#fff",
+                      border: swpItems.length >= 10 ? "1px solid var(--card-border)" : "none",
+                      opacity: swpItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {swpItems.length >= 10 ? "SWP (10/10 full)" : `+ Add SWP (${swpItems.length}/10)`}
+                  </button>
                 </div>
+                {swpItems.length > 0 ? (
+                  <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                    {swpItems.map((item, i) => (
+                      <SWPCard key={item.id} item={item} result={swpResults?.[i] ?? DEFAULT_SWP_RESULT} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} />
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                    No SWP plans saved yet — click above to add one.
+                  </div>
+                )}
+
+                {/* Loans */}
+                <BlockLabel>Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
+                <div style={{ marginBottom: 16 }}>
+                  <button onClick={() => loanItems.length < 10 && onAddLoan?.()} disabled={loanItems.length >= 10}
+                    title={loanItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                    style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                      cursor: loanItems.length >= 10 ? "not-allowed" : "pointer",
+                      background: loanItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#ef4444,#f43f5e)",
+                      color: loanItems.length >= 10 ? "var(--text-disabled)" : "#fff",
+                      border: loanItems.length >= 10 ? "1px solid var(--card-border)" : "none",
+                      opacity: loanItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {loanItems.length >= 10 ? "Loan (10/10 full)" : `+ Add Loan (${loanItems.length}/10)`}
+                  </button>
+                </div>
+                {loanItems.length > 0 ? (
+                  <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                    {loanItems.map((item, i) => (
+                      <LoanCard key={item.id} item={item} result={loanResults?.[i] ?? DEFAULT_EMI_RESULT} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} />
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                    No loans saved yet — click above to add one.
+                  </div>
+                )}
               </>
-            ) : (
-              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
-                No salary scenarios saved yet — use the buttons above to add one.
-              </div>
             )}
 
-            {/* ══════════════════════ SIP INSTANCES ══════════════════════ */}
-            <BlockLabel>SIP Investments ({sipItems.length}/10)</BlockLabel>
-            <div style={{ marginBottom: 16 }}>
-              <button onClick={() => sipItems.length < 10 && onAddSip?.()} disabled={sipItems.length >= 10}
-                title={sipItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
-                style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                  cursor: sipItems.length >= 10 ? "not-allowed" : "pointer",
-                  background: sipItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#10b981,#059669)",
-                  color: sipItems.length >= 10 ? "var(--text-disabled)" : "#fff",
-                  border: sipItems.length >= 10 ? "1px solid var(--card-border)" : "none",
-                  opacity: sipItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                {sipItems.length >= 10 ? "SIP (10/10 full)" : `+ Add SIP (${sipItems.length}/10)`}
-              </button>
-            </div>
-            {sipItems.length > 0 ? (
-              <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                {sipItems.map((item, i) => (
-                  <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} />
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
-                No SIP investments saved yet — click above to add one.
-              </div>
-            )}
-
-            {/* ══════════════════════ SWP INSTANCES ══════════════════════ */}
-            <BlockLabel>SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
-            <div style={{ marginBottom: 16 }}>
-              <button onClick={() => swpItems.length < 10 && onAddSwp?.()} disabled={swpItems.length >= 10}
-                title={swpItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
-                style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                  cursor: swpItems.length >= 10 ? "not-allowed" : "pointer",
-                  background: swpItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#f59e0b,#f97316)",
-                  color: swpItems.length >= 10 ? "var(--text-disabled)" : "#fff",
-                  border: swpItems.length >= 10 ? "1px solid var(--card-border)" : "none",
-                  opacity: swpItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                {swpItems.length >= 10 ? "SWP (10/10 full)" : `+ Add SWP (${swpItems.length}/10)`}
-              </button>
-            </div>
-            {swpItems.length > 0 ? (
-              <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                {swpItems.map((item, i) => (
-                  <SWPCard key={item.id} item={item} result={swpResults?.[i] ?? DEFAULT_SWP_RESULT} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} />
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
-                No SWP plans saved yet — click above to add one.
-              </div>
-            )}
-
-            {/* ══════════════════════ LOAN INSTANCES ══════════════════════ */}
-            <BlockLabel>Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
-            <div style={{ marginBottom: 16 }}>
-              <button onClick={() => loanItems.length < 10 && onAddLoan?.()} disabled={loanItems.length >= 10}
-                title={loanItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
-                style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                  cursor: loanItems.length >= 10 ? "not-allowed" : "pointer",
-                  background: loanItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#ef4444,#f43f5e)",
-                  color: loanItems.length >= 10 ? "var(--text-disabled)" : "#fff",
-                  border: loanItems.length >= 10 ? "1px solid var(--card-border)" : "none",
-                  opacity: loanItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                {loanItems.length >= 10 ? "Loan (10/10 full)" : `+ Add Loan (${loanItems.length}/10)`}
-              </button>
-            </div>
-            {loanItems.length > 0 ? (
-              <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
-                {loanItems.map((item, i) => (
-                  <LoanCard key={item.id} item={item} result={loanResults?.[i] ?? DEFAULT_EMI_RESULT} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} />
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
-                No loans saved yet — click above to add one.
-              </div>
+            {/* ── Tax & Salary tab ────────────────────────────────────── */}
+            {activeTab === "tax" && (
+              <>
+                <BlockLabel>Salary &amp; Tax Comparison</BlockLabel>
+                <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+                  {[
+                    { id: "new-tax", label: newTax ? "✓ New Regime" : "+ New Regime", grad: NEW_GRAD, inactive: !!newTax, title: newTax ? "Remove this card first to replace it" : undefined },
+                    { id: "old-tax", label: oldTax ? "✓ Old Regime" : "+ Old Regime", grad: OLD_GRAD, inactive: !!oldTax, title: oldTax ? "Remove this card first to replace it" : undefined },
+                  ].map(({ id, label, grad, inactive, title }) => (
+                    <button key={id} onClick={() => !inactive && navigate(`/${id}`)} disabled={inactive} title={title}
+                      style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+                        cursor: inactive ? "not-allowed" : "pointer",
+                        background: inactive ? "var(--chip-bg)" : grad,
+                        color: inactive ? "var(--text-secondary)" : "#fff",
+                        border: inactive ? "1px solid var(--card-border-hover)" : "none",
+                        opacity: inactive ? 0.7 : 1, transition: "opacity 0.2s" }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {hasTax ? (
+                  <>
+                    {bothTax && (
+                      <div style={{ background: `${winnerAcc}18`, border: `1.5px solid ${winnerAcc}44`,
+                        borderRadius: 16, padding: "16px 20px", marginBottom: 16,
+                        display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                        <div style={{ width: 44, height: 44, borderRadius: 12, background: winnerGrad, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🏆</div>
+                        <div>
+                          <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>{winnerLabel} is better for you</div>
+                          <div style={{ color: "var(--text-secondary)", fontSize: 12, marginTop: 2 }}>
+                            {monthlyDiff > 50 ? `Monthly net difference: ${lakh(monthlyDiff)}` : "Both regimes give almost the same in-hand salary"}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, marginBottom: 16 }}>
+                      {newTax && newR && (
+                        <RegimeCard label="New Tax Regime" r={newR} grad={NEW_GRAD} acc={NEW_ACC}
+                          wins={bothTax ? !!newWins : false} onEdit={onEditNewTax} onRemove={removeNewTax} />
+                      )}
+                      {oldTax && oldR && (
+                        <RegimeCard label="Old Tax Regime" r={oldR} grad={OLD_GRAD} acc={OLD_ACC}
+                          wins={bothTax ? !newWins : false} onEdit={onEditOldTax} onRemove={removeOldTax} />
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                    No salary scenarios saved yet — use the buttons above to add one.
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
