@@ -15,12 +15,13 @@ import {
   AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider, MonthYearPicker,
-  ChartTooltip,
+  ChartTooltip, FieldHelp,
   CalcHeader,
   FloatingCalculator,
   FloatingAddToDashboard,
   CollapsibleSection,
 } from "./shared-ui";
+import { HELP } from "./help-content";
 
 const GRAD   = "linear-gradient(135deg, #f59e0b 0%, #f97316 100%)";
 const ACCENT = "#f59e0b";
@@ -302,6 +303,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         title="Investment Calculator"
         subtitle="SWP"
         grad={GRAD}
+        helpContent={HELP.swp} accent={ACCENT}
         stats={[
           ["Starting Corpus",    lakh(s.lumpsum),           ACCENT],
           ["Total Withdrawn",    lakh(totalWithdrawn),       C_GRN],
@@ -330,15 +332,15 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>SWP Inputs</SectionTitle>
-            <Input label="Starting Corpus (Lumpsum)" value={s.lumpsum}            onChange={set("lumpsum")}           accent={ACCENT} />
-            <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} />
+            <Input label="Starting Corpus (Lumpsum)" value={s.lumpsum}            onChange={set("lumpsum")}           accent={ACCENT} tip="Total amount ready to be drawn down. This is the starting balance of your investment portfolio." />
+            <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} tip="Keep this below the monthly return on your corpus to avoid depleting the fund over time." />
             <MonthYearPicker label="SWP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Equivalent withdrawal in today's money</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>
-            <Slider label="Step-up % per Year"         value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" accent={ACCENT} />
-            <Slider label="Expected Rate of Return"    value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" accent={ACCENT} />
+            <Slider label="Step-up % per Year"         value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" accent={ACCENT} tip="Annual increase in withdrawal to match inflation and maintain your purchasing power over time." />
+            <Slider label="Expected Rate of Return"    value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" accent={ACCENT} tip="Expected annual CAGR from your portfolio. Conservative: 8–10%. Equity-heavy: 12–14%. Keep above step-up to preserve corpus." />
             <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Withdrawal Duration"        value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
             <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>

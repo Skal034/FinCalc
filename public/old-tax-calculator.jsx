@@ -14,11 +14,12 @@ import {
   PIE_COLORS, BAR_RADIUS, CHART_HEIGHT, AXIS_TICK, yFmt,
   Card, SectionTitle, Row, StatCard,
   Input, CappedInput, ReadOnlyField, EPFDropdown, Select, Toggle, FlexBar,
-  SimpleTooltip,
+  SimpleTooltip, FieldHelp,
   CalcHeader, StepNav,
   FloatingCalculator,
   FloatingAddToDashboard,
 } from "./shared-ui";
+import { HELP } from "./help-content";
 
 const GRAD   = "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)";
 const ACCENT = "#8b5cf6";
@@ -344,6 +345,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
         title="Salary Calculator"
         subtitle="Old Tax Regime"
         grad={GRAD}
+        helpContent={HELP.oldTax} accent={ACCENT}
         stats={[
           [r.mode==="basic"?"Annual Gross":"Total CTC", lakh(r.base), "#6366f1"],
           ["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],
@@ -401,7 +403,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                   <span style={{ color:ACCENT, fontWeight:700 }}>NPS (Central Govt):</span> Set Employer EPF % to 0. Claim employer NPS (14% of basic) under §80CCD(2) in Step 1.
                 </div>
                 <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
-                <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} />
+                <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} tip="Exemption = min(actual HRA received, 50%/40% of basic, rent paid − 10% of basic). Pay slip + rent receipts required." />
                 {s.rentPaid>0 && (
                   <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
                     <div style={{ color:"#10b981", fontSize:12, fontWeight:700, marginBottom:8 }}>HRA Exemption Breakdown</div>
@@ -416,7 +418,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               {/* CTC mode — original layout */}
               <Card style={{ gridColumn:"1 / -1" }}>
                 <SectionTitle accent={ACCENT}>Annual CTC</SectionTitle>
-                <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} accent={ACCENT} />
+                <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} accent={ACCENT} tip="Your total annual Cost to Company — includes take-home plus all employer costs. Actual bank credit is always lower." />
                 <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
                   {[["Actual Base (incl. DA)",r.actualBase],["HRA Component",r.hra],["Flexible Benefits",r.flex]].map(([label,val])=>(
                     <div key={label} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:"12px 14px" }}>
@@ -429,7 +431,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               </Card>
               <Card>
                 <SectionTitle accent={ACCENT}>Component Percentages</SectionTitle>
-                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={v => set("baseP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} />
+                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={v => set("baseP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} tip="Basic + DA as % of CTC. Typically 40–50% in private sector. Drives EPF, HRA exemption, and NPS limits." />
                 <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} />
                 <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
                 {r.flexP < 0 && (
@@ -445,7 +447,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                   <span style={{ color:ACCENT, fontWeight:700 }}>NPS (Private/PSU):</span> Set Employer EPF % to 0. Claim employer NPS (up to 10% of basic) under §80CCD(2) in Step 1.
                 </div>
                 <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
-                <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} />
+                <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} tip="Exemption = min(actual HRA received, 50%/40% of basic, rent paid − 10% of basic). Pay slip + rent receipts required." />
                 <Toggle label="Metro City? (Mumbai / Delhi / Chennai / Kolkata)" value={s.isMetro} onChange={set("isMetro")} accent={ACCENT} />
                 {s.rentPaid>0 && (
                   <div style={{ background:"rgba(16,185,129,0.07)", border:"1px solid rgba(16,185,129,0.2)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
@@ -482,7 +484,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
             <Card>
               <SectionTitle accent={ACCENT}>Primary Deductions</SectionTitle>
               {/* 80C with breakdown panel */}
-              <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="Max ₹1.5L — see breakdown below" accent={ACCENT} />
+              <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="Max ₹1.5L — see breakdown below" accent={ACCENT} tip="Combined ₹1.5 lakh cap. Covers: EPF (auto-counted), PPF, ELSS, LIC premium, home loan principal, NSC, children's tuition." />
               <details style={{ marginBottom:16 }}>
                 <summary style={{ cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-muted)", letterSpacing:0.3, userSelect:"none", listStyle:"none", display:"flex", alignItems:"center", gap:6 }}>
                   <span style={{ fontSize:14 }}>ℹ️</span> What counts under Section 80C?
@@ -508,7 +510,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
                   <div style={{ marginTop:6, color:"var(--text-muted)", fontSize:11 }}>Combined ceiling across all items: ₹1,50,000. Employee PF is auto-deducted by your employer and already reduces your take-home — include it here only if it isn't reflected in your CTC structure above.</div>
                 </div>
               </details>
-              <CappedInput label="Section 80CCD(1B) — Additional NPS (Self)" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="Extra ₹50K over & above the ₹1.5L 80C limit" accent={ACCENT} />
+              <CappedInput label="Section 80CCD(1B) — Additional NPS (Self)" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="Extra ₹50K over & above the ₹1.5L 80C limit" accent={ACCENT} tip="Exclusive extra ₹50,000 deduction strictly beyond the ₹1.5L §80C cap. Available even if §80C is fully used." />
               {/* Govt employee toggle — affects 80CCD(2) cap */}
               <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
                 <Toggle label="Central / State Government employee?" value={!!s.govtEmployee} onChange={set("govtEmployee")} accent={ACCENT} />

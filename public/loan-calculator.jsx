@@ -15,12 +15,13 @@ import {
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider, MonthYearPicker,
-  SimpleTooltip, ChartTooltip,
+  SimpleTooltip, ChartTooltip, FieldHelp,
   CalcHeader,
   FloatingCalculator,
   FloatingAddToDashboard,
   CollapsibleSection,
 } from "./shared-ui";
+import { HELP } from "./help-content";
 
 const GRAD   = "linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)";
 const ACCENT = "#ef4444";
@@ -356,6 +357,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
         title="Loan & EMI Calculator"
         subtitle=""
         grad={GRAD}
+        helpContent={HELP.loan} accent={ACCENT}
         stats={[
           ["Monthly EMI",    cur(emi),            ACCENT],
           ["Total Paid",     lakh(totalPaid),      C_AMB],
@@ -390,9 +392,9 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Loan Details</SectionTitle>
-            <Input label="Loan Amount"            value={s.loanAmount} onChange={set("loanAmount")} accent={ACCENT} />
-            <Slider label="Duration"              value={s.years}      onChange={set("years")}      min={1}   max={30}  step={1}   suffix=" yrs" accent={ACCENT} />
-            <Slider label="Annual Interest Rate"  value={s.annualRate} onChange={set("annualRate")} min={1}   max={30}  step={0.1} suffix="%" accent={ACCENT} />
+            <Input label="Loan Amount"            value={s.loanAmount} onChange={set("loanAmount")} accent={ACCENT} tip="Total principal borrowed from the bank or lender." />
+            <Slider label="Duration"              value={s.years}      onChange={set("years")}      min={1}   max={30}  step={1}   suffix=" yrs" accent={ACCENT} tip="Total repayment period. Longer tenure = lower EMI, but significantly more total interest paid." />
+            <Slider label="Annual Interest Rate"  value={s.annualRate} onChange={set("annualRate")} min={1}   max={30}  step={0.1} suffix="%" accent={ACCENT} tip="Rate of interest on outstanding principal. Check your loan sanction letter for the exact figure." />
             <MonthYearPicker label="Starting Month" value={s.startDate} onChange={set("startDate")} accent={ACCENT} />
 
             <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 10, padding: "14px", marginTop: 4 }}>

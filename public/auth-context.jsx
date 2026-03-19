@@ -170,10 +170,19 @@ function LoadingOverlay() {
 
 // ── Passphrase modal ──────────────────────────────────────────────────────────
 function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
-  const [pass,    setPass]    = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [hintVal, setHintVal] = useState("");
-  const [busy,    setBusy]    = useState(false);
+  const [pass,       setPass]       = useState("");
+  const [confirm,    setConfirm]    = useState("");
+  const [hintVal,    setHintVal]    = useState("");
+  const [busy,       setBusy]       = useState(false);
+  // Forgot-passphrase confirmation flow
+  const [forgotStep, setForgotStep] = useState(null); // null | "warn" | "math"
+  const [mathChallenge] = useState(() => {
+    const a = Math.floor(Math.random() * 50) + 10;
+    const b = Math.floor(Math.random() * 30) + 5;
+    return { a, b, answer: a + b };
+  });
+  const [mathInput, setMathInput] = useState("");
+
   const isNew = mode === "new" || mode === "migrate";
 
   // Reset busy spinner when an error is surfaced (wrong passphrase retry)
@@ -191,6 +200,89 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
   const card    = { background: "var(--card-bg)", borderRadius: 16, padding: "32px 28px", maxWidth: 430, width: "90%", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" };
   const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: 14, outline: "none", boxSizing: "border-box" };
 
+  // ── Forgot step 1: warning ─────────────────────────────────────────────────
+  if (forgotStep === "warn") {
+    return (
+      <div style={overlay}>
+        <div style={card}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <h2 style={{ color: "#ef4444", margin: 0, fontSize: 19, fontWeight: 800 }}>Permanently delete all data?</h2>
+          </div>
+          <p style={{ color: "var(--text-primary)", fontSize: 14, lineHeight: 1.65, margin: "0 0 10px" }}>
+            This will <strong>permanently wipe</strong> all your saved financial data from the server — all SIPs, loans, holdings, goals, tax info, and dashboard settings.
+          </p>
+          <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 24px" }}>
+            This action <strong style={{ color: "#ef4444" }}>cannot be undone</strong>. There is no backup. Your data is end-to-end encrypted and if you have forgotten your passphrase, it is unrecoverable.
+          </p>
+          <button
+            onClick={() => { setForgotStep("math"); setMathInput(""); }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: 10, border: "1.5px solid #ef4444", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
+          >
+            I understand — continue to verification
+          </button>
+          <button
+            onClick={() => setForgotStep(null)}
+            style={{ display: "block", width: "100%", padding: 11, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+          >
+            Cancel — go back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Forgot step 2: math challenge ──────────────────────────────────────────
+  if (forgotStep === "math") {
+    const answered = parseInt(mathInput, 10) === mathChallenge.answer;
+    return (
+      <div style={overlay}>
+        <div style={card}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <h2 style={{ color: "#ef4444", margin: 0, fontSize: 19, fontWeight: 800 }}>Verify before deleting</h2>
+          </div>
+          <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 20px" }}>
+            Solve this to confirm you really want to delete everything. This prevents accidental data loss.
+          </p>
+          <div style={{ background: "rgba(239,68,68,0.07)", border: "1.5px solid rgba(239,68,68,0.25)", borderRadius: 12, padding: "18px 20px", marginBottom: 20, textAlign: "center" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>What is</div>
+            <div style={{ color: "var(--text-primary)", fontSize: 28, fontWeight: 900, letterSpacing: 2 }}>
+              {mathChallenge.a} + {mathChallenge.b} = ?
+            </div>
+          </div>
+          <input
+            type="number"
+            inputMode="numeric"
+            placeholder="Type your answer"
+            value={mathInput}
+            onChange={e => setMathInput(e.target.value)}
+            autoFocus
+            style={{ ...inp, marginBottom: 16, border: `1.5px solid ${answered ? "#10b981" : "var(--input-border)"}`, textAlign: "center", fontSize: 18, fontWeight: 700 }}
+          />
+          <button
+            disabled={!answered}
+            onClick={onForgot}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: 10, border: "none", background: answered ? "#ef4444" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: 700, fontSize: 14, cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
+          >
+            Delete all my data permanently
+          </button>
+          <button
+            onClick={() => setForgotStep(null)}
+            style={{ display: "block", width: "100%", padding: 11, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+          >
+            Cancel — go back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Normal passphrase entry ────────────────────────────────────────────────
   return (
     <div style={overlay}>
       <div style={card}>
@@ -253,7 +345,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
         </form>
         {onForgot && (
           <button
-            onClick={onForgot}
+            onClick={() => setForgotStep("warn")}
             style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0 }}
           >
             Forgot passphrase? Delete all saved data and start fresh

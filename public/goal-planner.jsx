@@ -9,8 +9,9 @@
 //   GoalSection               — full dashboard section (map + tiles + modal)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState, useRef, useLayoutEffect, useCallback } from "react";
 import { cur, lakh, Card, Input, Slider } from "./shared-ui";
+import { useIsMobile } from "./use-mobile";
 
 // ── Color palette (one per goal, cycles) ─────────────────────────────────────
 const GOAL_COLORS = [
@@ -253,8 +254,11 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
     return () => ro.disconnect();
   }, []);
 
+  const [hoveredLine, setHoveredLine] = useState(null);
+  const hover   = useCallback(i => setHoveredLine(i), []);
+  const unhover = useCallback(() => setHoveredLine(null), []);
+
   if (!goals.length) return null;
-  const minH = Math.max(sources.length, goals.length) * 58 + 50;
 
   return (
     <Card style={{ marginBottom: 8 }}>
@@ -262,36 +266,13 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
         <span style={{ width: 3, height: 20, background: "linear-gradient(135deg,#a855f7,#7c3aed)", borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Goal Allocation Map</div>
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Your sources linked to each goal — click a goal to edit its allocations</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Your sources linked to each goal — hover a line to see allocation %</div>
         </div>
       </div>
 
-      <div ref={containerRef} style={{ position: "relative", minHeight: minH }}>
-        {/* SVG overlay — drawn over both column divs */}
-        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible" }}>
-          {lines.map((l, i) => {
-            const cx  = Math.abs(l.x2 - l.x1) * 0.42;
-            const mx  = (l.x1 + l.x2) / 2;
-            const my  = (l.y1 + l.y2) / 2;
-            const sw  = Math.max(1.5, l.percent / 25 + 1.5);
-            return (
-              <g key={i}>
-                <path
-                  d={`M ${l.x1},${l.y1} C ${l.x1+cx},${l.y1} ${l.x2-cx},${l.y2} ${l.x2},${l.y2}`}
-                  stroke={l.color} strokeWidth={sw} fill="none" opacity={0.55}
-                />
-                {/* % label pill on the midpoint */}
-                <rect x={mx - 14} y={my - 10} width={28} height={18} rx={5} fill={l.color + "25"} />
-                <text x={mx} y={my + 3} textAnchor="middle" fill={l.color} fontSize="10" fontWeight="800" style={{ userSelect: "none" }}>
-                  {l.percent}%
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-
-        {/* Two-column layout — SVG sits over this */}
-        <div style={{ display: "flex", justifyContent: "space-between", position: "relative" }}>
+      <div ref={containerRef} style={{ position: "relative" }}>
+        {/* Two-column layout — SVG is rendered after this so it sits on top */}
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
           {/* Sources column */}
           <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
             <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Sources</div>
@@ -321,85 +302,195 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
             })}
           </div>
         </div>
+
+        {/* SVG overlay — rendered after columns so it's on top in stacking order */}
+        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", zIndex: 1 }}>
+          {lines.map((l, i) => {
+            const cx      = Math.abs(l.x2 - l.x1) * 0.42;
+            const d       = `M ${l.x1},${l.y1} C ${l.x1+cx},${l.y1} ${l.x2-cx},${l.y2} ${l.x2},${l.y2}`;
+            const mx      = (l.x1 + l.x2) / 2;
+            const my      = (l.y1 + l.y2) / 2;
+            const sw      = Math.max(1.5, l.percent / 25 + 1.5);
+            const active  = hoveredLine === i;
+            return (
+              <g key={i}>
+                {/* Visible path — no pointer events */}
+                <path d={d} stroke={l.color} strokeWidth={sw} fill="none"
+                  opacity={active ? 0.9 : 0.5} style={{ pointerEvents: "none", transition: "opacity 0.15s" }} />
+                {/* Invisible wide hit area */}
+                <path d={d} stroke="transparent" strokeWidth={16} fill="none"
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={() => hover(i)}
+                  onMouseLeave={unhover}
+                  onTouchStart={e => { e.preventDefault(); hover(i); }}
+                  onTouchEnd={unhover}
+                />
+                {/* % label pill — only when hovered / touched */}
+                {active && (
+                  <>
+                    <rect x={mx - 16} y={my - 11} width={32} height={20} rx={5}
+                      fill={l.color + "30"} stroke={l.color + "60"} strokeWidth={1}
+                      style={{ pointerEvents: "none" }} />
+                    <text x={mx} y={my + 4} textAnchor="middle" fill={l.color}
+                      fontSize="11" fontWeight="800"
+                      style={{ userSelect: "none", pointerEvents: "none" }}>
+                      {l.percent}%
+                    </text>
+                  </>
+                )}
+              </g>
+            );
+          })}
+        </svg>
       </div>
     </Card>
   );
 }
 
 // ── Goal summary card (dashboard tile) ───────────────────────────────────────
-function GoalCard({ goal, progress, goalColor, onEdit, onRemove }) {
+function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
   const { targetAmount, goalYears, totalCovered, currentCovered, percent, currentPct, shortfall, suggestedSIP } = progress;
-  return (
-    <div style={{ width: 265, flexShrink: 0 }}>
-      <Card style={{ height: "100%", boxSizing: "border-box" }}>
-        {/* Header */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12, gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <span style={{ width: 3, height: 20, background: `linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`, borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
-              <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>
-                {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${goalYears}Y`}
+
+  if (!isMobile) {
+    // Desktop: horizontal list-row layout
+    return (
+      <Card style={{ boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          {/* Accent bar */}
+          <span style={{ width: 3, alignSelf: "stretch", background: `linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`, borderRadius: 2, flexShrink: 0 }} />
+
+          {/* Name + badge */}
+          <div style={{ flex: "0 0 170px", minWidth: 0 }}>
+            <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
+            <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 3 }}>
+              {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${goalYears}Y`}
+            </span>
+            {goal.type === "retirement" && (
+              <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>{cur(goal.monthlyIncome)}/mo · {goal.retirementYears}y ret.</div>
+            )}
+          </div>
+
+          {/* Target amount */}
+          <div style={{ flex: "0 0 110px", borderLeft: "1px solid var(--card-border)", paddingLeft: 14 }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 3 }}>
+              {goal.type === "retirement" ? "Corpus Needed" : "Target Amount"}
+            </div>
+            <div style={{ color: goalColor, fontWeight: 900, fontSize: 18, lineHeight: 1 }}>{lakh(targetAmount)}</div>
+          </div>
+
+          {/* Progress bar — takes all remaining space */}
+          <div style={{ flex: 1, minWidth: 0, borderLeft: "1px solid var(--card-border)", paddingLeft: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+              <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>Goal progress</span>
+              <span style={{ color: goalColor, fontWeight: 700, fontSize: 11 }}>{percent.toFixed(1)}% projected</span>
+            </div>
+            <div style={{ height: 7, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", position: "relative" }}>
+              <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, percent)}%`, background: `linear-gradient(90deg, ${goalColor}33, ${goalColor}55)`, borderRadius: 4, transition: "width 0.4s ease" }} />
+              <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, currentPct)}%`, background: `linear-gradient(90deg, ${goalColor}aa, ${goalColor})`, borderRadius: 4, transition: "width 0.4s ease" }} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
+              <span style={{ fontSize: 10 }}>
+                <span style={{ color: goalColor, fontWeight: 600 }}>{lakh(currentCovered)}</span>
+                <span style={{ color: "var(--text-muted)" }}> today · </span>
+                <span style={{ color: goalColor + "99" }}>{lakh(totalCovered)}</span>
+                <span style={{ color: "var(--text-muted)" }}> proj</span>
               </span>
+              <span style={{ color: "var(--text-muted)", fontSize: 10 }}>{lakh(targetAmount)}</span>
             </div>
           </div>
-          <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+
+          {/* Status pill */}
+          <div style={{ flex: "0 0 148px", borderLeft: "1px solid var(--card-border)", paddingLeft: 14 }}>
+            {shortfall > 0 ? (
+              <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "7px 10px" }}>
+                <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Gap: {lakh(shortfall)}</div>
+                {suggestedSIP > 0 && <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>~{cur(suggestedSIP)}/mo SIP</div>}
+              </div>
+            ) : (
+              <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 8, padding: "7px 10px" }}>
+                <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Fully funded</div>
+              </div>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div style={{ flexShrink: 0, display: "flex", gap: 5 }}>
             <EditPill onClick={onEdit} grad={`linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`} />
             <RemovePill onClick={onRemove} />
           </div>
         </div>
+      </Card>
+    );
+  }
 
-        {/* Target amount */}
-        <div style={{ marginBottom: 10 }}>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>
-            {goal.type === "retirement" ? "Required Corpus" : "Target Amount"}
-          </div>
-          <div style={{ color: goalColor, fontWeight: 900, fontSize: 22, lineHeight: 1 }}>{lakh(targetAmount)}</div>
-          {goal.type === "retirement" && (
-            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
-              {cur(goal.monthlyIncome)}/mo · {goal.retirementYears} yrs in retirement
-            </div>
-          )}
-        </div>
-
-        {/* Progress bar — dual layer: bright = today's value, dim = projected at goal year */}
-        <div style={{ marginBottom: 10 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Goal progress</span>
-            <span style={{ color: goalColor, fontWeight: 700, fontSize: 12 }}>{percent.toFixed(1)}% projected</span>
-          </div>
-          <div style={{ height: 8, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", position: "relative" }}>
-            {/* Dim layer — projected value at goal year */}
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, percent)}%`, background: `linear-gradient(90deg, ${goalColor}33, ${goalColor}55)`, borderRadius: 4, transition: "width 0.4s ease" }} />
-            {/* Bright layer — current value today */}
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, currentPct)}%`, background: `linear-gradient(90deg, ${goalColor}aa, ${goalColor})`, borderRadius: 4, transition: "width 0.4s ease" }} />
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
-            <span style={{ fontSize: 11 }}>
-              <span style={{ color: goalColor, fontWeight: 600 }}>{lakh(currentCovered)}</span>
-              <span style={{ color: "var(--text-muted)" }}> today · </span>
-              <span style={{ color: goalColor + "99" }}>{lakh(totalCovered)}</span>
-              <span style={{ color: "var(--text-muted)" }}> projected</span>
+  // Mobile: vertical card layout
+  return (
+    <Card style={{ boxSizing: "border-box" }}>
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12, gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <span style={{ width: 3, height: 20, background: `linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`, borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
+            <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>
+              {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${goalYears}Y`}
             </span>
-            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>{lakh(targetAmount)}</span>
           </div>
         </div>
+        <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+          <EditPill onClick={onEdit} grad={`linear-gradient(135deg, ${goalColor}, ${goalColor}cc)`} />
+          <RemovePill onClick={onRemove} />
+        </div>
+      </div>
 
-        {/* Shortfall or ✓ */}
-        {shortfall > 0 ? (
-          <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "8px 10px" }}>
-            <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
-            {suggestedSIP > 0 && (
-              <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Add ~{cur(suggestedSIP)}/mo SIP to close gap</div>
-            )}
-          </div>
-        ) : (
-          <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 8, padding: "8px 10px" }}>
-            <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Goal fully funded</div>
+      {/* Target amount */}
+      <div style={{ marginBottom: 10 }}>
+        <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>
+          {goal.type === "retirement" ? "Required Corpus" : "Target Amount"}
+        </div>
+        <div style={{ color: goalColor, fontWeight: 900, fontSize: 22, lineHeight: 1 }}>{lakh(targetAmount)}</div>
+        {goal.type === "retirement" && (
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+            {cur(goal.monthlyIncome)}/mo · {goal.retirementYears} yrs in retirement
           </div>
         )}
-      </Card>
-    </div>
+      </div>
+
+      {/* Progress bar */}
+      <div style={{ marginBottom: 10 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+          <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Goal progress</span>
+          <span style={{ color: goalColor, fontWeight: 700, fontSize: 12 }}>{percent.toFixed(1)}% projected</span>
+        </div>
+        <div style={{ height: 8, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", position: "relative" }}>
+          <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, percent)}%`, background: `linear-gradient(90deg, ${goalColor}33, ${goalColor}55)`, borderRadius: 4, transition: "width 0.4s ease" }} />
+          <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, currentPct)}%`, background: `linear-gradient(90deg, ${goalColor}aa, ${goalColor})`, borderRadius: 4, transition: "width 0.4s ease" }} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
+          <span style={{ fontSize: 11 }}>
+            <span style={{ color: goalColor, fontWeight: 600 }}>{lakh(currentCovered)}</span>
+            <span style={{ color: "var(--text-muted)" }}> today · </span>
+            <span style={{ color: goalColor + "99" }}>{lakh(totalCovered)}</span>
+            <span style={{ color: "var(--text-muted)" }}> projected</span>
+          </span>
+          <span style={{ color: "var(--text-muted)", fontSize: 11 }}>{lakh(targetAmount)}</span>
+        </div>
+      </div>
+
+      {/* Shortfall or ✓ */}
+      {shortfall > 0 ? (
+        <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "8px 10px" }}>
+          <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
+          {suggestedSIP > 0 && (
+            <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Add ~{cur(suggestedSIP)}/mo SIP to close gap</div>
+          )}
+        </div>
+      ) : (
+        <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 8, padding: "8px 10px" }}>
+          <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Goal fully funded</div>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -617,6 +708,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
 
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
 export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue }) {
+  const isMobile = useIsMobile();
   const [editingGoal, setEditingGoal] = useState(null);
   const [showModal,   setShowModal]   = useState(false);
 
@@ -658,8 +750,8 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
         onEditGoal={openEdit}
       />
 
-      {/* Goal tiles + Add button */}
-      <div style={{ display: "flex", gap: 14, overflowX: "auto", paddingBottom: 8, flexWrap: "wrap" }}>
+      {/* Goal list + Add button */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {goals.map((goal, i) => {
           const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
           return (
@@ -670,17 +762,16 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
               goalColor={GOAL_COLORS[i % GOAL_COLORS.length]}
               onEdit={() => openEdit(goal)}
               onRemove={() => removeGoal(goal.id)}
+              isMobile={isMobile}
             />
           );
         })}
         {goals.length < 8 && (
-          <div style={{ width: 265, flexShrink: 0 }}>
-            <button onClick={openNew}
-              style={{ width: "100%", height: "100%", minHeight: 140, border: "2px dashed var(--input-border)", borderRadius: 12, background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8 }}>
-              <span style={{ fontSize: 28 }}>＋</span>
-              <span>Add Goal ({goals.length}/8)</span>
-            </button>
-          </div>
+          <button onClick={openNew}
+            style={{ width: "100%", padding: "13px 16px", border: "2px dashed var(--input-border)", borderRadius: 12, background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+            <span style={{ fontSize: 20, lineHeight: 1 }}>＋</span>
+            <span>Add Goal ({goals.length}/8)</span>
+          </button>
         )}
       </div>
     </>

@@ -15,12 +15,13 @@ import {
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider, MonthYearPicker,
-  ChartTooltip,
+  ChartTooltip, FieldHelp,
   CalcHeader,
   FloatingCalculator,
   FloatingAddToDashboard,
   CollapsibleSection,
 } from "./shared-ui";
+import { HELP } from "./help-content";
 
 const GRAD   = "linear-gradient(135deg, #10b981 0%, #059669 100%)";
 const ACCENT = "#10b981";
@@ -336,6 +337,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         title="Investment Calculator"
         subtitle="SIP"
         grad={GRAD}
+        helpContent={HELP.sip} accent={ACCENT}
         stats={[
           ["Final Corpus",   lakh(finalValue),   ACCENT],
           ["Total Invested", lakh(totalInvested), BLUE],
@@ -377,11 +379,11 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 );
               })()}
             </div>
-            <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} />
-            <Input label="Starting Lumpsum Balance"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} />
+            <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip="Fixed amount auto-debited from your bank each month and invested in the fund." />
+            <Input label="Starting Lumpsum Balance"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} tip="One-time initial investment at start. Invested alongside your regular SIP. Enter 0 for a pure SIP." />
             <MonthYearPicker label="SIP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
-            <Slider label="Step-up % per Year"           value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={30} step={1}   suffix="%" accent={ACCENT} />
-            <Slider label="Expected Rate of Return"      value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={30} step={0.5} suffix="%" accent={ACCENT} />
+            <Slider label="Step-up % per Year"           value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={30} step={1}   suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />
+            <Slider label="Expected Rate of Return"      value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={30} step={0.5} suffix="%" accent={ACCENT} tip="Expected CAGR of your fund. Historical equity returns: 11–16% over 10+ years for diversified/index funds." />
             <Slider label="Rate of Inflation"            value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Investment Duration"          value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
             <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>

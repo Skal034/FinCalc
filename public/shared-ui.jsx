@@ -3,10 +3,11 @@
 // Import from this file in every calculator to ensure visual consistency.
 // ═════════════════════════════════════════════════════════════════════════════
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
+import { useIsMobile } from "./use-mobile";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -125,7 +126,7 @@ export const StatCard = ({ label, value, sub, col, bg, border }) => (
 // FORM CONTROLS  (accent = theme primary colour, drives focus ring)
 // ══════════════════════════════════════════════════════════════════════════════
 
-export function Input({ label, value, onChange, prefix="₹", suffix, hint, disabled, accent="#0ea5e9" }) {
+export function Input({ label, value, onChange, prefix="₹", suffix, hint, disabled, accent="#0ea5e9", tip }) {
   const isRupee = prefix === "₹";
   const toDisplay = v => (v === 0 || v === "") ? "" : (isRupee ? fmtINR(String(v)) : String(v));
   const [raw, setRaw] = useState(() => toDisplay(value));
@@ -156,7 +157,7 @@ export function Input({ label, value, onChange, prefix="₹", suffix, hint, disa
   return (
     <div style={{ marginBottom:16 }}>
       <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
-        {label}{hint&&<span style={{ color:"var(--text-faint)", fontWeight:400, textTransform:"none", marginLeft:6 }}>({hint})</span>}
+        {label}{tip && <FieldHelp tip={tip} accent={accent} />}{hint&&<span style={{ color:"var(--text-faint)", fontWeight:400, textTransform:"none", marginLeft:6 }}>({hint})</span>}
       </label>
       <div style={{ position:"relative" }}>
         {prefix&&<span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>{prefix}</span>}
@@ -172,7 +173,7 @@ export function Input({ label, value, onChange, prefix="₹", suffix, hint, disa
   );
 }
 
-export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5e9" }) {
+export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5e9", tip }) {
   const toDisplay = v => (v === 0 || v === "") ? "" : fmtINR(String(v));
   const [raw, setRaw] = useState(() => toDisplay(value));
   useMemo(() => { setRaw(toDisplay(value)); }, [value]);
@@ -191,7 +192,7 @@ export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5
   return (
     <div style={{ marginBottom:16 }}>
       <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
-        {label}
+        {label}{tip && <FieldHelp tip={tip} accent={accent} />}
         {safeLimit!==Infinity&&<span style={{ color:"var(--text-faint)", fontWeight:400, textTransform:"none", marginLeft:6 }}>max {cur(safeLimit)}</span>}
       </label>
       <div style={{ position:"relative" }}>
@@ -254,10 +255,10 @@ export function Select({ label, value, onChange, options, accent="#0ea5e9" }) {
   );
 }
 
-export function Toggle({ label, value, onChange, accent="#0ea5e9" }) {
+export function Toggle({ label, value, onChange, accent="#0ea5e9", tip }) {
   return (
     <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
-      <span style={{ color:"var(--text-secondary)", fontSize:13, fontWeight:600 }}>{label}</span>
+      <span style={{ color:"var(--text-secondary)", fontSize:13, fontWeight:600 }}>{label}{tip && <FieldHelp tip={tip} accent={accent} />}</span>
       <div onClick={()=>onChange(!value)} style={{ width:46, height:24, borderRadius:999, cursor:"pointer", position:"relative", background:value?accent:"var(--input-border)", transition:"background 0.2s" }}>
         <div style={{ position:"absolute", top:3, left:value?24:3, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left 0.2s", boxShadow:"0 1px 4px rgba(0,0,0,0.3)" }} />
       </div>
@@ -284,11 +285,11 @@ export function FlexBar({ used, total, grad, accent="#0ea5e9" }) {
   );
 }
 
-export function Slider({ label, value, onChange, min, max, step, suffix="%", accent="#0ea5e9" }) {
+export function Slider({ label, value, onChange, min, max, step, suffix="%", accent="#0ea5e9", tip }) {
   return (
     <div style={{ marginBottom:18 }}>
       <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
-        <label style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>
+        <label style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase" }}>{label}{tip && <FieldHelp tip={tip} accent={accent} />}</label>
         <span style={{ color:accent, fontWeight:800, fontSize:14 }}>{value}{suffix}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value} onChange={e=>onChange(parseFloat(e.target.value))} style={{ width:"100%", accentColor:accent, cursor:"pointer", height:4 }} />
@@ -361,10 +362,11 @@ export const ChartTooltip = ({ active, payload, label, labelPrefix="Year" }) => 
 // ══════════════════════════════════════════════════════════════════════════════
 
 /** Sticky header + collapsible stats banner below it. */
-export function CalcHeader({ icon, title, subtitle, grad, stats }) {
+export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, accent = "#0ea5e9" }) {
   const navigate = useNavigate();
   const [user,        setUser]        = useState(undefined);
   const [statsOpen,   setStatsOpen]   = useState(true);
+  const [helpOpen,    setHelpOpen]    = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
@@ -394,8 +396,15 @@ export function CalcHeader({ icon, title, subtitle, grad, stats }) {
           <div style={{ fontSize:11, fontWeight:700, background:grad, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>{subtitle}</div>
         </div>
 
-        {/* Right side: auth pill only */}
+        {/* Right side: help button + auth pill */}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:10 }}>
+          {helpContent && (
+            <button
+              onClick={() => setHelpOpen(o => !o)}
+              title="Help & Guide"
+              style={{ display:"flex", alignItems:"center", justifyContent:"center", width:32, height:32, borderRadius:"50%", background:helpOpen?accent:hr(accent,0.15), border:`1.5px solid ${hr(accent,0.3)}`, cursor:"pointer", color:helpOpen?"#fff":accent, fontSize:14, fontWeight:800, flexShrink:0, transition:"all 0.18s" }}
+            >?</button>
+          )}
           {user === undefined ? null : user === null ? (
             <button
               onClick={handleLogin}
@@ -443,6 +452,9 @@ export function CalcHeader({ icon, title, subtitle, grad, stats }) {
           </div>
         )}
       </div>}
+      {helpOpen && helpContent && (
+        <HelpPanel content={helpContent} onClose={() => setHelpOpen(false)} grad={grad} accent={accent} />
+      )}
     </>
   );
 }
@@ -933,5 +945,140 @@ export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", child
       </div>
       {open && <div style={{ padding: 14 }}>{children}</div>}
     </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FIELD HELP — inline ? tooltip on form field labels
+// ══════════════════════════════════════════════════════════════════════════════
+export function FieldHelp({ tip, accent = "#0ea5e9" }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const handler = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    document.addEventListener("touchstart", handler);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("touchstart", handler);
+    };
+  }, [open]);
+  return (
+    <span ref={ref} style={{ position:"relative", display:"inline-flex", alignItems:"center", verticalAlign:"middle", marginLeft:5 }}>
+      <span
+        onClick={e => { e.stopPropagation(); setOpen(o => !o); }}
+        style={{ display:"inline-flex", alignItems:"center", justifyContent:"center",
+          width:14, height:14, borderRadius:"50%",
+          background:open ? accent : hr(accent, 0.15),
+          color:open ? "#fff" : accent,
+          fontSize:9, fontWeight:900, cursor:"pointer",
+          border:`1px solid ${hr(accent, 0.3)}`,
+          transition:"all 0.15s", userSelect:"none", flexShrink:0 }}
+      >?</span>
+      {open && (
+        <div style={{ position:"absolute", bottom:"calc(100% + 8px)", left:"50%", transform:"translateX(-50%)",
+          zIndex:2000, width:"clamp(180px, 60vw, 260px)",
+          background:"var(--tooltip-bg, var(--header-bg))", border:"1px solid var(--card-border)",
+          borderRadius:10, padding:"10px 13px",
+          fontSize:12, lineHeight:1.6, color:"var(--text-secondary)",
+          boxShadow:"0 8px 24px rgba(0,0,0,0.25)",
+          fontWeight:400, textTransform:"none", letterSpacing:"normal" }}>
+          {tip}
+        </div>
+      )}
+    </span>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HELP PANEL — right drawer (desktop) / bottom sheet (mobile)
+// ══════════════════════════════════════════════════════════════════════════════
+function HelpSection({ section, accent }) {
+  const [open, setOpen] = useState(section.defaultOpen ?? true);
+  return (
+    <div style={{ border:`1px solid ${hr(accent, 0.2)}`, borderRadius:10, overflow:"hidden" }}>
+      <div
+        onClick={() => setOpen(o => !o)}
+        style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
+          padding:"10px 14px", cursor:"pointer", background:hr(accent, 0.06), userSelect:"none" }}
+      >
+        <span style={{ color:accent, fontWeight:700, fontSize:13 }}>{section.heading}</span>
+        <span style={{ color:accent, fontSize:10, fontWeight:700 }}>{open ? "▲" : "▼"}</span>
+      </div>
+      {open && (
+        <div style={{ padding:"12px 14px", color:"var(--text-secondary)", fontSize:13, lineHeight:1.7, whiteSpace:"pre-line" }}>
+          {section.body}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function HelpPanel({ content, onClose, accent = "#0ea5e9", grad = "linear-gradient(135deg,#0ea5e9,#06b6d4)" }) {
+  const isMobile = useIsMobile();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  if (!content) return null;
+
+  const panelStyle = isMobile ? {
+    position:"fixed", bottom:0, left:0, right:0, height:"78vh", zIndex:610,
+    background:"var(--header-bg)", borderRadius:"20px 20px 0 0",
+    border:"1px solid var(--card-border)",
+    boxShadow:"0 -8px 40px rgba(0,0,0,0.4)",
+    display:"flex", flexDirection:"column",
+    transform:visible ? "translateY(0)" : "translateY(100%)",
+    transition:"transform 0.3s cubic-bezier(.4,0,.2,1)", overflow:"hidden",
+  } : {
+    position:"fixed", right:0, top:0, bottom:0, width:"clamp(300px,30vw,400px)", zIndex:610,
+    background:"var(--header-bg)", borderLeft:"1px solid var(--card-border)",
+    boxShadow:"-8px 0 40px rgba(0,0,0,0.3)",
+    display:"flex", flexDirection:"column",
+    transform:visible ? "translateX(0)" : "translateX(100%)",
+    transition:"transform 0.3s cubic-bezier(.4,0,.2,1)", overflow:"hidden",
+  };
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        onClick={onClose}
+        style={{ position:"fixed", inset:0, zIndex:609, background:"rgba(0,0,0,0.35)" }}
+      />
+      {/* Panel */}
+      <div style={panelStyle}>
+        {/* Drag handle (mobile only) */}
+        {isMobile && (
+          <div style={{ display:"flex", justifyContent:"center", paddingTop:10, paddingBottom:4, flexShrink:0 }}>
+            <div style={{ width:36, height:4, borderRadius:2, background:"var(--card-border)" }} />
+          </div>
+        )}
+
+        {/* Panel header */}
+        <div style={{ display:"flex", alignItems:"center", gap:12, padding:"12px 16px 10px", borderBottom:"1px solid var(--card-border)", flexShrink:0 }}>
+          <div style={{ flex:1 }}>
+            <div style={{ fontSize:15, fontWeight:800, color:"var(--text-primary)" }}>{content.title}</div>
+            <div style={{ fontSize:11, color:"var(--text-muted)", marginTop:1 }}>Help & Guide</div>
+          </div>
+          <button
+            onClick={onClose}
+            style={{ display:"flex", alignItems:"center", justifyContent:"center", width:28, height:28, background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)", borderRadius:6, flexShrink:0 }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        {/* Scrollable sections */}
+        <div style={{ flex:1, overflowY:"auto", padding:"12px 14px", display:"flex", flexDirection:"column", gap:8 }}>
+          {(content.sections || []).map((s, i) => (
+            <HelpSection key={i} section={s} accent={content.accent || accent} />
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

@@ -14,11 +14,12 @@ import {
   PIE_COLORS, BAR_RADIUS, CHART_HEIGHT, AXIS_TICK, yFmt,
   Card, SectionTitle, Row, StatCard,
   Input, CappedInput, ReadOnlyField, EPFDropdown, FlexBar, Select,
-  SimpleTooltip,
+  SimpleTooltip, FieldHelp,
   CalcHeader, StepNav,
   FloatingCalculator,
   FloatingAddToDashboard,
 } from "./shared-ui";
+import { HELP } from "./help-content";
 
 const GRAD   = "linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)";
 const ACCENT = "#0ea5e9";
@@ -310,6 +311,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
         title="Salary Calculator"
         subtitle="New Tax Regime"
         grad={GRAD}
+        helpContent={HELP.newTax} accent={ACCENT}
         stats={[
           [r.mode==="basic"?"Annual Gross":"Total CTC", lakh(r.base), "#0ea5e9"],
           ["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],
@@ -371,7 +373,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               {/* CTC mode — original layout */}
               <Card style={{ gridColumn:"1 / -1" }}>
                 <SectionTitle accent={ACCENT}>Annual CTC</SectionTitle>
-                <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} accent={ACCENT} />
+                <Input label="Total Annual CTC" value={s.ctc} onChange={set("ctc")} accent={ACCENT} tip="Your total annual Cost to Company — includes your take-home plus all employer costs (EPF, insurance, etc.). Actual bank credit is always lower." />
                 <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
                   {[["Actual Base (incl. DA)",r.actualBase],["HRA Component",r.hra],["Flexible Benefits",r.flex]].map(([label,val])=>(
                     <div key={label} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius:12, padding:"12px 14px" }}>
@@ -384,8 +386,8 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
               </Card>
               <Card>
                 <SectionTitle accent={ACCENT}>Component Percentages</SectionTitle>
-                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={v => set("baseP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} />
-                <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} />
+                <Input label="Actual Base % of CTC (B)" value={s.baseP} onChange={v => set("baseP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="~40–50%" accent={ACCENT} tip="Basic + DA as % of CTC. Typically 40–50% in private sector. Drives EPF, HRA, and Employer NPS limits." />
+                <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} tip="Fully taxable in new regime. Only affects the CTC breakdown — no HRA exemption is available here." />
                 <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
                 {r.flexP < 0 && (
                   <div style={{ color:"#ef4444", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(239,68,68,0.08)", borderRadius:8, border:"1px solid rgba(239,68,68,0.2)" }}>
@@ -425,7 +427,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
           <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:18 }}>
             <Card>
               <SectionTitle accent={ACCENT}>NPS Deduction</SectionTitle>
-              <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint="up to 14% of basic" accent={ACCENT} />
+              <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.nps} onChange={set("nps")} limit={r.npsLimit} hint="up to 14% of basic" accent={ACCENT} tip="The main deduction available in the new regime. Employer's NPS contribution — up to 10% of basic (or 14% for govt employees) — is fully exempt from tax." />
               <div style={{ background:"rgba(14,165,233,0.07)", border:"1px solid rgba(14,165,233,0.18)", borderRadius:10, padding:"11px 14px", marginTop:4 }}>
                 <div style={{ color:ACCENT, fontSize:12, fontWeight:700, marginBottom:4 }}>Auto-applied Deductions</div>
                 <Row label="Standard Deduction" value={cur(r.stdDed)} />
@@ -450,7 +452,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
             <Card>
               <SectionTitle accent={ACCENT}>Employee Salary Deductions</SectionTitle>
               <Input label="Employee PF % of Basic"    value={s.empPFp}       onChange={set("empPFp")}       prefix="" suffix="%" accent={ACCENT} />
-              <Input label="VPF — Voluntary PF (Annual)" value={s.vpf ?? 0}   onChange={set("vpf")}          hint="goes into EPF account, earns 8.15%" accent={ACCENT} />
+              <Input label="VPF — Voluntary PF (Annual)" value={s.vpf ?? 0}   onChange={set("vpf")}          hint="goes into EPF account, earns 8.15%" accent={ACCENT} tip="Extra EPF contribution above mandatory 12%. Earns 8.15% tax-free. Reduces take-home but has no additional tax deduction in new regime." />
               <Input label="Own NPS §80CCD(1) (Annual)" value={s.empNPSSelf ?? 0} onChange={set("empNPSSelf")}
                 hint={`max ₹${Math.round((r.actualBase||0)*0.10/100)*100 || "10% of basic"} · in-hand deduction only (no tax benefit in new regime)`} accent={ACCENT} />
               <Input label="Own NPS §80CCD(1B) (Annual)" value={s.empNPS1B ?? 0} onChange={set("empNPS1B")}

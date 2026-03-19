@@ -11,6 +11,7 @@ import SIPCalculator                from "./sip-calculator";
 import SWPCalculator                from "./swp-calculator";
 import LoanCalculator               from "./loan-calculator";
 import ReturnsCalculator            from "./returns-calculator";
+import LearnPage                    from "./learn-page";
 import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 
@@ -99,6 +100,7 @@ const LP_ICONS = {
 // SIDEBAR — collapsible panel that slides in from the left
 // ══════════════════════════════════════════════════════════════════════════════
 function Sidebar({ open, onClose, lightMode, setLightMode }) {
+  const navigate = useNavigate();
   return (
     <>
       {/* Backdrop */}
@@ -146,6 +148,25 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
 
         {/* Body */}
         <div style={{ padding: "20px 18px", display: "flex", flexDirection: "column", gap: 24, flex: 1 }}>
+
+          {/* Resources section */}
+          <div>
+            <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:10 }}>Resources</div>
+            <button
+              onClick={() => { navigate("/learn"); onClose(); }}
+              style={{ width:"100%", display:"flex", alignItems:"center", gap:10,
+                background:"var(--chip-bg)", border:"1px solid var(--card-border)",
+                borderRadius:12, padding:"11px 14px", cursor:"pointer",
+                fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+              </svg>
+              Finance Concepts
+              <span style={{ marginLeft:"auto", fontSize:11, color:"var(--text-muted)" }}>→</span>
+            </button>
+          </div>
 
           {/* Appearance section */}
           <div>
@@ -626,6 +647,7 @@ function AppInner({ states, setters }) {
             font={FONT}
           />
         } />
+        <Route path="/learn" element={<LearnPage />} />
         <Route path="/" element={
           <LandingPage
             onNavigate={id => {

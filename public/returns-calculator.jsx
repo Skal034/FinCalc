@@ -13,10 +13,11 @@ import {
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle, StatCard,
   Input, Slider, Select, MonthYearPicker,
-  ChartTooltip,
+  ChartTooltip, FieldHelp,
   CalcHeader,
   FloatingCalculator,
 } from "./shared-ui";
+import { HELP } from "./help-content";
 
 const GRAD   = "linear-gradient(135deg, #ec4899 0%, #a855f7 100%)";
 const ACCENT = "#ec4899";
@@ -87,6 +88,7 @@ const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT)
         title="Returns Calculator"
         subtitle="XIRR"
         grad={GRAD}
+        helpContent={HELP.returns} accent={ACCENT}
         stats={[
           ["XIRR",            xirr!==null?`${xirr.toFixed(2)}%`:"—", xirrColor],
           ["Total Invested",  lakh(totalInvested),                    ACCENT],
@@ -101,9 +103,9 @@ const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT)
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Card>
               <SectionTitle accent={ACCENT}>Investment (Outflow)</SectionTitle>
-              <Input label="Periodic Investment Amount" value={s.invAmount} onChange={set("invAmount")} accent={ACCENT} />
+              <Input label="Periodic Investment Amount" value={s.invAmount} onChange={set("invAmount")} accent={ACCENT} tip="Amount invested per instalment — premium, SIP amount, or any recurring investment." />
               <MonthYearPicker label="Start Date" value={`${s.invStartM}-${s.invStartY}`} onChange={setMY("invStart")} accent={ACCENT} yearCount={31} />
-              <Slider label="No. of Payments" value={s.invCount} onChange={set("invCount")} min={1} max={50} step={1} suffix="" accent={ACCENT} />
+              <Slider label="No. of Payments" value={s.invCount} onChange={set("invCount")} min={1} max={50} step={1} suffix="" accent={ACCENT} tip="Total number of equal investments made over the policy or scheme tenure." />
               <Select label="Frequency" value={s.frequency} onChange={set("frequency")} options={FREQ_OPTS} accent={ACCENT} />
               <div style={{ background:"rgba(236,72,153,0.07)", border:"1px solid rgba(236,72,153,0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
                 <span style={{ color:"var(--text-secondary)" }}>Last payment: </span>
@@ -129,7 +131,7 @@ const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT)
             </Card>
             <Card>
               <SectionTitle accent={ACCENT}>Maturity / Final Value</SectionTitle>
-              <Input label="Maturity / Final Amount" value={s.maturityAmount} onChange={set("maturityAmount")} accent={ACCENT} />
+              <Input label="Maturity / Final Amount" value={s.maturityAmount} onChange={set("maturityAmount")} accent={ACCENT} tip="Final value of the investment: maturity amount, fund corpus, surrender value, or final withdrawal proceeds." />
               <div style={{ background:"rgba(245,158,11,0.07)", border:"1px solid rgba(245,158,11,0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
                 <span style={{ color:"var(--text-secondary)" }}>Auto-calculated date: </span>
                 <span style={{ color:C_AMB, fontWeight:700 }}>{fmtMonth(calculatedMaturityDate.month, calculatedMaturityDate.year)}</span>
