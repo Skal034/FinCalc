@@ -79,20 +79,32 @@ function validateCalcInput(body) {
   }
 }
 
-// ── AI rate limiter (per UID, in-memory) ──────────────────────────────────────
+// ── AI rate limiter (Firestore-backed, persists across cold starts) ───────────
 const AI_MAX_PER_HOUR = 10;
 const AI_WINDOW_MS    = 60 * 60 * 1000;
-const aiUsage = new Map(); // uid -> { count, windowStart }
-function checkAiRateLimit(uid) {
+async function checkAiRateLimit(uid) {
+  const ref = db.collection("aiUsage").doc(uid);
   const now = Date.now();
-  const entry = aiUsage.get(uid);
-  if (!entry || now - entry.windowStart > AI_WINDOW_MS) {
-    aiUsage.set(uid, { count: 1, windowStart: now });
-    return true;
+  try {
+    return await db.runTransaction(async txn => {
+      const snap = await txn.get(ref);
+      if (!snap.exists) {
+        txn.set(ref, { count: 1, windowStart: now });
+        return true;
+      }
+      const { count, windowStart } = snap.data();
+      if (now - windowStart > AI_WINDOW_MS) {
+        txn.set(ref, { count: 1, windowStart: now });
+        return true;
+      }
+      if (count >= AI_MAX_PER_HOUR) return false;
+      txn.update(ref, { count: count + 1 });
+      return true;
+    });
+  } catch (err) {
+    console.error("Rate limit check failed:", err);
+    return true; // fail open rather than blocking users on Firestore errors
   }
-  if (entry.count >= AI_MAX_PER_HOUR) return false;
-  entry.count++;
-  return true;
 }
 
 // ── Auth Middleware ───────────────────────────────────────────────────────────
@@ -203,7 +215,7 @@ app.post("/api/calc/dashboard", (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {
-  if (!checkAiRateLimit(req.uid)) {
+  if (!await checkAiRateLimit(req.uid)) {
     return res.status(429).json({ error: "Too many AI requests. Please wait an hour before trying again." });
   }
 

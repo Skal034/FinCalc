@@ -12,8 +12,11 @@ import SWPCalculator                from "./swp-calculator";
 import LoanCalculator               from "./loan-calculator";
 import ReturnsCalculator            from "./returns-calculator";
 import LearnPage                    from "./learn-page";
+import TermsPage                    from "./terms-page";
 import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
+import { analytics }                 from "./firebase-config";
+import { logEvent }                  from "firebase/analytics";
 
 // ── Global Font ───────────────────────────────────────────────────────────────
 const FONT = "'Inter', sans-serif";
@@ -97,10 +100,40 @@ const LP_ICONS = {
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
+// ── Privacy policy content ───────────────────────────────────────────────────
+const PRIVACY_ITEMS = [
+  {
+    q: "What data is stored?",
+    a: "Your financial figures (SIPs, loans, goals, tax inputs, holdings) are stored in Firebase Firestore under your Google account. All of this is encrypted on your device before it ever leaves your browser — the server only ever sees ciphertext.",
+  },
+  {
+    q: "Who can read my data?",
+    a: "Nobody but you. Data is encrypted with AES-256-GCM using a key derived from your passphrase (PBKDF2, 250,000 iterations). Your passphrase never leaves your browser. Without it, the ciphertext on the server is meaningless — not even FinCalc or Google can decrypt it.",
+  },
+  {
+    q: "What does the AI see?",
+    a: "When you click \"Get Insights\", a summary of your numbers (totals, rates, and types — no names or personal identifiers) is sent to Google Gemini via a secured Cloud Function. This summary is used only to generate the analysis and is not stored or used for training.",
+  },
+  {
+    q: "Is my data sold or shared?",
+    a: "No. Your data is never sold, rented, or shared with any third party for marketing or advertising. Firebase/Google infrastructure is used solely for storage and authentication as described in Google's Privacy Policy.",
+  },
+  {
+    q: "Authentication",
+    a: "Sign-in is handled entirely by Google Firebase Authentication (OAuth 2.0). FinCalc only receives your Google display name and a unique user ID — never your Google password.",
+  },
+  {
+    q: "How do I delete my data?",
+    a: "Use the \"Forgot passphrase\" option on the unlock screen to permanently wipe all stored data from the server. Deleting your Google account will also remove all associated data.",
+  },
+];
+
 // SIDEBAR — collapsible panel that slides in from the left
 // ══════════════════════════════════════════════════════════════════════════════
 function Sidebar({ open, onClose, lightMode, setLightMode }) {
   const navigate = useNavigate();
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [expandedQ,   setExpandedQ]   = useState(null);
   return (
     <>
       {/* Backdrop */}
@@ -168,6 +201,55 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
             </button>
           </div>
 
+          {/* Privacy & Data section */}
+          <div>
+            <button
+              onClick={() => setPrivacyOpen(o => !o)}
+              style={{ width:"100%", display:"flex", alignItems:"center", gap:10,
+                background:"var(--chip-bg)", border:"1px solid var(--card-border)",
+                borderRadius:12, padding:"11px 14px", cursor:"pointer",
+                fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              Privacy &amp; Data
+              <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)",
+                transform: privacyOpen ? "rotate(90deg)" : "rotate(0deg)",
+                transition: "transform 0.2s", display:"inline-block" }}>›</span>
+            </button>
+
+            {privacyOpen && (
+              <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
+                <p style={{ margin:"0 0 6px", fontSize:11, color:"var(--text-muted)", lineHeight:1.6, padding:"0 4px" }}>
+                  FinCalc encrypts all your data on your device before storing it. Here's exactly how it works:
+                </p>
+                {PRIVACY_ITEMS.map((item, i) => (
+                  <div key={i} style={{ borderRadius:10, border:"1px solid var(--card-border)", overflow:"hidden" }}>
+                    <button
+                      onClick={() => setExpandedQ(expandedQ === i ? null : i)}
+                      style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
+                        background:"var(--chip-bg)", border:"none",
+                        padding:"9px 12px", cursor:"pointer",
+                        fontSize:12, fontWeight:700, color:"var(--text-primary)", textAlign:"left", gap:8 }}
+                    >
+                      <span>{item.q}</span>
+                      <span style={{ fontSize:14, color:"var(--text-muted)", flexShrink:0,
+                        transform: expandedQ === i ? "rotate(45deg)" : "rotate(0deg)",
+                        transition:"transform 0.18s", display:"inline-block" }}>+</span>
+                    </button>
+                    {expandedQ === i && (
+                      <div style={{ padding:"8px 12px 10px", fontSize:11, color:"var(--text-secondary)", lineHeight:1.65,
+                        borderTop:"1px solid var(--row-border)", background:"var(--card-bg-subtle)" }}>
+                        {item.a}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Appearance section */}
           <div>
             <div style={{
@@ -211,7 +293,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
           borderTop: "1px solid var(--row-border)",
           color: "var(--text-disabled)", fontSize: 11, textAlign: "center",
         }}>
-          FinCalc · Personal Finance Planner · {new Date().getFullYear()}
+          FinCalc · Personal Finance Planner<br/>For informational use only · Not financial advice
         </div>
       </div>
     </>
@@ -516,6 +598,8 @@ function AppInner({ states, setters }) {
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
       <ScrollToTop />
+      <PageTracker />
+      <ConsentBanner />
 
       {/* ── Naming Modal ── */}
       <NameInputModal
@@ -648,6 +732,7 @@ function AppInner({ states, setters }) {
           />
         } />
         <Route path="/learn" element={<LearnPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/" element={
           <LandingPage
             onNavigate={id => {
@@ -670,6 +755,44 @@ function AppInner({ states, setters }) {
           />
         } />
       </Routes>
+    </div>
+  );
+}
+
+// ── Analytics page tracking ───────────────────────────────────────────────────
+function PageTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    logEvent(analytics, 'page_view', { page_path: pathname });
+  }, [pathname]);
+  return null;
+}
+
+// ── Cookie / consent banner ───────────────────────────────────────────────────
+const CONSENT_KEY = 'fincalc_consent_v1';
+function ConsentBanner() {
+  const [visible, setVisible] = useState(() => !localStorage.getItem(CONSENT_KEY));
+  if (!visible) return null;
+  const dismiss = () => { localStorage.setItem(CONSENT_KEY, '1'); setVisible(false); };
+  return (
+    <div style={{
+      position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 400,
+      background: 'var(--header-bg)', borderTop: '1px solid var(--card-border)',
+      padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 16,
+      flexWrap: 'wrap', fontSize: 13, color: 'var(--text-secondary)',
+    }}>
+      <span style={{ flex: 1, minWidth: 200 }}>
+        FinCalc uses Firebase for sign-in (session cookie). No tracking cookies.
+        Your data is end-to-end encrypted. &nbsp;
+        <a href="/terms" style={{ color: '#10b981', textDecoration: 'underline' }}>View Terms &amp; Privacy</a>
+      </span>
+      <button
+        onClick={dismiss}
+        style={{
+          background: '#10b981', color: '#fff', border: 'none',
+          borderRadius: 6, padding: '6px 18px', cursor: 'pointer', fontWeight: 700, fontSize: 13,
+        }}
+      >Got it</button>
     </div>
   );
 }

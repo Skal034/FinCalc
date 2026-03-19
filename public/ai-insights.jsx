@@ -5,7 +5,7 @@
 // POST /api/ai-insights (SSE). The GEMINI_API_KEY is stored server-side.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card } from "./shared-ui";
 import { apiFetchStream } from "./api";
 
@@ -69,7 +69,21 @@ function AiText({ text }) {
   );
 }
 
+// ── Reference sources ─────────────────────────────────────────────────────────
+const SOURCES = [
+  { label: "SEBI — Markets Regulator",         url: "https://www.sebi.gov.in" },
+  { label: "RBI — Monetary Policy & Rates",    url: "https://www.rbi.org.in" },
+  { label: "Income Tax India",                  url: "https://www.incometax.gov.in" },
+  { label: "EPFO — PF Rules & Interest",       url: "https://www.epfindia.gov.in" },
+  { label: "NPS Trust — NPS Guidelines",       url: "https://www.npstrust.org.in" },
+  { label: "AMFI — Mutual Fund Data",          url: "https://www.amfiindia.com" },
+  { label: "Zerodha Varsity — Finance Basics", url: "https://zerodha.com/varsity" },
+  { label: "Value Research — Fund Analysis",   url: "https://www.valueresearchonline.com" },
+];
+
 // ── Main component ────────────────────────────────────────────────────────────
+const COOLDOWN_SECS = 30;
+
 export default function AIInsightsCard({
   newR, oldR,
   sipItems = [], swpItems = [], loanItems = [],
@@ -78,18 +92,32 @@ export default function AIInsightsCard({
   holdings = { pfBalance: 0, npsBalance: 0, items: [] },
   otherIncomes = [], yearlyOtherIncomes = [],
 }) {
-  const [insights, setInsights] = useState("");
-  const [loading,  setLoading]  = useState(false);
-  const [error,    setError]    = useState(null);
-  const [done,     setDone]     = useState(false);
+  const [insights,  setInsights]  = useState("");
+  const [loading,   setLoading]   = useState(false);
+  const [error,     setError]     = useState(null);
+  const [done,      setDone]      = useState(false);
+  const [cooldown,  setCooldown]  = useState(0); // seconds remaining
+
+  // Cooldown ticker
+  const cooldownRef = useRef(null);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    cooldownRef.current = setInterval(() => {
+      setCooldown(s => {
+        if (s <= 1) { clearInterval(cooldownRef.current); return 0; }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(cooldownRef.current);
+  }, [cooldown > 0]);
 
   const generate = async () => {
+    if (loading || cooldown > 0) return;
     setLoading(true);
     setError(null);
     setInsights("");
     setDone(false);
     try {
-      // Stream the AI analysis from the backend (Gemini via Cloud Function)
       let text = "";
       await apiFetchStream("/api/ai-insights", {
         newR, oldR, sipItems, swpItems, loanItems,
@@ -100,6 +128,7 @@ export default function AIInsightsCard({
         setInsights(text);
       });
       setDone(true);
+      setCooldown(COOLDOWN_SECS);
     } catch (e) {
       setError(e?.message || "Unknown error");
     } finally {
@@ -108,10 +137,10 @@ export default function AIInsightsCard({
   };
 
   const hasContent = insights || loading || error;
+  const btnDisabled = loading || cooldown > 0;
 
   return (
     <Card style={{ marginBottom: 8 }}>
-      {/* Inject keyframes once */}
       <style>{`
         @keyframes _ai_spin  { to { transform: rotate(360deg); } }
         @keyframes _ai_blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
@@ -120,7 +149,7 @@ export default function AIInsightsCard({
       {/* Header row */}
       <div style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
-        marginBottom: hasContent ? 18 : 0, flexWrap: "wrap", gap: 10,
+        marginBottom: 14, flexWrap: "wrap", gap: 10,
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{
@@ -130,23 +159,39 @@ export default function AIInsightsCard({
           }}>&#x2728;</div>
           <div>
             <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>AI Financial Insights</div>
-            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Powered by Gemini</div>
+            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Powered by Gemini · For reference only</div>
           </div>
         </div>
         <button
           onClick={generate}
-          disabled={loading}
+          disabled={btnDisabled}
           style={{
-            background: loading ? "var(--chip-bg)" : DASH_GRAD,
+            background: btnDisabled ? "var(--chip-bg)" : DASH_GRAD,
             border: "none", borderRadius: 10, padding: "9px 18px",
-            color: loading ? "var(--text-muted)" : "#fff",
+            color: btnDisabled ? "var(--text-muted)" : "#fff",
             fontSize: 13, fontWeight: 700,
-            cursor: loading ? "not-allowed" : "pointer",
-            transition: "all 0.2s", flexShrink: 0,
+            cursor: btnDisabled ? "not-allowed" : "pointer",
+            transition: "all 0.2s", flexShrink: 0, minWidth: 120, textAlign: "center",
           }}
         >
-          {loading ? "Analyzing\u2026" : done ? "Regenerate" : "Get Insights"}
+          {loading ? "Analyzing\u2026" : cooldown > 0 ? `Wait ${cooldown}s` : done ? "Regenerate" : "Get Insights"}
         </button>
+      </div>
+
+      {/* ── Disclaimer banner — always visible ── */}
+      <div style={{
+        display: "flex", gap: 10, alignItems: "flex-start",
+        background: "rgba(245,158,11,0.07)", border: "1px solid rgba(245,158,11,0.25)",
+        borderRadius: 10, padding: "10px 13px", marginBottom: hasContent ? 14 : 0,
+      }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b"
+          strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <p style={{ margin: 0, fontSize: 11, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+          <strong style={{ color: "#f59e0b" }}>Not financial advice.</strong> These insights are generated by an AI model using your entered numbers and general knowledge. They may contain errors or outdated information. Always consult a qualified financial advisor and verify with authoritative sources before making any financial decisions.
+        </p>
       </div>
 
       {/* Spinner shown before first chunk arrives */}
@@ -180,11 +225,41 @@ export default function AIInsightsCard({
         </div>
       )}
 
+      {/* Reference sources — shown after generation completes */}
+      {done && !loading && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 8 }}>
+            Verify with authoritative sources
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+            {SOURCES.map(s => (
+              <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: 5,
+                  background: "var(--chip-bg)", border: "1px solid var(--card-border)",
+                  borderRadius: 8, padding: "5px 10px",
+                  fontSize: 11, fontWeight: 600, color: "var(--text-secondary)",
+                  textDecoration: "none", transition: "border-color 0.15s, color 0.15s",
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = "#7c3aed88"; e.currentTarget.style.color = "var(--text-primary)"; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--card-border)"; e.currentTarget.style.color = "var(--text-secondary)"; }}
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+                {s.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Error */}
       {error && (
         <div style={{
           background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)",
-          borderRadius: 10, padding: "12px 14px",
+          borderRadius: 10, padding: "12px 14px", marginTop: 10,
           color: C_RED, fontSize: 12, lineHeight: 1.6,
         }}>
           &#9888; {error}

@@ -168,6 +168,23 @@ function LoadingOverlay() {
   );
 }
 
+// ── Passphrase strength helper ───────────────────────────────────────────────
+function passphraseStrength(p) {
+  if (!p) return null;
+  let s = 0;
+  if (p.length >= 8)           s++;
+  if (p.length >= 12)          s++;
+  if (p.length >= 16)          s++;
+  if (/[A-Z]/.test(p))         s++;
+  if (/[a-z]/.test(p))         s++;
+  if (/[0-9]/.test(p))         s++;
+  if (/[^A-Za-z0-9]/.test(p)) s++;
+  if (s <= 2) return { label: "Weak",   color: "#ef4444", pct: 25  };
+  if (s <= 4) return { label: "Fair",   color: "#f59e0b", pct: 50  };
+  if (s <= 5) return { label: "Good",   color: "#10b981", pct: 75  };
+  return              { label: "Strong", color: "#10b981", pct: 100 };
+}
+
 // ── Passphrase modal ──────────────────────────────────────────────────────────
 function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
   const [pass,       setPass]       = useState("");
@@ -314,6 +331,17 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
             disabled={busy}
             style={inp}
           />
+          {isNew && pass && (() => {
+            const st = passphraseStrength(pass);
+            return st ? (
+              <div style={{ marginTop: -8, marginBottom: 12 }}>
+                <div style={{ height: 4, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${st.pct}%`, background: st.color, borderRadius: 2, transition: "width 0.3s, background 0.3s" }} />
+                </div>
+                <div style={{ fontSize: 11, color: st.color, fontWeight: 700, marginTop: 4 }}>{st.label}</div>
+              </div>
+            ) : null;
+          })()}
           {isNew && (
             <>
               <input

@@ -8,6 +8,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { getAnalytics } from "firebase/analytics";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAR0u3Pow2IjMUZsVfguc3c9x_jE9IAi_c",
@@ -43,3 +44,4 @@ initializeAppCheck(app, {
 export { app };
 export const auth           = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+export const analytics      = getAnalytics(app);
