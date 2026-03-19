@@ -24,12 +24,12 @@ const FONT = "'Inter', sans-serif";
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
   :root, [data-theme="dark"] {
-    --app-bg:          linear-gradient(160deg, #0f0c29, #1a1a40, #24243e);
-    --header-bg:       #000000;
-    --card-bg:         rgba(255,255,255,0.15);
-    --card-bg-subtle:  rgba(255,255,255,0.03);
-    --card-bg-hover:   rgba(255,255,255,0.09);
-    --card-border:     rgba(255,255,255,0.08);
+    --app-bg:          #111113;
+    --header-bg:       #0c0c0e;
+    --card-bg:         rgba(255,255,255,0.06);
+    --card-bg-subtle:  rgba(255,255,255,0.02);
+    --card-bg-hover:   rgba(255,255,255,0.10);
+    --card-border:     rgba(255,255,255,0.09);
     --card-border-hover: rgba(255,255,255,0.18);
     --chip-bg:         rgba(255,255,255,0.07);
     --chip-border:     rgba(255,255,255,0.12);
@@ -39,7 +39,7 @@ const THEME_STYLE = `
     --row-stripe:      rgba(255,255,255,0.02);
     --grid-stroke:     rgba(255,255,255,0.05);
     --refline-stroke:  rgba(255,255,255,0.15);
-    --tooltip-bg:      #1e293b;
+    --tooltip-bg:      #111113;
     --text-primary:    #f1f5f9;
     --text-heading:    #e2e8f0;
     --text-secondary:  #94a3b8;
@@ -49,7 +49,7 @@ const THEME_STYLE = `
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
-    --app-bg:          linear-gradient(160deg, #f0f4f8, #e8eef5, #dde6f0);
+    --app-bg:          #f1f5f9;
     --header-bg:       rgba(255,255,255,0.97);
     --card-bg:         rgba(255,255,255,0.82);
     --card-bg-subtle:  rgba(0,0,0,0.03);
@@ -331,13 +331,56 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxState }) {
-  const [hovered,     setHovered]     = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [hovered,       setHovered]       = useState(null);
+  const [sidebarOpen,   setSidebarOpen]   = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const { user, authLoaded, login: handleLogin, logout: handleLogout, isAdmin } = useAuth();
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
+
+      {/* Logout confirmation modal */}
+      {confirmLogout && (
+        <>
+          <div
+            onClick={() => setConfirmLogout(false)}
+            style={{
+              position: "fixed", inset: 0,
+              background: "rgba(0,0,0,0.75)",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
+              zIndex: 999,
+            }}
+          />
+          <div style={{
+            position: "fixed", top: "50%", left: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 1000,
+            background: "var(--card-bg)",
+            border: "1.5px solid var(--card-border)",
+            borderRadius: 16, padding: "32px",
+            maxWidth: 360, width: "calc(100% - 48px)",
+            boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
+            fontFamily: FONT,
+          }}>
+            <h2 style={{ margin: "0 0 8px", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700 }}>Sign out?</h2>
+            <p style={{ margin: "0 0 24px", color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5 }}>
+              Are you sure you want to sign out?
+            </p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                onClick={() => setConfirmLogout(false)}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "1.5px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+              >No, stay</button>
+              <button
+                onClick={() => { setConfirmLogout(false); handleLogout(); }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "none", background: "linear-gradient(135deg,#ef4444,#f43f5e)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+              >Yes, sign out</button>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Sidebar */}
       <Sidebar
@@ -384,16 +427,12 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
                 Sign in
               </button>
             ) : (
-              <div style={{ height: 30,display:"flex", alignItems:"center", gap:8, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}>
-                <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:26, height:26, borderRadius:"50%", flexShrink:0 }} />
-                <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</span>
-                {isAdmin && (
-                  <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.4,
-                    color:"#10b981", background:"rgba(16,185,129,0.12)",
-                    border:"1px solid rgba(16,185,129,0.35)",
-                    borderRadius:5, padding:"2px 6px" }}>ADMIN</span>
-                )}
-                <button onClick={handleLogout} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 4px", fontWeight:600, lineHeight:1 }}>✕</button>
+              <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", flexShrink:0 }}>
+                <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
+                <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>
+                  {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
+                </span>
+                <button onClick={() => setConfirmLogout(true)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}>✕</button>
               </div>
             )}
           </div>

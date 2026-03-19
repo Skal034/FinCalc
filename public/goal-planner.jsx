@@ -381,7 +381,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
           {/* Progress bar — takes all remaining space */}
           <div style={{ flex: 1, minWidth: 0, borderLeft: "1px solid var(--card-border)", paddingLeft: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-              <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>Goal progress</span>
+              <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>Goal progress <span style={{ color: goalColor, fontWeight: 700 }}>{currentPct.toFixed(1)}%</span></span>
               <span style={{ color: goalColor, fontWeight: 700, fontSize: 11 }}>{percent.toFixed(1)}% projected</span>
             </div>
             <div style={{ height: 7, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", position: "relative" }}>
@@ -459,7 +459,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
       {/* Progress bar */}
       <div style={{ marginBottom: 10 }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-          <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Goal progress</span>
+          <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>Goal progress <span style={{ color: goalColor, fontWeight: 700 }}>{currentPct.toFixed(1)}%</span></span>
           <span style={{ color: goalColor, fontWeight: 700, fontSize: 12 }}>{percent.toFixed(1)}% projected</span>
         </div>
         <div style={{ height: 8, borderRadius: 4, background: "var(--chip-bg)", overflow: "hidden", position: "relative" }}>

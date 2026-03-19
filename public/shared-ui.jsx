@@ -367,6 +367,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
   const [user,        setUser]        = useState(undefined);
   const [statsOpen,   setStatsOpen]   = useState(true);
   const [helpOpen,    setHelpOpen]    = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
@@ -420,7 +421,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
                 {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
               </span>
               <button
-                onClick={handleLogout}
+                onClick={() => setConfirmOpen(true)}
                 style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}
               >✕</button>
             </div>
@@ -454,6 +455,46 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
       </div>}
       {helpOpen && helpContent && (
         <HelpPanel content={helpContent} onClose={() => setHelpOpen(false)} grad={grad} accent={accent} />
+      )}
+      {confirmOpen && (
+        <>
+          <div
+            onClick={() => setConfirmOpen(false)}
+            style={{
+              position: "fixed", inset: 0,
+              background: "rgba(0,0,0,0.75)",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
+              zIndex: 999,
+            }}
+          />
+          <div style={{
+            position: "fixed", top: "50%", left: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 1000,
+            background: "var(--card-bg)",
+            border: "1.5px solid var(--card-border)",
+            borderRadius: 16, padding: "32px",
+            maxWidth: 360, width: "calc(100% - 48px)",
+            boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
+            fontFamily: "'Inter', sans-serif",
+          }}>
+            <h2 style={{ margin: "0 0 8px", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700 }}>Sign out?</h2>
+            <p style={{ margin: "0 0 24px", color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5 }}>
+              Are you sure you want to sign out?
+            </p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                onClick={() => setConfirmOpen(false)}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "1.5px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+              >No, stay</button>
+              <button
+                onClick={() => { setConfirmOpen(false); handleLogout(); }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "none", background: "linear-gradient(135deg,#ef4444,#f43f5e)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+              >Yes, sign out</button>
+            </div>
+          </div>
+        </>
       )}
     </>
   );
