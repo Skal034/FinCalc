@@ -132,6 +132,7 @@ const PRIVACY_ITEMS = [
 // ══════════════════════════════════════════════════════════════════════════════
 function Sidebar({ open, onClose, lightMode, setLightMode }) {
   const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [expandedQ,   setExpandedQ]   = useState(null);
   return (
@@ -181,6 +182,32 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
 
         {/* Body */}
         <div style={{ padding: "20px 18px", display: "flex", flexDirection: "column", gap: 24, flex: 1 }}>
+
+          {/* Signed-in user chip */}
+          {user && (
+            <div style={{ display:"flex", alignItems:"center", gap:10,
+              background:"var(--chip-bg)", border:"1px solid var(--card-border)",
+              borderRadius:12, padding:"10px 14px" }}>
+              <img src={user.photoURL} referrerPolicy="no-referrer" alt=""
+                style={{ width:28, height:28, borderRadius:"50%", flexShrink:0 }} />
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontSize:13, fontWeight:700, color:"var(--text-primary)",
+                  overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                  {user.displayName}
+                </div>
+                {isAdmin && (
+                  <div style={{ fontSize:10, fontWeight:800, color:"#10b981",
+                    letterSpacing:0.5, marginTop:1 }}>◆ Admin</div>
+                )}
+              </div>
+              {isAdmin && (
+                <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.4,
+                  color:"#10b981", background:"rgba(16,185,129,0.12)",
+                  border:"1px solid rgba(16,185,129,0.35)",
+                  borderRadius:5, padding:"2px 6px", flexShrink:0 }}>ADMIN</span>
+              )}
+            </div>
+          )}
 
           {/* Resources section */}
           <div>
@@ -307,7 +334,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
   const [hovered,     setHovered]     = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const { user, authLoaded, login: handleLogin, logout: handleLogout } = useAuth();
+  const { user, authLoaded, login: handleLogin, logout: handleLogout, isAdmin } = useAuth();
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
@@ -360,6 +387,12 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
               <div style={{ height: 30,display:"flex", alignItems:"center", gap:8, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}>
                 <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:26, height:26, borderRadius:"50%", flexShrink:0 }} />
                 <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</span>
+                {isAdmin && (
+                  <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.4,
+                    color:"#10b981", background:"rgba(16,185,129,0.12)",
+                    border:"1px solid rgba(16,185,129,0.35)",
+                    borderRadius:5, padding:"2px 6px" }}>ADMIN</span>
+                )}
                 <button onClick={handleLogout} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 4px", fontWeight:600, lineHeight:1 }}>✕</button>
               </div>
             )}

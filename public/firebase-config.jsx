@@ -44,4 +44,5 @@ initializeAppCheck(app, {
 export { app };
 export const auth           = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
 export const analytics      = getAnalytics(app);

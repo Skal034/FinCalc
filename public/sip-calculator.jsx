@@ -380,7 +380,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               })()}
             </div>
             <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip="Fixed amount auto-debited from your bank each month and invested in the fund." />
-            <Input label="Starting Lumpsum Balance"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} tip="One-time initial investment at start. Invested alongside your regular SIP. Enter 0 for a pure SIP." />
+            <Input label="Starting Balance / Existing Corpus"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} tip="The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. This becomes the starting balance that compounds alongside your new SIP contributions. Enter 0 to model a fresh start." />
             <MonthYearPicker label="SIP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             <Slider label="Step-up % per Year"           value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={30} step={1}   suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />
             <Slider label="Expected Rate of Return"      value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={30} step={0.5} suffix="%" accent={ACCENT} tip="Expected CAGR of your fund. Historical equity returns: 11–16% over 10+ years for diversified/index funds." />

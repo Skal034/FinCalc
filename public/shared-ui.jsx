@@ -997,7 +997,7 @@ export function FieldHelp({ tip, accent = "#0ea5e9" }) {
 function HelpSection({ section, accent }) {
   const [open, setOpen] = useState(section.defaultOpen ?? true);
   return (
-    <div style={{ border:`1px solid ${hr(accent, 0.2)}`, borderRadius:10, overflow:"hidden" }}>
+    <div style={{ border:`1px solid ${hr(accent, 0.2)}`, borderRadius:10, overflow:"hidden", flexShrink:0 }}>
       <div
         onClick={() => setOpen(o => !o)}
         style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
@@ -1073,10 +1073,12 @@ export function HelpPanel({ content, onClose, accent = "#0ea5e9", grad = "linear
         </div>
 
         {/* Scrollable sections */}
-        <div style={{ flex:1, overflowY:"auto", padding:"12px 14px", display:"flex", flexDirection:"column", gap:8 }}>
-          {(content.sections || []).map((s, i) => (
-            <HelpSection key={i} section={s} accent={content.accent || accent} />
-          ))}
+        <div style={{ flex:1, overflowY:"auto", minHeight:0 }}>
+          <div style={{ padding:"12px 14px", display:"flex", flexDirection:"column", gap:8 }}>
+            {(content.sections || []).map((s, i) => (
+              <HelpSection key={i} section={s} accent={content.accent || accent} />
+            ))}
+          </div>
         </div>
       </div>
     </>
