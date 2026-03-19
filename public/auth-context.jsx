@@ -391,6 +391,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [authLoaded,  setAuthLoaded]  = useState(false);
   const [cryptoPhase, setCryptoPhase] = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
+  const [isAdmin,     setIsAdmin]     = useState(false);
   // cryptoPhase: null | { mode: "new"|"existing"|"migrate", pendingData: null|any, error: null|string, hint: null|string }
 
   const encKey         = useRef(null); // in-memory CryptoKey; never persisted anywhere
@@ -472,6 +473,8 @@ export function AuthProvider({ children, onStatesLoaded }) {
 
       if (firebaseUser) {
         setDataLoading(true);
+        // Fetch admin status in parallel with state load
+        apiFetch("/api/me").then(me => setIsAdmin(!!me?.isAdmin)).catch(() => {});
         try {
           const snap = await apiFetch("/api/state");
           if (!snap) {
@@ -496,6 +499,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
         encKey.current = null;
         hintRef.current = null;
         setCryptoPhase(null);
+        setIsAdmin(false);
         onLoadedRef.current(DEFAULTS.dashboard);
       }
     });
@@ -523,7 +527,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin }}>
       {dataLoading && !cryptoPhase && <LoadingOverlay />}
       {cryptoPhase && (
         <PassphraseModal

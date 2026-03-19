@@ -40,6 +40,27 @@ const GEMINI_API_KEY   = defineSecret("GEMINI_API_KEY");
 admin.initializeApp();
 const db = admin.firestore();
 
+// ── Admin list (Firestore config/admins → { uids: ["uid1", ...] }) ─────────────
+// Cached in memory for 5 minutes so every request doesn't hit Firestore.
+// To grant admin access: add a UID to the `uids` array in that document via
+// the Firebase console — no redeployment needed.
+let _adminCache = { uids: new Set(), fetchedAt: 0 };
+async function isAdminUid(uid) {
+  const now = Date.now();
+  if (now - _adminCache.fetchedAt < 5 * 60 * 1000) {
+    return _adminCache.uids.has(uid);
+  }
+  try {
+    const snap = await db.collection("config").doc("admins").get();
+    const uids = snap.exists ? (snap.data().uids || []) : [];
+    _adminCache = { uids: new Set(uids), fetchedAt: now };
+  } catch (err) {
+    console.error("Could not refresh admin list:", err);
+    // Keep stale cache on error — don't strip existing admins
+  }
+  return _adminCache.uids.has(uid);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Express app
 // ─────────────────────────────────────────────────────────────────────────────
@@ -82,7 +103,8 @@ function validateCalcInput(body) {
 // ── AI rate limiter (Firestore-backed, persists across cold starts) ───────────
 const AI_MAX_PER_HOUR = 10;
 const AI_WINDOW_MS    = 60 * 60 * 1000;
-async function checkAiRateLimit(uid) {
+async function checkAiRateLimit(uid, isAdmin = false) {
+  if (isAdmin) return true; // admins have unlimited AI access
   const ref = db.collection("aiUsage").doc(uid);
   const now = Date.now();
   try {
@@ -116,7 +138,8 @@ async function verifyAuth(req, res, next) {
   const idToken = header.slice(7);
   try {
     const decoded = await admin.auth().verifyIdToken(idToken);
-    req.uid = decoded.uid;
+    req.uid       = decoded.uid;
+    req.isAdmin   = await isAdminUid(decoded.uid);
     next();
   } catch (err) {
     console.error("verifyIdToken error:", err.message);
@@ -214,8 +237,13 @@ app.post("/api/calc/dashboard", (req, res) => {
 // Get a free key at https://aistudio.google.com/app/apikey
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── Identity endpoint — lets the client know if the user is an admin ──────────
+app.get("/api/me", verifyAuth, (req, res) => {
+  res.json({ uid: req.uid, isAdmin: req.isAdmin });
+});
+
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {
-  if (!await checkAiRateLimit(req.uid)) {
+  if (!await checkAiRateLimit(req.uid, req.isAdmin)) {
     return res.status(429).json({ error: "Too many AI requests. Please wait an hour before trying again." });
   }
 
