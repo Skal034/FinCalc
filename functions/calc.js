@@ -384,14 +384,35 @@ function matchExtra(e, yr, m) {
   return false;
 }
 
+function effectiveMonthlyRate(annualRate, compounding) {
+  const r = annualRate / 100;
+  const freqMap = { monthly: 12, quarterly: 4, halfyearly: 2, yearly: 1 };
+  const f = freqMap[compounding] ?? 4;
+  // (1 + r/f)^(f/12) - 1  =>  effective rate per month
+  return Math.pow(1 + r / f, f / 12) - 1;
+}
+
 function calcSIP(s) {
-  const monthlyRate = s.returnRate / 100 / 12;
-  const extraInv = s.extraInvestments || [];
-  const extraWdr = s.extraWithdrawals || [];
-  const isDebt = (s.category ?? "index") === "debt";
-  let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum;
-  let costBasis = s.lumpsum; // tracks remaining cost basis for capital gains
+  const mode      = s.mode ?? "sip";
+  const isRD      = mode === "rd";
+  const isFD      = mode === "fd";
+  const isBankMode = isRD || isFD;
+
+  const monthlyRate = isBankMode
+    ? effectiveMonthlyRate(s.returnRate, s.compounding ?? "quarterly")
+    : s.returnRate / 100 / 12;
+
+  const extraInv = isBankMode ? [] : (s.extraInvestments || []);
+  const extraWdr = isBankMode ? [] : (s.extraWithdrawals || []);
+  const isDebt   = (s.category ?? "index") === "debt";
+
+  let balance      = isFD ? (s.lumpsum || 0) : (s.lumpsum || 0);
+  let monthlySIP   = isFD ? 0 : (s.monthlySIP || 0);
+  let totalInvested = balance;
+  let costBasis    = balance;
   let extraInvTotal = 0, extraWdrTotal = 0;
+  let totalBankInterest = 0, totalBankInterestTax = 0;
+  const taxRate = (s.taxSlab ?? 30) / 100;
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
@@ -399,26 +420,45 @@ function calcSIP(s) {
     const sipThisYear = monthlySIP;
     let yearExtraInv = 0, yearExtraWdr = 0;
     let yearLTCGGain = 0, yearSTCGGain = 0;
+    let yearInterest = 0, yearInterestTax = 0;
 
     for (let m = 1; m <= 12; m++) {
-      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
-      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (wdrAmt > 0) {
-        const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
-        const wdrCost     = costBasis * costFrac;
-        const wdrGain     = Math.max(0, wdrAmt - wdrCost);
-        const totalMonths = (yr - 1) * 12 + m;
-        const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
-        yearLTCGGain += wdrGain * ltcgFrac;
-        yearSTCGGain += wdrGain * (1 - ltcgFrac);
-        costBasis = Math.max(0, costBasis - wdrCost);
-        balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
+      if (!isBankMode) {
+        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+        if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+        if (wdrAmt > 0) {
+          const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
+          const wdrCost     = costBasis * costFrac;
+          const wdrGain     = Math.max(0, wdrAmt - wdrCost);
+          const totalMonths = (yr - 1) * 12 + m;
+          const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
+          yearLTCGGain += wdrGain * ltcgFrac;
+          yearSTCGGain += wdrGain * (1 - ltcgFrac);
+          costBasis = Math.max(0, costBasis - wdrCost);
+          balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
+        }
+        costBasis += monthlySIP;
       }
-      costBasis += monthlySIP;
-      balance = balance * (1 + monthlyRate) + monthlySIP;
+
+      if (isBankMode) {
+        const interest = balance * monthlyRate;
+        yearInterest += interest;
+        balance += interest + monthlySIP;
+        if (!isFD) costBasis += monthlySIP; // RD deposits
+      } else {
+        balance = balance * (1 + monthlyRate) + monthlySIP;
+      }
     }
-    totalInvested += sipThisYear * 12;
+
+    if (!isBankMode) totalInvested += sipThisYear * 12;
+    else if (isRD)   totalInvested += sipThisYear * 12;
+
+    if (isBankMode) {
+      yearInterestTax = yearInterest * taxRate;
+      totalBankInterest    += yearInterest;
+      totalBankInterestTax += yearInterestTax;
+    }
 
     const yearCGTax = isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20;
     rows.push({
@@ -426,15 +466,17 @@ function calcSIP(s) {
       monthlySIP:       sipThisYear,
       startValue,
       endValue:         balance,
-      inflAdj:          balance / Math.pow(1 + s.inflationRate / 100, yr),
+      inflAdj:          balance / Math.pow(1 + (s.inflationRate || 5) / 100, yr),
       totalInvested,
       extraInvThisYear: yearExtraInv,
       extraWdrThisYear: yearExtraWdr,
       cgLTCGGain:       yearLTCGGain,
       cgSTCGGain:       yearSTCGGain,
       cgTax:            yearCGTax,
+      yearInterest,
+      yearInterestTax,
     });
-    monthlySIP = monthlySIP * (1 + s.stepUp / 100);
+    if (!isBankMode) monthlySIP = monthlySIP * (1 + (s.stepUp || 0) / 100);
   }
 
   const last          = rows[rows.length - 1];
@@ -445,8 +487,9 @@ function calcSIP(s) {
   return {
     rows, totalInvested: last.totalInvested, finalValue: last.endValue,
     finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
-    absoluteReturn: (totalGain / last.totalInvested) * 100,
+    absoluteReturn: last.totalInvested > 0 ? (totalGain / last.totalInvested) * 100 : 0,
     totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt: isDebt,
+    totalBankInterest, totalBankInterestTax,
   };
 }
 
@@ -711,7 +754,8 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
 
   const swpMonthly = swpItems.reduce((s, i) => s + i.monthlyWithdrawal, 0);
   const mEmi       = loanItems.reduce((s, i) => s + calcEMI(i).emi, 0);
-  const mSip       = sipItems.reduce((s, i) => s + i.monthlySIP, 0);
+  // FD items don't use monthlySIP (they use lumpsum); exclude them from monthly outflow
+  const mSip       = sipItems.reduce((s, i) => s + ((i.mode ?? "sip") === "fd" ? 0 : i.monthlySIP), 0);
   const mInvest    = expenseItems.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
   const mNonInvest = expenseItems.reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
   const yInvest    = yearlyExpenses.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
@@ -734,7 +778,15 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
   const investRate   = yearlyInflow > 0 ? (yInvestTotal / yearlyInflow) * 100 : 0;
 
   const sipLines = sipItems.map(i => {
-    const r   = calcSIP(i);
+    const r    = calcSIP(i);
+    const mode = i.mode ?? "sip";
+    if (mode === "fd") {
+      const comp = i.compounding ?? "quarterly";
+      return `  - ${i.name} [Fixed Deposit]: ${fmt(i.lumpsum)} principal → ${fmt(r.finalValue)} maturity in ${i.years} yrs @ ${i.returnRate}% p.a. (${comp} compounding)`;
+    }
+    if (mode === "rd") {
+      return `  - ${i.name} [Recurring Deposit]: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} maturity in ${i.years} yrs @ ${i.returnRate}% p.a.`;
+    }
     const cat = FUND_CATEGORIES.find(c => c.value === (i.category ?? "index"));
     const tag = cat ? ` [${cat.label} · ${cat.risk} risk]` : "";
     return `  - ${i.name}${tag}: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} corpus in ${i.years} yrs @ ${i.returnRate}% p.a.`;
@@ -831,7 +883,7 @@ ${yNonInvest > 0 ? `  One-time expenses: ${fmt(yNonInvest)}/yr\n${yNonInvestLine
   Debt-to-Income:  ${dti.toFixed(1)}%  (Benchmark: ≤30% safe, ≤40% caution, >40% high risk)
   Investment Rate: ${investRate.toFixed(1)}%  (incl. SIP + EPF + tagged investments; Benchmark: ≥15%)
 
-=== SIP INVESTMENTS ===
+=== INVESTMENTS (SIP / FD / RD) ===
 ${sipLines}
 
 === ACTIVE LOANS ===

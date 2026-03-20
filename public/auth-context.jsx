@@ -50,8 +50,9 @@ export const CALC_DEFAULTS = {
     vpf: 0, gpf: 0, empNPSSelf: 0, empNPS1B: 0,
   },
   sip: {
-    monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
+    mode: "sip", monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
     inflationRate: 5, lumpsum: 0, years: 30, startDate: "0-2026",
+    compounding: "quarterly", taxSlab: 30,
     extraInvestments: [], extraWithdrawals: [],
   },
   swp: {

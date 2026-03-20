@@ -85,7 +85,7 @@ const THEME_STYLE = `
 const CALCULATORS = [
   { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)", icon:"calculator"  },
   { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", icon:"calculator"  },
-  { id:"sip",      title:"Investment Calculator", subtitle:"SIP",             description:"Project the future value of your Systematic Investment Plan with compounding growth over time.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", icon:"trending-up" },
+  { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",     description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", icon:"trending-up" },
   { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  icon:"home"       },
   { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", icon:"wallet"     },
   { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", icon:"percent" },
@@ -676,9 +676,9 @@ function AppInner({ states, setters }) {
       {/* ── Naming Modal ── */}
       <NameInputModal
         isOpen={modalOpen}
-        title={pendingAdd ? `Name Your ${pendingAdd.type.toUpperCase()}` : "Name Your Item"}
+        title={pendingAdd ? `Name Your ${pendingAdd.type === "sip" ? (pendingAdd.calcState?.mode === "fd" ? "FD" : pendingAdd.calcState?.mode === "rd" ? "RD" : "SIP") : pendingAdd.type.toUpperCase()}` : "Name Your Item"}
         placeholder={pendingAdd ? (
-          pendingAdd.type === "sip" ? "e.g., Aggressive Growth SIP" :
+          pendingAdd.type === "sip" ? (pendingAdd.calcState?.mode === "fd" ? "e.g., SBI 3-Year FD" : pendingAdd.calcState?.mode === "rd" ? "e.g., Post Office RD" : "e.g., Nifty 50 Index Fund") :
           pendingAdd.type === "swp" ? "e.g., Retirement SWP" :
           "e.g., Home Loan #1"
         ) : ""}

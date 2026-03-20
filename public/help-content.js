@@ -87,14 +87,18 @@ export const HELP = {
     ],
   },
 
-  // ── SIP ────────────────────────────────────────────────────────────────────
+  // ── Investment Calculator (SIP / FD / RD) ──────────────────────────────────
   sip: {
-    title: "SIP Calculator Guide",
+    title: "Investment Calculator Guide",
     accent: "#10b981",
     sections: [
       {
-        heading: "What is SIP?",
+        heading: "Choosing a Mode: SIP · FD · RD",
         defaultOpen: true,
+        body: "This calculator supports three modes — choose the one that matches your investment type:\n\n📈 SIP (Mutual Fund): Fixed monthly investments in a mutual fund with optional step-up and extra transactions. Best for long-term wealth creation. Returns are market-linked, not guaranteed.\n\n🏦 RD (Recurring Deposit): Fixed monthly deposits at a guaranteed bank interest rate, compounded quarterly. Safe, DICGC-insured up to ₹5 lakh per bank. No market risk.\n\n🏛️ FD (Fixed Deposit): One-time lump-sum deposit at a guaranteed rate with your chosen compounding frequency. Best for parking idle cash safely for a fixed tenure.",
+      },
+      {
+        heading: "SIP — Systematic Investment Plan",
         body: "A Systematic Investment Plan (SIP) is a method of investing a fixed amount every month into a mutual fund. The amount is auto-debited from your bank on a chosen date.\n\nPower of SIP: A ₹5,000/month SIP at 12% for 20 years grows to ₹49.9 lakh — against just ₹12 lakh invested. The ₹37.9 lakh difference is pure compounding. Starting even 5 years earlier nearly doubles the outcome.",
       },
       {
@@ -102,20 +106,36 @@ export const HELP = {
         body: "A step-up SIP increases your monthly contribution by a fixed % every year. Example: 10% step-up on a ₹5,000 SIP means ₹5,500 in year 2, ₹6,050 in year 3, and so on.\n\nWhy it matters: Real-world SIPs should grow with your income. With a 10% step-up, the same ₹5,000 SIP over 20 years yields ₹1.2 crore instead of ₹49.9 lakh — a 2.5× better outcome from just matching your annual increment.",
       },
       {
-        heading: "Starting Balance / Existing Corpus",
-        body: "This field represents the amount already working for you at the start of the projection. Use it for any of these scenarios:\n\n• Lumpsum investment: You're putting in a one-time amount alongside your SIP (e.g. idle cash in a savings account).\n• Existing SIP corpus: You've been running SIPs for a few years and want to see where your current portfolio value goes from here — enter the current market value of your fund.\n• Prior lumpsum already invested: You invested a lump sum in the past and now want to extend the projection.\n\nIn all cases, this amount is treated as a balance that starts compounding from Day 1 at your chosen return rate, alongside every new SIP instalment. Enter 0 to model a completely fresh start with no prior investments.\n\nNote: This amount is tracked separately from your new SIP contributions in the year-by-year results table.",
+        heading: "Starting Balance / Existing Corpus (SIP)",
+        body: "This field represents the amount already working for you at the start of the projection. Use it for:\n\n• Lumpsum investment alongside your SIP (e.g. idle cash in a savings account).\n• Existing SIP corpus: You've been running SIPs for a few years — enter the current market value of your fund.\n• Prior lumpsum already invested that you want to extend the projection on.\n\nIn all cases, this amount compounds from Day 1 at your chosen return rate alongside every new SIP instalment. Enter 0 to model a completely fresh start.\n\nNote: This amount is tracked separately from your new SIP contributions in the year-by-year results table.",
       },
       {
-        heading: "LTCG & STCG Tax",
-        body: "For equity mutual funds (budget 2024 onwards):\n• LTCG (held > 12 months): Gains above ₹1.25 lakh/year taxed at 12.5%\n• STCG (held ≤ 12 months): Taxed at 20%\n\nFor debt funds: All gains taxed at your income slab rate — no CG concession.\n\nThis calculator tracks your cost basis month by month and deducts the applicable capital gains tax from your final corpus to show the actual post-tax value.",
+        heading: "FD — Fixed Deposit",
+        body: "A Fixed Deposit (FD) is a one-time lump-sum deposit at a bank or NBFC for a fixed tenure at a guaranteed interest rate.\n\nTypical rates (2025–26):\n• Small Finance Banks: 8.5–9.5%\n• PSU Banks (SBI, PNB): 6.5–7.5%\n• NBFCs (Bajaj, Mahindra): 8–10%\n• Senior Citizens: Extra 0.25–0.5% over regular rates\n\nFDs are covered by DICGC insurance up to ₹5 lakh per depositor per bank. If you have more to deposit, split across banks.\n\nFD interest is fully taxable as income in the year it accrues — there is no LTCG benefit unlike equity mutual funds.",
       },
       {
-        heading: "Inflation-Adjusted Corpus",
-        body: "₹50 lakh in 20 years will not buy what ₹50 lakh buys today. At 6% inflation, ₹50 lakh in 20 years has the purchasing power of just ₹15.6 lakh in today's rupees.\n\nThe Inflation-Adjusted figure converts your future corpus into today's purchasing power. Use this, not the nominal corpus, to assess whether you are actually on track to meet your goals.",
+        heading: "RD — Recurring Deposit",
+        body: "A Recurring Deposit (RD) is a monthly savings scheme at a fixed interest rate, compounded quarterly by Indian banks (standard per RBI guidelines).\n\nRD returns are lower than equity but guaranteed and safe (DICGC-insured). They are ideal for building a habit of disciplined monthly saving with zero market risk.\n\nTypical RD rates: 5.5–7.5% p.a. for regular deposits; 0.5% extra for senior citizens. Post Office RDs offer 6.7% p.a. (currently), backed by the Government of India.",
       },
       {
-        heading: "Fund Categories & Typical Returns",
-        body: "Index Fund: Tracks Nifty/Sensex. Low cost, passive. Typical CAGR: 11–13%\nLarge Cap: Top 100 companies. Steady, lower volatility. CAGR: 10–13%\nMid Cap: Ranked 101–250. Higher growth. CAGR: 13–17%\nSmall Cap: High-risk, high-reward. Can fall 50%+ in bear markets. CAGR: 14–19%\nELSS (Tax Saver): §80C eligible, 3-yr lock-in. CAGR: 12–15%\nDebt Fund: Bonds, G-Secs. Capital preservation. CAGR: 6–8%\nHybrid / Balanced: Equity + debt mix. CAGR: 9–12%\n\nNote: Past returns are not guaranteed. These are long-run average CAGR ranges.",
+        heading: "Compounding Frequency (FD)",
+        body: "How often interest is compounded affects your effective yield:\n\n• Monthly: Highest effective yield. Rare for bank FDs; common for NBFC FDs.\n• Quarterly: Standard for most Indian bank FDs. At 7% nominal, effective annual yield = ~7.19%.\n• Half-Yearly: Some banks offer this for 2–5 year FDs.\n• Yearly (Simple): Lowest effective yield. Use for comparison only.\n\nRule of thumb: Quarterly vs yearly at 7% adds ~0.19% to your effective rate — small but meaningful over long tenures.",
+      },
+      {
+        heading: "Bank Interest Tax — TDS & Slab Rate",
+        body: "Unlike equity mutual funds, FD and RD interest is taxed as ordinary income at your income tax slab rate — there is no LTCG concession.\n\nTDS (Tax Deducted at Source): Banks deduct 10% TDS when annual interest exceeds ₹40,000 (₹50,000 for senior citizens). TDS is not your final tax — it is just a prepayment.\n\n• If your slab is 0% or 5%: Submit Form 15G (below 60 yrs) or Form 15H (60+ yrs) to avoid TDS and claim a refund.\n• If your slab is 20% or 30%: You owe additional tax beyond TDS when you file your ITR.\n\nThe calculator uses the slab rate you select to estimate total interest tax. Actual liability depends on your total income including all other sources.",
+      },
+      {
+        heading: "LTCG & STCG Tax (SIP)",
+        body: "For equity mutual funds (Budget 2024 onwards):\n• LTCG (held > 12 months): Gains above ₹1.25 lakh/year taxed at 12.5%\n• STCG (held ≤ 12 months): Taxed at 20%\n\nFor debt funds: All gains taxed at your income slab rate — no CG concession.\n\nThis calculator tracks your cost basis month by month and deducts the applicable capital gains tax from your final corpus to show the actual post-tax value.",
+      },
+      {
+        heading: "Inflation-Adjusted Value",
+        body: "₹50 lakh in 20 years will not buy what ₹50 lakh buys today. At 6% inflation, ₹50 lakh in 20 years has the purchasing power of just ₹15.6 lakh in today's rupees.\n\nThe Inflation-Adjusted figure converts your future maturity/corpus into today's purchasing power. For FD and RD especially, compare this against the post-tax maturity — guaranteed instruments often yield negative real returns after tax and inflation.",
+      },
+      {
+        heading: "Fund Categories & Typical Returns (SIP)",
+        body: "Index Fund: Tracks Nifty/Sensex. Low cost, passive. Typical CAGR: 11–13%\nLarge Cap: Top 100 companies. Steady, lower volatility. CAGR: 10–13%\nMid Cap: Ranked 101–250. Higher growth. CAGR: 13–17%\nSmall Cap: High-risk, high-reward. Can fall 50%+ in bear markets. CAGR: 14–19%\nELSS (Tax Saver): §80C eligible, 3-yr lock-in. CAGR: 12–15%\nDebt Fund: Bonds, G-Secs. Capital preservation. CAGR: 6–8%\nHybrid / Balanced: Equity + debt mix. CAGR: 9–12%\n\nNote: Past returns are not guaranteed. These are long-run average CAGR ranges. For safety-first allocation, compare net-of-tax FD/RD returns against Debt Fund returns.",
       },
     ],
   },
@@ -259,7 +279,7 @@ export const LEARN_TABS = [
     accent: "#10b981",
     intro: "From understanding SIP to interpreting XIRR on your insurance policy — everything about evaluating and growing investments.",
     groups: [
-      { title: "SIP — Systematic Investment Plan", key: "sip" },
+      { title: "SIP · RD · FD — Investment Calculator", key: "sip" },
       { title: "SWP — Systematic Withdrawal Plan", key: "swp" },
       { title: "Returns & XIRR", key: "returns" },
       {

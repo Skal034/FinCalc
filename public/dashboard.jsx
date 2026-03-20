@@ -48,7 +48,7 @@ const HOLDING_CATEGORIES = [
 const DEFAULT_TAX_RESULT   = { base: 0, mode: "ctc", flex: 0, finalInHand: 0, totalTax: 0,
   empEPF: 0, empPF: 0, empNPS: 0, taxableIncome: 0, totalExempt: 0, netBonus: 0,
   monthly: { finalInHand: 0, totalTax: 0 } };
-const DEFAULT_SIP_RESULT   = { rows: [], totalInvested: 0, finalValue: 0, totalGain: 0, absoluteReturn: 0, extraInvTotal: 0, extraWdrTotal: 0, finalInflAdj: 0, totalCGTax: 0, totalLTCGGain: 0, totalSTCGGain: 0, cgIsDebt: false };
+const DEFAULT_SIP_RESULT   = { rows: [], totalInvested: 0, finalValue: 0, totalGain: 0, absoluteReturn: 0, extraInvTotal: 0, extraWdrTotal: 0, finalInflAdj: 0, totalCGTax: 0, totalLTCGGain: 0, totalSTCGGain: 0, cgIsDebt: false, totalBankInterest: 0, totalBankInterestTax: 0 };
 const DEFAULT_SWP_RESULT   = { rows: [], finalValue: 0, totalWithdrawn: 0, depletionYear: null, inflWithdrawal: 0, extraWdrTotal: 0, extraInvTotal: 0, finalInflAdj: 0 };
 const DEFAULT_EMI_RESULT   = { emi: 0, currentEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0, paidOffMonth: "\u2014", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0 };
 const DEFAULT_DASH_RESULT  = { newR: null, oldR: null, sipResults: [], swpResults: [], loanResults: [] };
@@ -297,8 +297,16 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
 // INSTANCE CARDS — SIP, SWP, Loan
 // ══════════════════════════════════════════════════════════════════════════════
 function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
-  const r   = result;
-  const cat = FUND_CATEGORIES.find(c => c.value === (item.category ?? "index"));
+  const r          = result;
+  const mode       = item.mode ?? "sip";
+  const isRD       = mode === "rd";
+  const isFD       = mode === "fd";
+  const isBankMode = isRD || isFD;
+  const cat = !isBankMode ? FUND_CATEGORIES.find(c => c.value === (item.category ?? "index")) : null;
+  const corpusLabel = isFD ? "Maturity Amount" : isRD ? "Maturity Value" : "Projected Corpus";
+  const gainLabel   = isBankMode ? "Total Interest" : "Total Gain";
+  const gainValue   = isBankMode ? r.totalBankInterest : r.totalGain;
+  const rateLabel   = isBankMode ? "Interest Rate" : "Return Rate";
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
       <Card style={{ height: "100%", boxSizing: "border-box" }}>
@@ -310,6 +318,8 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
             <div style={{ minWidth: 0 }}>
               <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</div>
               {cat && <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>{cat.label}</span>}
+              {isFD  && <span style={{ background: "#a855f722", color: "#a855f7", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>Fixed Deposit</span>}
+              {isRD  && <span style={{ background: "#38bdf822", color: "#38bdf8", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 999, display: "inline-block", marginTop: 2 }}>Recurring Deposit</span>}
             </div>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
@@ -318,14 +328,16 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
           </div>
         </div>
         <div style={{ marginBottom: 12 }}>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>Projected Corpus</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>{corpusLabel}</div>
           <div style={{ color: C_GRN, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{lakh(r.finalValue)}</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>after {item.years} years</div>
         </div>
-        <KVRow first label="Monthly SIP"   value={cur(item.monthlySIP)} />
-        <KVRow       label="Total Invested" value={lakh(r.totalInvested)} />
-        <KVRow       label="Total Gain"     value={lakh(r.totalGain)} col={C_GRN} />
-        <KVRow       label="Return Rate"    value={`${item.returnRate}% p.a.`} />
+        {isFD  && <KVRow first label="Principal"            value={lakh(item.lumpsum)} />}
+        {isRD  && <KVRow first label="Monthly Installment"  value={cur(item.monthlySIP)} />}
+        {!isBankMode && <KVRow first label="Monthly SIP"    value={cur(item.monthlySIP)} />}
+        <KVRow label="Total Invested" value={lakh(r.totalInvested)} />
+        <KVRow label={gainLabel}      value={lakh(gainValue)} col={C_GRN} />
+        <KVRow label={rateLabel}      value={`${item.returnRate}% p.a.`} />
       </Card>
     </div>
   );
@@ -1284,7 +1296,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
               {[
                 ["new-tax", "Salary — New Regime", "linear-gradient(135deg,#0ea5e9,#06b6d4)"],
                 ["old-tax", "Salary — Old Regime", "linear-gradient(135deg,#6366f1,#8b5cf6)"],
-                ["sip",     "SIP Investment",       "linear-gradient(135deg,#10b981,#059669)"],
+                ["sip",     "Investment (SIP/FD/RD)", "linear-gradient(135deg,#10b981,#059669)"],
                 ["swp",     "SWP Withdrawal",       "linear-gradient(135deg,#f59e0b,#f97316)"],
                 ["loan",    "Loan & EMI",            "linear-gradient(135deg,#ef4444,#f43f5e)"],
               ].map(([id, label, grad]) => (
@@ -1389,7 +1401,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {activeTab === "instruments" && (
               <>
                 {/* SIP */}
-                <BlockLabel>SIP Investments ({sipItems.length}/10)</BlockLabel>
+                <BlockLabel>Investments — SIP / FD / RD ({sipItems.length}/10)</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
                   <button onClick={() => sipItems.length < 10 && onAddSip?.()} disabled={sipItems.length >= 10}
                     title={sipItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
@@ -1399,7 +1411,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                       color: sipItems.length >= 10 ? "var(--text-disabled)" : "#fff",
                       border: sipItems.length >= 10 ? "1px solid var(--card-border)" : "none",
                       opacity: sipItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {sipItems.length >= 10 ? "SIP (10/10 full)" : `+ Add SIP (${sipItems.length}/10)`}
+                    {sipItems.length >= 10 ? "Investment (10/10 full)" : `+ Add Investment (${sipItems.length}/10)`}
                   </button>
                 </div>
                 {sipItems.length > 0 ? (
@@ -1410,7 +1422,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   </div>
                 ) : (
                   <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
-                    No SIP investments saved yet — click above to add one.
+                    No investments saved yet — click above to add one (SIP, FD, or RD).
                   </div>
                 )}
 

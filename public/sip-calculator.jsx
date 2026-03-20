@@ -63,16 +63,40 @@ const DEFAULT_SIP_RESULT = {
   rows: [], totalInvested: 0, finalValue: 0, finalInflAdj: 0,
   totalGain: 0, extraInvTotal: 0, extraWdrTotal: 0, absoluteReturn: 0,
   totalCGTax: 0, totalLTCGGain: 0, totalSTCGGain: 0, cgIsDebt: false,
+  totalBankInterest: 0, totalBankInterestTax: 0,
 };
 
+// ── Effective monthly rate for a given annual rate + compounding:
+//    monthly: r/12 · quarterly: (1+r/4)^(1/3)−1 · HY: (1+r/2)^(1/6)−1 · yearly: (1+r)^(1/12)−1
+function effectiveMonthlyRate(annualRate, compounding) {
+  const r = annualRate / 100;
+  if (compounding === "quarterly")  return Math.pow(1 + r / 4, 1 / 3) - 1;
+  if (compounding === "halfyearly") return Math.pow(1 + r / 2, 1 / 6) - 1;
+  if (compounding === "yearly")     return Math.pow(1 + r,     1 / 12) - 1;
+  return r / 12; // monthly (default for SIP)
+}
+
 function calcSIP(s) {
-  const monthlyRate = s.returnRate / 100 / 12;
-  const extraInv = s.extraInvestments  || [];
-  const extraWdr = s.extraWithdrawals  || [];
-  const isDebt = (s.category ?? "index") === "debt";
-  let balance = s.lumpsum, monthlySIP = s.monthlySIP, totalInvested = s.lumpsum;
-  let costBasis = s.lumpsum; // tracks remaining cost basis for capital gains
+  const mode       = s.mode ?? "sip";
+  const isRD       = mode === "rd";
+  const isFD       = mode === "fd";
+  const isBankMode = isRD || isFD;
+  const compounding  = isBankMode ? (s.compounding ?? "quarterly") : "monthly";
+  const monthlyRate  = isBankMode
+    ? effectiveMonthlyRate(s.returnRate, compounding)
+    : s.returnRate / 100 / 12;
+  const taxSlab   = isBankMode ? ((s.taxSlab ?? 30) / 100) : 0;
+  const extraInv  = isBankMode ? [] : (s.extraInvestments || []);
+  const extraWdr  = isBankMode ? [] : (s.extraWithdrawals || []);
+  const isDebt    = !isBankMode && (s.category ?? "index") === "debt";
+
+  // RD starts with no lump sum; FD starts with no monthly
+  let balance      = isRD ? 0 : s.lumpsum;
+  let monthlySIP   = isFD ? 0 : s.monthlySIP;
+  let totalInvested = balance;
+  let costBasis     = balance;
   let extraInvTotal = 0, extraWdrTotal = 0;
+  let totalBankInterest = 0, totalBankInterestTax = 0;
   const rows = [];
 
   for (let yr = 1; yr <= s.years; yr++) {
@@ -82,26 +106,32 @@ function calcSIP(s) {
     let yearLTCGGain = 0, yearSTCGGain = 0;
 
     for (let m = 1; m <= 12; m++) {
-      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
-      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (wdrAmt > 0) {
-        const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
-        const wdrCost     = costBasis * costFrac;
-        const wdrGain     = Math.max(0, wdrAmt - wdrCost);
-        const totalMonths = (yr - 1) * 12 + m;
-        const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
-        yearLTCGGain += wdrGain * ltcgFrac;
-        yearSTCGGain += wdrGain * (1 - ltcgFrac);
-        costBasis = Math.max(0, costBasis - wdrCost);
-        balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
+      if (!isBankMode) {
+        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+        if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
+        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+        if (wdrAmt > 0) {
+          const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
+          const wdrCost     = costBasis * costFrac;
+          const wdrGain     = Math.max(0, wdrAmt - wdrCost);
+          const totalMonths = (yr - 1) * 12 + m;
+          const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
+          yearLTCGGain += wdrGain * ltcgFrac;
+          yearSTCGGain += wdrGain * (1 - ltcgFrac);
+          costBasis = Math.max(0, costBasis - wdrCost);
+          balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
+        }
       }
       costBasis += monthlySIP;
       balance = balance * (1 + monthlyRate) + monthlySIP;
     }
     totalInvested += sipThisYear * 12;
 
-    const yearCGTax = isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20;
+    const yearInterest    = isBankMode ? (balance - startValue - sipThisYear * 12) : 0;
+    const yearInterestTax = isBankMode ? yearInterest * taxSlab : 0;
+    const yearCGTax       = !isBankMode ? (isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20) : 0;
+    if (isBankMode) { totalBankInterest += yearInterest; totalBankInterestTax += yearInterestTax; }
+
     rows.push({
       year: yr,
       monthlySIP:       sipThisYear,
@@ -114,8 +144,10 @@ function calcSIP(s) {
       cgLTCGGain:       yearLTCGGain,
       cgSTCGGain:       yearSTCGGain,
       cgTax:            yearCGTax,
+      yearInterest,
+      yearInterestTax,
     });
-    monthlySIP = monthlySIP * (1 + s.stepUp / 100);
+    if (!isBankMode) monthlySIP = monthlySIP * (1 + s.stepUp / 100);
   }
 
   const last          = rows[rows.length - 1];
@@ -128,6 +160,7 @@ function calcSIP(s) {
     finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
     absoluteReturn: (totalGain / last.totalInvested) * 100,
     totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt: isDebt,
+    totalBankInterest, totalBankInterestTax,
   };
 }
 
@@ -314,18 +347,24 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const investments = s.extraInvestments || [];
   const withdrawals = s.extraWithdrawals || [];
 
+  const mode       = s.mode ?? "sip";
+  const isRD       = mode === "rd";
+  const isFD       = mode === "fd";
+  const isBankMode = isRD || isFD;
+
   const { result }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
   const { result: baseline } = useCalcResult("/api/calc/sip", { ...s, extraInvestments: [] }, DEFAULT_SIP_RESULT);
-  const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal, totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt } = result;
+  const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal, totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt, totalBankInterest, totalBankInterestTax } = result;
 
   const corpusBoost   = finalValue - baseline.finalValue;
-  const hasExtras     = investments.length > 0 || withdrawals.length > 0;
+  const hasExtras     = !isBankMode && (investments.length > 0 || withdrawals.length > 0);
   const extrasCount   = investments.length + withdrawals.length;
+  const investedKey   = isFD ? "Principal" : isRD ? "Total Deposited" : "Amount Invested";
 
   const chartData = rows.map(r => ({
     year: r.year,
     "Corpus Value":       Math.round(r.endValue),
-    "Amount Invested":    Math.round(r.totalInvested),
+    [investedKey]:        Math.round(r.totalInvested),
     "Inflation Adjusted": Math.round(r.inflAdj),
   }));
 
@@ -335,10 +374,15 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
       <CalcHeader
         onBack={onBack} icon={ICON}
         title="Investment Calculator"
-        subtitle="SIP"
+        subtitle={isFD ? "Fixed Deposit" : isRD ? "Recurring Deposit" : "SIP"}
         grad={GRAD}
         helpContent={HELP.sip} accent={ACCENT}
-        stats={[
+        stats={isBankMode ? [
+          ["Maturity Value",  lakh(finalValue),   ACCENT],
+          [isFD ? "Principal" : "Deposited", lakh(totalInvested), BLUE],
+          ["Interest",        lakh(totalBankInterest), "#f59e0b"],
+          ["Post-Tax",        lakh(finalValue - totalBankInterestTax), PURPLE],
+        ] : [
           ["Final Corpus",   lakh(finalValue),   ACCENT],
           ["Total Invested", lakh(totalInvested), BLUE],
           ["Total Gain",     lakh(totalGain),     "#f59e0b"],
@@ -351,7 +395,31 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 20, marginBottom: 20 }}>
           <Card>
             <SectionTitle accent={ACCENT}>Investment Inputs</SectionTitle>
-            {/* Fund category selector */}
+
+            {/* ── Mode selector: SIP · RD · FD ─────────────────────── */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
+                {[
+                  { value: "sip", label: "📈 SIP",  sub: "Mutual Fund" },
+                  { value: "rd",  label: "🏦 RD",   sub: "Recurring Deposit" },
+                  { value: "fd",  label: "🏛️ FD",  sub: "Fixed Deposit" },
+                ].map(opt => (
+                  <button key={opt.value} onClick={() => set("mode")(opt.value)} style={{
+                    padding: "8px 6px", borderRadius: 7, border: "none", cursor: "pointer",
+                    background: mode === opt.value ? ACCENT : "transparent",
+                    color: mode === opt.value ? "#fff" : "var(--text-secondary)",
+                    fontWeight: 700, fontSize: 12, lineHeight: 1.3, transition: "all 0.15s",
+                  }}>
+                    <div>{opt.label}</div>
+                    <div style={{ fontSize: 9, fontWeight: 600, opacity: 0.85 }}>{opt.sub}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Fund category selector — SIP only */}
+            {!isBankMode && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Fund Category</div>
               <select
@@ -379,13 +447,42 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 );
               })()}
             </div>
-            <Input label="Monthly SIP Contribution" value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip="Fixed amount auto-debited from your bank each month and invested in the fund." />
-            <Input label="Starting Balance / Existing Corpus"  value={s.lumpsum}   onChange={set("lumpsum")}   accent={ACCENT} tip="The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. This becomes the starting balance that compounds alongside your new SIP contributions. Enter 0 to model a fresh start." />
-            <MonthYearPicker label="SIP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
-            <Slider label="Step-up % per Year"           value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={30} step={1}   suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />
-            <Slider label="Expected Rate of Return"      value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={30} step={0.5} suffix="%" accent={ACCENT} tip="Expected CAGR of your fund. Historical equity returns: 11–16% over 10+ years for diversified/index funds." />
-            <Slider label="Rate of Inflation"            value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
-            <Slider label="Investment Duration"          value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
+            )}
+
+            {/* Monthly amount — not for FD */}
+            {!isFD && <Input label={isRD ? "Monthly RD Installment" : "Monthly SIP Contribution"} value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip={isRD ? "Fixed monthly amount deposited into your RD account at the bank." : "Fixed amount auto-debited from your bank each month and invested in the fund."} />}
+            {/* Principal / starting balance — not for RD */}
+            {!isRD && <Input label={isFD ? "Principal Amount" : "Starting Balance / Existing Corpus"} value={s.lumpsum} onChange={set("lumpsum")} accent={ACCENT} tip={isFD ? "The one-time lump-sum amount you deposit in the Fixed Deposit." : "The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. Enter 0 to model a fresh start."} />}
+
+            <MonthYearPicker label={isFD ? "FD Start Date" : isRD ? "RD Start Date" : "SIP Start Date"} value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
+            {!isBankMode && <Slider label="Step-up % per Year" value={s.stepUp} onChange={set("stepUp")} min={0} max={30} step={1} suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />}
+
+            {/* Compounding frequency — FD only */}
+            {isFD && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Compounding Frequency</div>
+                <select value={s.compounding ?? "quarterly"} onChange={e => set("compounding")(e.target.value)} style={selStyle}>
+                  {[{ value: "monthly", label: "Monthly" }, { value: "quarterly", label: "Quarterly (Standard)" }, { value: "halfyearly", label: "Half-Yearly" }, { value: "yearly", label: "Yearly" }].map(opt => <option key={opt.value} value={opt.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{opt.label}</option>)}
+                </select>
+              </div>
+            )}
+
+            <Slider label={isBankMode ? "Annual Interest Rate" : "Expected Rate of Return"} value={s.returnRate} onChange={set("returnRate")} min={1} max={30} step={0.5} suffix="%" accent={ACCENT} tip={isBankMode ? "Annual interest rate offered by the bank for this FD/RD." : "Expected CAGR of your fund. Historical equity returns: 11–16% over 10+ years for diversified/index funds."} />
+            <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
+            <Slider label={isBankMode ? "Deposit Duration" : "Investment Duration"} value={s.years} onChange={set("years")} min={1} max={40} step={1} suffix=" yrs" accent={ACCENT} />
+
+            {/* Tax slab — FD/RD only */}
+            {isBankMode && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Income Tax Slab (for interest)</div>
+                <select value={s.taxSlab ?? 30} onChange={e => set("taxSlab")(+e.target.value)} style={selStyle}>
+                  {[{ value: 0, label: "Nil (0%) — below taxable limit / Form 15G/H" }, { value: 5, label: "5% slab" }, { value: 10, label: "10% slab" }, { value: 20, label: "20% slab" }, { value: 30, label: "30% slab" }].map(opt => <option key={opt.value} value={opt.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{opt.label}</option>)}
+                </select>
+              </div>
+            )}
+
+            {/* Year-1 summary box — SIP only */}
+            {!isBankMode && (
             <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly SIP</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlySIP)}</div>
@@ -393,8 +490,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 Year-{s.years} SIP: {lakh(s.monthlySIP * Math.pow(1 + s.stepUp / 100, s.years - 1))} / mo
               </div>
             </div>
+            )}
 
-            {/* ── Extra Transactions ── */}
+            {/* ── Extra Transactions — SIP only ── */}
+            {!isBankMode && (
             <CollapsibleSection title="Extra Transactions" count={extrasCount} accent={ACCENT}>
               <ExtraTransactionsPanel
                 investments={investments} setInvestments={setInvestments}
@@ -402,8 +501,9 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 years={s.years} accent={ACCENT} startDate={s.startDate || "0-2026"}
               />
             </CollapsibleSection>
+            )}
 
-            {/* Impact banner */}
+            {/* Impact banner — SIP only */}
             {hasExtras && (
               <div style={{ marginTop: 12, background: corpusBoost >= 0 ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)",
                 border: `1px solid ${corpusBoost >= 0 ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
@@ -430,13 +530,26 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
           {/* Stat cards */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard label="Final Corpus"           value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
-            <StatCard label="Inflation-Adj. Value"   value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
-            <StatCard label="Total Amount Invested"   value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
-            <StatCard label="Total Gain"              value={lakh(totalGain)}     col={G2}       bg="rgba(52,211,153,0.08)"  border="rgba(52,211,153,0.25)" />
-            <StatCard label="Absolute Return"         value={pct(absoluteReturn)} col="#f472b6"  bg="rgba(244,114,182,0.08)" border="rgba(244,114,182,0.25)" sub={`Over ${s.years} years`} />
-            {hasExtras && (
-              <StatCard label="Extra Corpus Impact"   value={`${corpusBoost >= 0 ? "+" : ""}${lakh(corpusBoost)}`}   col={corpusBoost >= 0 ? ACCENT : "#ef4444"}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" sub={extraInvTotal > 0 && extraWdrTotal > 0 ? `+${lakh(extraInvTotal)} in / –${lakh(extraWdrTotal)} out` : extraInvTotal > 0 ? `From ${lakh(extraInvTotal)} extra invested` : `After ${lakh(extraWdrTotal)} withdrawn`} />
+            {isBankMode ? (
+              <>
+                <StatCard label={isFD ? "Maturity Amount" : "Maturity Value"}  value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
+                <StatCard label="Inflation-Adj. Maturity" value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
+                <StatCard label={isFD ? "Principal Amount" : "Total Deposited"}  value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
+                <StatCard label="Total Interest Earned"  value={lakh(totalBankInterest)} col={G2} bg="rgba(52,211,153,0.08)" border="rgba(52,211,153,0.25)" />
+                <StatCard label={`Est. Tax (${s.taxSlab ?? 30}% slab)`} value={lakh(totalBankInterestTax)} col="#ef4444" bg="rgba(239,68,68,0.08)" border="rgba(239,68,68,0.25)" sub="Annual interest taxed as income" />
+                <StatCard label="Post-Tax Maturity"      value={lakh(finalValue - totalBankInterestTax)} col={PURPLE} bg="rgba(168,85,247,0.08)" border="rgba(168,85,247,0.25)" sub="Approx. after income tax" />
+              </>
+            ) : (
+              <>
+                <StatCard label="Final Corpus"           value={lakh(finalValue)}    col={ACCENT}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
+                <StatCard label="Inflation-Adj. Value"   value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)"  sub="Real value in today's money" />
+                <StatCard label="Total Amount Invested"   value={lakh(totalInvested)} col="#f59e0b"  bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
+                <StatCard label="Total Gain"              value={lakh(totalGain)}     col={G2}       bg="rgba(52,211,153,0.08)"  border="rgba(52,211,153,0.25)" />
+                <StatCard label="Absolute Return"         value={pct(absoluteReturn)} col="#f472b6"  bg="rgba(244,114,182,0.08)" border="rgba(244,114,182,0.25)" sub={`Over ${s.years} years`} />
+                {hasExtras && (
+                  <StatCard label="Extra Corpus Impact"   value={`${corpusBoost >= 0 ? "+" : ""}${lakh(corpusBoost)}`}   col={corpusBoost >= 0 ? ACCENT : "#ef4444"}   bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" sub={extraInvTotal > 0 && extraWdrTotal > 0 ? `+${lakh(extraInvTotal)} in / –${lakh(extraWdrTotal)} out` : extraInvTotal > 0 ? `From ${lakh(extraInvTotal)} extra invested` : `After ${lakh(extraWdrTotal)} withdrawn`} />
+                )}
+              </>
             )}
           </div>
         </div>
@@ -457,7 +570,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
               <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
               <Area type="monotone" dataKey="Corpus Value"        stroke={ACCENT}  strokeWidth={2.5} fill="url(#gCorpus)" />
-              <Area type="monotone" dataKey="Amount Invested"     stroke={BLUE}    strokeWidth={2}   fill="url(#gInvested)" strokeDasharray="5 3" />
+              <Area type="monotone" dataKey={investedKey}         stroke={BLUE}    strokeWidth={2}   fill="url(#gInvested)" strokeDasharray="5 3" />
               <Area type="monotone" dataKey="Inflation Adjusted"  stroke={PURPLE}  strokeWidth={2}   fill="url(#gInflAdj)"  strokeDasharray="3 3" />
             </AreaChart>
           </ResponsiveContainer>
@@ -473,7 +586,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
               <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
               <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
-              <Bar dataKey="Amount Invested" fill={BLUE}   radius={BAR_RADIUS} opacity={0.85} />
+              <Bar dataKey={investedKey}     fill={BLUE}   radius={BAR_RADIUS} opacity={0.85} />
               <Bar dataKey="Corpus Value"    fill={ACCENT} radius={BAR_RADIUS} opacity={0.85} />
             </BarChart>
           </ResponsiveContainer>
@@ -483,65 +596,125 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         <Card>
           <SectionTitle accent={ACCENT}>Year-by-Year Breakdown</SectionTitle>
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead>
-                <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested", ...(extraWdrTotal > 0 ? ["Cap. Gains Tax"] : [])].map(h => (
-                  <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
-                ))}</tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => {
-                  const hasRowExtra = row.extraInvThisYear > 0 || row.extraWdrThisYear > 0;
-                  const extraDisplay = row.extraInvThisYear > 0 && row.extraWdrThisYear > 0
-                    ? <><span style={{ color: ACCENT }}>+{cur(row.extraInvThisYear)}</span> <span style={{ color: "#ef4444" }}>–{cur(row.extraWdrThisYear)}</span></>
-                    : row.extraInvThisYear > 0
-                      ? <span style={{ color: ACCENT, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
-                      : row.extraWdrThisYear > 0
-                        ? <span style={{ color: "#ef4444", fontWeight: 700 }}>–{cur(row.extraWdrThisYear)}</span>
-                        : "—";
-                  return (
-                    <tr key={row.year} style={{ background: hasRowExtra ? "rgba(16,185,129,0.06)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+            {isBankMode ? (
+              /* ── FD / RD table ── */
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr>{[
+                    "Year",
+                    ...(isRD ? ["Monthly Inst."] : []),
+                    "Opening Value", "Closing Value",
+                    "Interest Earned", `Tax (${s.taxSlab ?? 30}%)`,
+                    isFD ? "Principal" : "Total Deposited",
+                    "Inflation-Adj.",
+                  ].map(h => (
+                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
+                  ))}</tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={row.year} style={{ background: i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700 }}>{row.year}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>
-                      {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
+                      {isRD && <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>}
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: G2, fontWeight: 600 }}>{cur(row.yearInterest)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "#ef4444" }}>{row.yearInterestTax > 0 ? cur(row.yearInterestTax) : <span style={{ color: "var(--text-muted)" }}>—</span>}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "#f59e0b" }}>{lakh(row.totalInvested)}</td>
-                      {extraWdrTotal > 0 && (
-                        <td style={{ padding: "9px 14px", textAlign: "right" }}>
-                          {row.extraWdrThisYear > 0
-                            ? cgIsDebt
-                              ? <span style={{ color: "#f59e0b", fontSize: 11 }}>Slab·{cur(row.cgLTCGGain + row.cgSTCGGain)} gain</span>
-                              : row.cgTax > 0
-                                ? <span style={{ color: "#ef4444", fontWeight: 700 }}>{cur(row.cgTax)}</span>
-                                : <span style={{ color: ACCENT, fontSize: 11 }}>₹0 (exempt)</span>
-                            : <span style={{ color: "var(--text-muted)" }}>—</span>}
-                        </td>
-                      )}
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
                     </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr style={{ borderTop: "2px solid var(--input-border)" }}>
-                  <td colSpan={hasExtras ? 4 : 3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Final Summary</td>
-                  <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
-                  <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
-                  <td style={{ padding: "11px 14px", textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>{lakh(totalInvested)}</td>
-                  {extraWdrTotal > 0 && (
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: cgIsDebt ? "#f59e0b" : "#ef4444", fontWeight: 700 }}>
-                      {cgIsDebt ? "Slab rate" : cur(totalCGTax)}
-                    </td>
-                  )}
-                </tr>
-              </tfoot>
-            </table>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr style={{ borderTop: "2px solid var(--input-border)" }}>
+                    <td colSpan={isRD ? 3 : 2} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Total / Final</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: 700 }}>{lakh(totalBankInterest)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: "#ef4444", fontWeight: 700 }}>{lakh(totalBankInterestTax)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>{lakh(totalInvested)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
+              /* ── SIP table ── */
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested", ...(extraWdrTotal > 0 ? ["Cap. Gains Tax"] : [])].map(h => (
+                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
+                  ))}</tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => {
+                    const hasRowExtra = row.extraInvThisYear > 0 || row.extraWdrThisYear > 0;
+                    const extraDisplay = row.extraInvThisYear > 0 && row.extraWdrThisYear > 0
+                      ? <><span style={{ color: ACCENT }}>+{cur(row.extraInvThisYear)}</span> <span style={{ color: "#ef4444" }}>–{cur(row.extraWdrThisYear)}</span></>
+                      : row.extraInvThisYear > 0
+                        ? <span style={{ color: ACCENT, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
+                        : row.extraWdrThisYear > 0
+                          ? <span style={{ color: "#ef4444", fontWeight: 700 }}>–{cur(row.extraWdrThisYear)}</span>
+                          : "—";
+                    return (
+                      <tr key={row.year} style={{ background: hasRowExtra ? "rgba(16,185,129,0.06)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700 }}>{row.year}</td>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>
+                        {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: "#f59e0b" }}>{lakh(row.totalInvested)}</td>
+                        {extraWdrTotal > 0 && (
+                          <td style={{ padding: "9px 14px", textAlign: "right" }}>
+                            {row.extraWdrThisYear > 0
+                              ? cgIsDebt
+                                ? <span style={{ color: "#f59e0b", fontSize: 11 }}>Slab·{cur(row.cgLTCGGain + row.cgSTCGGain)} gain</span>
+                                : row.cgTax > 0
+                                  ? <span style={{ color: "#ef4444", fontWeight: 700 }}>{cur(row.cgTax)}</span>
+                                  : <span style={{ color: ACCENT, fontSize: 11 }}>₹0 (exempt)</span>
+                              : <span style={{ color: "var(--text-muted)" }}>—</span>}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr style={{ borderTop: "2px solid var(--input-border)" }}>
+                    <td colSpan={hasExtras ? 4 : 3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Final Summary</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>{lakh(totalInvested)}</td>
+                    {extraWdrTotal > 0 && (
+                      <td style={{ padding: "11px 14px", textAlign: "right", color: cgIsDebt ? "#f59e0b" : "#ef4444", fontWeight: 700 }}>
+                        {cgIsDebt ? "Slab rate" : cur(totalCGTax)}
+                      </td>
+                    )}
+                  </tr>
+                </tfoot>
+              </table>
+            )}
           </div>
         </Card>
 
-        {/* Capital Gains Tax Summary */}
-        {extraWdrTotal > 0 && (
+        {/* Bank Interest Tax Summary — FD / RD only */}
+        {isBankMode && (
+          <Card style={{ marginTop: 20 }}>
+            <SectionTitle accent={ACCENT}>Bank Interest Tax Estimate</SectionTitle>
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: 10, marginBottom: 14 }}>
+                <StatCard label="Total Interest Earned" value={lakh(totalBankInterest)} col={G2} bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub="Gross interest over full term" />
+                <StatCard label={`Est. Tax (${s.taxSlab ?? 30}% slab)`} value={cur(totalBankInterestTax)} col="#ef4444" bg="rgba(239,68,68,0.08)" border="rgba(239,68,68,0.25)" sub="Interest taxed as income each year" />
+                <StatCard label="Post-Tax Maturity" value={lakh(finalValue - totalBankInterestTax)} col={PURPLE} bg="rgba(168,85,247,0.08)" border="rgba(168,85,247,0.25)" sub="Approx. after income tax on interest" />
+              </div>
+              <div style={{ background: "rgba(148,163,184,0.08)", border: "1px solid var(--chip-bg)", borderRadius: 9, padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
+                <b style={{ color: "var(--text-secondary)" }}>Note:</b> FD/RD interest is taxed as income every year at your slab rate. Banks deduct TDS at 10% if annual interest exceeds ₹40,000 (₹50,000 for seniors). You may owe additional tax at filing if your slab is higher. This estimate uses a simple accrual model — not tax advice.
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* Capital Gains Tax Summary — SIP only */}
+        {!isBankMode && extraWdrTotal > 0 && (
           <Card style={{ marginTop: 20 }}>
             <SectionTitle accent={ACCENT}>Capital Gains Tax Estimate</SectionTitle>
             {cgIsDebt ? (
