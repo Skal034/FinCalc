@@ -2,7 +2,7 @@
 // FINANCIAL DASHBOARD  •  Salary comparison · Investments · Loans
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "./use-mobile";
 import {
@@ -43,6 +43,83 @@ const HOLDING_CATEGORIES = [
   { value: "crypto",    label: "Crypto / Alternative",   col: "#f97316", growth: 15  },
   { value: "other",     label: "Other Asset",            col: "#94a3b8", growth: 7   },
 ];
+
+// ── NAV live-data hook — 12 h localStorage cache per scheme code ─────────────
+const NAV_TTL = 12 * 60 * 60 * 1000;
+function navCacheGet(code) {
+  try {
+    const raw = localStorage.getItem(`navCache_${code}`);
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (Date.now() - e.fetchedAt > NAV_TTL) return null;
+    return e;
+  } catch { return null; }
+}
+function navCacheSet(code, entry) {
+  try { localStorage.setItem(`navCache_${code}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
+function useNavData(codes) {
+  const [navMap, setNavMap] = useState({});
+  const key = [...codes].sort().join(",");
+  useEffect(() => {
+    if (!codes.length) return;
+    let alive = true;
+    Promise.all(codes.map(async code => {
+      const cached = navCacheGet(code);
+      if (cached) return [code, cached];
+      try {
+        const res  = await fetch(`https://api.mfapi.in/mf/${code}/latest`);
+        const json = await res.json();
+        if (json.status === "SUCCESS" && json.data?.[0]) {
+          const entry = { nav: parseFloat(json.data[0].nav), date: json.data[0].date, schemeName: json.meta?.scheme_name ?? "" };
+          navCacheSet(code, entry);
+          return [code, entry];
+        }
+      } catch {}
+      return null;
+    })).then(results => {
+      if (!alive) return;
+      setNavMap(prev => {
+        const next = { ...prev };
+        results.forEach(r => { if (r) next[r[0]] = r[1]; });
+        return next;
+      });
+    });
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return navMap;
+}
+
+// ── Effective monthly rate — mirrors sip-calculator.jsx ──────────────────────
+function emr(annualRate, compounding) {
+  const r = annualRate / 100;
+  if (compounding === "halfyearly") return Math.pow(1 + r / 2, 1 / 6) - 1;
+  if (compounding === "yearly")     return Math.pow(1 + r,     1 / 12) - 1;
+  if (compounding === "monthly")    return r / 12;
+  return Math.pow(1 + r / 4, 1 / 3) - 1; // default: quarterly
+}
+
+// ── Current snapshot value of an FD or RD as of today ────────────────────────
+function bankCurrentValue(item) {
+  const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
+  const now = new Date();
+  const n   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+  const r   = emr(item.returnRate || 0, item.compounding ?? "quarterly");
+  if (item.mode === "fd") return (item.lumpsum || 0) * Math.pow(1 + r, n);
+  if (item.mode === "rd") {
+    if (!r || !n) return (item.monthlySIP || 0) * n;
+    return (item.monthlySIP || 0) * (Math.pow(1 + r, n) - 1) / r;
+  }
+  return 0;
+}
+
+// ── Current value of any SIP/FD/RD item (used in net worth) ──────────────────
+function sipCurrentValue(item, navMap) {
+  const mode = item.mode ?? "sip";
+  if (mode === "fd" || mode === "rd") return bankCurrentValue(item);
+  if (item.schemeCode && navMap[item.schemeCode]) return (item.units || 0) * navMap[item.schemeCode].nav;
+  return item.lumpsum || 0;
+}
 
 // ── Default calculation result shapes ────────────────────────────────────────
 const DEFAULT_TAX_RESULT   = { base: 0, mode: "ctc", flex: 0, finalInHand: 0, totalTax: 0,
@@ -535,16 +612,12 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [] }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {} }) {
   const h   = holdings ?? { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
-  const [labelInput, setLabelInput] = useState("");
-  const [rawAmt,     setRawAmt]     = useState("");
-  const [holdCat,    setHoldCat]    = useState("stocks");
-
-  // ── Auto-detected: SIP capital (lumpsum fields) ────────────────────────────
-  const sipCapItems = sipItems.filter(i => (i.lumpsum || 0) > 0);
-  const sipCapital  = sipCapItems.reduce((s, i) => s + i.lumpsum, 0);
+  const [labelInput,   setLabelInput]   = useState("");
+  const [rawAmt,       setRawAmt]       = useState("");
+  const [holdCat,      setHoldCat]      = useState("stocks");
 
   // ── Auto-detected: remaining loan balances (from batch API result rows) ─────
   const loanBalances = loanItems.map((item, i) => {
@@ -569,11 +642,12 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const hasNPS = winner ? (winner.empNPS ?? 0) > 0 : false;
 
   // ── Totals ─────────────────────────────────────────────────────────────────
-  const pfVal       = (parseFloat(h.epfBalance) || 0) + (parseFloat(h.vpfBalance) || 0) + (parseFloat(h.gpfBalance) || 0);
-  const npsVal      = parseFloat(h.npsBalance) || 0;
-  const otherAssets = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
-  const totalAssets = sipCapital + pfVal + npsVal + otherAssets;
-  const netWorth    = totalAssets - totalLiabilities;
+  const pfVal           = (parseFloat(h.epfBalance) || 0) + (parseFloat(h.vpfBalance) || 0) + (parseFloat(h.gpfBalance) || 0);
+  const npsVal          = parseFloat(h.npsBalance) || 0;
+  const otherAssets     = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
+  const sipCurrentTotal = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
+  const totalAssets     = sipCurrentTotal + pfVal + npsVal + otherAssets;
+  const netWorth        = totalAssets - totalLiabilities;
 
   // ── Retirement projection (uses winner annual contributions + holdings accumulated) ──
   const retSalaryGrowth = (parseFloat(h.salaryGrowth) || 8) / 100;
@@ -624,13 +698,56 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         </div>
       </div>
 
-      {/* ── SIP Invested Capital ── */}
-      {secHead("SIP Invested Capital", "AUTO", "#10b981")}
-      {sipCapItems.length > 0
-        ? sipCapItems.map(i => <KVRow key={i.id} label={i.name} value={lakh(i.lumpsum)} />)
-        : <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No lumpsum balances — set a starting balance in the SIP calculator to include your accumulated corpus here.</div>
-      }
-      {sipCapItems.length > 1 && <KVRow label="Total SIP Capital" value={lakh(sipCapital)} col="#10b981" />}
+      {/* ── Current Holdings ── */}
+      {secHead("Current Holdings", "AUTO", "#10b981")}
+      {sipItems.length > 0 ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+          {sipItems.map(item => {
+            const mode         = item.mode ?? "sip";
+            const isBankMode   = mode === "fd" || mode === "rd";
+            const hasCode      = !isBankMode && !!item.schemeCode;
+            const navEntry     = hasCode ? navMap[item.schemeCode] : null;
+            const isLinked     = hasCode && !!navEntry;
+            const isLoadingNav = hasCode && !navEntry;
+            const currentVal   = sipCurrentValue(item, navMap);
+            const [sM, sY]     = (item.startDate || "0-2026").split("-").map(Number);
+            const startLabel   = `${MN[sM]} ${sY}`;
+            const accentCol    = mode === "fd" ? "#a855f7" : mode === "rd" ? "#38bdf8" : isLinked ? "#10b981" : "#94a3b8";
+            const badgeLabel   = mode === "fd" ? "FD" : mode === "rd" ? "RD" : isLinked ? "LIVE NAV" : isLoadingNav ? "LOADING" : "UNLINKED";
+            const badgeColor   = mode === "fd" ? "#a855f7" : mode === "rd" ? "#38bdf8" : isLinked ? "#10b981" : isLoadingNav ? "#f59e0b" : "#94a3b8";
+            return (
+              <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: 8, padding: "9px 12px 8px" }}>
+                {/* Name + badge + value */}
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{item.name}</span>
+                      <span style={{ background: badgeColor + "22", color: badgeColor, fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 999 }}>{badgeLabel}</span>
+                    </div>
+                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+                      {isBankMode && mode === "fd" && `₹${lakh(item.lumpsum || 0)} principal · started ${startLabel}`}
+                      {isBankMode && mode === "rd" && `${cur(item.monthlySIP || 0)}/mo · started ${startLabel}`}
+                      {!isBankMode && isLinked && `${(item.units || 0).toLocaleString("en-IN", { maximumFractionDigits: 4 })} units · NAV ₹${navEntry.nav.toFixed(4)} · ${navEntry.date}`}
+                      {!isBankMode && isLoadingNav && "Fetching live NAV…"}
+                      {!isBankMode && !hasCode && (item.lumpsum > 0 ? `${lakh(item.lumpsum)} starting corpus · unlinked` : "Unlinked · no live data")}
+                    </div>
+                  </div>
+                  <div style={{ flexShrink: 0, textAlign: "right" }}>
+                    <div style={{ color: accentCol, fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
+                    {isBankMode && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>est. today</div>}
+                    {isLinked  && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
+                  </div>
+                </div>
+
+
+              </div>
+            );
+          })}
+          {sipItems.length > 1 && <KVRow label="Total Current Holdings" value={lakh(sipCurrentTotal)} col="#10b981" />}
+        </div>
+      ) : (
+        <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No investments saved yet — add a SIP, FD, or RD from the Instruments tab.</div>
+      )}
 
       {/* ── Outstanding Loans ── */}
       {loanItems.length > 0 && (
@@ -801,7 +918,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           </span>
         </div>
         <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 6, lineHeight: 1.5 }}>
-          ✱ Loan balances estimated from loan start date to today. SIP lumpsum is the starting corpus from the SIP calculator. Future SIP projections are not included.
+          ✱ Loan balances estimated from loan start date. FD/RD values auto-calculated to today. Linked mutual funds use live NAV × units. Unlinked SIPs show starting corpus. Future SIP projections are not included.
         </div>
       </div>
     </Card>
@@ -1233,6 +1350,9 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const removeSip    = id => setDashboardState(p => ({ ...p, sip:  p.sip.filter(i => i.id !== id) }));
   const removeSwp    = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
   const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
+  // Collect unique scheme codes from linked SIP items for live NAV fetching
+  const linkedCodes = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
+  const navMap = useNavData(linkedCodes);
 
   const hasTax     = !!(newTax || oldTax);
   const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
@@ -1362,6 +1482,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   oldR={oldR}
                   holdings={holdings}
                   onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
+                  navMap={navMap}
                 />
                 <AIInsightsCard
                   newR={newR}

@@ -2,7 +2,7 @@
 // SIP INVESTMENT CALCULATOR  •  with Extra One-off & Recurring Investments
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
@@ -331,6 +331,21 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   );
 }
 
+// ── NAV live-data helpers (12 h localStorage cache) ───────────────────────────────
+const NAV_TTL_MS = 12 * 60 * 60 * 1000;
+function navCacheGet(code) {
+  try {
+    const raw = localStorage.getItem(`navCache_${code}`);
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (Date.now() - e.fetchedAt > NAV_TTL_MS) return null;
+    return e;
+  } catch { return null; }
+}
+function navCacheSet(code, entry) {
+  try { localStorage.setItem(`navCache_${code}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
+
 const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
   borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
@@ -351,6 +366,45 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const isRD       = mode === "rd";
   const isFD       = mode === "fd";
   const isBankMode = isRD || isFD;
+
+  // ── Live NAV for linked mutual fund scheme ──────────────────────────────
+  const [currentNAV,   setCurrentNAV]   = useState(null);
+  const [navLoading,   setNavLoading]   = useState(false);
+  const [schemeSearch, setSchemeSearch] = useState(null); // { query, results, loading }
+  const searchTimer = useRef(null);
+
+  useEffect(() => {
+    if (!s.schemeCode) { setCurrentNAV(null); return; }
+    const cached = navCacheGet(s.schemeCode);
+    if (cached) { setCurrentNAV(cached); return; }
+    setNavLoading(true);
+    fetch(`https://api.mfapi.in/mf/${s.schemeCode}/latest`)
+      .then(r => r.json())
+      .then(json => {
+        if (json.status === "SUCCESS" && json.data?.[0]) {
+          const entry = { nav: parseFloat(json.data[0].nav), date: json.data[0].date, schemeName: json.meta?.scheme_name ?? "" };
+          navCacheSet(s.schemeCode, entry);
+          setCurrentNAV(entry);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setNavLoading(false));
+  }, [s.schemeCode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runSchemeSearch = query => {
+    clearTimeout(searchTimer.current);
+    if (!query.trim()) { setSchemeSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
+    setSchemeSearch(p => p && ({ ...p, loading: true }));
+    searchTimer.current = setTimeout(async () => {
+      try {
+        const res  = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query.trim())}`);
+        const data = await res.json();
+        setSchemeSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data.slice(0, 8) : [] }));
+      } catch {
+        setSchemeSearch(p => p && ({ ...p, loading: false, results: [] }));
+      }
+    }, 400);
+  };
 
   const { result }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
   const { result: baseline } = useCalcResult("/api/calc/sip", { ...s, extraInvestments: [] }, DEFAULT_SIP_RESULT);
@@ -452,7 +506,102 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Monthly amount — not for FD */}
             {!isFD && <Input label={isRD ? "Monthly RD Installment" : "Monthly SIP Contribution"} value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip={isRD ? "Fixed monthly amount deposited into your RD account at the bank." : "Fixed amount auto-debited from your bank each month and invested in the fund."} />}
             {/* Principal / starting balance — not for RD */}
-            {!isRD && <Input label={isFD ? "Principal Amount" : "Starting Balance / Existing Corpus"} value={s.lumpsum} onChange={set("lumpsum")} accent={ACCENT} tip={isFD ? "The one-time lump-sum amount you deposit in the Fixed Deposit." : "The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. Enter 0 to model a fresh start."} />}
+            {!isRD && <Input label={isFD ? "Principal Amount" : "Starting Balance / Existing Corpus"} value={s.lumpsum} onChange={v => {
+              if (!isBankMode && currentNAV && s.schemeCode) {
+                const lv = Number(v) || 0;
+                setState(p => ({ ...p, lumpsum: lv, units: +(lv / currentNAV.nav).toFixed(4) }));
+              } else { set("lumpsum")(v); }
+            }} accent={ACCENT} tip={isFD ? "The one-time lump-sum amount you deposit in the Fixed Deposit." : "The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. Enter 0 to model a fresh start."} />}
+
+            {/* ── Units + Scheme link (SIP / mutual fund mode only) ─────────── */}
+            {!isBankMode && (
+              <>
+                <Input
+                  label="Units Held (optional)"
+                  value={s.units ?? 0}
+                  prefix=""
+                  suffix=" units"
+                  onChange={v => {
+                    const uv = Number(v) || 0;
+                    if (currentNAV && s.schemeCode) {
+                      setState(p => ({ ...p, units: uv, lumpsum: Math.round(uv * currentNAV.nav) }));
+                    } else {
+                      setState(p => ({ ...p, units: uv }));
+                    }
+                  }}
+                  accent={ACCENT}
+                  tip="Number of units you currently hold. If a scheme is linked, updating units will auto-set the Starting Balance, and vice versa."
+                />
+
+                {/* Linked scheme — display + unlink */}
+                {s.schemeCode ? (
+                  <div style={{ marginBottom: 14, padding: "10px 12px", background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 9 }}>
+                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 3 }}>Linked Scheme</div>
+                        <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 12, lineHeight: 1.4 }}>
+                          {currentNAV?.schemeName || `Code: ${s.schemeCode}`}
+                        </div>
+                        {currentNAV && (
+                          <div style={{ color: "#10b981", fontSize: 11, marginTop: 3, fontWeight: 600 }}>
+                            NAV ₹{currentNAV.nav.toFixed(4)} · {currentNAV.date}
+                          </div>
+                        )}
+                        {navLoading && <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>Fetching NAV…</div>}
+                      </div>
+                      <button
+                        onClick={() => setState(p => ({ ...p, schemeCode: null, units: 0 }))}
+                        style={{ background: "none", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 6, padding: "3px 9px", color: "#ef4444", fontSize: 11, cursor: "pointer", flexShrink: 0 }}>
+                        Unlink
+                      </button>
+                    </div>
+                  </div>
+                ) : !schemeSearch ? (
+                  <div style={{ marginBottom: 14 }}>
+                    <button
+                      onClick={() => setSchemeSearch({ query: "", results: [], loading: false })}
+                      style={{ background: "none", border: "1px solid rgba(16,185,129,0.35)", borderRadius: 7, padding: "6px 14px", color: "#10b981", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+                      🔗 Link to mutual fund scheme (optional)
+                    </button>
+                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
+                      Link a scheme to get live NAV — units × NAV will sync with Starting Balance.
+                    </div>
+                  </div>
+                ) : (
+                  /* Inline scheme search */
+                  <div style={{ marginBottom: 14, padding: "10px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: 9 }}>
+                    <div style={{ display: "flex", gap: 6, marginBottom: 4 }}>
+                      <input
+                        value={schemeSearch.query}
+                        onChange={e => { const q = e.target.value; setSchemeSearch(p => ({ ...p, query: q, loading: !!q, results: [] })); runSchemeSearch(q); }}
+                        onKeyDown={e => e.key === "Escape" && setSchemeSearch(null)}
+                        placeholder="Search AMFI scheme name…"
+                        autoFocus
+                        style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 7, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none" }}
+                      />
+                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: 7, padding: "4px 10px", color: "var(--text-muted)", fontSize: 13, cursor: "pointer" }}>✕</button>
+                    </div>
+                    {schemeSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Searching…</div>}
+                    {!schemeSearch.loading && schemeSearch.query.length > 1 && schemeSearch.results.length === 0 && (
+                      <div style={{ color: "var(--text-muted)", fontSize: 11 }}>No schemes found. Try a different name.</div>
+                    )}
+                    {schemeSearch.results.length > 0 && (
+                      <div style={{ border: "1px solid var(--card-border)", borderRadius: 8, overflow: "hidden", maxHeight: 180, overflowY: "auto" }}>
+                        {schemeSearch.results.map(r => (
+                          <button key={r.schemeCode}
+                            onClick={() => { setState(p => ({ ...p, schemeCode: r.schemeCode })); setSchemeSearch(null); }}
+                            style={{ width: "100%", textAlign: "left", padding: "8px 12px", background: "var(--card-bg)", border: "none", borderBottom: "1px solid var(--row-border)", color: "var(--text-primary)", fontSize: 12, cursor: "pointer", display: "block" }}>
+                            <span style={{ color: "var(--text-muted)", fontSize: 10, marginRight: 6 }}>#{r.schemeCode}</span>
+                            {r.schemeName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 5 }}>Data via mfapi.in · source: AMFI</div>
+                  </div>
+                )}
+              </>
+            )}
 
             <MonthYearPicker label={isFD ? "FD Start Date" : isRD ? "RD Start Date" : "SIP Start Date"} value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             {!isBankMode && <Slider label="Step-up % per Year" value={s.stepUp} onChange={set("stepUp")} min={0} max={30} step={1} suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />}

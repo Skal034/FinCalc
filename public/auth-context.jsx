@@ -53,6 +53,7 @@ export const CALC_DEFAULTS = {
     mode: "sip", monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
     inflationRate: 5, lumpsum: 0, years: 30, startDate: "0-2026",
     compounding: "quarterly", taxSlab: 30,
+    schemeCode: null, units: 0,
     extraInvestments: [], extraWithdrawals: [],
   },
   swp: {
