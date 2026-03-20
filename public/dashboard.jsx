@@ -58,6 +58,30 @@ function navCacheGet(code) {
 function navCacheSet(code, entry) {
   try { localStorage.setItem(`navCache_${code}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
 }
+function stockCacheGet(symbol) {
+  try {
+    const raw = localStorage.getItem(`stockCache_${symbol}`);
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (Date.now() - e.fetchedAt > NAV_TTL) return null;
+    return e;
+  } catch { return null; }
+}
+function stockCacheSet(symbol, entry) {
+  try { localStorage.setItem(`stockCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
+function fxCacheGet(from) {
+  try {
+    const raw = localStorage.getItem(`fxCache_${from}_INR`);
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (Date.now() - e.fetchedAt > NAV_TTL) return null;
+    return e;
+  } catch { return null; }
+}
+function fxCacheSet(from, entry) {
+  try { localStorage.setItem(`fxCache_${from}_INR`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
 function useNavData(codes) {
   const [navMap, setNavMap] = useState({});
   const key = [...codes].sort().join(",");
@@ -88,6 +112,36 @@ function useNavData(codes) {
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return navMap;
+}
+
+function useStockData(symbols) {
+  const [stockMap, setStockMap] = useState({});
+  const key = [...symbols].sort().join(",");
+  useEffect(() => {
+    if (!symbols.length) return;
+    let alive = true;
+    Promise.all(symbols.map(async symbol => {
+      const cached = stockCacheGet(symbol);
+      if (cached) return [symbol, cached];
+      try {
+        const res   = await fetch(`/api/stock/price?symbol=${encodeURIComponent(symbol)}`);
+        const entry = await res.json();
+        if (!entry || !entry.price) return null;
+        stockCacheSet(symbol, entry);
+        return [symbol, entry];
+      } catch {}
+      return null;
+    })).then(results => {
+      if (!alive) return;
+      setStockMap(prev => {
+        const next = { ...prev };
+        results.forEach(r => { if (r) next[r[0]] = r[1]; });
+        return next;
+      });
+    });
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return stockMap;
 }
 
 // ── Effective monthly rate — mirrors sip-calculator.jsx ──────────────────────
@@ -612,12 +666,17 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [] }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {} }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {}, stockPriceMap = {} }) {
   const h   = holdings ?? { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput,   setLabelInput]   = useState("");
   const [rawAmt,       setRawAmt]       = useState("");
   const [holdCat,      setHoldCat]      = useState("stocks");
+  const [stockSearch,  setStockSearch]  = useState(null); // null | { query, results, loading }
+  const [pendingStock, setPendingStock] = useState(null); // null | { symbol, name, exchange }
+  const [stockUnits,   setStockUnits]   = useState("");
+  const [stockAvgCost, setStockAvgCost] = useState("");
+  const stockSearchTimer = useRef(null);
 
   // ── Auto-detected: remaining loan balances (from batch API result rows) ─────
   const loanBalances = loanItems.map((item, i) => {
@@ -646,7 +705,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const npsVal          = parseFloat(h.npsBalance) || 0;
   const otherAssets     = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
   const sipCurrentTotal = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
-  const totalAssets     = sipCurrentTotal + pfVal + npsVal + otherAssets;
+  const stocksTotal     = (h.stocks || []).reduce((sum, st) => {
+    const d = stockPriceMap[st.symbol];
+    return sum + (d ? (st.units || 0) * d.priceINR : 0);
+  }, 0);
+  const totalAssets     = sipCurrentTotal + stocksTotal + pfVal + npsVal + otherAssets;
   const netWorth        = totalAssets - totalLiabilities;
 
   // ── Retirement projection (uses winner annual contributions + holdings accumulated) ──
@@ -674,6 +737,32 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     if (!labelInput.trim() || !amt) return;
     upd(p => ({ ...p, items: [...(p.items || []), { id: Date.now(), label: labelInput.trim(), amount: amt, category: holdCat }] }));
     setLabelInput(""); setRawAmt(""); setHoldCat("stocks");
+  };
+
+  const runStockSearch = query => {
+    clearTimeout(stockSearchTimer.current);
+    if (!query.trim()) { setStockSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
+    setStockSearch(p => p && ({ ...p, loading: true }));
+    stockSearchTimer.current = setTimeout(async () => {
+      try {
+        const res  = await fetch(`/api/stock/search?q=${encodeURIComponent(query.trim())}`);
+        const data = await res.json();
+        setStockSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data : [] }));
+      } catch { setStockSearch(p => p && ({ ...p, loading: false, results: [] })); }
+    }, 400);
+  };
+
+  const addStock = () => {
+    if (!pendingStock?.symbol) return;
+    const units = parseInt(stockUnits, 10) || 0;
+    if (!units) return;
+    const avgCost = parseFloat(stockAvgCost) || undefined;
+    upd(p => ({ ...p, stocks: [...(p.stocks || []), {
+      id: Date.now(), symbol: pendingStock.symbol,
+      name: pendingStock.name || pendingStock.symbol,
+      exchange: pendingStock.exchange || "", units, avgCostINR: avgCost,
+    }] }));
+    setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockSearch(null);
   };
 
   const inputSt   = { background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" };
@@ -713,7 +802,8 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const [sM, sY]     = (item.startDate || "0-2026").split("-").map(Number);
             const startLabel   = `${MN[sM]} ${sY}`;
             const accentCol    = mode === "fd" ? "#a855f7" : mode === "rd" ? "#38bdf8" : isLinked ? "#10b981" : "#94a3b8";
-            const badgeLabel   = mode === "fd" ? "FD" : mode === "rd" ? "RD" : isLinked ? "LIVE NAV" : isLoadingNav ? "LOADING" : "UNLINKED";
+            const badgeLabel   = mode === "fd" ? "FD" : mode === "rd" ? "RD"
+              : (isLinked ? "LIVE NAV" : isLoadingNav ? "LOADING" : "UNLINKED");
             const badgeColor   = mode === "fd" ? "#a855f7" : mode === "rd" ? "#38bdf8" : isLinked ? "#10b981" : isLoadingNav ? "#f59e0b" : "#94a3b8";
             return (
               <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: 8, padding: "9px 12px 8px" }}>
@@ -747,6 +837,115 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         </div>
       ) : (
         <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No investments saved yet — add a SIP, FD, or RD from the Instruments tab.</div>
+      )}
+
+      {/* ── Stock Portfolio ── */}
+      <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+      {secHead("Stock Portfolio", "MANUAL", "#f97316")}
+      <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>
+        Stocks and ETFs held directly. Add them here for net worth tracking with live prices.
+      </div>
+      {(h.stocks || []).length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+          {(h.stocks || []).map(st => {
+            const d = stockPriceMap[st.symbol];
+            const currentVal = d ? (st.units || 0) * d.priceINR : null;
+            const costVal = st.avgCostINR ? (st.units || 0) * st.avgCostINR : null;
+            const pnl = (currentVal != null && costVal != null) ? currentVal - costVal : null;
+            const pnlPct = (pnl != null && costVal > 0) ? (pnl / costVal) * 100 : null;
+            return (
+              <div key={st.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid #f97316", borderRadius: 8, padding: "9px 12px 8px" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{st.name}</span>
+                      <span style={{ background: "#f9731622", color: "#f97316", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 999 }}>{st.symbol}</span>
+                      {st.exchange && <span style={{ background: "#f9731622", color: "#f97316", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 999 }}>{st.exchange}</span>}
+                    </div>
+                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+                      {(st.units || 0).toLocaleString("en-IN")} shares
+                      {d ? (d.currency === "INR"
+                        ? ` · ₹${d.price.toFixed(2)}/sh · ${d.date}`
+                        : ` · ${d.currency} ${d.price.toFixed(2)} → ₹${d.priceINR.toFixed(2)}/sh · 1 ${d.currency} = ₹${d.fxRate.toFixed(2)} · ${d.date}`)
+                      : " · fetching price…"}
+                    </div>
+                    {pnl != null && (
+                      <div style={{ fontSize: 11, marginTop: 2, color: pnl >= 0 ? C_GRN : C_RED, fontWeight: 600 }}>
+                        {pnl >= 0 ? "+" : ""}{lakh(pnl)} ({pnlPct != null ? `${pnl >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%` : ""}) · avg cost ₹{st.avgCostINR}/sh
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ flexShrink: 0, textAlign: "right" }}>
+                    <div style={{ color: "#f97316", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
+                    {d && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
+                  </div>
+                  <RemovePill onClick={() => upd(p => ({ ...p, stocks: (p.stocks || []).filter(s => s.id !== st.id) }))} />
+                </div>
+              </div>
+            );
+          })}
+          {(h.stocks || []).length > 1 && <KVRow label="Total Stock Value" value={lakh(stocksTotal)} col="#f97316" />}
+        </div>
+      )}
+      {/* Add stock: search → pick → enter units + optional avg cost */}
+      {!pendingStock && !stockSearch && (
+        <button onClick={() => setStockSearch({ query: "", results: [], loading: false })}
+          style={{ display: "flex", alignItems: "center", gap: 6, background: "#f9731611", border: "1.5px dashed #f97316", borderRadius: 8, color: "#f97316", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+          + Add Stock / ETF
+        </button>
+      )}
+      {stockSearch && !pendingStock && (
+        <div style={{ marginBottom: 10 }}>
+          <input autoFocus type="text" placeholder="Search by name or symbol (e.g. INFY, Apple…)"
+            value={stockSearch.query}
+            onChange={e => { setStockSearch(p => ({ ...p, query: e.target.value })); runStockSearch(e.target.value); }}
+            style={{ ...inputSt, width: "100%", boxSizing: "border-box", marginBottom: 4 }} />
+          {stockSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: 11, padding: "4px 0" }}>Searching…</div>}
+          {!stockSearch.loading && stockSearch.results.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 180, overflowY: "auto" }}>
+              {stockSearch.results.map((r, i) => (
+                <button key={i} onClick={() => { setPendingStock(r); }}
+                  style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 7, color: "var(--text-primary)", cursor: "pointer", fontSize: 12, padding: "6px 10px", textAlign: "left" }}>
+                  <strong>{r.symbol}</strong> · {r.name} {r.exchange ? `(${r.exchange})` : ""}
+                </button>
+              ))}
+            </div>
+          )}
+          {!stockSearch.loading && stockSearch.query.trim() && stockSearch.results.length === 0 && (
+            <div style={{ color: "var(--text-muted)", fontSize: 11 }}>No results found.</div>
+          )}
+          <button onClick={() => setStockSearch(null)}
+            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 11, marginTop: 4, padding: 0 }}>Cancel</button>
+        </div>
+      )}
+      {pendingStock && (
+        <div style={{ background: "var(--card-bg-subtle)", border: "1px solid #f97316", borderRadius: 8, marginBottom: 10, padding: "10px 12px" }}>
+          <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+            {pendingStock.name} <span style={{ color: "#f97316", fontSize: 11 }}>({pendingStock.symbol}{pendingStock.exchange ? ` · ${pendingStock.exchange}` : ""})</span>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 100px" }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Shares held *</div>
+              <input type="number" min="1" placeholder="e.g. 50" value={stockUnits} onChange={e => setStockUnits(e.target.value)}
+                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+            </div>
+            <div style={{ flex: "1 1 120px" }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Avg cost/share ₹ (optional)</div>
+              <input type="number" min="0" placeholder="for P&L" value={stockAvgCost} onChange={e => setStockAvgCost(e.target.value)}
+                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button onClick={addStock}
+              style={{ background: "#f97316", border: "none", borderRadius: 7, color: "#fff", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
+              Add to Portfolio
+            </button>
+            <button onClick={() => { setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockSearch(null); }}
+              style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 7, color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
 
       {/* ── Outstanding Loans ── */}
@@ -918,7 +1117,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           </span>
         </div>
         <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 6, lineHeight: 1.5 }}>
-          ✱ Loan balances estimated from loan start date. FD/RD values auto-calculated to today. Linked mutual funds use live NAV × units. Unlinked SIPs show starting corpus. Future SIP projections are not included.
+          ✱ Loan balances estimated from loan start date. FD/RD values auto-calculated to today. Linked mutual funds use live NAV × units. Stocks use live price × shares. Unlinked SIPs show starting corpus. Future SIP projections are not included.
         </div>
       </div>
     </Card>
@@ -1350,9 +1549,11 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const removeSip    = id => setDashboardState(p => ({ ...p, sip:  p.sip.filter(i => i.id !== id) }));
   const removeSwp    = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
   const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
-  // Collect unique scheme codes from linked SIP items for live NAV fetching
-  const linkedCodes = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
-  const navMap = useNavData(linkedCodes);
+  // Collect unique codes/symbols for live price fetching
+  const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
+  const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
+  const navMap        = useNavData(linkedCodes);
+  const stockPriceMap = useStockData(linkedSymbols);
 
   const hasTax     = !!(newTax || oldTax);
   const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
@@ -1483,6 +1684,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   holdings={holdings}
                   onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
                   navMap={navMap}
+                  stockPriceMap={stockPriceMap}
                 />
                 <AIInsightsCard
                   newR={newR}

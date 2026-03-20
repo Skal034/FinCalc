@@ -237,6 +237,59 @@ app.post("/api/calc/dashboard", (req, res) => {
 // Get a free key at https://aistudio.google.com/app/apikey
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── Stock search proxy — bypasses Yahoo Finance CORS restriction ─────────────
+// GET /api/stock/search?q={query}
+app.get("/api/stock/search", async (req, res) => {
+  const q = (req.query.q || "").trim();
+  if (!q) return res.json([]);
+  try {
+    const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&lang=en&region=IN&quotesCount=10&newsCount=0&enableFuzzyQuery=false&quotesQueryId=tss_match_phrase_query`;
+    const resp = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+    const data = await resp.json();
+    const quotes = (data?.quotes || [])
+      .filter(item => item.symbol && (item.quoteType === "EQUITY" || item.typeDisp === "Equity"))
+      .slice(0, 8)
+      .map(item => ({ symbol: item.symbol, longname: item.longname, shortname: item.shortname, exchange: item.exchange || item.exchDisp || "" }));
+    res.json(quotes);
+  } catch (err) {
+    console.error("Stock search proxy error:", err);
+    res.status(502).json([]);
+  }
+});
+
+// GET /api/stock/price?symbol={ticker}
+app.get("/api/stock/price", async (req, res) => {
+  const symbol = (req.query.symbol || "").trim();
+  if (!symbol) return res.status(400).json({ error: "symbol required" });
+  try {
+    const resp = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
+      { headers: { "User-Agent": "Mozilla/5.0" } }
+    );
+    const json = await resp.json();
+    const meta = json?.chart?.result?.[0]?.meta;
+    if (!meta) return res.status(502).json({ error: "no data" });
+    let price    = meta.regularMarketPrice;
+    let currency = meta.currency;
+    if (currency === "GBp") { price = price / 100; currency = "GBP"; }
+    let fxRate = 1;
+    if (currency !== "INR") {
+      const fxResp = await fetch(`https://api.frankfurter.app/latest?from=${currency}&to=INR`);
+      const fxJson = await fxResp.json();
+      fxRate = fxJson?.rates?.INR ?? 1;
+    }
+    res.json({
+      price, priceINR: price * fxRate, currency, fxRate,
+      name: meta.longName || meta.shortName || symbol,
+      exchange: meta.exchangeName || meta.fullExchangeName || "",
+      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+    });
+  } catch (err) {
+    console.error("Stock price proxy error:", err);
+    res.status(502).json({ error: "fetch failed" });
+  }
+});
+
 // ── Identity endpoint — lets the client know if the user is an admin ──────────
 app.get("/api/me", verifyAuth, (req, res) => {
   res.json({ uid: req.uid, isAdmin: req.isAdmin });

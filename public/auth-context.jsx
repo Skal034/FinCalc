@@ -77,7 +77,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [] },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [] },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
@@ -95,6 +95,7 @@ function normalizeState(saved) {
     ...DEFAULTS.dashboard.holdings,
     ...(saved.holdings || {}),
     items: Array.isArray(saved.holdings?.items) ? saved.holdings.items : [],
+    stocks: Array.isArray(saved.holdings?.stocks) ? saved.holdings.stocks : [],
   };
 
   // Shallow-merge top-level, then override nested objects with deep-merged copies
