@@ -597,9 +597,10 @@ function AppInner({ states, setters }) {
   const addToDashboard = useCallback((type, calcState, customName = null) => {
     setters.setDashboardState(prev => {
       if (type === "newTax" || type === "oldTax") {
-        // Replace the single slot (strip the UI-only step field)
+        // Replace the single slot (strip the UI-only step field); preserve id if updating
         const { step: _s, ...clean } = calcState;
-        return { ...prev, [type]: { id: genId(), savedAt: Date.now(), ...clean } };
+        const existingId = prev[type]?.id;
+        return { ...prev, [type]: { id: existingId || genId(), savedAt: Date.now(), ...clean } };
       }
       // sip / swp / loan — update in place if id already exists
       const existingIdx = prev[type].findIndex(i => i.id === calcState.id);
@@ -724,30 +725,38 @@ function AppInner({ states, setters }) {
               />
             : <LoginRequired />
         } />
-        <Route path="/new-tax" element={
-          <NewTaxCalculator
-            state={states.newTaxState}
-            setState={setters.setNewTaxState}
-            onAddToDashboard={user ? (states.dashboardState.newTax ? "filled" : (s) => addToDashboard("newTax", s)) : false}
-            onBack={() => {
-              setters.setNewTaxState(CALC_DEFAULTS.newTax);
-              navigate("/dashboard");
-            }}
-            font={FONT}
-          />
-        } />
-        <Route path="/old-tax" element={
-          <OldTaxCalculator
-            state={states.oldTaxState}
-            setState={setters.setOldTaxState}
-            onAddToDashboard={user ? (states.dashboardState.oldTax ? "filled" : (s) => addToDashboard("oldTax", s)) : false}
-            onBack={() => {
-              setters.setOldTaxState(CALC_DEFAULTS.oldTax);
-              navigate("/dashboard");
-            }}
-            font={FONT}
-          />
-        } />
+        <Route path="/new-tax" element={(() => {
+          const isEditing = !!(states.newTaxState.id && states.dashboardState.newTax?.id === states.newTaxState.id);
+          return (
+            <NewTaxCalculator
+              state={states.newTaxState}
+              setState={setters.setNewTaxState}
+              isEditing={isEditing}
+              onAddToDashboard={user ? (states.dashboardState.newTax && !isEditing ? "filled" : (s) => addToDashboard("newTax", s)) : false}
+              onBack={() => {
+                setters.setNewTaxState(CALC_DEFAULTS.newTax);
+                navigate("/dashboard");
+              }}
+              font={FONT}
+            />
+          );
+        })()} />
+        <Route path="/old-tax" element={(() => {
+          const isEditing = !!(states.oldTaxState.id && states.dashboardState.oldTax?.id === states.oldTaxState.id);
+          return (
+            <OldTaxCalculator
+              state={states.oldTaxState}
+              setState={setters.setOldTaxState}
+              isEditing={isEditing}
+              onAddToDashboard={user ? (states.dashboardState.oldTax && !isEditing ? "filled" : (s) => addToDashboard("oldTax", s)) : false}
+              onBack={() => {
+                setters.setOldTaxState(CALC_DEFAULTS.oldTax);
+                navigate("/dashboard");
+              }}
+              font={FONT}
+            />
+          );
+        })()} />
         <Route path="/sip" element={(() => {
           const isEditing = !!states.sipState.id && states.dashboardState.sip.some(i => i.id === states.sipState.id);
           return (

@@ -313,7 +313,7 @@ function calcOldTax(s) {
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'Inter', sans-serif" }) {
+function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font="'Inter', sans-serif" }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
@@ -747,6 +747,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, font="'In
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => { const { step: _s, ...clean } = state; onAddToDashboard(clean); }}
         grad={GRAD}
         shadow="rgba(99,102,241,0.45)"
+        isEditing={isEditing}
       />
     </div>
   );

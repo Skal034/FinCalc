@@ -449,7 +449,7 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
         <div style={{ marginBottom: 12 }}>
           <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>{corpusLabel}</div>
           <div style={{ color: C_GRN, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{lakh(r.finalValue)}</div>
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>after {item.years} years</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>after {item.years} yr{item.years !== 1 ? "s" : ""}{item.extraMonths > 0 ? ` ${item.extraMonths} mo` : ""}</div>
         </div>
         {isFD  && <KVRow first label="Principal"            value={lakh(item.lumpsum)} />}
         {isRD  && <KVRow first label="Monthly Installment"  value={cur(item.monthlySIP)} />}
@@ -807,7 +807,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                       <span style={{ background: badgeColor + "22", color: badgeColor, fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 999 }}>{badgeLabel}</span>
                     </div>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
-                      {isBankMode && mode === "fd" && `₹${lakh(item.lumpsum || 0)} principal · started ${startLabel}`}
+                      {isBankMode && mode === "fd" && `${lakh(item.lumpsum || 0)} principal · started ${startLabel}`}
                       {isBankMode && mode === "rd" && `${cur(item.monthlySIP || 0)}/mo · started ${startLabel}`}
                       {!isBankMode && isLinked && `${(item.units || 0).toLocaleString("en-IN", { maximumFractionDigits: 4 })} units · NAV ₹${navEntry.nav.toFixed(4)} · ${navEntry.date}`}
                       {!isBankMode && isLoadingNav && "Fetching live NAV…"}
@@ -1227,7 +1227,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
   // ── Monthly base figures ───────────────────────────────────────────────────
   const swpMonthly   = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
   const mEmi         = loanResults.reduce((s, r) => s + r.emi, 0);
-  const mSip         = sipItems.reduce((s, item) => s + item.monthlySIP, 0);
+  const mSip         = sipItems.reduce((s, item) => s + (item.mode === "fd" ? 0 : item.monthlySIP), 0);
   const mInvest         = expenseItems.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const mLiving         = expenseItems.reduce((s, e) => s + (e.amount || 0), 0);
   const mNonInvest      = mLiving - mInvest;

@@ -150,6 +150,40 @@ function calcSIP(s) {
     if (!isBankMode) monthlySIP = monthlySIP * (1 + s.stepUp / 100);
   }
 
+  // ── Extra months beyond full years ───────────────────────────────────────
+  const extraMonths = Math.min(11, Math.max(0, Math.round(s.extraMonths || 0)));
+  if (extraMonths > 0) {
+    const startValue  = balance;
+    const sipThisYear = monthlySIP;
+    let partialInterest = 0;
+    for (let m = 1; m <= extraMonths; m++) {
+      costBasis += monthlySIP;
+      const prevBalance = balance;
+      balance = balance * (1 + monthlyRate) + monthlySIP;
+      if (isBankMode) partialInterest += (balance - prevBalance - monthlySIP);
+    }
+    const partialInvested = sipThisYear * extraMonths;
+    totalInvested += partialInvested;
+    const partialInterestTax = isBankMode ? partialInterest * taxSlab : 0;
+    if (isBankMode) { totalBankInterest += partialInterest; totalBankInterestTax += partialInterestTax; }
+    const totalYearFrac = s.years + extraMonths / 12;
+    rows.push({
+      year: totalYearFrac,
+      monthlySIP:       sipThisYear,
+      startValue,
+      endValue:         balance,
+      inflAdj:          balance / Math.pow(1 + s.inflationRate / 100, totalYearFrac),
+      totalInvested,
+      extraInvThisYear: 0,
+      extraWdrThisYear: 0,
+      cgLTCGGain:       0,
+      cgSTCGGain:       0,
+      cgTax:            0,
+      yearInterest:     partialInterest,
+      yearInterestTax:  partialInterestTax,
+    });
+  }
+
   const last          = rows[rows.length - 1];
   const totalGain     = last.endValue - last.totalInvested;
   const totalCGTax    = rows.reduce((sum, r) => sum + r.cgTax, 0);
@@ -616,9 +650,75 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               </div>
             )}
 
-            <Slider label={isBankMode ? "Annual Interest Rate" : "Expected Rate of Return"} value={s.returnRate} onChange={set("returnRate")} min={1} max={30} step={0.5} suffix="%" accent={ACCENT} tip={isBankMode ? "Annual interest rate offered by the bank for this FD/RD." : "Expected CAGR of your fund. Historical equity returns: 11–16% over 10+ years for diversified/index funds."} />
-            <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
-            <Slider label={isBankMode ? "Deposit Duration" : "Investment Duration"} value={s.years} onChange={set("years")} min={1} max={40} step={1} suffix=" yrs" accent={ACCENT} />
+            <Slider label="Rate of Inflation" value={s.inflationRate} onChange={set("inflationRate")} min={1} max={15} step={0.5} suffix="%" accent={ACCENT} />
+
+            {/* Annual interest / return rate — float text input */}
+            {(() => {
+              const rateLabel = isBankMode ? "Annual Interest Rate" : "Expected Rate of Return";
+              const rateTip   = isBankMode ? "Annual interest rate offered by the bank for this FD/RD." : "Expected CAGR of your fund. Historical equity returns: 11\u201316% over 10+ years for diversified/index funds.";
+              const rateKey   = "returnRate";
+              return (
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
+                    <span style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{rateLabel}</span>
+                    <span style={{ color: ACCENT, fontWeight: 800, fontSize: 13 }}>{s.returnRate}%</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <input
+                      type="text" inputMode="decimal"
+                      value={s.returnRate}
+                      onChange={e => {
+                        const raw = e.target.value.replace(/[^0-9.]/g, "");
+                        const v = parseFloat(raw);
+                        if (raw === "" || (!isNaN(v) && v >= 0 && v <= 100)) set(rateKey)(raw === "" ? 0 : v);
+                      }}
+                      onBlur={e => {
+                        const v = parseFloat(e.target.value);
+                        set(rateKey)(isNaN(v) ? 1 : Math.min(100, Math.max(0, v)));
+                      }}
+                      style={{ ...selStyle, width: 80, textAlign: "right", flexShrink: 0 }}
+                    />
+                    <span style={{ color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>% p.a.</span>
+                    {rateTip && <span style={{ color: "var(--text-muted)", fontSize: 10, flex: 1 }}>{rateTip}</span>}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Duration — years + months */}
+            {(() => {
+              const durLabel = isBankMode ? "Deposit Duration" : "Investment Duration";
+              const yrs = s.years ?? 1;
+              const mos = s.extraMonths ?? 0;
+              return (
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>{durLabel}</div>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Years</div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <input type="number" min={0} max={50} value={yrs}
+                          onChange={e => { const v = Math.max(0, Math.min(50, parseInt(e.target.value) || 0)); set("years")(v); }}
+                          style={{ ...selStyle, textAlign: "right" }} />
+                      </div>
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Months</div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <input type="number" min={0} max={11} value={mos}
+                          onChange={e => { const v = Math.max(0, Math.min(11, parseInt(e.target.value) || 0)); set("extraMonths")(v); }}
+                          style={{ ...selStyle, textAlign: "right" }} />
+                      </div>
+                    </div>
+                  </div>
+                  {(yrs > 0 || mos > 0) && (
+                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
+                      Total: {yrs > 0 ? `${yrs} yr${yrs !== 1 ? "s" : ""}` : ""}{yrs > 0 && mos > 0 ? " " : ""}{mos > 0 ? `${mos} month${mos !== 1 ? "s" : ""}` : ""}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Tax slab — FD/RD only */}
             {isBankMode && (
