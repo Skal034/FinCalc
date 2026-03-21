@@ -709,8 +709,12 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const pfVal           = (parseFloat(h.epfBalance) || 0) + (parseFloat(h.vpfBalance) || 0) + (parseFloat(h.gpfBalance) || 0);
   const npsVal          = parseFloat(h.npsBalance) || 0;
   const otherAssets     = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
-  const sipCurrentTotal = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
-  const stocksTotal     = (h.stocks || []).reduce((sum, st) => {
+  const sipCurrentTotal  = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
+  const fdItems          = sipItems.filter(i => i.mode === "fd");
+  const nonFdSipItems    = sipItems.filter(i => i.mode !== "fd");
+  const fdTotal          = fdItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
+  const nonFdSipTotal    = nonFdSipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
+  const stocksTotal      = (h.stocks || []).reduce((sum, st) => {
     const d = stockPriceMap[st.symbol];
     return sum + (d ? (st.units || 0) * d.priceINR : 0);
   }, 0);
@@ -781,6 +785,15 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       <span style={{ background: bCol + "18", color: bCol, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>{badge}</span>
     </div>
   );
+  const [secOpen, setSecOpen] = useState({ holdings: true, fds: true, stocks: true, loans: true, pf: true, other: true });
+  const secToggle = (key, title, badge, bCol) => (
+    <div onClick={() => setSecOpen(p => ({ ...p, [key]: !p[key] }))}
+      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: secOpen[key] ? 8 : 4, cursor: "pointer", userSelect: "none" }}>
+      <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</span>
+      <span style={{ background: bCol + "18", color: bCol, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>{badge}</span>
+      <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: 14 }}>{secOpen[key] ? "▾" : "▸"}</span>
+    </div>
+  );
 
   return (
     <Card style={{ marginBottom: 8 }}>
@@ -793,11 +806,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         </div>
       </div>
 
-      {/* ── Current Holdings ── */}
-      {secHead("Current Holdings", "AUTO", "#10b981")}
-      {sipItems.length > 0 ? (
+      {/* ── Current Holdings (MF & RD) ── */}
+      {secToggle("holdings", "Current Holdings", "AUTO", "#10b981")}
+      {secOpen.holdings && (nonFdSipItems.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
-          {sipItems.map(item => {
+          {nonFdSipItems.map(item => {
             const mode         = item.mode ?? "sip";
             const isBankMode   = mode === "fd" || mode === "rd";
             const hasCode      = !isBankMode && !!item.schemeCode;
@@ -839,15 +852,67 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               </div>
             );
           })}
-          {sipItems.length > 1 && <KVRow label="Total Current Holdings" value={lakh(sipCurrentTotal)} col="#10b981" />}
+          {nonFdSipItems.length > 1 && <KVRow label="Total MF & RD Holdings" value={lakh(nonFdSipTotal)} col="#10b981" />}
         </div>
       ) : (
-        <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No investments saved yet — add a SIP, FD, or RD from the Instruments tab.</div>
-      )}
+        <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No MF or RD investments yet — add a SIP or RD from the Instruments tab.</div>
+      ))}
+
+      {/* ── FD Holdings ── */}
+      <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+      {secToggle("fds", "FD Holdings", "AUTO", "#a855f7")}
+      {secOpen.fds && (fdItems.length > 0 ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+          {fdItems.map(item => {
+            const currentVal  = bankCurrentValue(item);
+            const [sM, sY]    = (item.startDate || "0-2026").split("-").map(Number);
+            const startLabel  = `${MN[sM]} ${sY}`;
+            const totalMonths = (item.durationYears || 0) * 12 + (item.durationMonths || 0);
+            const r           = emr(item.returnRate || 0, item.compounding ?? "quarterly");
+            const maturityVal = (item.lumpsum || 0) * Math.pow(1 + r, totalMonths);
+            const matureLabel = totalMonths > 0 ? `${MN[(sM + totalMonths) % 12]} ${sY + Math.floor((sM + totalMonths) / 12)}` : null;
+            const compLabel   = { monthly: "monthly", quarterly: "quarterly", semiannual: "semi-annual", annual: "annual" }[item.compounding ?? "quarterly"] ?? "quarterly";
+            const interest    = currentVal - (item.lumpsum || 0);
+            return (
+              <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid #a855f7", borderRadius: 8, padding: "9px 12px 8px" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{item.name}</span>
+                      <span style={{ background: "#a855f722", color: "#a855f7", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 999 }}>FD</span>
+                    </div>
+                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+                      {lakh(item.lumpsum || 0)} principal · {item.returnRate || 0}% p.a. · {compLabel} compounding · started {startLabel}
+                    </div>
+                    {matureLabel && (
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>
+                        Matures {matureLabel} · maturity value <span style={{ color: "#a855f7", fontWeight: 700 }}>{lakh(maturityVal)}</span>
+                      </div>
+                    )}
+                    {interest > 0 && (
+                      <div style={{ color: C_GRN, fontSize: 11, marginTop: 1, fontWeight: 600 }}>
+                        +{lakh(interest)} interest accrued to date
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ flexShrink: 0, textAlign: "right" }}>
+                    <div style={{ color: "#a855f7", fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
+                    <div style={{ color: "var(--text-muted)", fontSize: 10 }}>est. today</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {fdItems.length > 1 && <KVRow label="Total FD Holdings" value={lakh(fdTotal)} col="#a855f7" />}
+        </div>
+      ) : (
+        <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No FDs saved yet — add a Fixed Deposit from the Instruments tab.</div>
+      ))}
 
       {/* ── Stock Portfolio ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secHead("Stock Portfolio", "MANUAL", "#f97316")}
+      {secToggle("stocks", "Stock Portfolio", "MANUAL", "#f97316")}
+      {secOpen.stocks && <>
       <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>
         Stocks and ETFs held directly. Add them here for net worth tracking with live prices.
       </div>
@@ -1023,24 +1088,28 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           </div>
         </div>
       )}
+      </>}
 
       {/* ── Outstanding Loans ── */}
       {loanItems.length > 0 && (
         <>
           <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-          {secHead("Outstanding Loan Balances", "AUTO · EST.", C_BLUE)}
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal based on loan start date and today's date.</div>
-          {loanBalances.map((lb, idx) => (
-            <KVRow key={idx} label={lb.name} value={lb.remaining > 0 ? `−${lakh(lb.remaining)}` : "Paid off"} col={lb.remaining > 0 ? C_RED : C_GRN} />
-          ))}
+          {secToggle("loans", "Outstanding Loan Balances", "AUTO · EST.", C_BLUE)}
+          {secOpen.loans && (
+            <>
+              <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal based on loan start date and today's date.</div>
+              {loanBalances.map((lb, idx) => (
+                <KVRow key={idx} label={lb.name} value={lb.remaining > 0 ? `−${lakh(lb.remaining)}` : "Paid off"} col={lb.remaining > 0 ? C_RED : C_GRN} />
+              ))}
+            </>
+          )}
         </>
       )}
 
-      {/* ── PF & NPS ── */}
-      {
-        <>
-          <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-          {secHead("PF & NPS Accumulated", "MANUAL", C_AMB)}
+      {/* ── PF, NPS & Retirement ── */}
+      <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+      {secToggle("pf", "PF, NPS & Retirement", "MANUAL", C_AMB)}
+      {secOpen.pf && <>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>Enter any corpus accumulated in these accounts, even if you are not currently contributing.</div>
           <div style={{ marginBottom: 10 }}>
             <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>EPF Balance (Employee + Employer)</div>
@@ -1093,12 +1162,8 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               </div>
             </div>
           )}
-        </>
-      }
-
-      {/* ── Retirement Corpus Projection ── */}
-      {showRetirement && (
-        <>
+          {/* ── Retirement Corpus Projection ── */}
+          {showRetirement && <>
           <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
           {secHead("Retirement Corpus Projection", "PROJECTED", SNAP_ACC)}
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
@@ -1120,12 +1185,13 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           <div style={{ color: "var(--text-muted)", fontSize: 10 }}>
             * Illustrative only. Actual corpus depends on fund performance, withdrawal rules, and tax treatment at maturity.
           </div>
-        </>
-      )}
+          </>}
+      </>}
 
       {/* ── Other Holdings ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secHead("Other Holdings", "MANUAL", SNAP_ACC)}
+      {secToggle("other", "Other Holdings", "MANUAL", SNAP_ACC)}
+      {secOpen.other && <>
       {(h.items || []).length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
           {(h.items || []).map(it => {
@@ -1192,6 +1258,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="₹ Amount" inputMode="numeric" style={{ ...inputSt, flex: "1 1 90px" }} />
         <button onClick={addHolding} style={{ flexShrink: 0, background: SNAP_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
       </div>
+      </>}
 
       {/* ── Net Worth Summary ── */}
       <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 16, paddingTop: 14 }}>
@@ -1226,6 +1293,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
   const [incRawAmt,      setIncRawAmt]      = useState("");
   const [yIncLabelInput, setYIncLabelInput] = useState("");
   const [yIncRawAmt,     setYIncRawAmt]     = useState("");
+  const [expOpen, setExpOpen] = useState(true);
+  const [incOpen, setIncOpen] = useState(true);
 
   const isYearly = view === "yearly";
 
@@ -1241,7 +1310,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
   // ── Monthly base figures ───────────────────────────────────────────────────
   const swpMonthly   = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
   const mEmi         = loanResults.reduce((s, r) => s + r.emi, 0);
-  const mSip         = sipItems.reduce((s, item) => s + (item.mode === "fd" ? 0 : item.monthlySIP), 0);
+  const activeSipItems = sipItems.filter(item => item.mode !== "fd" && (item.monthlySIP || 0) > 0);
+  const mSip           = activeSipItems.reduce((s, item) => s + item.monthlySIP, 0);
   const mInvest         = expenseItems.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const mLiving         = expenseItems.reduce((s, e) => s + (e.amount || 0), 0);
   const mNonInvest      = mLiving - mInvest;
@@ -1424,7 +1494,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
             ↓ Outflows{isYearly ? " (Annual)" : ""}
           </div>
           {mEmi > 0            && <KVRow first                                                                                                                          label={`EMI ×${loanItems.length}`}              value={lakh(mEmi * mult)}       col={C_RED}     />}
-          {mSip > 0            && <KVRow first={mEmi === 0}                                                                                                           label={`SIP ×${sipItems.length}`}               value={lakh(mSip * mult)}       col="#6366f1"   />}
+          {mSip > 0            && <KVRow first={mEmi === 0}                                                                                                           label={`SIP ×${activeSipItems.length}`}         value={lakh(mSip * mult)}       col="#6366f1"   />}
           {epfMonthly > 0      && <KVRow first={mEmi === 0 && mSip === 0}                                                                                             label="EPF Investment"                          value={lakh(epfMonthly * mult)} col="#0d9488"   />}
           {mInvest > 0         && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0}                                                                         label={`Investments ×${mInvestCount}`}          value={lakh(mInvest * mult)}    col="#a855f7"   />}
           {mNonInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0}                                                        label={`Expenses ×${mNonInvestCount}`}          value={lakh(mNonInvest * mult)} col={C_AMB}     />}
@@ -1443,9 +1513,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
       {/* Expenses section — Monthly recurring OR Yearly one-time */}
       {!isYearly ? (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 }}>
-            Monthly Living Expenses
+          <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 12 : 4 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Monthly Living Expenses</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? "▾" : "▸"}</span>
           </div>
+          {expOpen && <>
           {expenseItems.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
               {expenseItems.map(e => (
@@ -1480,12 +1552,15 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
               style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >+ Add</button>
           </div>
+          </>}
         </div>
       ) : (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
-          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>
-            One-time Yearly Expenses
+          <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>One-time Yearly Expenses</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? "▾" : "▸"}</span>
           </div>
+          {expOpen && <>
           <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>
             Non-recurring annual costs: insurance premiums, vacations, car service, etc.
           </div>
@@ -1523,15 +1598,18 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
               style={{ flexShrink: 0, background: "linear-gradient(135deg,#ec4899,#a855f7)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >+ Add</button>
           </div>
+          </>}
         </div>
       )}
 
       {/* Other Income section — Monthly recurring OR Yearly one-time */}
       {!isYearly ? (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
-          <div style={{ color: "#06b6d4", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>
-            Other Monthly Income
+          <div onClick={() => setIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
+            <span style={{ color: "#06b6d4", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Monthly Income</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{incOpen ? "▾" : "▸"}</span>
           </div>
+          {incOpen && <>
           <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>
             Recurring monthly income from other sources: freelance, rental, interest, etc.
           </div>
@@ -1567,12 +1645,15 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
               style={{ flexShrink: 0, background: "linear-gradient(135deg,#06b6d4,#0891b2)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >+ Add</button>
           </div>
+          </>}
         </div>
       ) : (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
-          <div style={{ color: "#06b6d4", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>
-            Other Yearly Income
+          <div onClick={() => setIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
+            <span style={{ color: "#06b6d4", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Yearly Income</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{incOpen ? "▾" : "▸"}</span>
           </div>
+          {incOpen && <>
           <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>
             One-time or annual income: bonuses, dividends, maturity proceeds, gifts, etc.
           </div>
@@ -1608,6 +1689,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
               style={{ flexShrink: 0, background: "linear-gradient(135deg,#06b6d4,#0891b2)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >+ Add</button>
           </div>
+          </>}
         </div>
       )}
     </Card>

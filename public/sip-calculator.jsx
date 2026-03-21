@@ -2,7 +2,7 @@
 // SIP INVESTMENT CALCULATOR  •  with Extra One-off & Recurring Investments
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
@@ -408,6 +408,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const [navLoading,   setNavLoading]   = useState(false);
   const [schemeSearch, setSchemeSearch] = useState(null); // { query, results, loading }
   const searchTimer = useRef(null);
+  // Raw string state for return rate input so intermediate values like "7." aren't clobbered
+  const [rawReturnRate, setRawReturnRate] = useState(String(state.returnRate ?? 12));
 
   useEffect(() => {
     if (!s.schemeCode) { setCurrentNAV(null); return; }
@@ -457,6 +459,52 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
     [investedKey]:        Math.round(r.totalInvested),
     "Inflation Adjusted": Math.round(r.inflAdj),
   }));
+
+  // ── Monthly chart / table data for FD & RD (computed client-side) ─────────────────
+  // bankCurrentValue uses end-of-period deposits (ordinary annuity) which matches
+  // the server formula: RD FV = SIP * ((1+r)^n - 1) / r
+  const { bankMonthlyChartData, bankMonthlyTableRows } = useMemo(() => {
+    if (!isBankMode) return { bankMonthlyChartData: [], bankMonthlyTableRows: [] };
+    const totalMonths = (s.years || 0) * 12 + (s.extraMonths || 0);
+    if (totalMonths === 0) return { bankMonthlyChartData: [], bankMonthlyTableRows: [] };
+    const r      = effectiveMonthlyRate(s.returnRate || 0, s.compounding ?? "quarterly");
+    const inflR  = (s.inflationRate || 6) / 100 / 12;
+    const taxRate = (s.taxSlab ?? 30) / 100;
+    const [sM, sY] = (s.startDate || "0-2026").split("-").map(Number);
+    const invKey = isFD ? "Principal" : "Total Deposited";
+    let balance = isFD ? (s.lumpsum || 0) : 0;
+    let cumInterest = 0, cumTax = 0;
+    const chartRows = [], tableRows = [];
+    for (let m = 1; m <= totalMonths; m++) {
+      const opening  = balance;
+      const interest = opening * r;
+      balance = opening + interest + (isRD ? (s.monthlySIP || 0) : 0);
+      cumInterest += interest;
+      const taxThisMonth = interest * taxRate;
+      cumTax += taxThisMonth;
+      const moIdx = (sM + m) % 12;
+      const yrAdd = Math.floor((sM + m) / 12);
+      chartRows.push({
+        month: m,
+        "Corpus Value": Math.round(balance),
+        [invKey]: isFD ? Math.round(s.lumpsum || 0) : Math.round((s.monthlySIP || 0) * m),
+        "Inflation Adjusted": Math.round(balance / Math.pow(1 + inflR, m)),
+      });
+      tableRows.push({
+        month: m,
+        label: `${MONTH_NAMES[moIdx]} ${sY + yrAdd}`,
+        startValue: opening,
+        endValue: balance,
+        monthInterest: interest,
+        cumInterest,
+        taxThisMonth,
+        cumTax,
+        totalInvested: isFD ? (s.lumpsum || 0) : (s.monthlySIP || 0) * m,
+        inflAdj: balance / Math.pow(1 + inflR, m),
+      });
+    }
+    return { bankMonthlyChartData: chartRows, bankMonthlyTableRows: tableRows };
+  }, [isBankMode, isFD, isRD, s.lumpsum, s.monthlySIP, s.returnRate, s.compounding, s.taxSlab, s.years, s.extraMonths, s.inflationRate, s.startDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
@@ -668,15 +716,18 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <input
                       type="text" inputMode="decimal"
-                      value={s.returnRate}
+                      value={rawReturnRate}
                       onChange={e => {
                         const raw = e.target.value.replace(/[^0-9.]/g, "");
+                        setRawReturnRate(raw);
                         const v = parseFloat(raw);
                         if (raw === "" || (!isNaN(v) && v >= 0 && v <= 100)) set(rateKey)(raw === "" ? 0 : v);
                       }}
                       onBlur={e => {
                         const v = parseFloat(e.target.value);
-                        set(rateKey)(isNaN(v) ? 1 : Math.min(100, Math.max(0, v)));
+                        const clamped = isNaN(v) ? 1 : Math.min(100, Math.max(0, v));
+                        set(rateKey)(clamped);
+                        setRawReturnRate(String(clamped));
                       }}
                       style={{ ...selStyle, width: 80, textAlign: "right", flexShrink: 0 }}
                     />
@@ -779,19 +830,19 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <div style={{ display: "flex", gap: 10 }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Years</div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <input type="number" min={0} max={50} value={yrs}
-                          onChange={e => { const v = Math.max(0, Math.min(50, parseInt(e.target.value) || 0)); set("years")(v); }}
-                          style={{ ...selStyle, textAlign: "right" }} />
-                      </div>
+                      <select value={yrs} onChange={e => set("years")(+e.target.value)} style={selStyle}>
+                        {Array.from({ length: isBankMode ? 21 : 51 }, (_, i) => (
+                          <option key={i} value={i} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{i} {i === 1 ? "year" : "years"}</option>
+                        ))}
+                      </select>
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Months</div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <input type="number" min={0} max={11} value={mos}
-                          onChange={e => { const v = Math.max(0, Math.min(11, parseInt(e.target.value) || 0)); set("extraMonths")(v); }}
-                          style={{ ...selStyle, textAlign: "right" }} />
-                      </div>
+                      <select value={mos} onChange={e => set("extraMonths")(+e.target.value)} style={selStyle}>
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <option key={i} value={i} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{i} {i === 1 ? "month" : "months"}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                   {(yrs > 0 || mos > 0) && (
@@ -888,18 +939,18 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
         {/* Area chart */}
         <Card style={{ marginBottom: 20 }}>
-          <SectionTitle accent={ACCENT}>Corpus Growth Over Time</SectionTitle>
+          <SectionTitle accent={ACCENT}>{isBankMode ? "Corpus Growth Month by Month" : "Corpus Growth Over Time"}</SectionTitle>
           <ResponsiveContainer width="100%" height={280}>
-            <AreaChart data={chartData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
+            <AreaChart data={isBankMode ? bankMonthlyChartData : chartData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
               <defs>
                 <linearGradient id="gCorpus"   x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor={ACCENT}  stopOpacity={0.4} /><stop offset="95%" stopColor={ACCENT}  stopOpacity={0.02} /></linearGradient>
                 <linearGradient id="gInvested" x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor={BLUE}    stopOpacity={0.3} /><stop offset="95%" stopColor={BLUE}    stopOpacity={0.02} /></linearGradient>
                 <linearGradient id="gInflAdj"  x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor={PURPLE}  stopOpacity={0.25}/><stop offset="95%" stopColor={PURPLE}  stopOpacity={0.02} /></linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-              <XAxis dataKey="year" tick={{ ...AXIS_TICK, fontSize: 11 }} label={{ value: "Year", fill: "var(--text-muted)", fontSize: 11, position: "insideBottom", offset: -2 }} />
+              <XAxis dataKey={isBankMode ? "month" : "year"} tick={{ ...AXIS_TICK, fontSize: 11 }} label={{ value: isBankMode ? "Month" : "Year", fill: "var(--text-muted)", fontSize: 11, position: "insideBottom", offset: -2 }} />
               <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
-              <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
+              <Tooltip content={<ChartTooltip labelPrefix={isBankMode ? "Month" : "Year"} />} />
               <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
               <Area type="monotone" dataKey="Corpus Value"        stroke={ACCENT}  strokeWidth={2.5} fill="url(#gCorpus)" />
               <Area type="monotone" dataKey={investedKey}         stroke={BLUE}    strokeWidth={2}   fill="url(#gInvested)" strokeDasharray="5 3" />
@@ -910,13 +961,13 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
         {/* Bar chart */}
         <Card style={{ marginBottom: 20 }}>
-          <SectionTitle accent={ACCENT}>Year-on-Year Invested vs Corpus</SectionTitle>
+          <SectionTitle accent={ACCENT}>{isBankMode ? "Month-on-Month Deposited vs Corpus" : "Year-on-Year Invested vs Corpus"}</SectionTitle>
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 0 }} barCategoryGap="30%">
+            <BarChart data={isBankMode ? bankMonthlyChartData : chartData} margin={{ top: 5, right: 20, left: 10, bottom: 0 }} barCategoryGap="30%">
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-              <XAxis dataKey="year" tick={AXIS_TICK} />
+              <XAxis dataKey={isBankMode ? "month" : "year"} tick={AXIS_TICK} />
               <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
-              <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
+              <Tooltip content={<ChartTooltip labelPrefix={isBankMode ? "Month" : "Year"} />} />
               <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
               <Bar dataKey={investedKey}     fill={BLUE}   radius={BAR_RADIUS} opacity={0.85} />
               <Bar dataKey="Corpus Value"    fill={ACCENT} radius={BAR_RADIUS} opacity={0.85} />
@@ -926,17 +977,17 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
         {/* Table */}
         <Card>
-          <SectionTitle accent={ACCENT}>Year-by-Year Breakdown</SectionTitle>
-          <div style={{ overflowX: "auto" }}>
+          <SectionTitle accent={ACCENT}>{isBankMode ? "Month-by-Month Breakdown" : "Year-by-Year Breakdown"}</SectionTitle>
+          <div style={{ overflowX: "auto", maxHeight: isBankMode ? 420 : undefined, overflowY: isBankMode ? "auto" : undefined }}>
             {isBankMode ? (
-              /* ── FD / RD table ── */
+              /* ── FD / RD monthly table ── */
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead>
+                <thead style={{ position: "sticky", top: 0, zIndex: 1, background: "var(--card-bg)" }}>
                   <tr>{[
-                    "Year",
-                    ...(isRD ? ["Monthly Inst."] : []),
+                    "Month",
                     "Opening Value", "Closing Value",
-                    "Interest Earned", `Tax (${s.taxSlab ?? 30}%)`,
+                    "Interest", "Cumul. Interest",
+                    `Est. Tax (${s.taxSlab ?? 30}%)`,
                     isFD ? "Principal" : "Total Deposited",
                     "Inflation-Adj.",
                   ].map(h => (
@@ -944,23 +995,24 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   ))}</tr>
                 </thead>
                 <tbody>
-                  {rows.map((row, i) => (
-                    <tr key={row.year} style={{ background: i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700 }}>{row.year}</td>
-                      {isRD && <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>}
+                  {bankMonthlyTableRows.map((row, i) => (
+                    <tr key={row.month} style={{ background: i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700, whiteSpace: "nowrap" }}>{row.label}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: G2, fontWeight: 600 }}>{cur(row.yearInterest)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: "#ef4444" }}>{row.yearInterestTax > 0 ? cur(row.yearInterestTax) : <span style={{ color: "var(--text-muted)" }}>—</span>}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: G2, fontWeight: 600 }}>{cur(row.monthInterest)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: G2 }}>{lakh(row.cumInterest)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "#ef4444" }}>{row.taxThisMonth > 0 ? cur(row.taxThisMonth) : <span style={{ color: "var(--text-muted)" }}>—</span>}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "#f59e0b" }}>{lakh(row.totalInvested)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
+                <tfoot style={{ position: "sticky", bottom: 0, background: "var(--card-bg)" }}>
                   <tr style={{ borderTop: "2px solid var(--input-border)" }}>
-                    <td colSpan={isRD ? 3 : 2} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Total / Final</td>
+                    <td colSpan={2} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Total / Final</td>
                     <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: 700 }}>{lakh(totalBankInterest)}</td>
                     <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: 700 }}>{lakh(totalBankInterest)}</td>
                     <td style={{ padding: "11px 14px", textAlign: "right", color: "#ef4444", fontWeight: 700 }}>{lakh(totalBankInterestTax)}</td>
                     <td style={{ padding: "11px 14px", textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>{lakh(totalInvested)}</td>
