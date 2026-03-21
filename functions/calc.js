@@ -584,6 +584,7 @@ function calcSIP(s) {
       yearInterestTax:  partialInterestTax,
     });
   }
+  const last          = rows[rows.length - 1];
   const totalGain     = last.endValue - last.totalInvested;
   const totalCGTax    = rows.reduce((sum, r) => sum + r.cgTax, 0);
   const totalLTCGGain = rows.reduce((sum, r) => sum + r.cgLTCGGain, 0);
