@@ -580,7 +580,8 @@ function genId() {
 
 function AppInner({ states, setters }) {
   const navigate = useNavigate();
-  const { saveStates, user } = useAuth();
+  const { saveStates, user, isAdmin } = useAuth();
+  const MAX_SLOTS = isAdmin ? 50 : 10;
   const [lightMode, setLightMode] = useState(false);
 
   // ── Modal state for naming new items ─────────────────────────────────────
@@ -611,8 +612,8 @@ function AppInner({ states, setters }) {
         updated[existingIdx] = { ...existingItem, ...calcState, savedAt: Date.now() };
         return { ...prev, [type]: updated };
       }
-      // New item — up to 10 instances each
-      if (prev[type].length >= 10) return prev;
+      // New item — up to MAX_SLOTS instances each
+      if (prev[type].length >= MAX_SLOTS) return prev;
       // Use custom name if provided, otherwise use auto-generated
       const itemName = customName || (() => {
         const labels = { sip: "SIP", swp: "SWP", loan: "Loan" };
@@ -633,7 +634,7 @@ function AppInner({ states, setters }) {
       loan:   () => setters.setLoanState(CALC_DEFAULTS.loan),
     };
     resetMap[type]?.();
-  }, [setters]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [setters, MAX_SLOTS]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Wrapper that triggers the naming modal for multi-item calculators ─────
   const createAddToDashboardHandler = useCallback((type, isEditing) => {
@@ -763,7 +764,7 @@ function AppInner({ states, setters }) {
             <SIPCalculator
               state={states.sipState}
               setState={setters.setSipState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= 10 ? "full" : createAddToDashboardHandler("sip", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("sip", isEditing)) : false}
               isEditing={isEditing}
               onBack={() => {
                 setters.setSipState(CALC_DEFAULTS.sip);
@@ -779,7 +780,7 @@ function AppInner({ states, setters }) {
             <SWPCalculator
               state={states.swpState}
               setState={setters.setSwpState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= 10 ? "full" : createAddToDashboardHandler("swp", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("swp", isEditing)) : false}
               isEditing={isEditing}
               onBack={() => {
                 setters.setSwpState(CALC_DEFAULTS.swp);
@@ -795,7 +796,7 @@ function AppInner({ states, setters }) {
             <LoanCalculator
               state={states.loanState}
               setState={setters.setLoanState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= 10 ? "full" : createAddToDashboardHandler("loan", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("loan", isEditing)) : false}
               isEditing={isEditing}
               onBack={() => {
                 setters.setLoanState(CALC_DEFAULTS.loan);

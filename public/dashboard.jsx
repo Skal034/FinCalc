@@ -774,11 +774,14 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     </div>
   );
   const [secOpen, setSecOpen] = useState({ holdings: false, fds: false, stocks: false, loans: false, pf: false, other: false });
-  const secToggle = (key, title, _badge, _bCol) => (
+  const secToggle = (key, title, _badge, _bCol, total, totalCol) => (
     <div onClick={() => setSecOpen(p => ({ ...p, [key]: !p[key] }))}
       style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: secOpen[key] ? 8 : 4, cursor: "pointer", userSelect: "none" }}>
       <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</span>
-      <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: 14 }}>{secOpen[key] ? "▾" : "▸"}</span>
+      {total != null && total > 0 && (
+        <span style={{ marginLeft: "auto", color: totalCol || "var(--text-primary)", fontWeight: 800, fontSize: 12 }}>{lakh(total)}</span>
+      )}
+      <span style={{ marginLeft: total != null && total > 0 ? 4 : "auto", color: "var(--text-muted)", fontSize: 14 }}>{secOpen[key] ? "▾" : "▸"}</span>
     </div>
   );
 
@@ -794,7 +797,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       </div>
 
       {/* ── Current Holdings (MF & RD) ── */}
-      {secToggle("holdings", "Current Holdings", "AUTO", "#10b981")}
+      {secToggle("holdings", "Current Holdings", "AUTO", "#10b981", nonFdSipTotal, "#10b981")}
       {secOpen.holdings && (nonFdSipItems.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
           {nonFdSipItems.map(item => {
@@ -847,7 +850,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
 
       {/* ── FD Holdings ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secToggle("fds", "FD Holdings", "AUTO", "#a855f7")}
+      {secToggle("fds", "FD Holdings", "AUTO", "#a855f7", fdTotal, "#a855f7")}
       {secOpen.fds && (fdItems.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
           {fdItems.map(item => {
@@ -898,7 +901,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
 
       {/* ── Stock Portfolio ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secToggle("stocks", "Stock Portfolio", "MANUAL", "#f97316")}
+      {secToggle("stocks", "Stock Portfolio", "MANUAL", "#f97316", stocksTotal, "#f97316")}
       {secOpen.stocks && <>
       <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>
         Stocks and ETFs held directly. Add them here for net worth tracking with live prices.
@@ -1113,7 +1116,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       {loanItems.length > 0 && (
         <>
           <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-          {secToggle("loans", "Outstanding Loan Balances", "AUTO · EST.", C_BLUE)}
+          {secToggle("loans", "Outstanding Loan Balances", "AUTO · EST.", C_BLUE, totalLiabilities, C_RED)}
           {secOpen.loans && (
             <>
               <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal based on loan start date and today's date.</div>
@@ -1127,7 +1130,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
 
       {/* ── PF, NPS & Retirement ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secToggle("pf", "PF, NPS & Retirement", "MANUAL", C_AMB)}
+      {secToggle("pf", "PF, NPS & Retirement", "MANUAL", C_AMB, pfVal + npsVal, C_AMB)}
       {secOpen.pf && <>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>Enter any corpus accumulated in these accounts, even if you are not currently contributing.</div>
           <div style={{ marginBottom: 10 }}>
@@ -1209,7 +1212,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
 
       {/* ── Other Holdings ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secToggle("other", "Other Holdings", "MANUAL", SNAP_ACC)}
+      {secToggle("other", "Other Holdings", "MANUAL", SNAP_ACC, otherAssets, SNAP_ACC)}
       {secOpen.other && <>
       {(h.items || []).length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
