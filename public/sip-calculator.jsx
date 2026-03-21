@@ -82,11 +82,9 @@ function calcSIP(s) {
   const isFD       = mode === "fd";
   const isBankMode = isRD || isFD;
   const compounding  = isBankMode ? (s.compounding ?? "quarterly") : "monthly";
-  // Expense ratio reduces the effective growth rate year-over-year (SIP only)
-  const effectiveReturn = !isBankMode ? Math.max(0, s.returnRate - (s.expenseRatio || 0)) : s.returnRate;
   const monthlyRate  = isBankMode
     ? effectiveMonthlyRate(s.returnRate, compounding)
-    : effectiveReturn / 100 / 12;
+    : s.returnRate / 100 / 12;
   const taxSlab   = isBankMode ? ((s.taxSlab ?? 30) / 100) : 0;
   const extraInv  = isBankMode ? [] : (s.extraInvestments || []);
   const extraWdr  = isBankMode ? [] : (s.extraWithdrawals || []);
@@ -738,84 +736,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               );
             })()}
 
-            {/* ── Expense Ratio + Exit Load — SIP only ──────────────────────── */}
+            {/* ── Fund Costs Disclaimer — SIP only ──────────────────────── */}
             {!isBankMode && (
-              <div style={{ marginBottom: 14, padding: "11px 14px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: 10 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Fund Costs (optional)</div>
-
-                {/* Expense Ratio */}
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Expense Ratio (TER)</div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <input
-                        type="text" inputMode="decimal"
-                        value={s.expenseRatio ?? 0}
-                        onChange={e => {
-                          const raw = e.target.value.replace(/[^0-9.]/g, "");
-                          const v = parseFloat(raw);
-                          if (raw === "" || (!isNaN(v) && v >= 0 && v <= 10)) set("expenseRatio")(raw === "" ? 0 : v);
-                        }}
-                        onBlur={e => {
-                          const v = parseFloat(e.target.value);
-                          set("expenseRatio")(isNaN(v) ? 0 : Math.min(10, Math.max(0, v)));
-                        }}
-                        style={{ ...selStyle, width: 70, textAlign: "right", flexShrink: 0 }}
-                      />
-                      <span style={{ color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>% p.a.</span>
-                    </div>
-                  </div>
-                  {(s.expenseRatio || 0) > 0 && (
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ color: "var(--text-muted)", fontSize: 10, marginBottom: 2 }}>Effective Return</div>
-                      <div style={{ color: "#f59e0b", fontWeight: 800, fontSize: 14 }}>
-                        {Math.max(0, (s.returnRate || 0) - (s.expenseRatio || 0)).toFixed(2)}%
-                      </div>
-                    </div>
-                  )}
-                </div>
-                <div style={{ color: "var(--text-muted)", fontSize: 10, marginBottom: 10 }}>
-                  Deducted from return rate every year — compounds into a meaningfully lower corpus over time. Index funds: ~0.1–0.2 %. Active funds: 0.5–2%.
-                </div>
-
-                {/* Exit Load */}
-                <div style={{ display: "flex", gap: 10 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Exit Load</div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <input
-                        type="text" inputMode="decimal"
-                        value={s.exitLoad ?? 0}
-                        onChange={e => {
-                          const raw = e.target.value.replace(/[^0-9.]/g, "");
-                          const v = parseFloat(raw);
-                          if (raw === "" || (!isNaN(v) && v >= 0 && v <= 10)) set("exitLoad")(raw === "" ? 0 : v);
-                        }}
-                        onBlur={e => {
-                          const v = parseFloat(e.target.value);
-                          set("exitLoad")(isNaN(v) ? 0 : Math.min(10, Math.max(0, v)));
-                        }}
-                        style={{ ...selStyle, width: 70, textAlign: "right", flexShrink: 0 }}
-                      />
-                      <span style={{ color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>%</span>
-                    </div>
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>If exited within</div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <input
-                        type="number" min={0} max={60}
-                        value={s.exitLoadMonths ?? 12}
-                        onChange={e => set("exitLoadMonths")(Math.max(0, Math.min(60, parseInt(e.target.value) || 0)))}
-                        style={{ ...selStyle, textAlign: "right", flexShrink: 0 }}
-                      />
-                      <span style={{ color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>mo</span>
-                    </div>
-                  </div>
-                </div>
-                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 6 }}>
-                  One-time charge on redemption if held less than the exit load window. Most equity funds: 1% within 12 months, 0% after. ELSS: no exit load.
-                </div>
+              <div style={{ marginBottom: 14, padding: "9px 13px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: 10, color: "var(--text-muted)", fontSize: 11, lineHeight: 1.5 }}>
+                <b>Note:</b> These projections do not account for expense ratio (TER) or exit loads, which will reduce real-world returns. Index funds typically have 0.1–0.2% TER; active funds 0.5–2%. Most equity funds charge 1% exit load if redeemed within 12 months.
               </div>
             )}
 

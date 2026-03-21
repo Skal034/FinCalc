@@ -457,20 +457,7 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
         <KVRow label="Total Invested" value={lakh(r.totalInvested)} />
         <KVRow label={gainLabel}      value={lakh(gainValue)} col={C_GRN} />
         <KVRow label={rateLabel}      value={`${item.returnRate}% p.a.`} />
-        {!isBankMode && (item.expenseRatio > 0 || item.exitLoad > 0) && (
-          <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {item.expenseRatio > 0 && (
-              <span style={{ background: "rgba(245,158,11,0.12)", color: "#f59e0b", fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
-                TER {item.expenseRatio}%
-              </span>
-            )}
-            {item.exitLoad > 0 && (
-              <span style={{ background: "rgba(239,68,68,0.1)", color: "#ef4444", fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
-                Exit {item.exitLoad}% &lt;{item.exitLoadMonths ?? 12}m
-              </span>
-            )}
-          </div>
-        )}
+
       </Card>
     </div>
   );

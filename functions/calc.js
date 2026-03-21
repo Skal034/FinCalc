@@ -398,11 +398,9 @@ function calcSIP(s) {
   const isFD      = mode === "fd";
   const isBankMode = isRD || isFD;
 
-  // Expense ratio reduces the effective growth rate year-over-year (SIP only)
-  const effectiveReturn = !isBankMode ? Math.max(0, s.returnRate - (s.expenseRatio || 0)) : s.returnRate;
   const monthlyRate = isBankMode
     ? effectiveMonthlyRate(s.returnRate, s.compounding ?? "quarterly")
-    : effectiveReturn / 100 / 12;
+    : s.returnRate / 100 / 12;
 
   const extraInv = isBankMode ? [] : (s.extraInvestments || []);
   const extraWdr = isBankMode ? [] : (s.extraWithdrawals || []);
