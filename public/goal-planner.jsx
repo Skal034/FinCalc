@@ -138,11 +138,47 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
     ? (goal.yearsToRetirement || 25)
     : (goal.targetYears || 10);
 
+  // ── Pass 1: pre-compute each allocated stock's raw gain and LTCG/STCG type ──
+  // The ₹1.25L LTCG exemption is an annual aggregate across all equity gains,
+  // so we must pool all LTCG gains first and distribute the exemption proportionally.
+  const stockAllocData = {};  // keyed by alloc index in goal.allocations
+  let totalLTCGGain = 0;
+  const now = new Date();
+  for (let i = 0; i < (goal.allocations || []).length; i++) {
+    const alloc = goal.allocations[i];
+    if (alloc.sourceType !== "stock" || !(alloc.shares > 0)) continue;
+    const st = (stockItems || []).find(s => String(s.id) === String(alloc.sourceId));
+    if (!st) continue;
+    const d          = stockPriceMap?.[st.symbol];
+    const pricePerSh = d ? d.priceINR : (st.avgCostINR || 0);
+    const allocVal   = alloc.shares * pricePerSh;
+    const rawGross   = allocVal * Math.pow(1 + (st.growthRate ?? HOLDING_GROWTH.stocks) / 100, goalYears);
+    // CGT only when both purchase date AND avg cost are known
+    let isLTCG = goalYears >= 1;  // fallback
+    let gain = 0;
+    const hasCGTData = st.purchaseDate && st.avgCostINR;
+    if (hasCGTData) {
+      const costBasis = alloc.shares * st.avgCostINR;
+      gain = Math.max(0, rawGross - costBasis);
+      const [py, pm] = st.purchaseDate.split("-").map(Number);
+      const goalMonths = (now.getFullYear() * 12 + now.getMonth() + 1) + Math.round(goalYears * 12);
+      isLTCG = (goalMonths - (py * 12 + pm)) >= 12;
+    }
+    stockAllocData[i] = { st, rawGross, gain, isLTCG, hasCGTData, allocVal, label: st.name || st.symbol };
+    if (hasCGTData && isLTCG) totalLTCGGain += gain;
+  }
+
+  // Aggregate LTCG exemption: ₹1.25L applied once across all LTCG gains
+  const netLTCGGain = Math.max(0, totalLTCGGain - 125000);
+  // Each LTCG allocation's taxable gain is proportional to its share of total LTCG
+  const ltcgExemptionRatio = totalLTCGGain > 0 ? netLTCGGain / totalLTCGGain : 0;
+
   let totalCovered = 0;
   let currentCovered = 0;  // today's value of linked sources (no projection)
   const breakdown  = [];
 
-  for (const alloc of (goal.allocations || [])) {
+  for (let i = 0; i < (goal.allocations || []).length; i++) {
+    const alloc = goal.allocations[i];
     // Skip zero/empty allocations (shares-based for stocks, percent-based for others)
     if (alloc.sourceType === "stock") {
       if (!(alloc.shares > 0)) continue;
@@ -178,35 +214,19 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       currentGross = npsCurrentValue ?? npsCorpus ?? 0;
       breakdownSub = `${alloc.percent}% of ${lakh(npsCorpus || 0)}`;
     } else if (alloc.sourceType === "stock") {
-      const st = (stockItems || []).find(s => String(s.id) === String(alloc.sourceId));
-      if (st) {
-        const d          = stockPriceMap?.[st.symbol];
-        const pricePerSh = d ? d.priceINR : (st.avgCostINR || 0);
-        const allocVal   = alloc.shares * pricePerSh;
-        const rawGross   = allocVal * Math.pow(1 + (st.growthRate ?? HOLDING_GROWTH.stocks) / 100, goalYears);
-        // Apply LTCG tax on projected gain (listed equities: 12.5% above ₹1.25L exemption)
-        // For goals > 1 yr all shares will be long-held; < 1 yr apply STCG at 20%
-        // If avgCostINR is unknown, fall back to current pricePerSh (only future growth is taxed)
-        const costBasis  = alloc.shares * (st.avgCostINR || pricePerSh);
-        const gain       = Math.max(0, rawGross - costBasis);
-        // Determine LTCG vs STCG using actual purchase date if available;
-        // otherwise fall back to goalYears >= 1 heuristic
-        let isLTCG;
-        if (st.purchaseDate) {
-          const [py, pm] = st.purchaseDate.split("-").map(Number);
-          const now = new Date();
-          const maturityTotalMonths = (now.getFullYear() * 12 + now.getMonth() + 1) + Math.round(goalYears * 12);
-          isLTCG = (maturityTotalMonths - (py * 12 + pm)) >= 12;
-        } else {
-          isLTCG = goalYears >= 1;
+      const precomp = stockAllocData[i];
+      if (precomp) {
+        const { rawGross, gain, isLTCG, hasCGTData, allocVal } = precomp;
+        let cgTax = 0;
+        if (hasCGTData) {
+          cgTax = isLTCG
+            ? gain * ltcgExemptionRatio * 0.125   // LTCG: proportional share of net taxable gain
+            : gain * 0.20;                         // STCG: 20% flat, no exemption
         }
-        const cgTax = isLTCG
-          ? Math.max(0, gain - 125000) * 0.125   // LTCG: 12.5% above ₹1.25L
-          : gain * 0.20;                          // STCG: 20%
         grossValue   = rawGross - cgTax;
         currentGross = allocVal;
-        label        = st.name || st.symbol;
-        breakdownSub = `${alloc.shares} of ${st.units || 0} shares`;
+        label        = precomp.label;
+        breakdownSub = `${alloc.shares} of ${precomp.st.units || 0} shares`;
       }
     }
 

@@ -934,20 +934,16 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                       </div>
                     )}
                     {(() => {
-                      // Show current tax liability only when we have all three: live price, avg cost, purchase date
+                      // Show gain type + holding period; tax is shown in aggregate below
                       if (!d || !st.avgCostINR || !st.purchaseDate || pnl == null || pnl <= 0) return null;
                       const [py, pm] = st.purchaseDate.split("-").map(Number);
                       const now = new Date();
                       const heldMonths = (now.getFullYear() * 12 + now.getMonth() + 1) - (py * 12 + pm);
                       const isLTCG = heldMonths >= 12;
-                      const taxAmt = isLTCG
-                        ? Math.max(0, pnl - 125000) * 0.125
-                        : pnl * 0.20;
-                      if (taxAmt <= 0) return null;
                       return (
                         <div style={{ fontSize: 10, marginTop: 2, color: "var(--text-muted)" }}>
-                          Tax if sold now: <span style={{ color: "#f59e0b", fontWeight: 700 }}>{lakh(taxAmt)}</span>
-                          <span style={{ marginLeft: 4, opacity: 0.7 }}>({isLTCG ? `LTCG · ${heldMonths}m held` : `STCG · ${heldMonths}m held`})</span>
+                          <span style={{ color: isLTCG ? C_GRN : "#f59e0b", fontWeight: 700 }}>{isLTCG ? "LTCG" : "STCG"}</span>
+                          <span style={{ marginLeft: 4 }}>{heldMonths}m held · gain {lakh(pnl)} @ {isLTCG ? "12.5%" : "20%"}</span>
                         </div>
                       );
                     })()}
@@ -1007,6 +1003,42 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             );
           })}
           {(h.stocks || []).length > 1 && <KVRow label="Total Stock Value" value={lakh(stocksTotal)} col="#f97316" />}
+          {(() => {
+            const now = new Date();
+            let totalLTCG = 0, totalSTCG = 0, count = 0;
+            for (const st of (h.stocks || [])) {
+              const d = stockPriceMap[st.symbol];
+              if (!d || !st.avgCostINR || !st.purchaseDate) continue;
+              const pnl = (st.units || 0) * d.priceINR - (st.units || 0) * st.avgCostINR;
+              if (pnl <= 0) continue;
+              const [py, pm] = st.purchaseDate.split("-").map(Number);
+              const heldMonths = (now.getFullYear() * 12 + now.getMonth() + 1) - (py * 12 + pm);
+              if (heldMonths >= 12) totalLTCG += pnl; else totalSTCG += pnl;
+              count++;
+            }
+            if (count === 0) return null;
+            const netLTCG = Math.max(0, totalLTCG - 125000);
+            const aggTax = netLTCG * 0.125 + totalSTCG * 0.20;
+            return (
+              <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: 8, padding: "8px 12px", marginTop: 4, fontSize: 11 }}>
+                <div style={{ color: "var(--text-secondary)", fontWeight: 700, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>If All Sold Today — Aggregate Tax</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px", marginBottom: 4 }}>
+                  {totalLTCG > 0 && <span style={{ color: "var(--text-muted)" }}>LTCG gains: <b style={{ color: C_GRN }}>{lakh(totalLTCG)}</b></span>}
+                  {totalSTCG > 0 && <span style={{ color: "var(--text-muted)" }}>STCG gains: <b style={{ color: "#f59e0b" }}>{lakh(totalSTCG)}</b></span>}
+                </div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ color: "var(--text-muted)" }}>Est. tax:</span>
+                  <span style={{ color: aggTax > 0 ? "#f59e0b" : C_GRN, fontWeight: 800, fontSize: 13 }}>{aggTax > 0 ? lakh(aggTax) : "₹0"}</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: 10 }}>
+                    {totalLTCG > 0 && totalLTCG <= 125000 ? "LTCG within ₹1.25L annual exemption" : totalLTCG > 125000 ? `LTCG after ₹1.25L exemption: ${lakh(netLTCG)} @ 12.5%` : ""}
+                    {totalSTCG > 0 && totalLTCG > 0 ? " · " : ""}
+                    {totalSTCG > 0 ? `STCG ${lakh(totalSTCG)} @ 20%` : ""}
+                  </span>
+                </div>
+                <div style={{ color: "var(--text-muted)", fontSize: 9, marginTop: 4, opacity: 0.7 }}>₹1.25L LTCG exemption is annual aggregate across all equity gains — not per stock</div>
+              </div>
+            );
+          })()}
         </div>
       )}
       {/* Add stock: search → pick → enter units + optional avg cost */}
