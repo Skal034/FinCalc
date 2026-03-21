@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { FUND_CATEGORIES } from "./sip-calculator";
 import { useCalcResult } from "./api";
+import { useAuth } from "./auth-context";
 import {
   cur, lakh, fmtINR,
   BAR_RADIUS, AXIS_TICK,
@@ -1727,6 +1728,8 @@ const DASH_TABS = [
 export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const { isAdmin } = useAuth();
+  const MAX_SLOTS = isAdmin ? 50 : 10;
   const [activeTab, setActiveTab] = useState("overview");
 
   const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [] } = dashboardState;
@@ -1913,17 +1916,17 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {activeTab === "instruments" && (
               <>
                 {/* SIP */}
-                <BlockLabel>Investments — SIP / FD / RD ({sipItems.length}/10)</BlockLabel>
+                <BlockLabel>Investments — SIP / FD / RD ({sipItems.length}/{MAX_SLOTS})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => sipItems.length < 10 && onAddSip?.()} disabled={sipItems.length >= 10}
-                    title={sipItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                  <button onClick={() => sipItems.length < MAX_SLOTS && onAddSip?.()} disabled={sipItems.length >= MAX_SLOTS}
+                    title={sipItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                      cursor: sipItems.length >= 10 ? "not-allowed" : "pointer",
-                      background: sipItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#10b981,#059669)",
-                      color: sipItems.length >= 10 ? "var(--text-disabled)" : "#fff",
-                      border: sipItems.length >= 10 ? "1px solid var(--card-border)" : "none",
-                      opacity: sipItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {sipItems.length >= 10 ? "Investment (10/10 full)" : `+ Add Investment (${sipItems.length}/10)`}
+                      cursor: sipItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
+                      background: sipItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "linear-gradient(135deg,#10b981,#059669)",
+                      color: sipItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "#fff",
+                      border: sipItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
+                      opacity: sipItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {sipItems.length >= MAX_SLOTS ? `Investment (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Investment (${sipItems.length}/${MAX_SLOTS})`}
                   </button>
                 </div>
                 {sipItems.length > 0 ? (
@@ -1939,17 +1942,17 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                 )}
 
                 {/* SWP */}
-                <BlockLabel>SWP Withdrawals ({swpItems.length}/10)</BlockLabel>
+                <BlockLabel>SWP Withdrawals ({swpItems.length}/{MAX_SLOTS})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => swpItems.length < 10 && onAddSwp?.()} disabled={swpItems.length >= 10}
-                    title={swpItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                  <button onClick={() => swpItems.length < MAX_SLOTS && onAddSwp?.()} disabled={swpItems.length >= MAX_SLOTS}
+                    title={swpItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                      cursor: swpItems.length >= 10 ? "not-allowed" : "pointer",
-                      background: swpItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#f59e0b,#f97316)",
-                      color: swpItems.length >= 10 ? "var(--text-disabled)" : "#fff",
-                      border: swpItems.length >= 10 ? "1px solid var(--card-border)" : "none",
-                      opacity: swpItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {swpItems.length >= 10 ? "SWP (10/10 full)" : `+ Add SWP (${swpItems.length}/10)`}
+                      cursor: swpItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
+                      background: swpItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "linear-gradient(135deg,#f59e0b,#f97316)",
+                      color: swpItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "#fff",
+                      border: swpItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
+                      opacity: swpItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {swpItems.length >= MAX_SLOTS ? `SWP (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add SWP (${swpItems.length}/${MAX_SLOTS})`}
                   </button>
                 </div>
                 {swpItems.length > 0 ? (
@@ -1965,17 +1968,17 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                 )}
 
                 {/* Loans */}
-                <BlockLabel>Loans &amp; EMIs ({loanItems.length}/10)</BlockLabel>
+                <BlockLabel>Loans &amp; EMIs ({loanItems.length}/{MAX_SLOTS})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => loanItems.length < 10 && onAddLoan?.()} disabled={loanItems.length >= 10}
-                    title={loanItems.length >= 10 ? "Maximum 10 reached — remove one to add more" : undefined}
+                  <button onClick={() => loanItems.length < MAX_SLOTS && onAddLoan?.()} disabled={loanItems.length >= MAX_SLOTS}
+                    title={loanItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                      cursor: loanItems.length >= 10 ? "not-allowed" : "pointer",
-                      background: loanItems.length >= 10 ? "var(--chip-bg)" : "linear-gradient(135deg,#ef4444,#f43f5e)",
-                      color: loanItems.length >= 10 ? "var(--text-disabled)" : "#fff",
-                      border: loanItems.length >= 10 ? "1px solid var(--card-border)" : "none",
-                      opacity: loanItems.length >= 10 ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {loanItems.length >= 10 ? "Loan (10/10 full)" : `+ Add Loan (${loanItems.length}/10)`}
+                      cursor: loanItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
+                      background: loanItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "linear-gradient(135deg,#ef4444,#f43f5e)",
+                      color: loanItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "#fff",
+                      border: loanItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
+                      opacity: loanItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {loanItems.length >= MAX_SLOTS ? `Loan (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Loan (${loanItems.length}/${MAX_SLOTS})`}
                   </button>
                 </div>
                 {loanItems.length > 0 ? (
