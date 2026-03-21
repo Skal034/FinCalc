@@ -104,14 +104,20 @@ function sipNetValueAtYear(sipResult, sipItem, evalYear) {
     totalInvested = lastRow.totalInvested;   // no further capital deployed
   }
 
-  const gain = Math.max(0, gross - totalInvested);
-  if (isDebt || gain <= 0) return gross;
+  // Apply exit load: if goal year falls within exit load window, deduct from gross
+  const exitLoadMonths = sipItem?.exitLoadMonths ?? 12;
+  const exitLoadPct    = sipItem?.exitLoad ?? 0;
+  const exitLoadFrac   = (exitLoadPct > 0 && evalYear * 12 < exitLoadMonths) ? exitLoadPct / 100 : 0;
+  const grossAfterExit = gross * (1 - exitLoadFrac);
+
+  const gain = Math.max(0, grossAfterExit - totalInvested);
+  if (isDebt || gain <= 0) return grossAfterExit;
   // Use actual evalYear for LTCG/STCG split (beyond SIP maturity everything is long-held)
   const ltcgFrac = evalYear > 1 ? Math.min((evalYear * 12 - 12) / (evalYear * 12), 1) : 0;
   const ltcg     = gain * ltcgFrac;
   const stcg     = gain * (1 - ltcgFrac);
   const cgTax    = Math.max(0, ltcg - 125000) * 0.125 + stcg * 0.20;
-  return Math.max(0, gross - cgTax);
+  return Math.max(0, grossAfterExit - cgTax);
 }
 
 // Holding value projected forward at its category-default growth rate
