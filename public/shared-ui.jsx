@@ -380,7 +380,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
   return (
     <>
       {/* ── Sticky top bar: icon + title + auth only ─────────────────────── */}
-      <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
+      <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--chip-bg)", padding:"13px 24px 13px 16px", display:"flex", alignItems:"center", gap:13, flexWrap:"wrap", position:"sticky", top:0, zIndex:50 }}>
 
         {/* Icon — home link */}
         <div
@@ -435,7 +435,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
         {/* Toggle row */}
         <button
           onClick={() => setStatsOpen(o => !o)}
-          style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", padding: statsOpen ? "8px 24px 0" : "8px 24px", background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)" }}
+          style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", padding: statsOpen ? "8px 24px 0 16px" : "8px 24px 8px 16px", background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)" }}
         >
           <span style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase" }}>Summary</span>
           <span style={{ fontSize:10, fontWeight:700 }}>{statsOpen ? "▲ hide" : "▼ show"}</span>
@@ -443,7 +443,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
 
         {/* Stats row */}
         {statsOpen && (
-          <div style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center", padding:"10px 24px 12px" }}>
+          <div style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center", padding:"10px 24px 12px 16px" }}>
             {stats.map(([lbl,val,col]) => (
               <div key={lbl} style={{ background:"var(--input-bg)", border:"1px solid var(--card-border)", borderRadius:10, padding:"6px 14px", textAlign:"center" }}>
                 <div style={{ fontSize:9, color:"var(--text-muted)", textTransform:"uppercase", letterSpacing:0.5, fontWeight:700 }}>{lbl}</div>
