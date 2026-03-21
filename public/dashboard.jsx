@@ -772,12 +772,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       <span style={{ background: bCol + "18", color: bCol, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>{badge}</span>
     </div>
   );
-  const [secOpen, setSecOpen] = useState({ holdings: true, fds: true, stocks: true, loans: true, pf: true, other: true });
-  const secToggle = (key, title, badge, bCol) => (
+  const [secOpen, setSecOpen] = useState({ holdings: false, fds: false, stocks: false, loans: false, pf: false, other: false });
+  const secToggle = (key, title, _badge, _bCol) => (
     <div onClick={() => setSecOpen(p => ({ ...p, [key]: !p[key] }))}
       style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: secOpen[key] ? 8 : 4, cursor: "pointer", userSelect: "none" }}>
       <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</span>
-      <span style={{ background: bCol + "18", color: bCol, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>{badge}</span>
       <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: 14 }}>{secOpen[key] ? "▾" : "▸"}</span>
     </div>
   );

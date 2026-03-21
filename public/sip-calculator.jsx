@@ -2,7 +2,7 @@
 // SIP INVESTMENT CALCULATOR  •  with Extra One-off & Recurring Investments
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
 import {
@@ -75,130 +75,6 @@ function effectiveMonthlyRate(annualRate, compounding) {
   if (compounding === "yearly")     return Math.pow(1 + r,     1 / 12) - 1;
   return r / 12; // monthly (default for SIP)
 }
-
-function calcSIP(s) {
-  const mode       = s.mode ?? "sip";
-  const isRD       = mode === "rd";
-  const isFD       = mode === "fd";
-  const isBankMode = isRD || isFD;
-  const compounding  = isBankMode ? (s.compounding ?? "quarterly") : "monthly";
-  const monthlyRate  = isBankMode
-    ? effectiveMonthlyRate(s.returnRate, compounding)
-    : s.returnRate / 100 / 12;
-  const taxSlab   = isBankMode ? ((s.taxSlab ?? 30) / 100) : 0;
-  const extraInv  = isBankMode ? [] : (s.extraInvestments || []);
-  const extraWdr  = isBankMode ? [] : (s.extraWithdrawals || []);
-  const isDebt    = !isBankMode && (s.category ?? "index") === "debt";
-
-  // RD starts with no lump sum; FD starts with no monthly
-  let balance      = isRD ? 0 : s.lumpsum;
-  let monthlySIP   = isFD ? 0 : s.monthlySIP;
-  let totalInvested = balance;
-  let costBasis     = balance;
-  let extraInvTotal = 0, extraWdrTotal = 0;
-  let totalBankInterest = 0, totalBankInterestTax = 0;
-  const rows = [];
-
-  for (let yr = 1; yr <= s.years; yr++) {
-    const startValue  = balance;
-    const sipThisYear = monthlySIP;
-    let yearExtraInv = 0, yearExtraWdr = 0;
-    let yearLTCGGain = 0, yearSTCGGain = 0;
-
-    for (let m = 1; m <= 12; m++) {
-      if (!isBankMode) {
-        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-        if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
-        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-        if (wdrAmt > 0) {
-          const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
-          const wdrCost     = costBasis * costFrac;
-          const wdrGain     = Math.max(0, wdrAmt - wdrCost);
-          const totalMonths = (yr - 1) * 12 + m;
-          const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
-          yearLTCGGain += wdrGain * ltcgFrac;
-          yearSTCGGain += wdrGain * (1 - ltcgFrac);
-          costBasis = Math.max(0, costBasis - wdrCost);
-          balance -= wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt;
-        }
-      }
-      costBasis += monthlySIP;
-      balance = balance * (1 + monthlyRate) + monthlySIP;
-    }
-    totalInvested += sipThisYear * 12;
-
-    const yearInterest    = isBankMode ? (balance - startValue - sipThisYear * 12) : 0;
-    const yearInterestTax = isBankMode ? yearInterest * taxSlab : 0;
-    const yearCGTax       = !isBankMode ? (isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20) : 0;
-    if (isBankMode) { totalBankInterest += yearInterest; totalBankInterestTax += yearInterestTax; }
-
-    rows.push({
-      year: yr,
-      monthlySIP:       sipThisYear,
-      startValue,
-      endValue:         balance,
-      inflAdj:          balance / Math.pow(1 + s.inflationRate / 100, yr),
-      totalInvested,
-      extraInvThisYear: yearExtraInv,
-      extraWdrThisYear: yearExtraWdr,
-      cgLTCGGain:       yearLTCGGain,
-      cgSTCGGain:       yearSTCGGain,
-      cgTax:            yearCGTax,
-      yearInterest,
-      yearInterestTax,
-    });
-    if (!isBankMode) monthlySIP = monthlySIP * (1 + s.stepUp / 100);
-  }
-
-  // ── Extra months beyond full years ───────────────────────────────────────
-  const extraMonths = Math.min(11, Math.max(0, Math.round(s.extraMonths || 0)));
-  if (extraMonths > 0) {
-    const startValue  = balance;
-    const sipThisYear = monthlySIP;
-    let partialInterest = 0;
-    for (let m = 1; m <= extraMonths; m++) {
-      costBasis += monthlySIP;
-      const prevBalance = balance;
-      balance = balance * (1 + monthlyRate) + monthlySIP;
-      if (isBankMode) partialInterest += (balance - prevBalance - monthlySIP);
-    }
-    const partialInvested = sipThisYear * extraMonths;
-    totalInvested += partialInvested;
-    const partialInterestTax = isBankMode ? partialInterest * taxSlab : 0;
-    if (isBankMode) { totalBankInterest += partialInterest; totalBankInterestTax += partialInterestTax; }
-    const totalYearFrac = s.years + extraMonths / 12;
-    rows.push({
-      year: totalYearFrac,
-      monthlySIP:       sipThisYear,
-      startValue,
-      endValue:         balance,
-      inflAdj:          balance / Math.pow(1 + s.inflationRate / 100, totalYearFrac),
-      totalInvested,
-      extraInvThisYear: 0,
-      extraWdrThisYear: 0,
-      cgLTCGGain:       0,
-      cgSTCGGain:       0,
-      cgTax:            0,
-      yearInterest:     partialInterest,
-      yearInterestTax:  partialInterestTax,
-    });
-  }
-
-  const last          = rows[rows.length - 1];
-  const totalGain     = last.endValue - last.totalInvested;
-  const totalCGTax    = rows.reduce((sum, r) => sum + r.cgTax, 0);
-  const totalLTCGGain = rows.reduce((sum, r) => sum + r.cgLTCGGain, 0);
-  const totalSTCGGain = rows.reduce((sum, r) => sum + r.cgSTCGGain, 0);
-  return {
-    rows, totalInvested: last.totalInvested, finalValue: last.endValue,
-    finalInflAdj: last.inflAdj, totalGain, extraInvTotal, extraWdrTotal,
-    absoluteReturn: (totalGain / last.totalInvested) * 100,
-    totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt: isDebt,
-    totalBankInterest, totalBankInterestTax,
-  };
-}
-
-// (baseline computed via API — see SIPCalculator below)
 
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
 function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate }) {
@@ -458,51 +334,18 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
     "Inflation Adjusted": Math.round(r.inflAdj),
   }));
 
-  // ── Monthly chart / table data for FD & RD (computed client-side) ─────────────────
-  // bankCurrentValue uses end-of-period deposits (ordinary annuity) which matches
-  // the server formula: RD FV = SIP * ((1+r)^n - 1) / r
-  const { bankMonthlyChartData, bankMonthlyTableRows } = useMemo(() => {
-    if (!isBankMode) return { bankMonthlyChartData: [], bankMonthlyTableRows: [] };
-    const totalMonths = (s.years || 0) * 12 + (s.extraMonths || 0);
-    if (totalMonths === 0) return { bankMonthlyChartData: [], bankMonthlyTableRows: [] };
-    const r      = effectiveMonthlyRate(s.returnRate || 0, s.compounding ?? "quarterly");
-    const inflR  = (s.inflationRate || 6) / 100 / 12;
-    const taxRate = (s.taxSlab ?? 30) / 100;
-    const [sM, sY] = (s.startDate || "0-2026").split("-").map(Number);
-    const invKey = isFD ? "Principal" : "Total Deposited";
-    let balance = isFD ? (s.lumpsum || 0) : 0;
-    let cumInterest = 0, cumTax = 0;
-    const chartRows = [], tableRows = [];
-    for (let m = 1; m <= totalMonths; m++) {
-      const opening  = balance;
-      const interest = opening * r;
-      balance = opening + interest + (isRD ? (s.monthlySIP || 0) : 0);
-      cumInterest += interest;
-      const taxThisMonth = interest * taxRate;
-      cumTax += taxThisMonth;
-      const moIdx = (sM + m) % 12;
-      const yrAdd = Math.floor((sM + m) / 12);
-      chartRows.push({
-        month: m,
-        "Corpus Value": Math.round(balance),
-        [invKey]: isFD ? Math.round(s.lumpsum || 0) : Math.round((s.monthlySIP || 0) * m),
-        "Inflation Adjusted": Math.round(balance / Math.pow(1 + inflR, m)),
-      });
-      tableRows.push({
-        month: m,
-        label: `${MONTH_NAMES[moIdx]} ${sY + yrAdd}`,
-        startValue: opening,
-        endValue: balance,
-        monthInterest: interest,
-        cumInterest,
-        taxThisMonth,
-        cumTax,
-        totalInvested: isFD ? (s.lumpsum || 0) : (s.monthlySIP || 0) * m,
-        inflAdj: balance / Math.pow(1 + inflR, m),
-      });
-    }
-    return { bankMonthlyChartData: chartRows, bankMonthlyTableRows: tableRows };
-  }, [isBankMode, isFD, isRD, s.lumpsum, s.monthlySIP, s.returnRate, s.compounding, s.taxSlab, s.years, s.extraMonths, s.inflationRate, s.startDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ── Monthly chart / table data for FD & RD (from backend monthlyRows) ──────────────
+  const [sM, sY] = (s.startDate || "0-2026").split("-").map(Number);
+  const bankMonthlyTableRows = isBankMode ? (result.monthlyRows || []).map(r => ({
+    ...r,
+    label: `${MONTH_NAMES[(sM + r.month) % 12]} ${sY + Math.floor((sM + r.month) / 12)}`,
+  })) : [];
+  const bankMonthlyChartData = isBankMode ? (result.monthlyRows || []).map(r => ({
+    month: r.month,
+    "Corpus Value": Math.round(r.endValue),
+    [investedKey]: Math.round(r.totalInvested),
+    "Inflation Adjusted": Math.round(r.inflAdj),
+  })) : [];
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>

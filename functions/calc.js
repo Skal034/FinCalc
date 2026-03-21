@@ -413,7 +413,11 @@ function calcSIP(s) {
   let extraInvTotal = 0, extraWdrTotal = 0;
   let totalBankInterest = 0, totalBankInterestTax = 0;
   const taxRate = (s.taxSlab ?? 30) / 100;
+  const inflR   = (s.inflationRate || 5) / 100 / 12;
   const rows = [];
+  // monthlyRows — bank mode only: one entry per calendar month for charts/table
+  const monthlyRows = [];
+  let cumBankInterest = 0, cumBankTax = 0, absoluteMonth = 0;
 
   for (let yr = 1; yr <= s.years; yr++) {
     const startValue  = balance;
@@ -442,10 +446,27 @@ function calcSIP(s) {
       }
 
       if (isBankMode) {
-        const interest = balance * monthlyRate;
+        const opening  = balance;
+        const interest = opening * monthlyRate;
         yearInterest += interest;
         balance += interest + monthlySIP;
         if (!isFD) costBasis += monthlySIP; // RD deposits
+        // Capture monthly row for charts/table
+        absoluteMonth++;
+        cumBankInterest += interest;
+        const mTax = interest * taxRate;
+        cumBankTax += mTax;
+        monthlyRows.push({
+          month: absoluteMonth,
+          startValue:   opening,
+          endValue:     balance,
+          monthInterest: interest,
+          cumInterest:  cumBankInterest,
+          taxThisMonth: mTax,
+          cumTax:       cumBankTax,
+          totalInvested: isFD ? (s.lumpsum || 0) : absoluteMonth * (s.monthlySIP || 0),
+          inflAdj:      balance / Math.pow(1 + inflR, absoluteMonth),
+        });
       } else {
         balance = balance * (1 + monthlyRate) + monthlySIP;
       }
@@ -479,7 +500,90 @@ function calcSIP(s) {
     if (!isBankMode) monthlySIP = monthlySIP * (1 + (s.stepUp || 0) / 100);
   }
 
-  const last          = rows[rows.length - 1];
+  // ── Extra months beyond full years ─────────────────────────────────────────
+  const extraMonths = Math.min(11, Math.max(0, Math.round(s.extraMonths || 0)));
+  if (extraMonths > 0) {
+    const startValue    = balance;
+    const sipThisYear   = monthlySIP;
+    let partialInterest = 0, partialInterestTax = 0;
+    let yearLTCGGain = 0, yearSTCGGain = 0;
+
+    for (let m = 1; m <= extraMonths; m++) {
+      if (!isBankMode) {
+        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, (s.years || 0) + 1, m) ? e.amount : 0), 0);
+        if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; extraInvTotal += invAmt; }
+        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, (s.years || 0) + 1, m) ? e.amount : 0), 0);
+        if (wdrAmt > 0) {
+          const costFrac = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
+          const wdrCost  = costBasis * costFrac;
+          const wdrGain  = Math.max(0, wdrAmt - wdrCost);
+          const totalMo  = (s.years || 0) * 12 + m;
+          const ltcgFrac = totalMo > 12 ? Math.min((totalMo - 12) / totalMo, 1) : 0;
+          yearLTCGGain += wdrGain * ltcgFrac;
+          yearSTCGGain += wdrGain * (1 - ltcgFrac);
+          costBasis = Math.max(0, costBasis - wdrCost);
+          balance -= wdrAmt; extraWdrTotal += wdrAmt;
+        }
+        costBasis += monthlySIP;
+      }
+
+      if (isBankMode) {
+        const opening  = balance;
+        const interest = opening * monthlyRate;
+        partialInterest += interest;
+        balance += interest + monthlySIP;
+        if (!isFD) costBasis += monthlySIP;
+        // Capture monthly row
+        absoluteMonth++;
+        cumBankInterest += interest;
+        const mTax = interest * taxRate;
+        cumBankTax += mTax;
+        monthlyRows.push({
+          month: absoluteMonth,
+          startValue:   opening,
+          endValue:     balance,
+          monthInterest: interest,
+          cumInterest:  cumBankInterest,
+          taxThisMonth: mTax,
+          cumTax:       cumBankTax,
+          totalInvested: isFD ? (s.lumpsum || 0) : absoluteMonth * (s.monthlySIP || 0),
+          inflAdj:      balance / Math.pow(1 + inflR, absoluteMonth),
+        });
+      } else {
+        balance = balance * (1 + monthlyRate) + monthlySIP;
+      }
+    }
+
+    const partialInvested = sipThisYear * extraMonths;
+    if (!isBankMode) totalInvested += partialInvested;
+    else if (isRD)   totalInvested += partialInvested;
+
+    if (isBankMode) {
+      partialInterestTax = partialInterest * taxRate;
+      totalBankInterest    += partialInterest;
+      totalBankInterestTax += partialInterestTax;
+    }
+
+    const totalYearFrac = (s.years || 0) + extraMonths / 12;
+    const partialCGTax  = !isBankMode && !isDebt
+      ? Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20
+      : 0;
+    rows.push({
+      year: totalYearFrac,
+      monthlySIP:       sipThisYear,
+      startValue,
+      endValue:         balance,
+      inflAdj:          balance / Math.pow(1 + (s.inflationRate || 5) / 100, totalYearFrac),
+      totalInvested,
+      extraInvThisYear: 0,
+      extraWdrThisYear: 0,
+      cgLTCGGain:       yearLTCGGain,
+      cgSTCGGain:       yearSTCGGain,
+      cgTax:            partialCGTax,
+      yearInterest:     partialInterest,
+      yearInterestTax:  partialInterestTax,
+    });
+  }
   const totalGain     = last.endValue - last.totalInvested;
   const totalCGTax    = rows.reduce((sum, r) => sum + r.cgTax, 0);
   const totalLTCGGain = rows.reduce((sum, r) => sum + r.cgLTCGGain, 0);
@@ -490,6 +594,7 @@ function calcSIP(s) {
     absoluteReturn: last.totalInvested > 0 ? (totalGain / last.totalInvested) * 100 : 0,
     totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt: isDebt,
     totalBankInterest, totalBankInterestTax,
+    monthlyRows: isBankMode ? monthlyRows : undefined,
   };
 }
 
