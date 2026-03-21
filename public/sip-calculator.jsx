@@ -1,4 +1,4 @@
-// ─────────────────────────────────────────────────────────────────────────────
+﻿// ─────────────────────────────────────────────────────────────────────────────
 // SIP INVESTMENT CALCULATOR  •  with Extra One-off & Recurring Investments
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -455,9 +455,9 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
                 {[
-                  { value: "sip", label: "📈 SIP",  sub: "Mutual Fund" },
-                  { value: "rd",  label: "🏦 RD",   sub: "Recurring Deposit" },
-                  { value: "fd",  label: "🏛️ FD",  sub: "Fixed Deposit" },
+                  { value: "sip", label: "SIP",  sub: "Mutual Fund" },
+                  { value: "rd",  label: "RD",   sub: "Recurring Deposit" },
+                  { value: "fd",  label: "FD",   sub: "Fixed Deposit" },
                 ].map(opt => (
                   <button key={opt.value} onClick={() => set("mode")(opt.value)} style={{
                     padding: "8px 6px", borderRadius: 7, border: "none", cursor: "pointer",

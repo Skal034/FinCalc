@@ -70,18 +70,6 @@ function stockCacheGet(symbol) {
 function stockCacheSet(symbol, entry) {
   try { localStorage.setItem(`stockCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
 }
-function fxCacheGet(from) {
-  try {
-    const raw = localStorage.getItem(`fxCache_${from}_INR`);
-    if (!raw) return null;
-    const e = JSON.parse(raw);
-    if (Date.now() - e.fetchedAt > NAV_TTL) return null;
-    return e;
-  } catch { return null; }
-}
-function fxCacheSet(from, entry) {
-  try { localStorage.setItem(`fxCache_${from}_INR`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
-}
 function useNavData(codes) {
   const [navMap, setNavMap] = useState({});
   const key = [...codes].sort().join(",");
@@ -674,8 +662,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const [holdCat,      setHoldCat]      = useState("stocks");
   const [stockSearch,  setStockSearch]  = useState(null); // null | { query, results, loading }
   const [pendingStock, setPendingStock] = useState(null); // null | { symbol, name, exchange }
-  const [stockUnits,   setStockUnits]   = useState("");
-  const [stockAvgCost, setStockAvgCost] = useState("");
+  const [stockUnits,        setStockUnits]        = useState("");
+  const [stockAvgCost,     setStockAvgCost]     = useState("");
+  const [stockPurchaseDate, setStockPurchaseDate] = useState("");  // "YYYY-MM"
+  const [growthRawMap,      setGrowthRawMap]      = useState({});  // holding id → raw string while typing
+  const [stockGrowthRawMap, setStockGrowthRawMap] = useState({});  // stock id → raw string while typing
   const stockSearchTimer = useRef(null);
 
   // ── Auto-detected: remaining loan balances (from batch API result rows) ─────
@@ -761,8 +752,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       id: Date.now(), symbol: pendingStock.symbol,
       name: pendingStock.name || pendingStock.symbol,
       exchange: pendingStock.exchange || "", units, avgCostINR: avgCost,
+      purchaseDate: stockPurchaseDate || undefined,
     }] }));
-    setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockSearch(null);
+    setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockPurchaseDate(""); setStockSearch(null);
   };
 
   const inputSt   = { background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" };
@@ -864,6 +856,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     </div>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
                       {(st.units || 0).toLocaleString("en-IN")} shares
+                      {st.purchaseDate && (() => { const [y,m] = st.purchaseDate.split("-"); return ` · bought ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m-1]} ${y}`; })()}
                       {d ? (d.currency === "INR"
                         ? ` · ₹${d.price.toFixed(2)}/sh · ${d.date}`
                         : ` · ${d.currency} ${d.price.toFixed(2)} → ₹${d.priceINR.toFixed(2)}/sh · 1 ${d.currency} = ₹${d.fxRate.toFixed(2)} · ${d.date}`)
@@ -874,6 +867,24 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                         {pnl >= 0 ? "+" : ""}{lakh(pnl)} ({pnlPct != null ? `${pnl >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%` : ""}) · avg cost ₹{st.avgCostINR}/sh
                       </div>
                     )}
+                    {(() => {
+                      // Show current tax liability only when we have all three: live price, avg cost, purchase date
+                      if (!d || !st.avgCostINR || !st.purchaseDate || pnl == null || pnl <= 0) return null;
+                      const [py, pm] = st.purchaseDate.split("-").map(Number);
+                      const now = new Date();
+                      const heldMonths = (now.getFullYear() * 12 + now.getMonth() + 1) - (py * 12 + pm);
+                      const isLTCG = heldMonths >= 12;
+                      const taxAmt = isLTCG
+                        ? Math.max(0, pnl - 125000) * 0.125
+                        : pnl * 0.20;
+                      if (taxAmt <= 0) return null;
+                      return (
+                        <div style={{ fontSize: 10, marginTop: 2, color: "var(--text-muted)" }}>
+                          Tax if sold now: <span style={{ color: "#f59e0b", fontWeight: 700 }}>{lakh(taxAmt)}</span>
+                          <span style={{ marginLeft: 4, opacity: 0.7 }}>({isLTCG ? `LTCG · ${heldMonths}m held` : `STCG · ${heldMonths}m held`})</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div style={{ flexShrink: 0, textAlign: "right" }}>
                     <div style={{ color: "#f97316", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
@@ -881,6 +892,51 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                   </div>
                   <RemovePill onClick={() => upd(p => ({ ...p, stocks: (p.stocks || []).filter(s => s.id !== st.id) }))} />
                 </div>
+                {/* Growth rate for goal projections */}
+                {(() => {
+                  const DEFAULT_STOCK_GROWTH = 12;
+                  const effectiveGr = st.growthRate ?? DEFAULT_STOCK_GROWTH;
+                  const isCustom    = st.growthRate != null;
+                  return (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
+                      <span style={{ color: "var(--text-muted)", fontSize: 10 }}>Growth rate for goal projections:</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                        <input
+                          type="text" inputMode="decimal"
+                          value={stockGrowthRawMap[st.id] ?? String(effectiveGr)}
+                          onChange={e => {
+                            const raw = e.target.value.replace(/[^0-9.]/g, "");
+                            setStockGrowthRawMap(p => ({ ...p, [st.id]: raw }));
+                            const v = parseFloat(raw);
+                            upd(p => ({ ...p, stocks: (p.stocks || []).map(s => s.id === st.id ? { ...s, growthRate: raw === "" || isNaN(v) ? undefined : v } : s) }));
+                          }}
+                          onBlur={e => {
+                            const raw = e.target.value.replace(/[^0-9.]/g, "");
+                            const v = parseFloat(raw);
+                            const finalVal = raw === "" || isNaN(v) ? undefined : v;
+                            setStockGrowthRawMap(p => ({ ...p, [st.id]: finalVal != null ? String(finalVal) : undefined }));
+                            upd(p => ({ ...p, stocks: (p.stocks || []).map(s => s.id === st.id ? { ...s, growthRate: finalVal } : s) }));
+                          }}
+                          style={{ width: 56, background: "var(--input-bg)", border: `1px solid ${isCustom ? "#f9731688" : "var(--input-border)"}`, borderRadius: 5, color: isCustom ? "#f97316" : "var(--text-secondary)", fontSize: 11, fontWeight: 700, padding: "2px 6px", outline: "none", textAlign: "right" }}
+                        />
+                        <span style={{ color: "var(--text-muted)", fontSize: 11 }}>%</span>
+                      </div>
+                      {isCustom ? (
+                        <button
+                          onClick={() => {
+                            setStockGrowthRawMap(p => { const n = { ...p }; delete n[st.id]; return n; });
+                            upd(p => ({ ...p, stocks: (p.stocks || []).map(s => s.id === st.id ? { ...s, growthRate: undefined } : s) }));
+                          }}
+                          title={`Reset to default (${DEFAULT_STOCK_GROWTH}%)`}
+                          style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 10, cursor: "pointer", padding: "1px 4px", borderRadius: 4, textDecoration: "underline" }}>
+                          reset to {DEFAULT_STOCK_GROWTH}%
+                        </button>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)", fontSize: 10, fontStyle: "italic" }}>default</span>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
@@ -934,13 +990,19 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               <input type="number" min="0" placeholder="for P&L" value={stockAvgCost} onChange={e => setStockAvgCost(e.target.value)}
                 style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
             </div>
+            <div style={{ flex: "1 1 130px" }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Purchase month (optional)</div>
+              <input type="month" value={stockPurchaseDate} max={new Date().toISOString().slice(0, 7)}
+                onChange={e => setStockPurchaseDate(e.target.value)}
+                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+            </div>
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button onClick={addStock}
               style={{ background: "#f97316", border: "none", borderRadius: 7, color: "#fff", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
               Add to Portfolio
             </button>
-            <button onClick={() => { setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockSearch(null); }}
+            <button onClick={() => { setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockPurchaseDate(""); setStockSearch(null); }}
               style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 7, color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
               Cancel
             </button>
@@ -1071,11 +1133,19 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                   <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
                     <input
                       type="text" inputMode="decimal"
-                      value={effectiveGr}
+                      value={growthRawMap[it.id] ?? String(effectiveGr)}
                       onChange={e => {
                         const raw = e.target.value.replace(/[^0-9.]/g, "");
+                        setGrowthRawMap(p => ({ ...p, [it.id]: raw }));
                         const v = parseFloat(raw);
                         upd(p => ({ ...p, items: (p.items || []).map(i => i.id === it.id ? { ...i, growthRate: raw === "" || isNaN(v) ? undefined : v } : i) }));
+                      }}
+                      onBlur={e => {
+                        const raw = e.target.value.replace(/[^0-9.]/g, "");
+                        const v = parseFloat(raw);
+                        const finalVal = raw === "" || isNaN(v) ? undefined : v;
+                        setGrowthRawMap(p => ({ ...p, [it.id]: finalVal != null ? String(finalVal) : undefined }));
+                        upd(p => ({ ...p, items: (p.items || []).map(i => i.id === it.id ? { ...i, growthRate: finalVal } : i) }));
                       }}
                       style={{ width: 56, background: "var(--input-bg)", border: `1px solid ${isCustom ? cat.col + "88" : "var(--input-border)"}`, borderRadius: 5, color: isCustom ? cat.col : "var(--text-secondary)", fontSize: 11, fontWeight: 700, padding: "2px 6px", outline: "none", textAlign: "right" }}
                     />
@@ -1083,7 +1153,10 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                   </div>
                   {isCustom ? (
                     <button
-                      onClick={() => upd(p => ({ ...p, items: (p.items || []).map(i => i.id === it.id ? { ...i, growthRate: undefined } : i) }))}
+                      onClick={() => {
+                        setGrowthRawMap(p => { const n = { ...p }; delete n[it.id]; return n; });
+                        upd(p => ({ ...p, items: (p.items || []).map(i => i.id === it.id ? { ...i, growthRate: undefined } : i) }));
+                      }}
                       title={`Reset to category default (${defaultGr}%)`}
                       style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 10, cursor: "pointer", padding: "1px 4px", borderRadius: 4, textDecoration: "underline" }}>
                       reset to {defaultGr}%
@@ -1712,6 +1785,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   sipItems={sipItems}
                   sipResults={sipResults}
                   holdingItems={holdings.items || []}
+                  stockItems={holdings.stocks || []}
+                  stockPriceMap={stockPriceMap}
                   pfCorpus={pfCorpus}
                   npsCorpus={npsCorpus}
                   pfCurrentValue={pfCurrentValue}

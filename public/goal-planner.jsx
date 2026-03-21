@@ -130,7 +130,7 @@ function monthlyToClose(shortfall, years, returnRate) {
 }
 
 // Main goal-progress function — exported so dashboard can display summaries
-export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue) {
+export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue) {
   const targetAmount = goal.type === "retirement"
     ? requiredRetirementCorpus(goal)
     : (goal.targetAmount || 0);
@@ -143,16 +143,23 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, pf
   const breakdown  = [];
 
   for (const alloc of (goal.allocations || [])) {
-    if ((alloc.percent || 0) <= 0) continue;
-    const frac = alloc.percent / 100;
-    let grossValue = 0, currentGross = 0, label = "";
+    // Skip zero/empty allocations (shares-based for stocks, percent-based for others)
+    if (alloc.sourceType === "stock") {
+      if (!(alloc.shares > 0)) continue;
+    } else {
+      if ((alloc.percent || 0) <= 0) continue;
+    }
+    // frac is 1 for stocks (we compute the allocated portion directly from shares)
+    const frac = alloc.sourceType === "stock" ? 1 : alloc.percent / 100;
+    let grossValue = 0, currentGross = 0, label = "", breakdownSub = "";
 
     if (alloc.sourceType === "sip") {
       const idx = sipItems.findIndex(s => String(s.id) === String(alloc.sourceId));
       if (idx >= 0) {
         grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItems[idx], goalYears);
-        currentGross = sipResults?.[idx]?.rows?.[0]?.startValue ?? 0;  // startValue = lumpsum = today's corpus before any future growth
+        currentGross = sipResults?.[idx]?.rows?.[0]?.startValue ?? 0;
         label = sipItems[idx].name;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
       }
     } else if (alloc.sourceType === "holding") {
       const itm = holdingItems.find(h => String(h.id) === String(alloc.sourceId));
@@ -160,19 +167,55 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, pf
         grossValue   = holdingProjectedValue(itm, goalYears);
         currentGross = itm.amount || 0;
         label = itm.label;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
       }
     } else if (alloc.sourceType === "epf") {
       grossValue   = pfCorpus  || 0; label = "EPF / PF";
       currentGross = pfCurrentValue ?? pfCorpus ?? 0;
+      breakdownSub = `${alloc.percent}% of ${lakh(pfCorpus || 0)}`;
     } else if (alloc.sourceType === "nps") {
       grossValue   = npsCorpus || 0; label = "NPS";
       currentGross = npsCurrentValue ?? npsCorpus ?? 0;
+      breakdownSub = `${alloc.percent}% of ${lakh(npsCorpus || 0)}`;
+    } else if (alloc.sourceType === "stock") {
+      const st = (stockItems || []).find(s => String(s.id) === String(alloc.sourceId));
+      if (st) {
+        const d          = stockPriceMap?.[st.symbol];
+        const pricePerSh = d ? d.priceINR : (st.avgCostINR || 0);
+        const allocVal   = alloc.shares * pricePerSh;
+        const rawGross   = allocVal * Math.pow(1 + (st.growthRate ?? HOLDING_GROWTH.stocks) / 100, goalYears);
+        // Apply LTCG tax on projected gain (listed equities: 12.5% above ₹1.25L exemption)
+        // For goals > 1 yr all shares will be long-held; < 1 yr apply STCG at 20%
+        // If avgCostINR is unknown, fall back to current pricePerSh (only future growth is taxed)
+        const costBasis  = alloc.shares * (st.avgCostINR || pricePerSh);
+        const gain       = Math.max(0, rawGross - costBasis);
+        // Determine LTCG vs STCG using actual purchase date if available;
+        // otherwise fall back to goalYears >= 1 heuristic
+        let isLTCG;
+        if (st.purchaseDate) {
+          const [py, pm] = st.purchaseDate.split("-").map(Number);
+          const now = new Date();
+          const maturityTotalMonths = (now.getFullYear() * 12 + now.getMonth() + 1) + Math.round(goalYears * 12);
+          isLTCG = (maturityTotalMonths - (py * 12 + pm)) >= 12;
+        } else {
+          isLTCG = goalYears >= 1;
+        }
+        const cgTax = isLTCG
+          ? Math.max(0, gain - 125000) * 0.125   // LTCG: 12.5% above ₹1.25L
+          : gain * 0.20;                          // STCG: 20%
+        grossValue   = rawGross - cgTax;
+        currentGross = allocVal;
+        label        = st.name || st.symbol;
+        breakdownSub = `${alloc.shares} of ${st.units || 0} shares`;
+      }
     }
 
     const contribution = grossValue * frac;
+    // Skip entries where the source wasn't found (deleted) or contributes ₹0
+    if (!label || contribution <= 0) continue;
     totalCovered   += contribution;
     currentCovered += currentGross * frac;
-    breakdown.push({ label, percent: alloc.percent, contribution, grossValue });
+    breakdown.push({ label, breakdownSub, contribution, grossValue });
   }
 
   const percent      = targetAmount > 0 ? Math.min(100, (totalCovered   / targetAmount) * 100) : 0;
@@ -191,7 +234,7 @@ const EditPill = ({ onClick, grad }) => (
 );
 
 // ── Allocation Map — SVG connecting lines ─────────────────────────────────────
-export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, npsCorpus, onEditGoal }) {
+export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = [], pfCorpus, npsCorpus, onEditGoal }) {
   const containerRef = useRef(null);
   const sourceRefs   = useRef({});
   const goalRefs     = useRef({});
@@ -210,6 +253,10 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
     const k = `holding_${h.id}`;
     if (!seen.has(k)) { sources.push({ key: k, type: "holding", id: h.id, label: h.label, icon: "💼" }); seen.add(k); }
   });
+  (stockItems || []).forEach(st => {
+    const k = `stock_${st.id}`;
+    if (!seen.has(k)) { sources.push({ key: k, type: "stock", id: st.id, label: st.name || st.symbol, icon: "" }); seen.add(k); }
+  });
 
   // Measure DOM positions and compute bezier lines
   const recalcLines = useRef(null);
@@ -220,7 +267,9 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
     goals.forEach((goal, gi) => {
       const color = GOAL_COLORS[gi % GOAL_COLORS.length];
       (goal.allocations || []).forEach(alloc => {
-        if ((alloc.percent || 0) <= 0) return;
+        // Skip empty allocations
+        const isEmpty = alloc.sourceType === "stock" ? !(alloc.shares > 0) : !((alloc.percent || 0) > 0);
+        if (isEmpty) return;
         const srcKey = alloc.sourceType === "epf" ? "epf"
                      : alloc.sourceType === "nps" ? "nps"
                      : `${alloc.sourceType}_${alloc.sourceId}`;
@@ -229,10 +278,20 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
         if (!srcEl || !goalEl) return;
         const sR = srcEl.getBoundingClientRect();
         const gR = goalEl.getBoundingClientRect();
+        // For stocks derive a visual % from shares / total for line thickness
+        const stockSrc = alloc.sourceType === "stock"
+          ? (stockItems || []).find(s => String(s.id) === String(alloc.sourceId))
+          : null;
+        const visualPct = alloc.sourceType === "stock"
+          ? Math.round(((alloc.shares || 0) / Math.max(1, stockSrc?.units || 1)) * 100)
+          : alloc.percent;
+        const hoverLabel = alloc.sourceType === "stock"
+          ? `${alloc.shares} sh`
+          : `${alloc.percent}%`;
         newLines.push({
           x1: sR.right - cRect.left,  y1: sR.top + sR.height / 2 - cRect.top,
           x2: gR.left  - cRect.left,  y2: gR.top + gR.height / 2 - cRect.top,
-          percent: alloc.percent, color,
+          percent: visualPct, hoverLabel, color,
         });
       });
     });
@@ -244,7 +303,7 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
   };
 
   // Re-run on data changes
-  useLayoutEffect(() => { recalcLines.current(); }, [goals, sipItems, holdingItems, pfCorpus, npsCorpus]);
+  useLayoutEffect(() => { recalcLines.current(); }, [goals, sipItems, holdingItems, stockItems, pfCorpus, npsCorpus]);
 
   // Re-run on any resize of the container (covers window resize, sidebar collapse, etc.)
   useLayoutEffect(() => {
@@ -328,13 +387,13 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, pfCorpus, nps
                 {/* % label pill — only when hovered / touched */}
                 {active && (
                   <>
-                    <rect x={mx - 16} y={my - 11} width={32} height={20} rx={5}
+                    <rect x={mx - 20} y={my - 11} width={40} height={20} rx={5}
                       fill={l.color + "30"} stroke={l.color + "60"} strokeWidth={1}
                       style={{ pointerEvents: "none" }} />
                     <text x={mx} y={my + 4} textAnchor="middle" fill={l.color}
                       fontSize="11" fontWeight="800"
                       style={{ userSelect: "none", pointerEvents: "none" }}>
-                      {l.percent}%
+                      {l.hoverLabel}
                     </text>
                   </>
                 )}
@@ -495,7 +554,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
 }
 
 // ── Goal form modal (add / edit) ──────────────────────────────────────────────
-function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, onSave, onClose }) {
+function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, onSave, onClose }) {
   const [goal, setGoal] = useState(() => initialGoal ? { ...initialGoal } : { ...DEFAULT_GOAL, id: Date.now() });
   const upd = k => v => setGoal(p => ({ ...p, [k]: v }));
   const MODAL_ACC = "#a855f7";
@@ -506,9 +565,10 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     ...((pfCorpus  || 0) > 0 ? [{ key: "epf", type: "epf", id: null, label: "EPF / PF", icon: "🏛" }] : []),
     ...((npsCorpus || 0) > 0 ? [{ key: "nps", type: "nps", id: null, label: "NPS",      icon: "🏦" }] : []),
     ...holdingItems.map(h  => ({ key: `holding_${h.id}`, type: "holding", id: h.id, label: h.label, icon: "💼" })),
+    ...(stockItems || []).map(st => ({ key: `stock_${st.id}`, type: "stock", id: st.id, label: st.name || st.symbol, icon: "", purchaseDate: st.purchaseDate || null })),
   ];
 
-  // % of this source already committed to OTHER goals (not the goal currently being edited)
+  // ── Percent-based helpers (SIP / holding / EPF / NPS) ────────────────────
   const usedElsewhere = (type, id) => {
     const sid = id ?? type;
     return allGoals
@@ -541,7 +601,38 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     });
   };
 
-  const progress       = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
+  // ── Share-based helpers (stocks only) ─────────────────────────────────────
+  const sharesUsedElsewhere = (stockId) =>
+    allGoals
+      .filter(g => g.id !== goal.id)
+      .reduce((sum, g) => {
+        const found = (g.allocations || []).find(a =>
+          a.sourceType === "stock" && String(a.sourceId) === String(stockId)
+        );
+        return sum + (found?.shares || 0);
+      }, 0);
+
+  const getAllocShares = (stockId) =>
+    (goal.allocations || []).find(a =>
+      a.sourceType === "stock" && String(a.sourceId) === String(stockId)
+    )?.shares ?? 0;
+
+  const setAllocShares = (stockId, rawShares) => {
+    const stock     = (stockItems || []).find(s => String(s.id) === String(stockId));
+    const totalSh   = stock?.units || 0;
+    const usedOther = sharesUsedElsewhere(stockId);
+    const maxAvail  = Math.max(0, totalSh - usedOther);
+    const capped    = Math.max(0, Math.min(Math.floor(Number(rawShares) || 0), maxAvail));
+    setGoal(p => {
+      const rest = (p.allocations || []).filter(a =>
+        !(a.sourceType === "stock" && String(a.sourceId) === String(stockId))
+      );
+      if (capped === 0) return { ...p, allocations: rest };
+      return { ...p, allocations: [...rest, { sourceType: "stock", sourceId: stockId, shares: capped }] };
+    });
+  };
+
+  const progress       = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
 
   return (
     <div
@@ -611,7 +702,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
             <div style={{ color: "var(--text-secondary)", fontSize: 13, fontWeight: 700 }}>Link Sources</div>
           </div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
-            Set what % of each source is directed toward this goal. Each source can't exceed 100% total across all goals.
+            Set what % of each source is directed toward this goal. Stocks are allocated by number of shares.
           </div>
 
           {sources.length === 0 ? (
@@ -619,6 +710,43 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
               Add SIPs or holdings to the dashboard first.
             </div>
           ) : sources.map(src => {
+            if (src.type === "stock") {
+              // ── Share-based stock allocation ──────────────────────────────
+              const stock      = (stockItems || []).find(s => String(s.id) === String(src.id));
+              const totalSh    = stock?.units || 0;
+              const usedOther  = sharesUsedElsewhere(src.id);
+              const maxAvail   = Math.max(0, totalSh - usedOther);
+              const allocSh    = getAllocShares(src.id);
+              const overCap    = usedOther >= totalSh;
+              return (
+                <div key={src.key}
+                  style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: allocSh > 0 ? "#f9731612" : "var(--chip-bg)", borderRadius: 9, border: `1px solid ${allocSh > 0 ? "#f9731640" : "var(--input-border)"}` }}>
+                  <span style={{ fontSize: 16, flexShrink: 0 }}>{src.icon}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
+                    <div style={{ fontSize: 10, color: overCap ? "#ef4444" : "var(--text-muted)", marginTop: 1 }}>
+                      {src.purchaseDate && (() => { const [y, m] = src.purchaseDate.split("-"); return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m-1] + " " + y + " · "; })()}
+                      {usedOther > 0
+                        ? `${usedOther} sh used in other goals · ${maxAvail} sh available`
+                        : `${totalSh} shares total`}
+                    </div>
+                  </div>
+                  <input type="range" min={0} max={maxAvail} step={1} value={allocSh}
+                    disabled={overCap}
+                    onChange={e => setAllocShares(src.id, Number(e.target.value))}
+                    style={{ width: 72, accentColor: "#f97316", flexShrink: 0, opacity: overCap ? 0.4 : 1 }} />
+                  <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
+                    <input type="text" inputMode="numeric" value={allocSh || ""} placeholder="0"
+                      disabled={overCap}
+                      onChange={e => { const v = e.target.value.replace(/[^0-9]/g, ""); setAllocShares(src.id, v === "" ? 0 : Number(v)); }}
+                      style={{ width: 52, background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, padding: "4px 6px", textAlign: "right", outline: "none", opacity: overCap ? 0.4 : 1 }} />
+                    <span style={{ color: "var(--text-muted)", fontSize: 12 }}>sh</span>
+                  </div>
+                </div>
+              );
+            }
+
+            // ── Percent-based allocation (SIP / holding / EPF / NPS) ─────────
             const pct      = getAllocPct(src.type, src.id);
             const used     = usedElsewhere(src.type, src.id);
             const maxAvail = Math.max(0, 100 - used);
@@ -686,7 +814,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
             <div style={{ marginTop: 10, borderTop: "1px solid var(--row-border)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
               {progress.breakdown.map((b, i) => (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-muted)" }}>
-                  <span>{b.label} ({b.percent}% of {lakh(b.grossValue)})</span>
+                  <span>{b.label} ({b.breakdownSub})</span>
                   <span style={{ color: MODAL_ACC, fontWeight: 600 }}>{lakh(b.contribution)}</span>
                 </div>
               ))}
@@ -707,7 +835,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
 }
 
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
-export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue }) {
+export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue }) {
   const isMobile = useIsMobile();
   const [editingGoal, setEditingGoal] = useState(null);
   const [showModal,   setShowModal]   = useState(false);
@@ -731,6 +859,8 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
           sipItems={sipItems}
           sipResults={sipResults}
           holdingItems={holdingItems}
+          stockItems={stockItems}
+          stockPriceMap={stockPriceMap}
           pfCorpus={pfCorpus}
           npsCorpus={npsCorpus}
           pfCurrentValue={pfCurrentValue}
@@ -745,6 +875,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
         goals={goals}
         sipItems={sipItems}
         holdingItems={holdingItems}
+        stockItems={stockItems}
         pfCorpus={pfCorpus}
         npsCorpus={npsCorpus}
         onEditGoal={openEdit}
@@ -753,7 +884,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
       {/* Goal list + Add button */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {goals.map((goal, i) => {
-          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
+          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
           return (
             <GoalCard
               key={goal.id}
