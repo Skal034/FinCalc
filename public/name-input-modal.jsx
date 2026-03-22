@@ -4,7 +4,7 @@
 
 import { useState, useRef, useEffect } from "react";
 
-export function NameInputModal({ isOpen, title = "Name Your Item", placeholder = "e.g., Aggressive SIP", onConfirm, onCancel, existingNames = [] }) {
+export function NameInputModal({ isOpen, title = "Name Your Item", placeholder = "e.g., Aggressive SIP", initialValue = "", onConfirm, onCancel, existingNames = [] }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const inputRef = useRef(null);
@@ -14,7 +14,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
     if (isOpen && inputRef.current) {
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-    setName("");
+    setName(initialValue ?? "");
     setError("");
   }, [isOpen]);
 

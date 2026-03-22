@@ -21,6 +21,7 @@ import {
 } from "./shared-ui";
 import AIInsightsCard from "./ai-insights";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
+import { NameInputModal } from "./name-input-modal";
 
 // ── Theme ────────────────────────────────────────────────────────────────────
 const DASH_GRAD = "linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%)";
@@ -194,6 +195,20 @@ function RemovePill({ onClick }) {
       borderRadius: 6, padding: "4px 9px", cursor: "pointer",
       color: "#ef4444", fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1,
     }}>✕</button>
+  );
+}
+
+/** Pencil "Rename" pill */
+function RenamePill({ onClick }) {
+  return (
+    <button onClick={e => { e.stopPropagation(); onClick(); }} title="Rename" style={{
+      display: "inline-flex", alignItems: "center", justifyContent: "center",
+      background: "rgba(148,163,184,0.12)", border: "1px solid rgba(148,163,184,0.25)",
+      borderRadius: 6, padding: "4px 7px", cursor: "pointer",
+      color: "var(--text-muted)", fontSize: 13, flexShrink: 0, lineHeight: 1,
+    }}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    </button>
   );
 }
 
@@ -416,7 +431,7 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // INSTANCE CARDS — SIP, SWP, Loan
 // ══════════════════════════════════════════════════════════════════════════════
-function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
+function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename }) {
   const r          = result;
   const mode       = item.mode ?? "sip";
   const isRD       = mode === "rd";
@@ -443,6 +458,7 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
             </div>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onRename && <RenamePill onClick={onRename} />}
             {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#10b981,#059669)" />}
             <RemovePill onClick={onRemove} />
           </div>
@@ -464,7 +480,7 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView }) {
   );
 }
 
-function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView }) {
+function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView, onRename }) {
   const r = result;
   const healthy = r.finalValue > 0;
   return (
@@ -478,6 +494,7 @@ function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView }) {
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onRename && <RenamePill onClick={onRename} />}
             {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#f59e0b,#f97316)" />}
             <RemovePill onClick={onRemove} />
           </div>
@@ -499,7 +516,7 @@ function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView }) {
   );
 }
 
-function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView }) {
+function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView, onRename }) {
   const r = result;
   return (
     <div style={{ width: 270, flexShrink: 0 }}>
@@ -512,6 +529,7 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView }) {
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onRename && <RenamePill onClick={onRename} />}
             {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,#ef4444,#f43f5e)" />}
             <RemovePill onClick={onRemove} />
           </div>
@@ -1742,6 +1760,10 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const removeSip    = id => setDashboardState(p => ({ ...p, sip:  p.sip.filter(i => i.id !== id) }));
   const removeSwp    = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
   const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
+  const renameSip    = (id, name) => setDashboardState(p => ({ ...p, sip:  p.sip.map(i => i.id === id ? { ...i, name } : i) }));
+  const renameSwp    = (id, name) => setDashboardState(p => ({ ...p, swp:  p.swp.map(i => i.id === id ? { ...i, name } : i) }));
+  const renameLoan   = (id, name) => setDashboardState(p => ({ ...p, loan: p.loan.map(i => i.id === id ? { ...i, name } : i) }));
+  const [renameTarget, setRenameTarget] = useState(null); // { type: "sip"|"swp"|"loan", id, currentName }
   // Collect unique codes/symbols for live price fetching
   const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
@@ -1935,7 +1957,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                 {sipItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                     {sipItems.map((item, i) => (
-                      <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} />
+                      <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} onRename={() => setRenameTarget({ type: "sip", id: item.id, currentName: item.name })} />
                     ))}
                   </div>
                 ) : (
@@ -1961,7 +1983,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                 {swpItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                     {swpItems.map((item, i) => (
-                      <SWPCard key={item.id} item={item} result={swpResults?.[i] ?? DEFAULT_SWP_RESULT} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} />
+                      <SWPCard key={item.id} item={item} result={swpResults?.[i] ?? DEFAULT_SWP_RESULT} onRemove={() => removeSwp(item.id)} onView={onViewSwp ? () => onViewSwp(item) : undefined} onRename={() => setRenameTarget({ type: "swp", id: item.id, currentName: item.name })} />
                     ))}
                   </div>
                 ) : (
@@ -1987,7 +2009,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                 {loanItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                     {loanItems.map((item, i) => (
-                      <LoanCard key={item.id} item={item} result={loanResults?.[i] ?? DEFAULT_EMI_RESULT} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} />
+                      <LoanCard key={item.id} item={item} result={loanResults?.[i] ?? DEFAULT_EMI_RESULT} onRemove={() => removeLoan(item.id)} onView={onViewLoan ? () => onViewLoan(item) : undefined} onRename={() => setRenameTarget({ type: "loan", id: item.id, currentName: item.name })} />
                     ))}
                   </div>
                 ) : (
@@ -2056,6 +2078,28 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
       </div>
 
       <FloatingCalculator grad={DASH_GRAD} primary={ACCENT} shadow="rgba(124,58,237,0.45)" />
+
+      {/* Rename modal */}
+      {renameTarget && (
+        <NameInputModal
+          isOpen
+          title={renameTarget.type === "sip" ? "Rename Investment" : renameTarget.type === "swp" ? "Rename SWP" : "Rename Loan"}
+          placeholder={renameTarget.currentName}
+          initialValue={renameTarget.currentName}
+          existingNames={
+            renameTarget.type === "sip"  ? sipItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
+            renameTarget.type === "swp"  ? swpItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
+            loanItems.filter(i => i.id !== renameTarget.id).map(i => i.name)
+          }
+          onConfirm={name => {
+            if (renameTarget.type === "sip")       renameSip(renameTarget.id, name);
+            else if (renameTarget.type === "swp")  renameSwp(renameTarget.id, name);
+            else                                   renameLoan(renameTarget.id, name);
+            setRenameTarget(null);
+          }}
+          onCancel={() => setRenameTarget(null)}
+        />
+      )}
     </div>
   );
 }
