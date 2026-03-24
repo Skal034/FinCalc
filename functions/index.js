@@ -290,6 +290,55 @@ app.get("/api/stock/price", async (req, res) => {
   }
 });
 
+// ── AMFI / mfapi.in proxy — bypasses CORS restriction ──────────────────────
+const MF_HEADERS = { "User-Agent": "Mozilla/5.0", "Accept": "application/json" };
+const MF_TIMEOUT_MS = 8000;
+
+async function mfFetch(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MF_TIMEOUT_MS);
+  try {
+    const resp = await fetch(url, { headers: MF_HEADERS, signal: controller.signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// GET /api/mf/nav/:code  →  https://api.mfapi.in/mf/{code}/latest
+app.get("/api/mf/nav/:code", async (req, res) => {
+  const code = req.params.code.replace(/\D/g, ""); // digits only, safety check
+  if (!code) return res.status(400).json({ error: "invalid code" });
+  // Try up to 2 attempts before giving up
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const json = await mfFetch(`https://api.mfapi.in/mf/${code}/latest`);
+      return res.json(json);
+    } catch (err) {
+      if (attempt === 2) {
+        console.error(`MF NAV proxy error (code=${code}):`, err.message);
+        return res.status(502).json({ error: "fetch failed" });
+      }
+      // brief pause before retry
+      await new Promise(r => setTimeout(r, 300));
+    }
+  }
+});
+
+// GET /api/mf/search?q={query}  →  https://api.mfapi.in/mf/search
+app.get("/api/mf/search", async (req, res) => {
+  const q = (req.query.q || "").trim();
+  if (!q) return res.json([]);
+  try {
+    const json = await mfFetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`);
+    res.json(json);
+  } catch (err) {
+    console.error("MF search proxy error:", err.message);
+    res.status(502).json([]);
+  }
+});
+
 // ── Identity endpoint — lets the client know if the user is an admin ──────────
 app.get("/api/me", verifyAuth, (req, res) => {
   res.json({ uid: req.uid, isAdmin: req.isAdmin });

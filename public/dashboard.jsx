@@ -82,7 +82,7 @@ function useNavData(codes) {
       const cached = navCacheGet(code);
       if (cached) return [code, cached];
       try {
-        const res  = await fetch(`https://api.mfapi.in/mf/${code}/latest`);
+        const res  = await fetch(`/api/mf/nav/${code}`);
         const json = await res.json();
         if (json.status === "SUCCESS" && json.data?.[0]) {
           const entry = { nav: parseFloat(json.data[0].nav), date: json.data[0].date, schemeName: json.meta?.scheme_name ?? "" };

@@ -290,7 +290,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
     const cached = navCacheGet(s.schemeCode);
     if (cached) { setCurrentNAV(cached); return; }
     setNavLoading(true);
-    fetch(`https://api.mfapi.in/mf/${s.schemeCode}/latest`)
+    fetch(`/api/mf/nav/${s.schemeCode}`)
       .then(r => r.json())
       .then(json => {
         if (json.status === "SUCCESS" && json.data?.[0]) {
@@ -309,7 +309,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
     setSchemeSearch(p => p && ({ ...p, loading: true }));
     searchTimer.current = setTimeout(async () => {
       try {
-        const res  = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query.trim())}`);
+        const res  = await fetch(`/api/mf/search?q=${encodeURIComponent(query.trim())}`);
         const data = await res.json();
         setSchemeSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data.slice(0, 8) : [] }));
       } catch {
