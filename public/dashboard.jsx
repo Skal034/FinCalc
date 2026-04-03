@@ -1416,6 +1416,16 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
     surplusSeg        > 0 && { key: "Surplus",     pct: surplusSeg          / totalInflow, col: C_GRN     },
   ].filter(Boolean) : [];
 
+  // ── Amortized yearly expense impact (shown only in monthly view) ───────────
+  // Net one-time drag = yearly expenses minus yearly incomes excluded from monthly view
+  const netBonus              = salarySource?.netBonus || 0;
+  const yNetOneTime           = oneTimeTotal - yOtherIncome - netBonus; // positive = net cost, negative = net windfall
+  const amortizedYearly       = yNetOneTime / 12;
+  const effectiveMonthly      = netSurplus - amortizedYearly;
+  const pendingExpenseAmt     = parseFloat(rawAmt.replace(/,/g, "")) || 0;
+  const yearlySurplusAfterAdd = (netSurplus - pendingExpenseAmt) * 12 - yNetOneTime;
+  const showAddExpenseWarning = !isYearly && pendingExpenseAmt > 0 && yearlySurplusAfterAdd <= 0;
+
   // ── Add handlers ───────────────────────────────────────────────────────────
   const addExpense = () => {
     const amt = parseFloat(rawAmt.replace(/,/g, ""));
@@ -1509,6 +1519,19 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
           )}
         </div>
       </div>
+
+      {/* Amortized yearly net impact warning — monthly view only */}
+      {!isYearly && (oneTimeTotal > 0 || yOtherIncome > 0 || netBonus > 0) && (
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-start", background: yNetOneTime > 0 ? "rgba(245,158,11,0.08)" : "rgba(16,185,129,0.07)", border: `1px solid ${yNetOneTime > 0 ? "rgba(245,158,11,0.3)" : "rgba(16,185,129,0.3)"}`, borderRadius: 10, padding: "10px 14px", marginBottom: 20, fontSize: 12, lineHeight: 1.5 }}>
+          <span style={{ fontSize: 15, flexShrink: 0, marginTop: 1 }}>{yNetOneTime > 0 ? "⚠" : "ℹ"}</span>
+          <div style={{ color: "var(--text-secondary)" }}>
+            {oneTimeTotal > 0 && <><span style={{ color: C_AMB, fontWeight: 700 }}>{lakh(oneTimeTotal)}/yr in non-recurring expenses</span> not shown here.</>}
+            {(yOtherIncome > 0 || netBonus > 0) && <>{oneTimeTotal > 0 ? " Offset by " : <span style={{ color: C_GRN, fontWeight: 700 }}>Non-recurring income of </span>}<span style={{ color: C_GRN, fontWeight: 700 }}>{lakh(yOtherIncome + netBonus)}/yr</span>{" ("}{[netBonus > 0 && "bonus", yOtherIncome > 0 && "other income"].filter(Boolean).join(" + ")}{")"}.</>}
+            {" "}Net yearly one-time impact: <b style={{ color: yNetOneTime > 0 ? C_AMB : C_GRN }}>{yNetOneTime >= 0 ? "−" : "+"}{lakh(Math.abs(amortizedYearly))}/mo</b>. Effective monthly surplus:{" "}
+            <b style={{ color: effectiveMonthly >= 0 ? C_GRN : C_RED }}>{effectiveMonthly >= 0 ? "+" : "−"}{lakh(Math.abs(effectiveMonthly))}</b>.
+          </div>
+        </div>
+      )}
 
       {/* Allocation bar */}
       {barSegs.length > 0 && (
@@ -1616,6 +1639,20 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
               style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >+ Add</button>
           </div>
+          {showAddExpenseWarning && (
+            <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "flex-start", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 8, padding: "8px 12px", fontSize: 11, lineHeight: 1.5 }}>
+              <span style={{ flexShrink: 0, fontSize: 13 }}>⚠</span>
+              <span style={{ color: C_RED }}>
+                Adding this expense wipes out your yearly savings.
+                {yNetOneTime !== 0 && <> After netting {lakh(Math.abs(yNetOneTime))}/yr of non-recurring {yNetOneTime > 0 ? "costs" : "income"},</>}
+                {" "}the yearly balance would be{" "}
+                {yearlySurplusAfterAdd >= 0
+                  ? <b style={{ color: C_AMB }}>exactly ₹0</b>
+                  : <b>a {lakh(Math.abs(yearlySurplusAfterAdd))}/yr deficit</b>}.
+                {" "}Switch to <b>Yearly view</b> to review the full picture.
+              </span>
+            </div>
+          )}
           </>}
         </div>
       ) : (
