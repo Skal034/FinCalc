@@ -9,7 +9,7 @@
 //   GoalSection               — full dashboard section (map + tiles + modal)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useRef, useLayoutEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { cur, lakh, Card, Input, Slider } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
 
@@ -246,9 +246,34 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
 }
 
 // ── Inline pills (avoid importing from dashboard which doesn't export them) ──
-const RemovePill = ({ onClick }) => (
-  <button onClick={onClick} style={{ background: "rgba(239,68,68,0.12)", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#ef4444", fontWeight: 700, fontSize: 11, lineHeight: 1 }}>✕</button>
-);
+const RemovePill = ({ onClick }) => {
+  const [confirming, setConfirming] = useState(false);
+  const timerRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const startConfirm = e => {
+    e.stopPropagation();
+    clearTimeout(timerRef.current);
+    setConfirming(true);
+    timerRef.current = setTimeout(() => setConfirming(false), 3000);
+  };
+  const doDelete = e => {
+    e.stopPropagation();
+    clearTimeout(timerRef.current);
+    onClick();
+  };
+  const cancel = () => { clearTimeout(timerRef.current); setConfirming(false); };
+
+  return confirming ? (
+    <button onClick={doDelete} onBlur={cancel} autoFocus
+      style={{ background: "#ef4444", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
+    >Sure?</button>
+  ) : (
+    <button onClick={startConfirm}
+      style={{ background: "rgba(239,68,68,0.12)", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#ef4444", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
+    >✕</button>
+  );
+};
 const EditPill = ({ onClick, grad }) => (
   <button onClick={onClick} style={{ border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "linear-gradient(135deg,#a855f7,#7c3aed)" }}>✎</button>
 );

@@ -187,10 +187,34 @@ const GRID_ICON = (
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
-/** Red "Remove" pill */
+/** Red "Remove" pill — two-step: first click asks "Sure?", second click deletes.
+ *  Auto-cancels after 3 s or when focus leaves the button. */
 function RemovePill({ onClick }) {
-  return (
-    <button onClick={e => { e.stopPropagation(); onClick(); }} style={{
+  const [confirming, setConfirming] = useState(false);
+  const timerRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const startConfirm = e => {
+    e.stopPropagation();
+    clearTimeout(timerRef.current);
+    setConfirming(true);
+    timerRef.current = setTimeout(() => setConfirming(false), 3000);
+  };
+  const doDelete = e => {
+    e.stopPropagation();
+    clearTimeout(timerRef.current);
+    onClick();
+  };
+  const cancel = () => { clearTimeout(timerRef.current); setConfirming(false); };
+
+  return confirming ? (
+    <button onClick={doDelete} onBlur={cancel} autoFocus style={{
+      background: "#ef4444", border: "1px solid #ef4444",
+      borderRadius: 6, padding: "4px 9px", cursor: "pointer",
+      color: "#fff", fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1,
+    }}>Sure?</button>
+  ) : (
+    <button onClick={startConfirm} style={{
       background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)",
       borderRadius: 6, padding: "4px 9px", cursor: "pointer",
       color: "#ef4444", fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1,

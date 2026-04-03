@@ -81,6 +81,36 @@ const SOURCES = [
   { label: "Value Research — Fund Analysis",   url: "https://www.valueresearchonline.com" },
 ];
 
+// ── Session cache helpers ─────────────────────────────────────────────────────
+const CACHE_KEY  = "aiInsightsCache_v1";
+const CACHE_TTL  = 60 * 60 * 1000; // 1 hour — matches the server rate-limit window
+
+function cacheLoad() {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    if (!entry?.text || Date.now() - entry.generatedAt > CACHE_TTL) return null;
+    return entry; // { text, generatedAt }
+  } catch { return null; }
+}
+
+function cacheSave(text) {
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ text, generatedAt: Date.now() })); } catch {}
+}
+
+function cacheClear() {
+  try { sessionStorage.removeItem(CACHE_KEY); } catch {}
+}
+
+/** Returns a human-friendly age string: "just now", "5 min ago", "1 h ago" */
+function ageLabel(generatedAt) {
+  const secs = Math.floor((Date.now() - generatedAt) / 1000);
+  if (secs < 60)  return "just now";
+  if (secs < 3600) return `${Math.floor(secs / 60)} min ago`;
+  return `${Math.floor(secs / 3600)} h ago`;
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 const COOLDOWN_SECS = 30;
 
@@ -92,11 +122,35 @@ export default function AIInsightsCard({
   holdings = { pfBalance: 0, npsBalance: 0, items: [] },
   otherIncomes = [], yearlyOtherIncomes = [],
 }) {
-  const [insights,  setInsights]  = useState("");
-  const [loading,   setLoading]   = useState(false);
-  const [error,     setError]     = useState(null);
-  const [done,      setDone]      = useState(false);
-  const [cooldown,  setCooldown]  = useState(0); // seconds remaining
+  const [insights,     setInsights]     = useState("");
+  const [loading,      setLoading]      = useState(false);
+  const [error,        setError]        = useState(null);
+  const [done,         setDone]         = useState(false);
+  const [cooldown,     setCooldown]     = useState(0); // seconds remaining
+  const [cachedAt,     setCachedAt]     = useState(null); // Date.now() of cached response
+  const [ageStr,       setAgeStr]       = useState("");
+
+  // Restore from sessionStorage cache on mount
+  useEffect(() => {
+    const entry = cacheLoad();
+    if (entry) {
+      setInsights(entry.text);
+      setDone(true);
+      setCachedAt(entry.generatedAt);
+      setAgeStr(ageLabel(entry.generatedAt));
+      // Restore cooldown if the generation was recent enough
+      const elapsed = Math.floor((Date.now() - entry.generatedAt) / 1000);
+      const remaining = COOLDOWN_SECS - elapsed;
+      if (remaining > 0) setCooldown(remaining);
+    }
+  }, []);
+
+  // Keep age label ticking every minute while cached response is visible
+  useEffect(() => {
+    if (!cachedAt) return;
+    const id = setInterval(() => setAgeStr(ageLabel(cachedAt)), 60_000);
+    return () => clearInterval(id);
+  }, [cachedAt]);
 
   // Cooldown ticker
   const cooldownRef = useRef(null);
@@ -117,6 +171,8 @@ export default function AIInsightsCard({
     setError(null);
     setInsights("");
     setDone(false);
+    setCachedAt(null);
+    cacheClear();
     try {
       let text = "";
       await apiFetchStream("/api/ai-insights", {
@@ -129,6 +185,9 @@ export default function AIInsightsCard({
       });
       setDone(true);
       setCooldown(COOLDOWN_SECS);
+      cacheSave(text);
+      setCachedAt(Date.now());
+      setAgeStr("just now");
     } catch (e) {
       setError(e?.message || "Unknown error");
     } finally {
@@ -159,7 +218,14 @@ export default function AIInsightsCard({
           }}>&#x2728;</div>
           <div>
             <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>AI Financial Insights</div>
-            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Powered by Gemini · For reference only</div>
+            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>
+              Powered by Gemini · For reference only
+              {cachedAt && !loading && (
+                <span style={{ marginLeft: 6, color: "var(--text-muted)", opacity: 0.7 }}>
+                  · Generated {ageStr}
+                </span>
+              )}
+            </div>
           </div>
         </div>
         <button
