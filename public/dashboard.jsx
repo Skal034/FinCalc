@@ -12,13 +12,16 @@ import {
 import { FUND_CATEGORIES } from "./sip-calculator";
 import { useCalcResult } from "./api";
 import { useAuth } from "./auth-context";
+import { logger } from "./logger";
 import {
   cur, lakh, fmtINR,
   BAR_RADIUS, AXIS_TICK,
   Card, SectionTitle,
-  CalcHeader, ChartTooltip,
+  CalcHeader, CalcStatusBar, ChartTooltip,
   FloatingCalculator,
 } from "./shared-ui";
+
+const dashLog = logger.child("dashboard");
 import AIInsightsCard from "./ai-insights";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 import { NameInputModal } from "./name-input-modal";
@@ -73,11 +76,13 @@ function stockCacheSet(symbol, entry) {
   try { localStorage.setItem(`stockCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
 }
 function useNavData(codes) {
-  const [navMap, setNavMap] = useState({});
+  const [navMap,   setNavMap]   = useState({});
+  const [navError, setNavError] = useState(false);
   const key = [...codes].sort().join(",");
   useEffect(() => {
     if (!codes.length) return;
     let alive = true;
+    setNavError(false);
     Promise.all(codes.map(async code => {
       const cached = navCacheGet(code);
       if (cached) return [code, cached];
@@ -89,10 +94,15 @@ function useNavData(codes) {
           navCacheSet(code, entry);
           return [code, entry];
         }
-      } catch {}
+        dashLog.warn(`NAV fetch: unexpected response for ${code}`, json);
+      } catch (err) {
+        dashLog.warn(`NAV fetch failed for ${code}`, err.message);
+      }
       return null;
     })).then(results => {
       if (!alive) return;
+      const failed = results.some(r => r === null);
+      if (failed) setNavError(true);
       setNavMap(prev => {
         const next = { ...prev };
         results.forEach(r => { if (r) next[r[0]] = r[1]; });
@@ -101,28 +111,37 @@ function useNavData(codes) {
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return navMap;
+  return { navMap, navError };
 }
 
 function useStockData(symbols) {
-  const [stockMap, setStockMap] = useState({});
+  const [stockMap,   setStockMap]   = useState({});
+  const [stockError, setStockError] = useState(false);
   const key = [...symbols].sort().join(",");
   useEffect(() => {
     if (!symbols.length) return;
     let alive = true;
+    setStockError(false);
     Promise.all(symbols.map(async symbol => {
       const cached = stockCacheGet(symbol);
       if (cached) return [symbol, cached];
       try {
         const res   = await fetch(`/api/stock/price?symbol=${encodeURIComponent(symbol)}`);
         const entry = await res.json();
-        if (!entry || !entry.price) return null;
+        if (!entry || !entry.price) {
+          dashLog.warn(`Stock fetch: no price for ${symbol}`, entry);
+          return null;
+        }
         stockCacheSet(symbol, entry);
         return [symbol, entry];
-      } catch {}
+      } catch (err) {
+        dashLog.warn(`Stock fetch failed for ${symbol}`, err.message);
+      }
       return null;
     })).then(results => {
       if (!alive) return;
+      const failed = results.some(r => r === null);
+      if (failed) setStockError(true);
       setStockMap(prev => {
         const next = { ...prev };
         results.forEach(r => { if (r) next[r[0]] = r[1]; });
@@ -131,7 +150,7 @@ function useStockData(symbols) {
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return stockMap;
+  return { stockMap, stockError };
 }
 
 // ── Effective monthly rate — mirrors sip-calculator.jsx ──────────────────────
@@ -281,8 +300,8 @@ export function DashboardHeroCard({ onNavigate, newTaxState, oldTaxState }) {
   const [hovered, setHovered] = useState(false);
   const isMobile = useIsMobile();
 
-  const { result: newR } = useCalcResult("/api/calc/new-tax", newTaxState, DEFAULT_TAX_RESULT);
-  const { result: oldR } = useCalcResult("/api/calc/old-tax", oldTaxState, DEFAULT_TAX_RESULT);
+  const { result: newR, error: newTaxError } = useCalcResult("/api/calc/new-tax", newTaxState, DEFAULT_TAX_RESULT);
+  const { result: oldR, error: oldTaxError } = useCalcResult("/api/calc/old-tax", oldTaxState, DEFAULT_TAX_RESULT);
 
   const newWins     = newR.monthly.finalInHand >= oldR.monthly.finalInHand;
   const diff        = Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand);
@@ -1828,8 +1847,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   // Collect unique codes/symbols for live price fetching
   const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
-  const navMap        = useNavData(linkedCodes);
-  const stockPriceMap = useStockData(linkedSymbols);
+  const { navMap, navError }             = useNavData(linkedCodes);
+  const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
 
   const hasTax     = !!(newTax || oldTax);
   const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
@@ -1837,7 +1856,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
 
   // Batch calculations via backend API
   const dashBatchInput = { newTax, oldTax, sipItems, swpItems: swpItems, loanItems };
-  const { result: dashCalcs } = useCalcResult("/api/calc/dashboard", dashBatchInput, DEFAULT_DASH_RESULT);
+  const { result: dashCalcs, loading: dashLoading, error: dashError } = useCalcResult("/api/calc/dashboard", dashBatchInput, DEFAULT_DASH_RESULT);
   const { newR, oldR, sipResults, swpResults, loanResults } = dashCalcs;
 
   // EPF: use the winning (or only available) regime's data
@@ -1878,6 +1897,13 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
         subtitle=""
         grad={DASH_GRAD}
       />
+
+      <CalcStatusBar loading={dashLoading} error={dashError} />
+      {(navError || stockError) && !dashError && (
+        <div style={{ background:"rgba(245,158,11,0.07)", borderBottom:"1px solid rgba(245,158,11,0.15)", padding:"6px 24px", fontSize:12, color:"#f59e0b", fontWeight:600 }}>
+          ⚠ Live price data unavailable — showing last cached values
+        </div>
+      )}
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 60px" : "22px 24px 68px", flex: 1, width: "100%" }}>
 

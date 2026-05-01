@@ -20,6 +20,9 @@ import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { apiFetch } from "./api";
 import { deriveKey, encryptData, decryptData } from "./crypto-utils";
+import { logger } from "./logger";
+
+const authLog = logger.child("auth");
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -144,27 +147,87 @@ function normalizeState(saved) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ── Full-screen loading overlay shown while fetching / decrypting data ────────
-function LoadingOverlay() {
+function LoadingOverlay({ error, onRetry, onContinue }) {
+  const overlayStyle = {
+    position: "fixed", inset: 0,
+    background: "rgba(0,0,0,0.55)",
+    backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
+    zIndex: 9998,
+    display: "flex", alignItems: "center", justifyContent: "center",
+    fontFamily: "'Inter', sans-serif",
+  };
+  const cardStyle = {
+    background: "var(--card-bg)",
+    border: "1px solid var(--card-border)",
+    borderRadius: 20,
+    padding: "36px 40px",
+    display: "flex", flexDirection: "column", alignItems: "center", gap: 16,
+    boxShadow: "0 32px 80px rgba(0,0,0,0.6)",
+    animation: "_fc_fadein 0.2s ease",
+    maxWidth: 380, width: "calc(100% - 48px)",
+    textAlign: "center",
+  };
+
+  if (error) {
+    return (
+      <>
+        <style>{`
+          @keyframes _fc_spin    { to { transform: rotate(360deg); } }
+          @keyframes _fc_fadein  { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+        `}</style>
+        <div style={overlayStyle}>
+          <div style={cardStyle}>
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <div>
+              <div style={{ color: "var(--text-primary)", fontSize: 16, fontWeight: 700, marginBottom: 6 }}>
+                Could not connect
+              </div>
+              <div style={{ color: "var(--text-secondary)", fontSize: 13, lineHeight: 1.6 }}>
+                Your saved data could not be loaded. Check your internet connection and try again.
+              </div>
+            </div>
+            <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 10, padding: "8px 14px", fontSize: 11, color: "#ef4444", fontWeight: 500, width: "100%", wordBreak: "break-word" }}>
+              {error}
+            </div>
+            <button
+              onClick={onRetry}
+              style={{ width: "100%", padding: "13px 0", borderRadius: 12, border: "none", background: "linear-gradient(135deg,#10b981,#059669)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+            >
+              Retry
+            </button>
+            <button
+              onClick={onContinue}
+              style={{ width: "100%", padding: "11px 0", borderRadius: 12, border: "1px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
+            >
+              Continue without saved data
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      <style>{`@keyframes _fc_spin { to { transform: rotate(360deg); } }`}</style>
-      <div style={{
-        position: "fixed", inset: 0,
-        background: "var(--app-bg)",
-        zIndex: 9998,
-        display: "flex", flexDirection: "column",
-        alignItems: "center", justifyContent: "center",
-        fontFamily: "'Inter', sans-serif",
-      }}>
-        <div style={{
-          width: 32, height: 32,
-          border: "3px solid rgba(255,255,255,0.12)",
-          borderTopColor: "#10b981",
-          borderRadius: "50%",
-          animation: "_fc_spin 0.8s linear infinite",
-        }} />
-        <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, marginTop: 14, fontWeight: 500 }}>
-          Loading your data…
+      <style>{`
+        @keyframes _fc_spin    { to { transform: rotate(360deg); } }
+        @keyframes _fc_fadein  { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+      `}</style>
+      <div style={overlayStyle}>
+        <div style={{ ...cardStyle, minWidth: 200, width: "auto" }}>
+          <div style={{
+            width: 40, height: 40,
+            border: "3.5px solid rgba(16,185,129,0.2)",
+            borderTopColor: "#10b981",
+            borderRadius: "50%",
+            animation: "_fc_spin 0.75s linear infinite",
+          }} />
+          <div style={{ color: "var(--text-secondary)", fontSize: 14, fontWeight: 600 }}>
+            Loading your data…
+          </div>
         </div>
       </div>
     </>
@@ -395,6 +458,9 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [cryptoPhase, setCryptoPhase] = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [isAdmin,     setIsAdmin]     = useState(false);
+  const [saveError,   setSaveError]   = useState(null); // shown as transient toast
+  const [loadError,   setLoadError]   = useState(null); // shown inside the loading overlay
+  const saveErrTimer = useRef(null);
   // cryptoPhase: null | { mode: "new"|"existing"|"migrate", pendingData: null|any, error: null|string, hint: null|string }
 
   const encKey         = useRef(null); // in-memory CryptoKey; never persisted anywhere
@@ -447,7 +513,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
             if (hint) payload.passphraseHint = hint;
             await apiFetch("/api/state", payload);
           } catch (saveErr) {
-            console.error("FinCalc: initial save failed", saveErr);
+            authLog.error("initial save failed", saveErr.message);
           }
         }
       }
@@ -467,6 +533,39 @@ export function AuthProvider({ children, onStatesLoaded }) {
     setCryptoPhase({ mode: "new", pendingData: null, error: null });
   };
 
+  // ── Fetch /api/state and transition to the appropriate crypto phase ──────
+  // Extracted so it can be called both on login and from the retry button.
+  // All dependencies are stable (state setters, refs, module imports).
+  const loadUserState = useCallback(async () => {
+    if (!userRef.current) return;
+    setDataLoading(true);
+    setLoadError(null);
+    apiFetch("/api/me").then(me => setIsAdmin(!!me?.isAdmin)).catch(() => {});
+    try {
+      const snap = await apiFetch("/api/state");
+      if (!snap) {
+        setCryptoPhase({ mode: "new", pendingData: null, error: null });
+      } else if (snap.migrated) {
+        setCryptoPhase({ mode: "migrate", pendingData: snap.data, error: null });
+      } else if (snap.clientEncryptedData) {
+        setCryptoPhase({ mode: "existing", pendingData: snap.clientEncryptedData, hint: snap.passphraseHint || null, error: null });
+      } else {
+        setCryptoPhase({ mode: "new", pendingData: null, hint: null, error: null });
+      }
+    } catch (err) {
+      authLog.error("could not load saved states", err.message);
+      setDataLoading(false);
+      setLoadError(err.message || "Network error — please check your connection");
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── "Continue without saved data" — lets the user proceed offline ─────────
+  const handleContinueOffline = useCallback(() => {
+    setLoadError(null);
+    setDataLoading(false);
+    onLoadedRef.current({ ...DEFAULTS.dashboard });
+  }, []);
+
   // ── Listen for auth state changes ────────────────────────────────────────
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -475,45 +574,31 @@ export function AuthProvider({ children, onStatesLoaded }) {
       setAuthLoaded(true);
 
       if (firebaseUser) {
-        setDataLoading(true);
-        // Fetch admin status in parallel with state load
-        apiFetch("/api/me").then(me => setIsAdmin(!!me?.isAdmin)).catch(() => {});
-        try {
-          const snap = await apiFetch("/api/state");
-          if (!snap) {
-            // New user — ask them to set a passphrase
-            setCryptoPhase({ mode: "new", pendingData: null, error: null });
-          } else if (snap.migrated) {
-            // Legacy server-encrypted data — prompt to re-encrypt client-side
-            setCryptoPhase({ mode: "migrate", pendingData: snap.data, error: null });
-          } else if (snap.clientEncryptedData) {
-            // Client-encrypted data — ask for passphrase to decrypt
-            setCryptoPhase({ mode: "existing", pendingData: snap.clientEncryptedData, hint: snap.passphraseHint || null, error: null });
-          } else {
-            setCryptoPhase({ mode: "new", pendingData: null, hint: null, error: null });
-          }
-        } catch (err) {
-          console.error("FinCalc: could not load saved states", err);
-          onLoadedRef.current(DEFAULTS.dashboard);
-          setDataLoading(false);
-        }
+        await loadUserState();
       } else {
         // Logged out — clear key from memory and reset
         encKey.current = null;
         hintRef.current = null;
         setCryptoPhase(null);
         setIsAdmin(false);
+        setLoadError(null);
         onLoadedRef.current(DEFAULTS.dashboard);
       }
     });
     return unsub;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadUserState]);
 
   // ── Sign in / sign out ────────────────────────────────────────────────────
   const login  = useCallback(() => signInWithPopup(auth, googleProvider), []);
   const logout = useCallback(() => signOut(auth), []);
 
   // ── Debounced client-side-encrypted save ──────────────────────────────────
+  const showSaveError = useCallback((msg) => {
+    setSaveError(msg);
+    clearTimeout(saveErrTimer.current);
+    saveErrTimer.current = setTimeout(() => setSaveError(null), 6000);
+  }, []);
+
   const saveStates = useCallback((dashboardState) => {
     if (!auth.currentUser || !encKey.current) return;
     clearTimeout(saveTimerRef.current);
@@ -523,15 +608,23 @@ export function AuthProvider({ children, onStatesLoaded }) {
         const payload = { clientEncryptedData };
         if (hintRef.current) payload.passphraseHint = hintRef.current;
         await apiFetch("/api/state", payload);
+        authLog.debug("state saved successfully");
       } catch (err) {
-        console.error("FinCalc: failed to save states", err);
+        authLog.error("failed to save states", err.message);
+        showSaveError("Could not save your data — check your connection and try again");
       }
     }, 1500);
-  }, []);
+  }, [showSaveError]);
 
   return (
     <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin }}>
-      {dataLoading && !cryptoPhase && <LoadingOverlay />}
+      {(!authLoaded || (dataLoading && !cryptoPhase) || !!loadError) && (
+        <LoadingOverlay
+          error={loadError}
+          onRetry={loadUserState}
+          onContinue={handleContinueOffline}
+        />
+      )}
       {cryptoPhase && (
         <PassphraseModal
           mode={cryptoPhase.mode}
@@ -540,6 +633,23 @@ export function AuthProvider({ children, onStatesLoaded }) {
           onSubmit={handlePassphraseSubmit}
           onForgot={cryptoPhase.mode === "existing" ? handleForgotPassphrase : null}
         />
+      )}
+      {saveError && (
+        <div style={{
+          position:"fixed", bottom:24, left:"50%", transform:"translateX(-50%)",
+          background:"rgba(239,68,68,0.95)", color:"#fff", borderRadius:12,
+          padding:"12px 20px", fontSize:13, fontWeight:600,
+          boxShadow:"0 8px 32px rgba(0,0,0,0.35)", zIndex:9999,
+          display:"flex", alignItems:"center", gap:10, maxWidth:"90vw",
+          animation:"_fincalc_fadein 0.2s ease",
+        }}>
+          <span style={{ fontSize:16 }}>⚠</span>
+          <span>{saveError}</span>
+          <button
+            onClick={() => setSaveError(null)}
+            style={{ background:"none", border:"none", color:"rgba(255,255,255,0.7)", cursor:"pointer", fontSize:16, lineHeight:1, padding:"0 0 0 6px" }}
+          >✕</button>
+        </div>
       )}
       {children}
     </AuthContext.Provider>

@@ -15,6 +15,7 @@ import {
   Input, Slider, Select, MonthYearPicker,
   ChartTooltip, FieldHelp,
   CalcHeader,
+  CalcStatusBar,
   FloatingCalculator,
 } from "./shared-ui";
 import { HELP } from "./help-content";
@@ -51,7 +52,7 @@ function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif"
     setState(p => ({ ...p, [`${k}M`]:m, [`${k}Y`]:y }));
   };
 
-const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT);
+const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT);
   const { rows, totalInvested, totalReceived, netReturn, xirr, calculatedMaturityDate } = result;
 
   const freqMonths = f => ({ Monthly: 1, Quarterly: 3, "Half-yearly": 6, Yearly: 12 }[f] ?? 1);
@@ -95,6 +96,8 @@ const { result } = useCalcResult("/api/calc/returns", s, DEFAULT_RETURNS_RESULT)
           ["Net Return",      lakh(netReturn),                        netColor],
         ]}
       />
+
+      <CalcStatusBar loading={loading} error={error} />
 
       <div style={{ maxWidth:1060, margin:"0 auto", padding:isMobile?"16px 16px 40px":"22px 24px 48px", flex:1, display:"flex", flexDirection:"column", width:"100%" }}>
 

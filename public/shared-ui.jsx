@@ -79,6 +79,19 @@ function hr(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
+// ── Inject keyframes once at module load (safe in SSR-free environments) ──────
+if (typeof document !== "undefined" && !document.getElementById("_fincalc_kf")) {
+  const s = document.createElement("style");
+  s.id = "_fincalc_kf";
+  s.textContent = `
+    @keyframes _fincalc_pulse  { 0%,100%{opacity:1} 50%{opacity:0.35} }
+    @keyframes _fincalc_fadein { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes _fincalc_spin   { to{transform:rotate(360deg)} }
+    @keyframes _fincalc_scalein{ from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+  `;
+  document.head.appendChild(s);
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // LAYOUT PRIMITIVES
 // ══════════════════════════════════════════════════════════════════════════════
@@ -97,6 +110,65 @@ export const SectionTitle = ({ children, accent = "#0ea5e9" }) => (
     {children}
   </h3>
 );
+
+/**
+ * Full-screen loading overlay and/or error banner for calculator pages.
+ *
+ * When `loading` is true: renders a fixed, blurred full-screen overlay with a
+ * centred card (spinner + label) — identical in feel to the passphrase modal
+ * so the user always knows the app is busy.
+ *
+ * When `error` is set (and not loading): renders a non-blocking red banner so
+ * the user can read the error while still seeing the last calculated values.
+ *
+ * Renders nothing when both are falsy.
+ */
+export function CalcStatusBar({ loading, error }) {
+  if (!loading && !error) return null;
+
+  if (loading) {
+    return (
+      <div style={{
+        position:"fixed", inset:0,
+        background:"rgba(0,0,0,0.55)",
+        backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)",
+        zIndex:9990,
+        display:"flex", alignItems:"center", justifyContent:"center",
+        fontFamily:"'Inter',sans-serif",
+        animation:"_fincalc_fadein 0.18s ease",
+      }}>
+        <div style={{
+          background:"var(--card-bg)",
+          border:"1px solid var(--card-border)",
+          borderRadius:20,
+          padding:"36px 48px",
+          display:"flex", flexDirection:"column", alignItems:"center", gap:18,
+          boxShadow:"0 32px 80px rgba(0,0,0,0.6)",
+          animation:"_fincalc_scalein 0.2s ease",
+          minWidth:200,
+        }}>
+          <div style={{
+            width:40, height:40,
+            border:"3.5px solid rgba(16,185,129,0.2)",
+            borderTopColor:"#10b981",
+            borderRadius:"50%",
+            animation:"_fincalc_spin 0.75s linear infinite",
+          }} />
+          <div style={{ color:"var(--text-secondary)", fontSize:14, fontWeight:600, letterSpacing:0.2 }}>
+            Calculating…
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background:"rgba(239,68,68,0.08)", borderBottom:"1px solid rgba(239,68,68,0.18)", padding:"8px 24px", display:"flex", alignItems:"center", gap:8, fontSize:13, color:"#ef4444", fontWeight:600, animation:"_fincalc_fadein 0.2s ease" }}>
+      <span style={{ fontSize:15 }}>⚠</span>
+      <span>{error} — showing last calculated values</span>
+    </div>
+  );
+}
 
 /** Data row used in breakdown tables. highlight: "green"|"red"|"yellow". */
 export const Row = ({ label, value, bold, highlight, muted, sub }) => (
@@ -582,7 +654,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
     if (!isFinite(n)) return "Error";
     const s = parseFloat(n.toPrecision(12)).toString();
     const [int, dec] = s.split(".");
-    const fi = parseInt(int).toLocaleString("en-IN");
+    const fi = parseInt(int, 10).toLocaleString("en-IN");
     return dec !== undefined ? `${fi}.${dec}` : fi;
   };
 
@@ -591,7 +663,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
     if (!c || c==="-") return c||"0";
     const neg = c.startsWith("-");
     const [int,dec] = c.replace(/^-/,"").split(".");
-    const fi = parseInt(int||"0").toLocaleString("en-IN");
+    const fi = parseInt(int||"0", 10).toLocaleString("en-IN");
     const base = (neg?"−":"")+fi;
     return dec!==undefined ? base+"."+dec : base;
   };

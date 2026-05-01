@@ -17,6 +17,7 @@ import {
   Input, Slider, MonthYearPicker,
   ChartTooltip, FieldHelp,
   CalcHeader,
+  CalcStatusBar,
   FloatingCalculator,
   FloatingAddToDashboard,
   CollapsibleSection,
@@ -318,7 +319,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
     }, 400);
   };
 
-  const { result }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
+  const { result, loading, error }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
   const { result: baseline } = useCalcResult("/api/calc/sip", { ...s, extraInvestments: [] }, DEFAULT_SIP_RESULT);
   const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal, totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt, totalBankInterest, totalBankInterestTax } = result;
 
@@ -368,6 +369,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           ["Infl.-Adj.",     lakh(finalInflAdj),  PURPLE],
         ]}
       />
+
+      <CalcStatusBar loading={loading} error={error} />
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 

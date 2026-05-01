@@ -17,6 +17,7 @@ import {
   Input, Slider, MonthYearPicker,
   SimpleTooltip, ChartTooltip, FieldHelp,
   CalcHeader,
+  CalcStatusBar,
   FloatingCalculator,
   FloatingAddToDashboard,
   CollapsibleSection,
@@ -330,7 +331,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
   const isMobile = useIsMobile();
   const extras = s.extraPayments || [];
 
-  const { result: loanResult } = useCalcResult("/api/calc/loan", s, DEFAULT_EMI_RESULT);
+  const { result: loanResult, loading, error } = useCalcResult("/api/calc/loan", s, DEFAULT_EMI_RESULT);
   const { emi, currentEmi, rows, totalPaid, totalInterest, totalPrepaid,
     paidOffMonth, yearly, baseInterest, interestSaved, monthsSaved } = loanResult;
 
@@ -365,6 +366,8 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
           ...(monthsSaved > 0 ? [["Months Saved", String(monthsSaved), C_GRN]] : []),
         ]}
       />
+
+      <CalcStatusBar loading={loading} error={error} />
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 

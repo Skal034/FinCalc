@@ -16,6 +16,7 @@ import {
   Input, CappedInput, ReadOnlyField, EPFDropdown, Select, Toggle, FlexBar,
   SimpleTooltip, FieldHelp,
   CalcHeader, StepNav,
+  CalcStatusBar,
   FloatingCalculator,
   FloatingAddToDashboard,
 } from "./shared-ui";
@@ -319,7 +320,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
   const setStep = v => setState(p => ({ ...p, step: v }));
   const step    = state.step || 0;
   const isMobile = useIsMobile();
-  const { result: r } = useCalcResult("/api/calc/old-tax", s, DEFAULT_OLD_TAX_RESULT);
+  const { result: r, loading, error } = useCalcResult("/api/calc/old-tax", s, DEFAULT_OLD_TAX_RESULT);
 
   const isBasic = (s.salaryMode ?? "ctc") === "basic";
   const setFlex = field => v => {
@@ -352,6 +353,8 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
           ["Monthly Tax",     lakh(r.monthly.totalTax),    "#ef4444"],
         ]}
       />
+
+      <CalcStatusBar loading={loading} error={error} />
 
       <StepNav steps={STEPS} step={step} setStep={setStep} isMobile={isMobile} accent={ACCENT} grad={GRAD} />
 

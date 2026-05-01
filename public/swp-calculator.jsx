@@ -17,6 +17,7 @@ import {
   Input, Slider, MonthYearPicker,
   ChartTooltip, FieldHelp,
   CalcHeader,
+  CalcStatusBar,
   FloatingCalculator,
   FloatingAddToDashboard,
   CollapsibleSection,
@@ -277,7 +278,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const withdrawals = s.extraWithdrawals || [];
   const investments = s.extraInvestments || [];
 
-  const { result }   = useCalcResult("/api/calc/swp", s, DEFAULT_SWP_RESULT);
+  const { result, loading, error }   = useCalcResult("/api/calc/swp", s, DEFAULT_SWP_RESULT);
   const { result: baseline } = useCalcResult("/api/calc/swp", { ...s, extraWithdrawals: [] }, DEFAULT_SWP_RESULT);
   const { rows, finalValue, finalInflAdj, totalWithdrawn, depletionYear, inflWithdrawal, extraWdrTotal, extraInvTotal } = result;
 
@@ -311,6 +312,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           ["Monthly Withdrawal", lakh(s.monthlyWithdrawal),  "#f97316"],
         ]}
       />
+
+      <CalcStatusBar loading={loading} error={error} />
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 
