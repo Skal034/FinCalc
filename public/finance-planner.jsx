@@ -587,6 +587,8 @@ function AppInner({ states, setters }) {
   // ── Modal state for naming new items ─────────────────────────────────────
   const [modalOpen, setModalOpen] = useState(false);
   const [pendingAdd, setPendingAdd] = useState(null); // { type, calcState }
+  // Pending SIP link: set when navigating to /sip from an investment expense
+  const [pendingSipLink, setPendingSipLink] = useState(null); // { expenseId, expenseSource: "template"|"yearly" }
 
   // ── Auto-save: only the dashboard state is persisted ─────────────────────
   useEffect(() => {
@@ -622,7 +624,7 @@ function AppInner({ states, setters }) {
       })();
       return {
         ...prev,
-        [type]: [...prev[type], { name: itemName, ...calcState, id: genId(), savedAt: Date.now() }],
+        [type]: [...prev[type], { name: itemName, id: genId(), ...calcState, savedAt: Date.now() }],
       };
     });
     // Reset the calculator back to its defaults after pinning
@@ -657,7 +659,25 @@ function AppInner({ states, setters }) {
   // ── Handle modal confirmation ────────────────────────────────────────────
   const handleNameConfirm = (name) => {
     if (pendingAdd) {
-      addToDashboard(pendingAdd.type, pendingAdd.calcState, name);
+      let calcState = pendingAdd.calcState;
+      if (pendingAdd.type === "sip" && pendingSipLink) {
+        // Pre-assign an ID so we can link back to the expense
+        const newSipId = genId();
+        calcState = { ...calcState, id: newSipId, linkedExpenseId: pendingSipLink.expenseId };
+        const { expenseId, expenseSource } = pendingSipLink;
+        const sipLumpsum = calcState.lumpsum || 0;
+        setters.setDashboardState(prev => {
+          const key = expenseSource === "yearly" ? "yearlyExpenses" : "expenses";
+          return {
+            ...prev,
+            [key]: (prev[key] || []).map(e =>
+              e.id === expenseId ? { ...e, linkedSipId: newSipId, amount: sipLumpsum } : e
+            ),
+          };
+        });
+        setPendingSipLink(null);
+      }
+      addToDashboard(pendingAdd.type, calcState, name);
       setModalOpen(false);
       setPendingAdd(null);
     }
@@ -713,6 +733,11 @@ function AppInner({ states, setters }) {
                 onViewLoan={item => { setters.setLoanState(item); navigate("/loan"); }}
                 onAddSip={() => {
                   setters.setSipState(CALC_DEFAULTS.sip);
+                  navigate("/sip");
+                }}
+                onAddSipPrefilled={({ expenseId, expenseSource, amount }) => {
+                  setPendingSipLink({ expenseId, expenseSource });
+                  setters.setSipState({ ...CALC_DEFAULTS.sip, lumpsum: amount });
                   navigate("/sip");
                 }}
                 onAddSwp={() => {

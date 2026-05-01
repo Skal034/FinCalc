@@ -2,7 +2,7 @@
 // FINANCIAL DASHBOARD  •  Salary comparison · Investments · Loans
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "./use-mobile";
 import {
@@ -1362,9 +1362,61 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// MONTHLY BUDGET TRACKER — helper functions
+// ══════════════════════════════════════════════════════════════════════════════
+function toMonthId(year, month) {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+function currentMonthId() {
+  const n = new Date(); return toMonthId(n.getFullYear(), n.getMonth() + 1);
+}
+function prevMonthId(id) {
+  const [y, m] = id.split("-").map(Number);
+  return m === 1 ? toMonthId(y - 1, 12) : toMonthId(y, m - 1);
+}
+function nextMonthId(id) {
+  const [y, m] = id.split("-").map(Number);
+  return m === 12 ? toMonthId(y + 1, 1) : toMonthId(y, m + 1);
+}
+function monthLabel(id) {
+  const [y, m] = id.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
+function monthDiff(id) {
+  const n = new Date(); const curId = toMonthId(n.getFullYear(), n.getMonth() + 1);
+  const [cy, cm] = curId.split("-").map(Number); const [iy, im] = id.split("-").map(Number);
+  return (iy - cy) * 12 + (im - cm);
+}
+
+function getMonthNet({ record, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly }) {
+  const monthExpenses = record?.expenses ?? expenseItems;
+  const salary = salarySource?.amount ?? 0;
+  const mOtherInc = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const yearlyInc = (record?.yearlyIncomesApplied || []).reduce((s, id) => {
+    const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0);
+  }, 0);
+  const bonusInc = (record?.bonusesApplied || []).reduce((s, id) => {
+    const b = (salaryBonuses || []).find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0);
+  }, 0);
+  const extraInc = (record?.extraIncomes || []).reduce((s, e) => s + (e.amount || 0), 0);
+  const inflow = salary + mOtherInc + swpMonthly + yearlyInc + bonusInc + extraInc;
+  const baseExp = monthExpenses.reduce((s, e) => s + (e.amount || 0), 0);
+  const yearlyExp = (record?.yearlyExpensesApplied || []).reduce((s, id) => {
+    const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0);
+  }, 0);
+  const extraExp = (record?.extraExpenses || []).reduce((s, e) => s + (e.amount || 0), 0);
+  return inflow - (mEmi + mSip + baseExp + yearlyExp + extraExp);
+}
+
+function makeEmptyRecord(id) {
+  const [y, m] = id.split("-").map(Number);
+  return { id, year: y, month: m, openingBalance: null, expenses: null, yearlyExpensesApplied: [], yearlyIncomesApplied: [], bonusesApplied: [], extraIncomes: [], extraExpenses: [], notes: "" };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, yearStartMonth = 1, onYearStartMonthChange, onSipItemsChange, navMap = {}, onAddSipPrefilled }) {
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
   const [rawAmt,     setRawAmt]       = useState("");
@@ -1378,49 +1430,88 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
   const [yIncRawAmt,     setYIncRawAmt]     = useState("");
   const [expOpen, setExpOpen] = useState(true);
   const [incOpen, setIncOpen] = useState(true);
+  const [selectedMonthId, setSelectedMonthId] = useState(() => currentMonthId());
+  const [trackerOpen, setTrackerOpen]         = useState(true);
+  const [eventsOpen, setEventsOpen]           = useState(true);
+  const [extraExpOpen, setExtraExpOpen]       = useState(true);
+  const [exLabelInput, setExLabelInput]       = useState("");
+  const [exRawAmt, setExRawAmt]               = useState("");
+  const [exIncLabelInput, setExIncLabelInput] = useState("");
+  const [exIncRawAmt, setExIncRawAmt]         = useState("");
+  const [obRaw, setObRaw]                     = useState("");
+  const [editOb, setEditOb]                   = useState(false);
+  const [editingExp, setEditingExp]           = useState(null); // { id, label, rawAmt, list: "month"|"yearly"|"template" }
+  const [linkingExpId, setLinkingExpId]       = useState(null); // id of expense row showing the link picker
+  const [linkingExpList, setLinkingExpList]   = useState(null); // "month"|"yearly"|"template"
 
   const isYearly = view === "yearly";
 
+  // ── Selected month record ─────────────────────────────────────────────────
+  const selectedRecord = useMemo(() =>
+    monthlyRecords.find(r => r.id === selectedMonthId) || null,
+    [monthlyRecords, selectedMonthId]
+  );
+  const isFuture       = monthDiff(selectedMonthId) > 0;
+  const isCurrentMonth = selectedMonthId === currentMonthId();
+
   // ── Salary source ──────────────────────────────────────────────────────────
   const salarySource = useMemo(() => {
-    const get = (r, label) => ({ amount: r.monthly.finalInHand, label, netBonus: r.netBonus || 0 });
+    const get = (r, label) => ({
+      amount: r.monthly.finalInHand, label, netBonus: r.netBonus || 0,
+      bonuses: r.bonuses || [],
+      bonusTaxFactor: r.totalBonus > 0 ? (r.netBonus || 0) / r.totalBonus : 1,
+    });
     if (newR && oldR) return newR.monthly.finalInHand >= oldR.monthly.finalInHand ? get(newR, "Salary · New Regime") : get(oldR, "Salary · Old Regime");
     if (newR) return get(newR, "Salary · New Regime");
     if (oldR) return get(oldR, "Salary · Old Regime");
     return null;
   }, [newR, oldR]);
 
-  // ── Monthly base figures ───────────────────────────────────────────────────
-  const swpMonthly   = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
-  const mEmi         = loanResults.reduce((s, r) => s + r.emi, 0);
-  const activeSipItems = sipItems.filter(item => item.mode !== "fd" && (item.monthlySIP || 0) > 0);
-  const mSip           = activeSipItems.reduce((s, item) => s + item.monthlySIP, 0);
-  const mInvest         = expenseItems.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
-  const mLiving         = expenseItems.reduce((s, e) => s + (e.amount || 0), 0);
+  const salaryBonuses = useMemo(() => {
+    if (!salarySource?.bonuses?.length) return [];
+    const factor = salarySource.bonusTaxFactor ?? 1;
+    return salarySource.bonuses.map(b => ({ ...b, netAmount: Math.round(b.amount * factor) }));
+  }, [salarySource]);
+
+  // ── Monthly base figures ──────────────────────────────────────────────────
+  // Monthly view uses the selected month's own expenses; yearly view uses global template
+  const effectiveExpenses = !isYearly ? (selectedRecord?.expenses ?? expenseItems) : expenseItems;
+
+  const swpMonthly      = swpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
+  const mEmi            = loanResults.reduce((s, r) => s + r.emi, 0);
+  const activeSipItems  = sipItems.filter(item => item.mode !== "fd" && (item.monthlySIP || 0) > 0);
+  const mSip            = activeSipItems.reduce((s, item) => s + item.monthlySIP, 0);
+  const mInvest         = effectiveExpenses.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
+  const mLiving         = effectiveExpenses.reduce((s, e) => s + (e.amount || 0), 0);
   const mNonInvest      = mLiving - mInvest;
-  const mInvestCount    = expenseItems.filter(e => e.isInvestment).length;
-  const mNonInvestCount = expenseItems.length - mInvestCount;
+  const mInvestCount    = effectiveExpenses.filter(e => e.isInvestment).length;
+  const mNonInvestCount = effectiveExpenses.length - mInvestCount;
   const oneTimeTotal    = yearlyExpenses.reduce((s, e) => s + (e.amount || 0), 0);
   const yInvest         = yearlyExpenses.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const yNonInvest      = oneTimeTotal - yInvest;
   const yInvestCount    = yearlyExpenses.filter(e => e.isInvestment).length;
   const yNonInvestCount = yearlyExpenses.length - yInvestCount;
 
-  // ── Scale by view — all recurring amounts × mult, one-time added for yearly ─
-  const mult          = isYearly ? 12 : 1;
-  const mOtherIncome  = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
-  const yOtherIncome  = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
-  const totalInflow   = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : 0);
-  const totalOutflow  = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : 0);
-  const netSurplus  = totalInflow - totalOutflow;
-  const hasSurplus  = netSurplus >= 0;
+  // ── Scale by view ─────────────────────────────────────────────────────────
+  const mult         = isYearly ? 12 : 1;
+  const mOtherIncome = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const yOtherIncome = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  // Per-month extra items (only relevant in monthly view)
+  const mExtraInc       = !isYearly ? (selectedRecord?.extraIncomes  || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
+  const mExtraExp       = !isYearly ? (selectedRecord?.extraExpenses || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
+  const mYearlyIncApplied = !isYearly ? (selectedRecord?.yearlyIncomesApplied || []).reduce((s, id) => { const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0); }, 0) : 0;
+  const mYearlyExpApplied = !isYearly ? (selectedRecord?.yearlyExpensesApplied || []).reduce((s, id) => { const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0); }, 0) : 0;
+  const mBonusApplied     = !isYearly ? (selectedRecord?.bonusesApplied || []).reduce((s, id) => { const b = salaryBonuses.find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0); }, 0) : 0;
+  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied);
+  const totalOutflow = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied);
+  const netSurplus   = totalInflow - totalOutflow;
+  const hasSurplus   = netSurplus >= 0;
 
-  // ── Ratio chips — fully loaded (one-time factored into yearly rates) ───────
-  const savingsRate = totalInflow > 0 ? (netSurplus / totalInflow) * 100 : null;
-  const dtiRatio    = totalInflow > 0 && mEmi > 0 ? (mEmi * mult / totalInflow) * 100 : null;
+  // ── Ratio chips ────────────────────────────────────────────────────────────
+  const savingsRate      = totalInflow > 0 ? (netSurplus / totalInflow) * 100 : null;
+  const dtiRatio         = totalInflow > 0 && mEmi > 0 ? (mEmi * mult / totalInflow) * 100 : null;
   const totalInvestments = (mSip + epfMonthly + mInvest) * mult + (isYearly ? yInvest : 0);
-  const investRate  = totalInflow > 0 && totalInvestments > 0
-    ? (totalInvestments / totalInflow) * 100 : null;
+  const investRate       = totalInflow > 0 && totalInvestments > 0 ? (totalInvestments / totalInflow) * 100 : null;
 
   // ── Allocation bar ─────────────────────────────────────────────────────────
   const surplusSeg = Math.max(0, netSurplus);
@@ -1431,21 +1522,18 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
     epfMonthly * mult > 0 && { key: "EPF",         pct: (epfMonthly * mult) / totalInflow, col: "#0d9488" },
     xInvest           > 0 && { key: "Investments", pct: xInvest             / totalInflow, col: "#a855f7" },
     mNonInvest * mult > 0 && { key: "Expenses",    pct: (mNonInvest * mult) / totalInflow, col: C_AMB     },
-    (isYearly ? yNonInvest : 0) > 0 && { key: "One-time",    pct: yNonInvest / totalInflow, col: "#ec4899" },
+    (isYearly ? yNonInvest : 0) > 0 && { key: "One-time", pct: yNonInvest / totalInflow, col: "#ec4899" },
     surplusSeg        > 0 && { key: "Surplus",     pct: surplusSeg          / totalInflow, col: C_GRN     },
   ].filter(Boolean) : [];
 
-  // ── Amortized yearly expense impact (shown only in monthly view) ───────────
-  // Net one-time drag = yearly expenses minus yearly incomes excluded from monthly view
-  const netBonus              = salarySource?.netBonus || 0;
-  const yNetOneTime           = oneTimeTotal - yOtherIncome - netBonus; // positive = net cost, negative = net windfall
-  const amortizedYearly       = yNetOneTime / 12;
-  const effectiveMonthly      = netSurplus - amortizedYearly;
-  const pendingExpenseAmt     = parseFloat(rawAmt.replace(/,/g, "")) || 0;
-  const yearlySurplusAfterAdd = (netSurplus - pendingExpenseAmt) * 12 - yNetOneTime;
-  const showAddExpenseWarning = !isYearly && pendingExpenseAmt > 0 && yearlySurplusAfterAdd <= 0;
-
   // ── Add handlers ───────────────────────────────────────────────────────────
+  const addMonthExpense = () => {
+    const amt = parseFloat(rawAmt.replace(/,/g, ""));
+    if (!labelInput.trim() || !amt || amt <= 0) return;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    updateSelectedRecord(rec => ({ ...rec, expenses: [...(rec.expenses ?? []), { id, label: labelInput.trim(), amount: amt, isInvestment: addAsInvest }] }));
+    setLabelInput(""); setRawAmt(""); setAddAsInvest(false);
+  };
   const addExpense = () => {
     const amt = parseFloat(rawAmt.replace(/,/g, ""));
     if (!labelInput.trim() || !amt || amt <= 0) return;
@@ -1453,7 +1541,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
     onExpensesChange([...expenseItems, { id, label: labelInput.trim(), amount: amt, isInvestment: addAsInvest }]);
     setLabelInput(""); setRawAmt(""); setAddAsInvest(false);
   };
-
   const addYearlyExpense = () => {
     const amt = parseFloat(yRawAmt.replace(/,/g, ""));
     if (!yLabelInput.trim() || !amt || amt <= 0) return;
@@ -1461,7 +1548,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
     onYearlyExpensesChange([...yearlyExpenses, { id, label: yLabelInput.trim(), amount: amt, isInvestment: yAddAsInvest }]);
     setYLabelInput(""); setYRawAmt(""); setYAddAsInvest(false);
   };
-
   const addOtherIncome = () => {
     const amt = parseFloat(incRawAmt.replace(/,/g, ""));
     if (!incLabelInput.trim() || !amt || amt <= 0) return;
@@ -1469,7 +1555,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
     onOtherIncomesChange([...otherIncomes, { id, label: incLabelInput.trim(), amount: amt }]);
     setIncLabelInput(""); setIncRawAmt("");
   };
-
   const addYearlyOtherIncome = () => {
     const amt = parseFloat(yIncRawAmt.replace(/,/g, ""));
     if (!yIncLabelInput.trim() || !amt || amt <= 0) return;
@@ -1478,31 +1563,266 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
     setYIncLabelInput(""); setYIncRawAmt("");
   };
 
+  // ── Budget tracker helpers ─────────────────────────────────────────────────
+  const updateSelectedRecord = useCallback((updater) => {
+    if (!onMonthlyRecordChange) return;
+    const existing = monthlyRecords.find(r => r.id === selectedMonthId);
+    const base = existing
+      ? { ...existing, expenses: existing.expenses ?? [...expenseItems] }
+      : { ...makeEmptyRecord(selectedMonthId), expenses: [...expenseItems] };
+    const updated = updater(base);
+    onMonthlyRecordChange(existing
+      ? monthlyRecords.map(r => r.id === selectedMonthId ? updated : r)
+      : [...monthlyRecords, updated]
+    );
+  }, [monthlyRecords, selectedMonthId, onMonthlyRecordChange, expenseItems]);
+
+  const toggleYearlyExpense = useCallback((expId, isIncome) => {
+    updateSelectedRecord(rec => {
+      const key = isIncome ? "yearlyIncomesApplied" : "yearlyExpensesApplied";
+      const cur = rec[key] || [];
+      return { ...rec, [key]: cur.includes(expId) ? cur.filter(x => x !== expId) : [...cur, expId] };
+    });
+  }, [updateSelectedRecord]);
+
+  const toggleBonus = useCallback((bonusId) => {
+    updateSelectedRecord(rec => {
+      const cur = rec.bonusesApplied || [];
+      return { ...rec, bonusesApplied: cur.includes(bonusId) ? cur.filter(x => x !== bonusId) : [...cur, bonusId] };
+    });
+  }, [updateSelectedRecord]);
+
+  const saveEditExp = useCallback((effectiveExpensesArg) => {
+    if (!editingExp) return;
+    const amt = parseFloat(editingExp.rawAmt.replace(/,/g, ""));
+    if (!editingExp.label.trim() || !amt || amt <= 0) return;
+    const { id, list } = editingExp;
+    const label = editingExp.label.trim();
+    // Find expense to check for linked SIP
+    const lookupArr = list === "month" ? (effectiveExpensesArg || []) : list === "yearly" ? yearlyExpenses : expenseItems;
+    const expItem = lookupArr.find(e => e.id === id);
+    if (expItem?.linkedSipId && onSipItemsChange) {
+      const linked = sipItems.find(s => s.id === expItem.linkedSipId);
+      if (linked && linked.mode === "sip") {
+        const navEntry = linked.schemeCode ? navMap[linked.schemeCode] : null;
+        const updatedSip = navEntry
+          ? { ...linked, units: (linked.units || 0) + amt / navEntry.nav }
+          : { ...linked, lumpsum: (linked.lumpsum || 0) + amt };
+        onSipItemsChange(sipItems.map(s => s.id === linked.id ? updatedSip : s));
+      }
+    }
+    if (list === "month") {
+      updateSelectedRecord(rec => ({ ...rec, expenses: (rec.expenses ?? expenseItems).map(e => e.id === id ? { ...e, label, amount: amt } : e) }));
+    } else if (list === "yearly") {
+      onYearlyExpensesChange(yearlyExpenses.map(e => e.id === id ? { ...e, label, amount: amt } : e));
+    } else if (list === "template") {
+      onExpensesChange(expenseItems.map(e => e.id === id ? { ...e, label, amount: amt } : e));
+    }
+    setEditingExp(null);
+  }, [editingExp, updateSelectedRecord, expenseItems, yearlyExpenses, onYearlyExpensesChange, onExpensesChange, sipItems, navMap, onSipItemsChange]);
+
+  const linkToExistingSip = useCallback((expId, expList, sipId, effectiveExpensesArg) => {
+    const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
+    const expItem = lookupArr.find(e => e.id === expId);
+    const linked = sipItems.find(s => s.id === sipId);
+    if (!expItem || !linked) return;
+    if (onSipItemsChange) {
+      const navEntry = linked.schemeCode ? navMap[linked.schemeCode] : null;
+      const updatedSip = navEntry
+        ? { ...linked, units: (linked.units || 0) + expItem.amount / navEntry.nav, linkedExpenseId: expId }
+        : { ...linked, lumpsum: (linked.lumpsum || 0) + expItem.amount, linkedExpenseId: expId };
+      onSipItemsChange(sipItems.map(s => s.id === sipId ? updatedSip : s));
+    }
+    const updater = e => e.id === expId ? { ...e, linkedSipId: sipId } : e;
+    if (expList === "month") updateSelectedRecord(rec => ({ ...rec, expenses: (rec.expenses ?? expenseItems).map(updater) }));
+    else if (expList === "yearly") onYearlyExpensesChange(yearlyExpenses.map(updater));
+    else onExpensesChange(expenseItems.map(updater));
+    setLinkingExpId(null); setLinkingExpList(null);
+  }, [expenseItems, yearlyExpenses, sipItems, navMap, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord]);
+
+  const unlinkSip = useCallback((expId, expList, effectiveExpensesArg) => {
+    const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
+    const expItem = lookupArr.find(e => e.id === expId);
+    if (expItem?.linkedSipId && onSipItemsChange) {
+      onSipItemsChange(sipItems.map(s => s.id === expItem.linkedSipId ? { ...s, linkedExpenseId: undefined } : s));
+    }
+    const updater = e => e.id === expId ? { ...e, linkedSipId: undefined } : e;
+    if (expList === "month") updateSelectedRecord(rec => ({ ...rec, expenses: (rec.expenses ?? expenseItems).map(updater) }));
+    else if (expList === "yearly") onYearlyExpensesChange(yearlyExpenses.map(updater));
+    else onExpensesChange(expenseItems.map(updater));
+  }, [expenseItems, yearlyExpenses, sipItems, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord]);
+
+  const removeMonthExpense = useCallback((expId) => {
+    updateSelectedRecord(rec => ({ ...rec, expenses: (rec.expenses || []).filter(e => e.id !== expId) }));
+  }, [updateSelectedRecord]);
+
+  const toggleMonthExpInvest = useCallback((expId) => {
+    updateSelectedRecord(rec => ({ ...rec, expenses: (rec.expenses || []).map(e => e.id === expId ? { ...e, isInvestment: !e.isInvestment } : e) }));
+  }, [updateSelectedRecord]);
+
+  const addExtraExpense = useCallback(() => {
+    const amt = parseFloat(exRawAmt.replace(/,/g, ""));
+    if (!exLabelInput.trim() || !amt || amt <= 0) return;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id, label: exLabelInput.trim(), amount: amt }] }));
+    setExLabelInput(""); setExRawAmt("");
+  }, [exLabelInput, exRawAmt, updateSelectedRecord]);
+
+  const removeExtraExpense = useCallback((id) => {
+    updateSelectedRecord(rec => ({ ...rec, extraExpenses: (rec.extraExpenses || []).filter(e => e.id !== id) }));
+  }, [updateSelectedRecord]);
+
+  const addExtraIncome = useCallback(() => {
+    const amt = parseFloat(exIncRawAmt.replace(/,/g, ""));
+    if (!exIncLabelInput.trim() || !amt || amt <= 0) return;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    updateSelectedRecord(rec => ({ ...rec, extraIncomes: [...(rec.extraIncomes || []), { id, label: exIncLabelInput.trim(), amount: amt }] }));
+    setExIncLabelInput(""); setExIncRawAmt("");
+  }, [exIncLabelInput, exIncRawAmt, updateSelectedRecord]);
+
+  const removeExtraIncome = useCallback((id) => {
+    updateSelectedRecord(rec => ({ ...rec, extraIncomes: (rec.extraIncomes || []).filter(e => e.id !== id) }));
+  }, [updateSelectedRecord]);
+
+  const setMonthOpeningBalance = useCallback(() => {
+    const amt = parseFloat(obRaw.replace(/,/g, ""));
+    if (isNaN(amt) || amt < 0) return;
+    updateSelectedRecord(rec => ({ ...rec, openingBalance: amt }));
+    setObRaw(""); setEditOb(false);
+  }, [obRaw, updateSelectedRecord]);
+
+  // ── Per-month balance ─────────────────────────────────────────────────────
+  const monthNet = useMemo(() => getMonthNet({
+    record: selectedRecord, expenseItems: effectiveExpenses,
+    yearlyExpenses, yearlyOtherIncomes, otherIncomes,
+    salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly,
+  }), [selectedRecord, effectiveExpenses, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly]);
+  const monthOpeningBalance = selectedRecord?.openingBalance ?? null;
+  const monthClosingBalance = monthOpeningBalance !== null ? monthOpeningBalance + monthNet : null;
+
+  // ── Month navigator limits (±12 from today) ───────────────────────────────
+  const [minMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() - 11; while (m <= 0) { m += 12; y--; } return toMonthId(y, m); });
+  const [maxMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 13; while (m > 12) { m -= 12; y++; } return toMonthId(y, m); });
+
   return (
     <Card style={{ marginBottom: 8 }}>
       {/* Header with toggle */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ width: 3, height: 20, background: DASH_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
-          <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>
-            {isYearly ? "Yearly" : "Monthly"} Budget Summary
-          </span>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ width: 3, height: 20, background: DASH_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
+            <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>
+              {isYearly ? "Yearly" : "Monthly"} Budget Summary
+            </span>
+          </div>
+          {/* Monthly / Yearly pill toggle */}
+          <div style={{ display: "flex", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 10, padding: 3, gap: 2 }}>
+            {["monthly", "yearly"].map(v => (
+              <button key={v} onClick={() => setView(v)} style={{
+                padding: "5px 14px", borderRadius: 8, border: "none", cursor: "pointer",
+                fontWeight: 700, fontSize: 12,
+                background: view === v ? DASH_GRAD : "transparent",
+                color: view === v ? "#fff" : "var(--text-muted)",
+                transition: "all 0.2s",
+              }}>
+                {v === "monthly" ? "Monthly" : "Yearly"}
+              </button>
+            ))}
+          </div>
         </div>
-        {/* Monthly / Yearly pill toggle */}
-        <div style={{ display: "flex", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 10, padding: 3, gap: 2 }}>
-          {["monthly", "yearly"].map(v => (
-            <button key={v} onClick={() => setView(v)} style={{
-              padding: "5px 14px", borderRadius: 8, border: "none", cursor: "pointer",
-              fontWeight: 700, fontSize: 12,
-              background: view === v ? DASH_GRAD : "transparent",
-              color: view === v ? "#fff" : "var(--text-muted)",
-              transition: "all 0.2s",
-            }}>
-              {v === "monthly" ? "Monthly" : "Yearly"}
-            </button>
-          ))}
-        </div>
+
+        {/* Month navigator (monthly view only) */}
+        {!isYearly && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10, flexWrap: "wrap", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button
+                onClick={() => setSelectedMonthId(prevMonthId(selectedMonthId))}
+                disabled={selectedMonthId <= minMonthId}
+                style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 10px", cursor: selectedMonthId <= minMonthId ? "default" : "pointer", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, opacity: selectedMonthId <= minMonthId ? 0.35 : 1 }}>‹</button>
+              <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, minWidth: 130, textAlign: "center" }}>{monthLabel(selectedMonthId)}</span>
+              <button
+                onClick={() => setSelectedMonthId(nextMonthId(selectedMonthId))}
+                disabled={selectedMonthId >= maxMonthId}
+                style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 10px", cursor: selectedMonthId >= maxMonthId ? "default" : "pointer", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, opacity: selectedMonthId >= maxMonthId ? 0.35 : 1 }}>›</button>
+              {!isCurrentMonth && (
+                <button onClick={() => setSelectedMonthId(currentMonthId())} style={{ background: "transparent", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 9px", cursor: "pointer", color: "var(--text-muted)", fontSize: 10, fontWeight: 700 }}>Today</button>
+              )}
+            </div>
+            {isFuture && (
+              <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 6, padding: "3px 9px", background: "rgba(99,102,241,0.1)", color: "#6366f1", border: "1px solid rgba(99,102,241,0.2)" }}>Projected</span>
+            )}
+          </div>
+        )}
+
+        {/* Financial year label + start-month picker (yearly view only) */}
+        {isYearly && (() => {
+          const now = new Date();
+          const todayM = now.getMonth() + 1;
+          const todayY = now.getFullYear();
+          const fyStartYear = todayM >= yearStartMonth ? todayY : todayY - 1;
+          const fyEndMonth  = ((yearStartMonth - 2 + 12) % 12) + 1;
+          const fyEndYear   = fyStartYear + (fyEndMonth < yearStartMonth ? 1 : 0);
+          const fmtMY = (m, y) => new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+          const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+          return (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
+              <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>
+                {fmtMY(yearStartMonth, fyStartYear)} – {fmtMY(fyEndMonth, fyEndYear)}
+              </span>
+              <span style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic" }}>Current financial year</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600 }}>Year starts in</span>
+                <select
+                  value={yearStartMonth}
+                  onChange={e => onYearStartMonthChange && onYearStartMonthChange(Number(e.target.value))}
+                  style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600, padding: "8px 10px", outline: "none", cursor: "pointer" }}
+                >
+                  {MONTHS.map((name, i) => (
+                    <option key={i + 1} value={i + 1}>{name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          );
+        })()}
       </div>
+
+      {/* Balance row — per-month opening/closing */}
+      {!isYearly && monthOpeningBalance === null && !editOb && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(99,102,241,0.07)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 12 }}>
+          <span style={{ color: "var(--text-secondary)", flex: 1, lineHeight: 1.4 }}>Set an opening balance for {monthLabel(selectedMonthId)} to track closing balance.</span>
+          <button onClick={() => setEditOb(true)} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 14px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Set Balance</button>
+        </div>
+      )}
+      {!isYearly && editOb && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", background: "rgba(99,102,241,0.07)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, flexWrap: "wrap" }}>
+          <span style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 600, flexShrink: 0 }}>Opening balance · {monthLabel(selectedMonthId)}:</span>
+          <input
+            autoFocus value={obRaw}
+            onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+(\.\d{0,2})?$/.test(s)) setObRaw(s ? fmtINR(s) : ""); }}
+            onKeyDown={e => e.key === "Enter" && setMonthOpeningBalance()}
+            placeholder="₹ Opening balance"
+            inputMode="numeric"
+            style={{ flex: "1 1 140px", background: "var(--input-bg)", border: "1.5px solid rgba(99,102,241,0.4)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
+          />
+          <button onClick={setMonthOpeningBalance} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Save</button>
+          <button onClick={() => { setEditOb(false); setObRaw(""); }} style={{ flexShrink: 0, background: "transparent", border: "1px solid var(--row-border)", borderRadius: 8, padding: "8px 12px", color: "var(--text-muted)", fontSize: 12, cursor: "pointer" }}>Cancel</button>
+        </div>
+      )}
+      {!isYearly && monthOpeningBalance !== null && monthClosingBalance !== null && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 10, padding: "10px 16px", marginBottom: 16, flexWrap: "wrap" }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-muted)", marginBottom: 3 }}>Opening Balance</div>
+            <div style={{ fontWeight: 800, fontSize: 14, color: "var(--text-primary)" }}>{lakh(Math.round(monthOpeningBalance))}</div>
+          </div>
+          <div style={{ color: "var(--text-muted)", fontSize: 18 }}>→</div>
+          <div style={{ flex: 1, textAlign: "right" }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-muted)", marginBottom: 3 }}>Closing Balance</div>
+            <div style={{ fontWeight: 800, fontSize: 14, color: monthClosingBalance >= monthOpeningBalance ? C_GRN : C_RED }}>{lakh(Math.round(monthClosingBalance))}</div>
+          </div>
+          <button onClick={() => setEditOb(true)} title="Edit opening balance" style={{ background: "transparent", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "var(--text-muted)", fontSize: 11 }}>✎</button>
+        </div>
+      )}
 
       {/* Hero surplus + ratio chips */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start", marginBottom: 20 }}>
@@ -1539,18 +1859,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
         </div>
       </div>
 
-      {/* Amortized yearly net impact warning — monthly view only */}
-      {!isYearly && (oneTimeTotal > 0 || yOtherIncome > 0 || netBonus > 0) && (
-        <div style={{ display: "flex", gap: 10, alignItems: "flex-start", background: yNetOneTime > 0 ? "rgba(245,158,11,0.08)" : "rgba(16,185,129,0.07)", border: `1px solid ${yNetOneTime > 0 ? "rgba(245,158,11,0.3)" : "rgba(16,185,129,0.3)"}`, borderRadius: 10, padding: "10px 14px", marginBottom: 20, fontSize: 12, lineHeight: 1.5 }}>
-          <span style={{ fontSize: 15, flexShrink: 0, marginTop: 1 }}>{yNetOneTime > 0 ? "⚠" : "ℹ"}</span>
-          <div style={{ color: "var(--text-secondary)" }}>
-            {oneTimeTotal > 0 && <><span style={{ color: C_AMB, fontWeight: 700 }}>{lakh(oneTimeTotal)}/yr in non-recurring expenses</span> not shown here.</>}
-            {(yOtherIncome > 0 || netBonus > 0) && <>{oneTimeTotal > 0 ? " Offset by " : <span style={{ color: C_GRN, fontWeight: 700 }}>Non-recurring income of </span>}<span style={{ color: C_GRN, fontWeight: 700 }}>{lakh(yOtherIncome + netBonus)}/yr</span>{" ("}{[netBonus > 0 && "bonus", yOtherIncome > 0 && "other income"].filter(Boolean).join(" + ")}{")"}.</>}
-            {" "}Net yearly one-time impact: <b style={{ color: yNetOneTime > 0 ? C_AMB : C_GRN }}>{yNetOneTime >= 0 ? "−" : "+"}{lakh(Math.abs(amortizedYearly))}/mo</b>. Effective monthly surplus:{" "}
-            <b style={{ color: effectiveMonthly >= 0 ? C_GRN : C_RED }}>{effectiveMonthly >= 0 ? "+" : "−"}{lakh(Math.abs(effectiveMonthly))}</b>.
-          </div>
-        </div>
-      )}
 
       {/* Allocation bar */}
       {barSegs.length > 0 && (
@@ -1589,6 +1897,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
           {swpMonthly > 0 && <KVRow label={`SWP ×${swpItems.length}`} value={lakh(swpMonthly * mult)} col={C_GRN} />}
           {otherIncomes.map(e => <KVRow key={e.id} label={e.label} value={lakh(e.amount * mult)} col="#06b6d4" />)}
           {isYearly && yearlyOtherIncomes.map(e => <KVRow key={e.id} label={e.label} value={lakh(e.amount)} col="#06b6d4" />)}
+          {!isYearly && mYearlyIncApplied > 0 && <KVRow label="Yearly event income" value={lakh(mYearlyIncApplied)} col="#06b6d4" />}
+          {!isYearly && mBonusApplied > 0 && <KVRow label="Salary bonus (net)" value={lakh(mBonusApplied)} col="#10b981" />}
+          {!isYearly && mExtraInc > 0 && <KVRow label="Extra income" value={lakh(mExtraInc)} col="#06b6d4" />}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
             <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 800 }}>Total</span>
             <span style={{ color: C_GRN, fontSize: 13, fontWeight: 900 }}>{lakh(totalInflow)}</span>
@@ -1606,7 +1917,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
           {mNonInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0}                                                        label={`Expenses ×${mNonInvestCount}`}          value={lakh(mNonInvest * mult)} col={C_AMB}     />}
           {isYearly && yInvest > 0    && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0}                             label={`One-time Invst. ×${yInvestCount}`}      value={lakh(yInvest)}           col="#a855f7"   />}
           {isYearly && yNonInvest > 0 && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && yInvest === 0}            label={`One-time ×${yNonInvestCount}`}          value={lakh(yNonInvest)}        col="#ec4899"   />}
-          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && (!isYearly || (yInvest === 0 && yNonInvest === 0)) && (
+          {!isYearly && mYearlyExpApplied > 0 && <KVRow label="Yearly event expense"  value={lakh(mYearlyExpApplied)} col="#ec4899" />}
+          {!isYearly && mExtraExp > 0          && <KVRow label="Extra expenses"        value={lakh(mExtraExp)}         col={C_AMB}   />}
+          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && mExtraExp === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yNonInvest === 0)) && (
             <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No outflows yet</div>
           )}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
@@ -1616,158 +1929,214 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
         </div>
       </div>
 
-      {/* Expenses section — Monthly recurring OR Yearly one-time */}
+      {/* Expenses section — per-month in monthly view, one-time + template in yearly view */}
       {!isYearly ? (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
           <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 12 : 4 }}>
-            <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Monthly Living Expenses</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>
+              Expenses · {monthLabel(selectedMonthId)}
+              {selectedRecord?.expenses == null && expenseItems.length > 0 && <span style={{ color: "var(--text-faint)", fontWeight: 400, marginLeft: 6 }}>(from template)</span>}
+            </span>
             <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? "▾" : "▸"}</span>
           </div>
           {expOpen && <>
-          {expenseItems.length > 0 && (
+          {effectiveExpenses.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
-              {expenseItems.map(e => (
-                <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
-                  <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                  <button onClick={() => onExpensesChange(expenseItems.map(x => x.id === e.id ? { ...x, isInvestment: !x.isInvestment } : x))} title={e.isInvestment ? "Marked as investment — click to unmark" : "Mark as investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : "var(--text-muted)", lineHeight: 1 }}>✓</button>
-                  <span style={{ color: e.isInvestment ? "#a855f7" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                  <RemovePill onClick={() => onExpensesChange(expenseItems.filter(x => x.id !== e.id))} />
-                </div>
-              ))}
+              {effectiveExpenses.map(e => {
+                const isLinking = linkingExpId === e.id && linkingExpList === "month";
+                const linkedSip = e.linkedSipId ? sipItems.find(s => s.id === e.linkedSipId) : null;
+                const eligibleSips = sipItems.filter(s => s.mode !== "fd" && s.mode !== "rd");
+                return editingExp?.id === e.id && editingExp?.list === "month" ? (
+                  <React.Fragment key={e.id}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(99,102,241,0.06)", border: "1.5px solid rgba(99,102,241,0.3)", borderRadius: 8, padding: "6px 10px" }}>
+                      <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(effectiveExpenses); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
+                      <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(effectiveExpenses); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
+                      <button onClick={() => saveEditExp(effectiveExpenses)} style={{ flexShrink: 0, background: "#10b981", border: "none", borderRadius: 6, padding: "4px 9px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✓</button>
+                      <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 6, padding: "4px 9px", color: "#ef4444", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✕</button>
+                    </div>
+                  </React.Fragment>
+                ) : (
+                  <React.Fragment key={e.id}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
+                      <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
+                      <button onClick={() => toggleMonthExpInvest(e.id)} title={e.isInvestment ? "Marked as investment — click to unmark" : "Mark as investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : "var(--text-muted)", lineHeight: 1 }}>✓</button>
+                      <span style={{ color: e.isInvestment ? "#a855f7" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                      {e.isInvestment && (linkedSip ? (
+                        <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#6366f1", flexShrink: 0 }}>
+                          → {linkedSip.name}
+                          <button onClick={() => unlinkSip(e.id, "month", effectiveExpenses)} style={{ background: "none", border: "none", cursor: "pointer", color: "#6366f1", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
+                        </span>
+                      ) : (
+                        <button onClick={() => { setLinkingExpId(e.id); setLinkingExpList("month"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(99,102,241,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(99,102,241,0.07)", color: "#6366f1", lineHeight: 1 }}>🔗 Link</button>
+                      ))}
+                      <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month" })} />
+                      <RemovePill onClick={() => removeMonthExpense(e.id)} />
+                    </div>
+                    {isLinking && (
+                      <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                        <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                          <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "month", ev.target.value, effectiveExpenses)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
+                            <option value="">Select existing mutual fund SIP…</option>
+                            {eligibleSips.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </select>
+                          <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); onAddSipPrefilled?.({ expenseId: e.id, expenseSource: "template", amount: e.amount }); }} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Open SIP Calc →</button>
+                          <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </div>
           )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              value={labelInput}
-              onChange={e => setLabelInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && addExpense()}
-              placeholder="e.g. Rent, Groceries"
-              style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
-            />
-            <input
-              value={rawAmt}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }}
-              onKeyDown={e => e.key === "Enter" && addExpense()}
-              placeholder="₹ Amount"
-              inputMode="numeric"
-              style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
-            />
+            <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addMonthExpense()} placeholder="e.g. Rent, Groceries" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
+            <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addMonthExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
             <button onClick={() => setAddAsInvest(p => !p)} title={addAsInvest ? "Will be added as investment" : "Click to mark as investment"} style={{ flexShrink: 0, padding: "8px 12px", border: `1px solid ${addAsInvest ? "rgba(168,85,247,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsInvest ? "rgba(168,85,247,0.12)" : "var(--input-bg)", color: addAsInvest ? "#a855f7" : "var(--text-muted)" }}>Invest</button>
-            <button
-              onClick={addExpense}
-              style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-            >+ Add</button>
+            <button onClick={addMonthExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
           </div>
-          {showAddExpenseWarning && (
-            <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "flex-start", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 8, padding: "8px 12px", fontSize: 11, lineHeight: 1.5 }}>
-              <span style={{ flexShrink: 0, fontSize: 13 }}>⚠</span>
-              <span style={{ color: C_RED }}>
-                Adding this expense wipes out your yearly savings.
-                {yNetOneTime !== 0 && <> After netting {lakh(Math.abs(yNetOneTime))}/yr of non-recurring {yNetOneTime > 0 ? "costs" : "income"},</>}
-                {" "}the yearly balance would be{" "}
-                {yearlySurplusAfterAdd >= 0
-                  ? <b style={{ color: C_AMB }}>exactly ₹0</b>
-                  : <b>a {lakh(Math.abs(yearlySurplusAfterAdd))}/yr deficit</b>}.
-                {" "}Switch to <b>Yearly view</b> to review the full picture.
-              </span>
-            </div>
-          )}
           </>}
         </div>
       ) : (
-        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
-          <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
-            <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>One-time Yearly Expenses</span>
-            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? "▾" : "▸"}</span>
-          </div>
-          {expOpen && <>
-          <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>
-            Non-recurring annual costs: insurance premiums, vacations, car service, etc.
-          </div>
-          {yearlyExpenses.length > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
-              {yearlyExpenses.map(e => (
-                <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
-                  <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                  <button onClick={() => onYearlyExpensesChange(yearlyExpenses.map(x => x.id === e.id ? { ...x, isInvestment: !x.isInvestment } : x))} title={e.isInvestment ? "Marked as investment — click to unmark" : "Mark as investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : "var(--text-muted)", lineHeight: 1 }}>✓</button>
-                  <span style={{ color: e.isInvestment ? "#a855f7" : "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                  <RemovePill onClick={() => onYearlyExpensesChange(yearlyExpenses.filter(x => x.id !== e.id))} />
-                </div>
-              ))}
+        <>
+          {/* One-time Yearly Expenses */}
+          <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
+            <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
+              <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>One-time Yearly Expenses</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? "▾" : "▸"}</span>
             </div>
-          )}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              value={yLabelInput}
-              onChange={e => setYLabelInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && addYearlyExpense()}
-              placeholder="e.g. Car Insurance, Vacation"
-              style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
-            />
-            <input
-              value={yRawAmt}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYRawAmt(s ? fmtINR(s) : ""); }}
-              onKeyDown={e => e.key === "Enter" && addYearlyExpense()}
-              placeholder="₹ Amount"
-              inputMode="numeric"
-              style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
-            />
-            <button onClick={() => setYAddAsInvest(p => !p)} title={yAddAsInvest ? "Will be added as investment" : "Click to mark as investment"} style={{ flexShrink: 0, padding: "8px 12px", border: `1px solid ${yAddAsInvest ? "rgba(168,85,247,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: yAddAsInvest ? "rgba(168,85,247,0.12)" : "var(--input-bg)", color: yAddAsInvest ? "#a855f7" : "var(--text-muted)" }}>Invest</button>
-            <button
-              onClick={addYearlyExpense}
-              style={{ flexShrink: 0, background: "linear-gradient(135deg,#ec4899,#a855f7)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-            >+ Add</button>
+            {expOpen && <>
+            <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>Non-recurring annual costs: insurance premiums, vacations, car service, etc.</div>
+            {yearlyExpenses.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
+                {yearlyExpenses.map(e => {
+                  const isLinking = linkingExpId === e.id && linkingExpList === "yearly";
+                  const linkedSip = e.linkedSipId ? sipItems.find(s => s.id === e.linkedSipId) : null;
+                  const eligibleSips = sipItems.filter(s => s.mode !== "fd" && s.mode !== "rd");
+                  return editingExp?.id === e.id && editingExp?.list === "yearly" ? (
+                    <React.Fragment key={e.id}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(99,102,241,0.06)", border: "1.5px solid rgba(99,102,241,0.3)", borderRadius: 8, padding: "6px 10px" }}>
+                        <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
+                        <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
+                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "#10b981", border: "none", borderRadius: 6, padding: "4px 9px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✓</button>
+                        <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 6, padding: "4px 9px", color: "#ef4444", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✕</button>
+                      </div>
+                    </React.Fragment>
+                  ) : (
+                    <React.Fragment key={e.id}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
+                        <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
+                        <button onClick={() => onYearlyExpensesChange(yearlyExpenses.map(x => x.id === e.id ? { ...x, isInvestment: !x.isInvestment } : x))} title={e.isInvestment ? "Marked as investment — click to unmark" : "Mark as investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : "var(--text-muted)", lineHeight: 1 }}>✓</button>
+                        <span style={{ color: e.isInvestment ? "#a855f7" : "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                        {e.isInvestment && (linkedSip ? (
+                          <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#6366f1", flexShrink: 0 }}>
+                            → {linkedSip.name}
+                            <button onClick={() => unlinkSip(e.id, "yearly")} style={{ background: "none", border: "none", cursor: "pointer", color: "#6366f1", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
+                          </span>
+                        ) : (
+                          <button onClick={() => { setLinkingExpId(e.id); setLinkingExpList("yearly"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(99,102,241,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(99,102,241,0.07)", color: "#6366f1", lineHeight: 1 }}>🔗 Link</button>
+                        ))}
+                        <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "yearly" })} />
+                        <RemovePill onClick={() => onYearlyExpensesChange(yearlyExpenses.filter(x => x.id !== e.id))} />
+                      </div>
+                      {isLinking && (
+                        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                          <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                            <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "yearly", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
+                              <option value="">Select existing mutual fund SIP…</option>
+                              {eligibleSips.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            </select>
+                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); onAddSipPrefilled?.({ expenseId: e.id, expenseSource: "yearly", amount: e.amount }); }} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Open SIP Calc →</button>
+                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input value={yLabelInput} onChange={e => setYLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="e.g. Car Insurance, Vacation" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
+              <input value={yRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
+              <button onClick={() => setYAddAsInvest(p => !p)} title={yAddAsInvest ? "Will be added as investment" : "Click to mark as investment"} style={{ flexShrink: 0, padding: "8px 12px", border: `1px solid ${yAddAsInvest ? "rgba(168,85,247,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: yAddAsInvest ? "rgba(168,85,247,0.12)" : "var(--input-bg)", color: yAddAsInvest ? "#a855f7" : "var(--text-muted)" }}>Invest</button>
+              <button onClick={addYearlyExpense} style={{ flexShrink: 0, background: "linear-gradient(135deg,#ec4899,#a855f7)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
+            </div>
+            </>}
           </div>
-          </>}
-        </div>
+          {/* Monthly Recurring Template — used as default for all months */}
+          <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
+            <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
+              <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Monthly Recurring (Template)</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? "▾" : "▸"}</span>
+            </div>
+            {expOpen && <>
+            <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>Default recurring expenses for new months. Each month can be customized independently.</div>
+            {expenseItems.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
+                {expenseItems.map(e => {
+                  const isLinking = linkingExpId === e.id && linkingExpList === "template";
+                  const linkedSip = e.linkedSipId ? sipItems.find(s => s.id === e.linkedSipId) : null;
+                  const eligibleSips = sipItems.filter(s => s.mode !== "fd" && s.mode !== "rd");
+                  return editingExp?.id === e.id && editingExp?.list === "template" ? (
+                    <React.Fragment key={e.id}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(99,102,241,0.06)", border: "1.5px solid rgba(99,102,241,0.3)", borderRadius: 8, padding: "6px 10px" }}>
+                        <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
+                        <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 6, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
+                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "#10b981", border: "none", borderRadius: 6, padding: "4px 9px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✓</button>
+                        <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 6, padding: "4px 9px", color: "#ef4444", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✕</button>
+                      </div>
+                    </React.Fragment>
+                  ) : (
+                    <React.Fragment key={e.id}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
+                        <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
+                        <button onClick={() => onExpensesChange(expenseItems.map(x => x.id === e.id ? { ...x, isInvestment: !x.isInvestment } : x))} title={e.isInvestment ? "Marked as investment — click to unmark" : "Mark as investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : "var(--text-muted)", lineHeight: 1 }}>✓</button>
+                        <span style={{ color: e.isInvestment ? "#a855f7" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                        {e.isInvestment && (linkedSip ? (
+                          <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#6366f1", flexShrink: 0 }}>
+                            → {linkedSip.name}
+                            <button onClick={() => unlinkSip(e.id, "template")} style={{ background: "none", border: "none", cursor: "pointer", color: "#6366f1", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
+                          </span>
+                        ) : (
+                          <button onClick={() => { setLinkingExpId(e.id); setLinkingExpList("template"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(99,102,241,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(99,102,241,0.07)", color: "#6366f1", lineHeight: 1 }}>🔗 Link</button>
+                        ))}
+                        <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "template" })} />
+                        <RemovePill onClick={() => onExpensesChange(expenseItems.filter(x => x.id !== e.id))} />
+                      </div>
+                      {isLinking && (
+                        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                          <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                            <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "template", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
+                              <option value="">Select existing mutual fund SIP…</option>
+                              {eligibleSips.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            </select>
+                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); onAddSipPrefilled?.({ expenseId: e.id, expenseSource: "template", amount: e.amount }); }} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Open SIP Calc →</button>
+                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="e.g. Rent, Groceries" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
+              <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
+              <button onClick={() => setAddAsInvest(p => !p)} title={addAsInvest ? "Will be added as investment" : "Click to mark as investment"} style={{ flexShrink: 0, padding: "8px 12px", border: `1px solid ${addAsInvest ? "rgba(168,85,247,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsInvest ? "rgba(168,85,247,0.12)" : "var(--input-bg)", color: addAsInvest ? "#a855f7" : "var(--text-muted)" }}>Invest</button>
+              <button onClick={addExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
+            </div>
+            </>}
+          </div>
+        </>
       )}
 
-      {/* Other Income section — Monthly recurring OR Yearly one-time */}
-      {!isYearly ? (
-        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
-          <div onClick={() => setIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
-            <span style={{ color: "#06b6d4", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Monthly Income</span>
-            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{incOpen ? "▾" : "▸"}</span>
-          </div>
-          {incOpen && <>
-          <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>
-            Recurring monthly income from other sources: freelance, rental, interest, etc.
-          </div>
-          {otherIncomes.length > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
-              {otherIncomes.map(e => (
-                <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(6,182,212,0.06)", border: "1px solid rgba(6,182,212,0.2)", borderRadius: 8, padding: "6px 10px" }}>
-                  <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                  <span style={{ color: "#06b6d4", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                  <RemovePill onClick={() => onOtherIncomesChange(otherIncomes.filter(x => x.id !== e.id))} />
-                </div>
-              ))}
-            </div>
-          )}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              value={incLabelInput}
-              onChange={e => setIncLabelInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && addOtherIncome()}
-              placeholder="e.g. Freelance, Rental Income"
-              style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid rgba(6,182,212,0.35)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
-            />
-            <input
-              value={incRawAmt}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setIncRawAmt(s ? fmtINR(s) : ""); }}
-              onKeyDown={e => e.key === "Enter" && addOtherIncome()}
-              placeholder="₹ Amount"
-              inputMode="numeric"
-              style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid rgba(6,182,212,0.35)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
-            />
-            <button
-              onClick={addOtherIncome}
-              style={{ flexShrink: 0, background: "linear-gradient(135deg,#06b6d4,#0891b2)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-            >+ Add</button>
-          </div>
-          </>}
-        </div>
-      ) : (
+      {/* Other Income section — Yearly one-time (monthly recurring managed in Yearly tab) */}
+      {isYearly && (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
           <div onClick={() => setIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
             <span style={{ color: "#06b6d4", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Yearly Income</span>
@@ -1812,6 +2181,121 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
           </>}
         </div>
       )}
+
+      {/* ── Budget Tracker section ─────────────────────────────────────────── */}
+      {!isYearly && (
+        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
+          <div onClick={() => setTrackerOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: trackerOpen ? 14 : 0 }}>
+            <div style={{ flex: 1 }}>
+              <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Budget Tracker</span>
+              <span style={{ color: "var(--text-faint)", fontSize: 10, marginLeft: 8 }}>— {monthLabel(selectedMonthId)}</span>
+            </div>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{trackerOpen ? "▾" : "▸"}</span>
+          </div>
+
+          {trackerOpen && <>
+            {/* Yearly Events This Month */}
+            {(yearlyExpenses.length > 0 || yearlyOtherIncomes.length > 0 || salaryBonuses.length > 0) && (
+              <div style={{ marginBottom: 14 }}>
+                <div onClick={() => setEventsOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 8 : 0 }}>
+                  <span style={{ color: "#ec4899", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Yearly Events This Month</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{eventsOpen ? "▾" : "▸"}</span>
+                </div>
+                {eventsOpen && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                    {yearlyExpenses.map(e => {
+                      const checked = (selectedRecord?.yearlyExpensesApplied || []).includes(e.id);
+                      return (
+                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, false)} style={{ display: "flex", alignItems: "center", gap: 10, background: checked ? "rgba(236,72,153,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(236,72,153,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
+                          <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#ec4899" : "var(--row-border)"}`, background: checked ? "#ec4899" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                          </div>
+                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                          <span style={{ color: e.isInvestment ? "#a855f7" : "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                          <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↓ Expense</span>
+                        </div>
+                      );
+                    })}
+                    {yearlyOtherIncomes.map(e => {
+                      const checked = (selectedRecord?.yearlyIncomesApplied || []).includes(e.id);
+                      return (
+                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, true)} style={{ display: "flex", alignItems: "center", gap: 10, background: checked ? "rgba(6,182,212,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(6,182,212,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
+                          <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#06b6d4" : "var(--row-border)"}`, background: checked ? "#06b6d4" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                          </div>
+                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                          <span style={{ color: "#06b6d4", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                          <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span>
+                        </div>
+                      );
+                    })}
+                    {salaryBonuses.map(b => {
+                      const checked = (selectedRecord?.bonusesApplied || []).includes(b.id);
+                      return (
+                        <div key={b.id} onClick={() => toggleBonus(b.id)} style={{ display: "flex", alignItems: "center", gap: 10, background: checked ? "rgba(16,185,129,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(16,185,129,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
+                          <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#10b981" : "var(--row-border)"}`, background: checked ? "#10b981" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                          </div>
+                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{b.label}</span>
+                          <span style={{ color: "var(--text-faint)", fontSize: 10, marginRight: 4 }}>gross {cur(b.amount)}</span>
+                          <span style={{ color: "#10b981", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(b.netAmount)}</span>
+                          <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Bonus</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Extra items for this month */}
+            <div>
+              <div onClick={() => setExtraExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: extraExpOpen ? 10 : 0 }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Extra Items This Month</span>
+                <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{extraExpOpen ? "▾" : "▸"}</span>
+              </div>
+              {extraExpOpen && (
+                <>
+                  {/* Extra expenses */}
+                  {(selectedRecord?.extraExpenses || []).length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>
+                      {(selectedRecord.extraExpenses).map(e => (
+                        <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
+                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                          <span style={{ color: C_RED, fontSize: 12, fontWeight: 700 }}>−{cur(e.amount)}</span>
+                          <RemovePill onClick={() => removeExtraExpense(e.id)} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                    <input value={exLabelInput} onChange={e => setExLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraExpense()} placeholder="Extra expense label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+                    <input value={exRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+                    <button onClick={addExtraExpense} style={{ flexShrink: 0, background: "linear-gradient(135deg,#ef4444,#ec4899)", border: "none", borderRadius: 8, padding: "7px 14px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Expense</button>
+                  </div>
+                  {/* Extra incomes */}
+                  {(selectedRecord?.extraIncomes || []).length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>
+                      {(selectedRecord.extraIncomes).map(e => (
+                        <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 8, padding: "6px 10px" }}>
+                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                          <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>+{cur(e.amount)}</span>
+                          <RemovePill onClick={() => removeExtraIncome(e.id)} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <input value={exIncLabelInput} onChange={e => setExIncLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="Extra income label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(16,185,129,0.3)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+                    <input value={exIncRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExIncRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(16,185,129,0.3)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+                    <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "linear-gradient(135deg,#10b981,#059669)", border: "none", borderRadius: 8, padding: "7px 14px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
+                  </div>
+                </>
+              )}
+            </div>
+          </>}
+        </div>
+      )}
     </Card>
   );
 }
@@ -1821,19 +2305,20 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems, loanResu
 // ══════════════════════════════════════════════════════════════════════════════
 const DASH_TABS = [
   { id: "overview",     label: "Overview",      icon: "📊" },
+  { id: "networth",     label: "Net Worth",     icon: "💰" },
   { id: "goals",        label: "Goals",         icon: "🎯" },
   { id: "instruments",  label: "Instruments",   icon: "📈" },
   { id: "tax",          label: "Tax & Salary",  icon: "🧾" },
 ];
 
-export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan }) {
+export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { isAdmin } = useAuth();
   const MAX_SLOTS = isAdmin ? 50 : 10;
   const [activeTab, setActiveTab] = useState("overview");
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [] } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], yearStartMonth = 1 } = dashboardState;
 
   const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
   const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
@@ -1975,18 +2460,15 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   yearlyOtherIncomes={yearlyOtherIncomes}
                   onOtherIncomesChange={newInc => setDashboardState(p => ({ ...p, otherIncomes: newInc }))}
                   onYearlyOtherIncomesChange={newYInc => setDashboardState(p => ({ ...p, yearlyOtherIncomes: newYInc }))}
-                />
-                <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} />
-                <HoldingsCard
-                  sipItems={sipItems}
-                  loanItems={loanItems}
-                  loanResults={loanResults}
-                  newR={newR}
-                  oldR={oldR}
-                  holdings={holdings}
-                  onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
+                  bankBalance={bankBalance}
+                  monthlyRecords={monthlyRecords}
+                  onBankBalanceChange={v => setDashboardState(p => ({ ...p, bankBalance: v }))}
+                  onMonthlyRecordChange={recs => setDashboardState(p => ({ ...p, monthlyRecords: recs }))}
+                  yearStartMonth={yearStartMonth}
+                  onYearStartMonthChange={m => setDashboardState(p => ({ ...p, yearStartMonth: m }))}
+                  onSipItemsChange={newSips => setDashboardState(p => ({ ...p, sip: newSips }))}
                   navMap={navMap}
-                  stockPriceMap={stockPriceMap}
+                  onAddSipPrefilled={onAddSipPrefilled}
                 />
                 <AIInsightsCard
                   newR={newR}
@@ -2000,6 +2482,24 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   holdings={holdings}
                   otherIncomes={otherIncomes}
                   yearlyOtherIncomes={yearlyOtherIncomes}
+                />
+              </>
+            )}
+
+            {/* ── Net Worth tab ────────────────────────────────────────── */}
+            {activeTab === "networth" && (
+              <>
+                <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} />
+                <HoldingsCard
+                  sipItems={sipItems}
+                  loanItems={loanItems}
+                  loanResults={loanResults}
+                  newR={newR}
+                  oldR={oldR}
+                  holdings={holdings}
+                  onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
+                  navMap={navMap}
+                  stockPriceMap={stockPriceMap}
                 />
               </>
             )}
