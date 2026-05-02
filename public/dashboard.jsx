@@ -187,10 +187,12 @@ function sipCurrentValue(item, navMap) {
   );
   if (item.schemeCode && navMap[item.schemeCode]) {
     const nav = navMap[item.schemeCode].nav;
-    const extraUnits = pastEntries.filter(e => e.inputMode === "units").reduce((s, e) => s + (e.units || 0), 0);
+    // Count stored units regardless of inputMode — both "units" and "amount" entries
+    // pre-compute units when a scheme is present. Fall back to amount/nav for old entries.
+    const extraUnits = pastEntries.reduce((s, e) => s + (e.units || (e.amount ? e.amount / nav : 0)), 0);
     return ((item.units || 0) + extraUnits) * nav;
   }
-  const extraAmounts = pastEntries.filter(e => e.inputMode === "amount").reduce((s, e) => s + (e.amount || 0), 0);
+  const extraAmounts = pastEntries.reduce((s, e) => s + (e.amount || 0), 0);
   return (item.lumpsum || 0) + extraAmounts;
 }
 
@@ -213,6 +215,20 @@ const GRID_ICON = (
     <rect x="14" y="14" width="7" height="7" rx="1.5"/>
   </svg>
 );
+
+// ── Stock search (shared) ─────────────────────────────────────────────────────
+function doStockSearch(query, setSearch, timerRef) {
+  clearTimeout(timerRef.current);
+  if (!query.trim()) { setSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
+  setSearch(p => p && ({ ...p, loading: true }));
+  timerRef.current = setTimeout(async () => {
+    try {
+      const res  = await fetch(`/api/stock/search?q=${encodeURIComponent(query.trim())}`);
+      const data = await res.json();
+      setSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data : [] }));
+    } catch { setSearch(p => p && ({ ...p, loading: false, results: [] })); }
+  }, 400);
+}
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
@@ -807,18 +823,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     setLabelInput(""); setRawAmt(""); setHoldCat("stocks");
   };
 
-  const runStockSearch = query => {
-    clearTimeout(stockSearchTimer.current);
-    if (!query.trim()) { setStockSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
-    setStockSearch(p => p && ({ ...p, loading: true }));
-    stockSearchTimer.current = setTimeout(async () => {
-      try {
-        const res  = await fetch(`/api/stock/search?q=${encodeURIComponent(query.trim())}`);
-        const data = await res.json();
-        setStockSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data : [] }));
-      } catch { setStockSearch(p => p && ({ ...p, loading: false, results: [] })); }
-    }, 400);
-  };
+  const runStockSearch = query => doStockSearch(query, setStockSearch, stockSearchTimer);
 
   const addStock = () => {
     if (!pendingStock?.symbol) return;
@@ -1416,6 +1421,194 @@ function monthDiff(id) {
   return (iy - cy) * 12 + (im - cm);
 }
 
+// ── Month rollover helpers ─────────────────────────────────────────────────────
+function computeMissedMonths(lastRolledOverMonth) {
+  if (!lastRolledOverMonth) return [];
+  const missed = [];
+  let mid = nextMonthId(lastRolledOverMonth);
+  const cur = currentMonthId();
+  while (mid <= cur) { missed.push(mid); mid = nextMonthId(mid); }
+  return missed;
+}
+
+function performRollover({ sipItems, monthlyRecords, navMap, missedMonths }) {
+  const updatedSips = sipItems.map(item => {
+    if (item.mode === "fd" || item.mode === "rd") return item;
+
+    let units = item.units || 0;
+    let lumpsum = item.lumpsum || 0;
+    let extraInvestments = [...(item.extraInvestments || [])];
+    const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
+
+    for (const m of missedMonths) {
+      const [y, mo] = m.split("-").map(Number);
+
+      if ((item.monthlySIP || 0) > 0 && isActiveInMonth(item, m)) {
+        if (nav) units += item.monthlySIP / nav;
+        else     lumpsum += item.monthlySIP;
+      }
+
+      const toApply = extraInvestments.filter(e => e.type === "onetime" && e.year === y && e.month === mo);
+      for (const e of toApply) {
+        // Prefer stored units; fall back to amount/nav for entries created before NAV was linked.
+        if (nav) units += e.units || (e.amount ? e.amount / nav : 0);
+        else     lumpsum += e.amount || 0;
+      }
+      extraInvestments = extraInvestments.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
+    }
+    return { ...item, units, lumpsum, extraInvestments };
+  });
+
+  const cur = currentMonthId();
+  const keep = new Set();
+  keep.add(cur);
+  let w = cur;
+  for (let i = 0; i < 12; i++) { w = prevMonthId(w); keep.add(w); }
+  w = cur;
+  for (let i = 0; i < 11; i++) { w = nextMonthId(w); keep.add(w); }
+  const trimmedRecords = monthlyRecords.filter(r => keep.has(r.id));
+
+  return { updatedSips, trimmedRecords };
+}
+
+// ── Month Rollover Modal ───────────────────────────────────────────────────────
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, monthlyRecords, onConfirm, onDismiss, onGoToTax, onGoToInstruments }) {
+  const n = missedMonths.length;
+  const curLabel = monthLabel(currentMonthId());
+
+  const sipContribs = sipItems.filter(item =>
+    item.mode !== "fd" && item.mode !== "rd" && (item.monthlySIP || 0) > 0
+  ).flatMap(item => {
+    const activeMonths = missedMonths.filter(m => isActiveInMonth(item, m));
+    if (!activeMonths.length) return [];
+    const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
+    const totalAmt = item.monthlySIP * activeMonths.length;
+    return [{ name: item.name, totalAmt, nav, units: nav ? totalAmt / nav : null }];
+  });
+
+  const extraPreviews = [];
+  for (const item of sipItems) {
+    if (item.mode === "fd" || item.mode === "rd") continue;
+    const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
+    for (const m of missedMonths) {
+      const [y, mo] = m.split("-").map(Number);
+      for (const e of (item.extraInvestments || [])) {
+        if (e.type === "onetime" && e.year === y && e.month === mo) {
+          const units = nav ? (e.units ?? (e.amount / nav)) : null;
+          extraPreviews.push({ name: item.name, monthLabel: monthLabel(m), amount: e.amount, units, nav });
+        }
+      }
+    }
+  }
+
+  const handleConfirm = () => {
+    const { updatedSips, trimmedRecords } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths });
+    onConfirm(updatedSips, trimmedRecords);
+  };
+
+  const fmtAmt  = v => "₹" + Math.round(v).toLocaleString("en-IN");
+  const fmtUnit = v => v == null ? "corpus +" : `+${v.toFixed(4)} units`;
+  const C_ACCENT = "#6366f1";
+  const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, padding: "6px 0", borderBottom: "1px solid var(--row-border)", fontSize: 13 };
+  const sectionHead = { fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6, color: "var(--text-muted)", marginTop: 14, marginBottom: 4 };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", fontFamily: "'Inter', sans-serif" }}>
+      <div style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", borderRadius: 16, padding: "28px 28px 24px", maxWidth: 520, width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 24px 64px rgba(0,0,0,0.5)" }}>
+
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+          <span style={{ fontSize: 24 }}>🗓</span>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 17, color: "var(--text-primary)" }}>Welcome to {curLabel}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+              {n === 1 ? "1 month has passed." : `${n} months have passed.`} Update your info before we close the books.
+            </div>
+          </div>
+        </div>
+
+        {/* Confirm changes checklist */}
+        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.18)", borderRadius: 10, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: C_ACCENT, textTransform: "uppercase", letterSpacing: 0.5 }}>Before you confirm — check for changes</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: "var(--text-secondary)" }}>
+            <span>Has your salary or tax regime changed?</span>
+            <button onClick={onGoToTax} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(99,102,241,0.3)", background: "rgba(99,102,241,0.08)", color: C_ACCENT, cursor: "pointer" }}>Tax Setup →</button>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: "var(--text-secondary)" }}>
+            <span>Any new or changed loans, SIPs, or SWPs?</span>
+            <button onClick={onGoToInstruments} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(99,102,241,0.3)", background: "rgba(99,102,241,0.08)", color: C_ACCENT, cursor: "pointer" }}>Instruments →</button>
+          </div>
+        </div>
+
+        {/* What will be updated */}
+        {(sipContribs.length > 0 || extraPreviews.length > 0) && (
+          <div style={{ marginTop: 16 }}>
+            <div style={sectionHead}>What will be updated</div>
+
+            {sipContribs.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
+                  SIP monthly contributions {n > 1 ? `(×${n} months)` : ""}
+                </div>
+                {sipContribs.map((s, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{s.name}</span>
+                    <span style={{ color: "#10b981", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                      +{fmtAmt(s.totalAmt)}
+                      {s.nav
+                        ? <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{fmtUnit(s.units)} @ NAV {fmtAmt(s.nav)}</span></>
+                        : <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>added to corpus</span></>
+                      }
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {extraPreviews.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>Scheduled one-time extras (will be baked in)</div>
+                {extraPreviews.map((e, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{e.name} <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11 }}>({e.monthLabel})</span></span>
+                    <span style={{ color: "#10b981", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                      +{fmtAmt(e.amount)}
+                      {e.nav
+                        ? <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{fmtUnit(e.units)} @ NAV {fmtAmt(e.nav)}</span></>
+                        : <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>added to corpus</span></>
+                      }
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            <div style={{ marginTop: 10, fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>
+              FD / RD values and loan outstanding are auto-calculated — no changes needed.
+            </div>
+          </div>
+        )}
+
+        {sipContribs.length === 0 && extraPreviews.length === 0 && (
+          <div style={{ marginTop: 14, fontSize: 13, color: "var(--text-muted)", fontStyle: "italic" }}>
+            No active SIP contributions to apply. FD / RD and loan values are auto-calculated.
+          </div>
+        )}
+
+        {/* Actions */}
+        <div style={{ display: "flex", gap: 10, marginTop: 22, justifyContent: "flex-end" }}>
+          <button onClick={onDismiss} style={{ padding: "9px 18px", borderRadius: 8, border: "1px solid var(--row-border)", background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+            Remind me later
+          </button>
+          <button onClick={handleConfirm} style={{ padding: "9px 20px", borderRadius: 8, border: "none", background: "linear-gradient(135deg,#6366f1,#8b5cf6)", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+            ✓ Complete Rollover
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function getMonthNet({ record, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly }) {
   const monthExpenses = record?.expenses ?? expenseItems;
   const salary = salarySource?.amount ?? 0;
@@ -1917,18 +2110,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   }, [sipItems, loanItems, onSipItemsChange, onLoanItemsChange]);
 
   // ── Buy Stocks from monthly view ──────────────────────────────────────────
-  const runBsStockSearch = query => {
-    clearTimeout(bsStockSearchTimer.current);
-    if (!query.trim()) { setBsStockSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
-    setBsStockSearch(p => p && ({ ...p, loading: true }));
-    bsStockSearchTimer.current = setTimeout(async () => {
-      try {
-        const res  = await fetch(`/api/stock/search?q=${encodeURIComponent(query.trim())}`);
-        const data = await res.json();
-        setBsStockSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data : [] }));
-      } catch { setBsStockSearch(p => p && ({ ...p, loading: false, results: [] })); }
-    }, 400);
-  };
+  const runBsStockSearch = query => doStockSearch(query, setBsStockSearch, bsStockSearchTimer);
 
   const addBsStock = useCallback(() => {
     if (!bsPendingStock?.symbol) return;
@@ -2838,11 +3020,27 @@ const DASH_TABS = [
 export default function Dashboard({ dashboardState, setDashboardState, font = "'Inter', sans-serif", onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user, authLoaded } = useAuth();
   const MAX_SLOTS = isAdmin ? 50 : 10;
   const [activeTab, setActiveTab] = useState("overview");
+  const [dismissedRollover, setDismissedRollover] = useState(false);
+  const [forceRollover, setForceRollover]         = useState(false);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], yearStartMonth = 1 } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], yearStartMonth = 1, lastRolledOverMonth = null } = dashboardState;
+
+  // First-launch: silently stamp the current month so future visits can detect rollover
+  useEffect(() => {
+    if (!authLoaded || !user || lastRolledOverMonth !== null) return;
+    setDashboardState(p => ({ ...p, lastRolledOverMonth: currentMonthId() }));
+  }, [authLoaded, user, lastRolledOverMonth, setDashboardState]);
+
+  const missedMonths = useMemo(() => {
+    if (forceRollover) return [prevMonthId(currentMonthId())];
+    if (!authLoaded || !user || lastRolledOverMonth === null) return [];
+    return computeMissedMonths(lastRolledOverMonth);
+  }, [forceRollover, authLoaded, user, lastRolledOverMonth]);
+
+  const needsRollover = missedMonths.length > 0 && !dismissedRollover;
 
   const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
   const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
@@ -2900,6 +3098,38 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
 
+      {needsRollover && (
+        <MonthRolloverModal
+          missedMonths={missedMonths}
+          sipItems={sipItems}
+          loanItems={loanItems}
+          navMap={navMap}
+          monthlyRecords={monthlyRecords}
+          onConfirm={(updatedSips, trimmedRecords) => {
+            setDashboardState(p => ({
+              ...p,
+              sip: updatedSips,
+              monthlyRecords: trimmedRecords,
+              lastRolledOverMonth: currentMonthId(),
+            }));
+            setDismissedRollover(true);
+            setForceRollover(false);
+          }}
+          onDismiss={() => { setDismissedRollover(true); setForceRollover(false); }}
+          onGoToTax={() => {
+            setDismissedRollover(true);
+            setForceRollover(false);
+            if (onEditNewTax) onEditNewTax();
+            else if (onEditOldTax) onEditOldTax();
+          }}
+          onGoToInstruments={() => {
+            setDismissedRollover(true);
+            setForceRollover(false);
+            setActiveTab("instruments");
+          }}
+        />
+      )}
+
       <CalcHeader
         icon={GRID_ICON}
         title="Dashboard"
@@ -2941,7 +3171,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
         ) : (
           <>
             {/* ── Tab bar ─────────────────────────────────────────────── */}
-            <div style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto" }}>
+            <div style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto", alignItems: "flex-end" }}>
               {DASH_TABS.map(tab => {
                 const active = activeTab === tab.id;
                 return (
@@ -2963,6 +3193,15 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   </button>
                 );
               })}
+              <div style={{ flex: 1 }} />
+              {isAdmin && (
+                <button
+                  onClick={() => { setForceRollover(true); setDismissedRollover(false); }}
+                  title="Simulate a month rollover to test the feature"
+                  style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: 6, border: "1px solid rgba(99,102,241,0.25)", background: "rgba(99,102,241,0.07)", color: "#6366f1", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+                  🗓 Test Rollover
+                </button>
+              )}
             </div>
 
             {/* ── Overview tab ────────────────────────────────────────── */}
