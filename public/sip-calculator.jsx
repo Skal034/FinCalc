@@ -80,7 +80,12 @@ function effectiveMonthlyRate(annualRate, compounding) {
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
 function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate, currentNAV, schemeCode }) {
   const [startM, startY] = (startDate || "0-2026").split("-").map(Number);
-  const BLANK_ONE = { type: "onetime",   amount: 0, units: 0, year: startY, month: startM || 1, inputMode: "amount" };
+  const today = new Date();
+  const todayY = today.getFullYear();
+  const todayM = today.getMonth() + 1; // 1-based, matches mOpts
+  const defY = Math.max(startY, todayY);
+  const defM = defY === todayY ? todayM : (startM || 1);
+  const BLANK_ONE = { type: "onetime",   amount: 0, units: 0, year: defY, month: defM, inputMode: "amount" };
   const BLANK_REC = { type: "recurring", amount: 0, units: 0, recMonth: startM || 1, fromYear: startY, toYear: startY + years - 1, inputMode: "amount" };
   const [kind, setKind] = useState("investment"); // "investment" | "withdrawal"
   const [tab,  setTab]  = useState("onetime");
@@ -114,6 +119,8 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
 
   const yOpts = Array.from({ length: years }, (_, i) => [String(startY + i), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
+  const oneOffYOpts = yOpts.filter(([v]) => +v >= todayY);
+  const oneOffMOpts = form.year === todayY ? mOpts.filter(([v]) => +v >= todayM) : mOpts;
 
   const tabStyle = active => ({
     padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
@@ -155,14 +162,14 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           <>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Year</div>
-              <select value={form.year} onChange={e => sf("year")(+e.target.value)} style={selStyle}>
-                {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
+              <select value={form.year} onChange={e => { const y = +e.target.value; sf("year")(y); if (y === todayY && form.month < todayM) sf("month")(todayM); }} style={selStyle}>
+                {oneOffYOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.month} onChange={e => sf("month")(+e.target.value)} style={selStyle}>
-                {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
+                {oneOffMOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
           </>
