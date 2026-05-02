@@ -612,7 +612,45 @@ function AppInner({ states, setters }) {
         const existingItem = updated[existingIdx];
         // Preserve the existing name when updating an item
         updated[existingIdx] = { ...existingItem, ...calcState, savedAt: Date.now() };
-        return { ...prev, [type]: updated };
+        let newState = { ...prev, [type]: updated };
+
+        // Reverse sync: if an extraInvestments/extraPayments entry with expenseId was
+        // manually removed inside the calculator, clear the matching expense's link.
+        if (type === "sip") {
+          const removedExpIds = (existingItem.extraInvestments || [])
+            .filter(e => e.expenseId && !(calcState.extraInvestments || []).some(n => n.id === e.id))
+            .map(e => e.expenseId);
+          if (removedExpIds.length > 0) {
+            const clearLink = e => removedExpIds.includes(e.id) ? { ...e, linkedSipId: undefined } : e;
+            newState = {
+              ...newState,
+              expenses: (newState.expenses || []).map(clearLink),
+              yearlyExpenses: (newState.yearlyExpenses || []).map(clearLink),
+              monthlyRecords: (newState.monthlyRecords || []).map(rec => ({
+                ...rec, expenses: (rec.expenses || []).map(clearLink),
+              })),
+            };
+          }
+        }
+        if (type === "loan") {
+          const removedExpIds = (existingItem.extraPayments || [])
+            .filter(e => e.expenseId && !(calcState.extraPayments || []).some(n => n.id === e.id))
+            .map(e => e.expenseId);
+          if (removedExpIds.length > 0) {
+            const clearLink = e => removedExpIds.includes(e.id)
+              ? { ...e, linkedLoanId: undefined, linkedLoanPaymentId: undefined }
+              : e;
+            newState = {
+              ...newState,
+              expenses: (newState.expenses || []).map(clearLink),
+              yearlyExpenses: (newState.yearlyExpenses || []).map(clearLink),
+              monthlyRecords: (newState.monthlyRecords || []).map(rec => ({
+                ...rec, expenses: (rec.expenses || []).map(clearLink),
+              })),
+            };
+          }
+        }
+        return newState;
       }
       // New item — up to MAX_SLOTS instances each
       if (prev[type].length >= MAX_SLOTS) return prev;

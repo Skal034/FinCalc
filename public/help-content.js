@@ -106,7 +106,7 @@ export const HELP = {
         body: "A step-up SIP increases your monthly contribution by a fixed % every year. Example: 10% step-up on a ₹5,000 SIP means ₹5,500 in year 2, ₹6,050 in year 3, and so on.\n\nWhy it matters: Real-world SIPs should grow with your income. With a 10% step-up, the same ₹5,000 SIP over 20 years yields ₹1.2 crore instead of ₹49.9 lakh — a 2.5× better outcome from just matching your annual increment.",
       },
       {
-        heading: "Starting Balance / Existing Corpus (SIP)",
+        heading: "Starting Balance / Existing Corpus / Lumpsum Investment (SIP)",
         body: "This field represents the amount already working for you at the start of the projection. Use it for:\n\n• Lumpsum investment alongside your SIP (e.g. idle cash in a savings account).\n• Existing SIP corpus: You've been running SIPs for a few years — enter the current market value of your fund.\n• Prior lumpsum already invested that you want to extend the projection on.\n\nIn all cases, this amount compounds from Day 1 at your chosen return rate alongside every new SIP instalment. Enter 0 to model a completely fresh start.\n\nNote: This amount is tracked separately from your new SIP contributions in the year-by-year results table.",
       },
       {

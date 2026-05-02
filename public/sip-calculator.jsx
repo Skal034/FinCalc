@@ -78,31 +78,41 @@ function effectiveMonthlyRate(annualRate, compounding) {
 }
 
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
-function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate }) {
+function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate, currentNAV, schemeCode }) {
   const [startM, startY] = (startDate || "0-2026").split("-").map(Number);
-  const BLANK_ONE = { type: "onetime",   amount: 0, year: 1, month: 1 };
-  const BLANK_REC = { type: "recurring", amount: 0, recMonth: 1, fromYear: 1, toYear: years };
+  const BLANK_ONE = { type: "onetime",   amount: 0, units: 0, year: startY, month: startM || 1, inputMode: "amount" };
+  const BLANK_REC = { type: "recurring", amount: 0, units: 0, recMonth: startM || 1, fromYear: startY, toYear: startY + years - 1, inputMode: "amount" };
   const [kind, setKind] = useState("investment"); // "investment" | "withdrawal"
   const [tab,  setTab]  = useState("onetime");
   const [form, setForm] = useState(BLANK_ONE);
   const [rawAmt, setRawAmt] = useState("");
+  const [rawUnits, setRawUnits] = useState("");
+  const hasScheme = schemeCode && currentNAV;
   const sf = k => v => setForm(p => ({ ...p, [k]: v }));
 
   const isInv   = kind === "investment";
   const kindCol = isInv ? ACCENT : "#ef4444";
 
   const addEntry = () => {
-    if (!form.amount) return;
-    const entry = { id: Date.now(), ...form };
+    if (!form.amount && !form.units) return;
+    // Ensure both amount and units are set before saving
+    let finalForm = { ...form };
+    if (hasScheme && form.inputMode === "units" && form.units) {
+      finalForm.amount = Math.round(form.units * currentNAV.nav);
+    } else if (hasScheme && form.inputMode === "amount" && form.amount) {
+      finalForm.units = +(form.amount / currentNAV.nav).toFixed(4);
+    }
+    const entry = { id: Date.now(), ...finalForm };
     if (isInv) setInvestments(p => [...p, entry]);
     else       setWithdrawals(p => [...p, entry]);
     setForm(tab === "onetime" ? BLANK_ONE : BLANK_REC);
     setRawAmt("");
+    setRawUnits("");
   };
   const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
   const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
 
-  const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), String(startY + i)]);
+  const yOpts = Array.from({ length: years }, (_, i) => [String(startY + i), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
 
   const tabStyle = active => ({
@@ -135,7 +145,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
       {/* One-off / Recurring tab */}
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         {[["onetime", "One-off"], ["recurring", "Recurring"]].map(([v, l]) => (
-          <button key={v} style={tabStyle(tab === v)} onClick={() => { setTab(v); setForm(v === "onetime" ? BLANK_ONE : BLANK_REC); }}>{l}</button>
+          <button key={v} style={tabStyle(tab === v)} onClick={() => { setTab(v); setForm(v === "onetime" ? BLANK_ONE : BLANK_REC); setRawAmt(""); setRawUnits(""); }}>{l}</button>
         ))}
       </div>
 
@@ -179,31 +189,89 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           </>
         )}
       </div>
-      {/* Form — row 2: amount + add */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
-          <div style={{ position: "relative" }}>
-            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
-            <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
-              onChange={e => {
-                const stripped = e.target.value.replace(/,/g, "");
-                if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
-                  setRawAmt(stripped ? fmtINR(stripped) : "");
-                  sf("amount")(parseFloat(stripped) || 0);
-                }
-              }}
-              onFocus={e => e.target.style.borderColor = kindCol}
-              onBlur={e => {
-                e.target.style.borderColor = "var(--input-border)";
-                const num = form.amount;
-                setRawAmt(num ? fmtINR(String(num)) : "");
-              }}
-              style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
+      {/* Form — row 2: amount/units input + add */}
+      <div style={{ marginBottom: 10 }}>
+        {/* Input mode toggle — when scheme is linked */}
+        {hasScheme && (
+          <div style={{ display: "flex", gap: 4, marginBottom: 8, background: "var(--chip-bg)", borderRadius: 8, padding: 4 }}>
+            {[["amount", "₹ Amount"], ["units", "# Units"]].map(([v, l]) => (
+              <button key={v} onClick={() => { sf("inputMode")(v); setRawAmt(""); setRawUnits(""); }}
+                style={{
+                  flex: 1, padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: "pointer", border: "none",
+                  background: form.inputMode === v ? ACCENT : "transparent",
+                  color: form.inputMode === v ? "#fff" : "var(--text-secondary)",
+                  transition: "all 0.15s",
+                }}>
+                {l}
+              </button>
+            ))}
           </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+        )}
+
+        <div style={{ display: "flex", gap: 8 }}>
+          {form.inputMode === "units" && hasScheme ? (
+            /* Units input */
+            <div style={{ flex: 1 }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Units</div>
+              <div style={{ position: "relative" }}>
+                <input type="text" inputMode="decimal" placeholder="0" value={rawUnits}
+                  onChange={e => {
+                    const stripped = e.target.value.replace(/,/g, "");
+                    if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+                      setRawUnits(stripped || "");
+                      const u = parseFloat(stripped) || 0;
+                      sf("units")(u);
+                      if (u && currentNAV) sf("amount")(Math.round(u * currentNAV.nav));
+                    }
+                  }}
+                  onFocus={e => e.target.style.borderColor = kindCol}
+                  onBlur={e => {
+                    e.target.style.borderColor = "var(--input-border)";
+                    const num = form.units;
+                    setRawUnits(num ? String(num) : "");
+                  }}
+                  style={{ ...inputBase, padding: "11px 13px", width: "100%" }} />
+              </div>
+              {currentNAV && (
+                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
+                  @ ₹{currentNAV.nav.toFixed(4)}/unit = {cur(form.amount)}
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Amount input */
+            <div style={{ flex: 1 }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+              <div style={{ position: "relative" }}>
+                <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+                <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
+                  onChange={e => {
+                    const stripped = e.target.value.replace(/,/g, "");
+                    if (stripped === "" || /^\d*\.?\d*$/.test(stripped)) {
+                      setRawAmt(stripped ? fmtINR(stripped) : "");
+                      const a = parseFloat(stripped) || 0;
+                      sf("amount")(a);
+                      if (a && hasScheme) sf("units")(+(a / currentNAV.nav).toFixed(4));
+                    }
+                  }}
+                  onFocus={e => e.target.style.borderColor = kindCol}
+                  onBlur={e => {
+                    e.target.style.borderColor = "var(--input-border)";
+                    const num = form.amount;
+                    setRawAmt(num ? fmtINR(String(num)) : "");
+                  }}
+                  style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
+              </div>
+              {hasScheme && currentNAV && form.amount > 0 && (
+                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
+                  ≈ {(form.amount / currentNAV.nav).toFixed(4)} units @ ₹{currentNAV.nav.toFixed(4)}
+                </div>
+              )}
+            </div>
+          )}
+          <div style={{ display: "flex", alignItems: "flex-end" }}>
+            <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          </div>
         </div>
       </div>
 
@@ -213,22 +281,30 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           {allEntries.map(e => {
             const isI = e.kind === "investment";
             const col = isI ? ACCENT : "#ef4444";
+            const hasUnits = hasScheme && e.units > 0;
             return (
               <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
                 background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px",
                 borderLeft: `3px solid ${col}` }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "flex-start", flex: 1 }}>
                   <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
-                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, flexShrink: 0, marginTop: 2 }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
-                  <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-                    {e.type === "onetime"
-                      ? `${MONTH_NAMES[e.month - 1]} ${startY + e.year - 1}`
-                      : `Every ${MONTH_NAMES[e.recMonth - 1]}, ${startY + e.fromYear - 1}–${startY + e.toYear - 1}`}
-                  </span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+                    <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                      {e.type === "onetime"
+                        ? `${MONTH_NAMES[e.month - 1]} ${e.year}`
+                        : `Every ${MONTH_NAMES[e.recMonth - 1]}, ${e.fromYear}–${e.toYear}`}
+                    </span>
+                    {hasUnits && (
+                      <span style={{ color: "var(--text-muted)", fontSize: 10 }}>
+                        {e.units.toFixed(4)} units
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
                   <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isI ? "+" : "–"}{cur(e.amount)}</span>
                   <button onClick={() => isI ? removeInv(e.id) : removeWdr(e.id)}
                     style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
@@ -434,7 +510,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Monthly amount — not for FD */}
             {!isFD && <Input label={isRD ? "Monthly RD Installment" : "Monthly SIP Contribution"} value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip={isRD ? "Fixed monthly amount deposited into your RD account at the bank." : "Fixed amount auto-debited from your bank each month and invested in the fund."} />}
             {/* Principal / starting balance — not for RD */}
-            {!isRD && <Input label={isFD ? "Principal Amount" : "Starting Balance / Existing Corpus"} value={s.lumpsum} onChange={v => {
+            {!isRD && <Input label={isFD ? "Principal Amount" : "Starting Balance / Existing Corpus / Lumpsum Investment"} value={s.lumpsum} onChange={v => {
               if (!isBankMode && currentNAV && s.schemeCode) {
                 const lv = Number(v) || 0;
                 setState(p => ({ ...p, lumpsum: lv, units: +(lv / currentNAV.nav).toFixed(4) }));
@@ -652,6 +728,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 investments={investments} setInvestments={setInvestments}
                 withdrawals={withdrawals}  setWithdrawals={setWithdrawals}
                 years={s.years} accent={ACCENT} startDate={s.startDate || "0-2026"}
+                currentNAV={currentNAV} schemeCode={s.schemeCode}
               />
             </CollapsibleSection>
             )}

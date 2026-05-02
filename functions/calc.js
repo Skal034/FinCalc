@@ -405,6 +405,9 @@ function calcSIP(s) {
   const extraInv = isBankMode ? [] : (s.extraInvestments || []);
   const extraWdr = isBankMode ? [] : (s.extraWithdrawals || []);
   const isDebt   = (s.category ?? "index") === "debt";
+  const [startM, startY] = (s.startDate || "1-2026").split("-").map(Number);
+  // simYear/simMonth track the actual calendar month being processed
+  let simYear = startY, simMonth = startM || 1;
 
   let balance      = isFD ? (s.lumpsum || 0) : (s.lumpsum || 0);
   let monthlySIP   = isFD ? 0 : (s.monthlySIP || 0);
@@ -419,7 +422,7 @@ function calcSIP(s) {
   const monthlyRows = [];
   let cumBankInterest = 0, cumBankTax = 0, absoluteMonth = 0;
 
-  for (let yr = 1; yr <= s.years; yr++) {
+  for (let yrNum = 1; yrNum <= s.years; yrNum++) {
     const startValue  = balance;
     const sipThisYear = monthlySIP;
     let yearExtraInv = 0, yearExtraWdr = 0;
@@ -428,14 +431,14 @@ function calcSIP(s) {
 
     for (let m = 1; m <= 12; m++) {
       if (!isBankMode) {
-        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, simYear, simMonth) ? e.amount : 0), 0);
         if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
-        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
+        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, simYear, simMonth) ? e.amount : 0), 0);
         if (wdrAmt > 0) {
           const costFrac    = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
           const wdrCost     = costBasis * costFrac;
           const wdrGain     = Math.max(0, wdrAmt - wdrCost);
-          const totalMonths = (yr - 1) * 12 + m;
+          const totalMonths = (yrNum - 1) * 12 + m;
           const ltcgFrac    = totalMonths > 12 ? Math.min((totalMonths - 12) / totalMonths, 1) : 0;
           yearLTCGGain += wdrGain * ltcgFrac;
           yearSTCGGain += wdrGain * (1 - ltcgFrac);
@@ -470,6 +473,8 @@ function calcSIP(s) {
       } else {
         balance = balance * (1 + monthlyRate) + monthlySIP;
       }
+      simMonth++;
+      if (simMonth > 12) { simMonth = 1; simYear++; }
     }
 
     if (!isBankMode) totalInvested += sipThisYear * 12;
@@ -483,11 +488,11 @@ function calcSIP(s) {
 
     const yearCGTax = isDebt ? 0 : Math.max(0, yearLTCGGain - 125000) * 0.125 + yearSTCGGain * 0.20;
     rows.push({
-      year: yr,
+      year: startY + yrNum - 1,
       monthlySIP:       sipThisYear,
       startValue,
       endValue:         balance,
-      inflAdj:          balance / Math.pow(1 + (s.inflationRate || 5) / 100, yr),
+      inflAdj:          balance / Math.pow(1 + (s.inflationRate || 5) / 100, yrNum),
       totalInvested,
       extraInvThisYear: yearExtraInv,
       extraWdrThisYear: yearExtraWdr,
@@ -510,9 +515,9 @@ function calcSIP(s) {
 
     for (let m = 1; m <= extraMonths; m++) {
       if (!isBankMode) {
-        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, (s.years || 0) + 1, m) ? e.amount : 0), 0);
+        const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, simYear, simMonth) ? e.amount : 0), 0);
         if (invAmt > 0) { balance += invAmt; totalInvested += invAmt; costBasis += invAmt; extraInvTotal += invAmt; }
-        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, (s.years || 0) + 1, m) ? e.amount : 0), 0);
+        const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, simYear, simMonth) ? e.amount : 0), 0);
         if (wdrAmt > 0) {
           const costFrac = balance > 0 ? Math.min(wdrAmt / balance, 1) : 0;
           const wdrCost  = costBasis * costFrac;
@@ -552,6 +557,8 @@ function calcSIP(s) {
       } else {
         balance = balance * (1 + monthlyRate) + monthlySIP;
       }
+      simMonth++;
+      if (simMonth > 12) { simMonth = 1; simYear++; }
     }
 
     const partialInvested = sipThisYear * extraMonths;
