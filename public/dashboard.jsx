@@ -1432,7 +1432,8 @@ function getMonthNet({ record, expenseItems, yearlyExpenses, yearlyOtherIncomes,
   const yearlyExp = (record?.yearlyExpensesApplied || []).reduce((s, id) => {
     const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0);
   }, 0);
-  return inflow - (mEmi + mSip + baseExp + yearlyExp);
+  const stockExp = (record?.stockPurchases || []).reduce((s, e) => s + (e.amount || 0), 0);
+  return inflow - (mEmi + mSip + baseExp + yearlyExp + stockExp);
 }
 
 function makeEmptyRecord(id) {
@@ -1443,7 +1444,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, yearStartMonth = 1, onYearStartMonthChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, yearStartMonth = 1, onYearStartMonthChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange }) {
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
   const [rawAmt,     setRawAmt]       = useState("");
@@ -1471,6 +1472,13 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [linkingExpList, setLinkingExpList]   = useState(null);
   const [linkingLoanExpId, setLinkingLoanExpId]   = useState(null);
   const [linkingLoanExpList, setLinkingLoanExpList] = useState(null);
+  const [stocksOpen, setStocksOpen]               = useState(false);
+  const [bsStockSearch, setBsStockSearch]         = useState(null);
+  const [bsPendingStock, setBsPendingStock]       = useState(null);
+  const [bsStockUnits, setBsStockUnits]           = useState("");
+  const [bsStockAvgCost, setBsStockAvgCost]       = useState("");
+  const bsStockSearchTimer                        = useRef(null);
+  const lastSyncedBalanceRef                      = useRef(null);
 
   const isYearly = view === "yearly";
 
@@ -1527,7 +1535,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     }
     for (const loan of loanItems) {
       for (const entry of (loan.extraPayments || [])) {
-        if (entry.type !== "onetime" || entry.year !== viewY || entry.month !== viewM) continue;
+        if (entry.type !== "onetime" || entry.year !== viewY || entry.month !== viewM - 1) continue;
         if (entry.expenseId) continue;
         items.push({
           id: `_x_loan_${entry.id}`,
@@ -1540,6 +1548,35 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     }
     return items;
   }, [isYearly, selectedMonthId, sipItems, loanItems]);
+
+  // ── FD maturities for the selected month → virtual extra income entries ─────
+  const derivedFdMaturities = useMemo(() => {
+    if (isYearly) return [];
+    const [viewY, viewM] = selectedMonthId.split("-").map(Number);
+    const items = [];
+    for (const sip of sipItems) {
+      if (sip.mode !== "fd") continue;
+      if (!sip.startDate) continue;
+      const [sM0, sY] = sip.startDate.split("-").map(Number);
+      const totalMonths = (sip.years || sip.durationYears || 0) * 12 + (sip.extraMonths || sip.durationMonths || 0);
+      if (totalMonths <= 0) continue;
+      const matYear  = sY + Math.floor((sM0 + totalMonths) / 12);
+      const matMonth = (sM0 + totalMonths) % 12 + 1; // 1-based
+      if (matYear !== viewY || matMonth !== viewM) continue;
+      const r          = emr(sip.returnRate || 0, sip.compounding ?? "quarterly");
+      const maturityVal = (sip.lumpsum || 0) * Math.pow(1 + r, totalMonths);
+      const interest   = maturityVal - (sip.lumpsum || 0);
+      const taxRate    = (sip.taxSlab ?? 30) / 100;
+      const afterTax   = maturityVal - interest * taxRate;
+      items.push({
+        id: `_fd_mat_${sip.id}`,
+        label: `FD Maturity — ${sip.name || "FD"}`,
+        amount: Math.round(afterTax),
+        _fdMaturity: { sipId: sip.id, gross: Math.round(maturityVal), tax: Math.round(interest * taxRate), taxPct: sip.taxSlab ?? 30 },
+      });
+    }
+    return items;
+  }, [isYearly, selectedMonthId, sipItems]);
 
   const effectiveExpenses = !isYearly
     ? [...baseEffectiveExpenses, ...derivedMonthExtras]
@@ -1572,11 +1609,13 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   // Per-month extra items (only relevant in monthly view)
   const mExtraInc       = !isYearly ? (selectedRecord?.extraIncomes  || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
   const mExtraExp       = !isYearly ? (selectedRecord?.extraExpenses || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
+  const mFdMaturity     = !isYearly ? derivedFdMaturities.reduce((s, e) => s + e.amount, 0) : 0;
+  const mStockPurchases = !isYearly ? (selectedRecord?.stockPurchases || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
   const mYearlyIncApplied = !isYearly ? (selectedRecord?.yearlyIncomesApplied || []).reduce((s, id) => { const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0); }, 0) : 0;
   const mYearlyExpApplied = !isYearly ? (selectedRecord?.yearlyExpensesApplied || []).reduce((s, id) => { const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0); }, 0) : 0;
   const mBonusApplied     = !isYearly ? (selectedRecord?.bonusesApplied || []).reduce((s, id) => { const b = salaryBonuses.find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0); }, 0) : 0;
-  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied);
-  const totalOutflow = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied);
+  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity);
+  const totalOutflow = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
   const netSurplus   = totalInflow - totalOutflow;
   const hasSurplus   = netSurplus >= 0;
 
@@ -1835,7 +1874,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     if (!expItem || !loan || !onLoanItemsChange) return;
     const today = new Date();
     const paymentId = Date.now();
-    const entry = { id: paymentId, type: "onetime", amount: expItem.amount, mode: "shorten", month: today.getMonth() + 1, year: today.getFullYear(), expenseId: expId };
+    const entry = { id: paymentId, type: "onetime", amount: expItem.amount, mode: "shorten", month: today.getMonth(), year: today.getFullYear(), expenseId: expId };
     onLoanItemsChange(loanItems.map(l => l.id === loanId
       ? { ...l, extraPayments: [...(l.extraPayments || []), entry], linkedExpenseId: expId }
       : l
@@ -1876,6 +1915,49 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       ));
     }
   }, [sipItems, loanItems, onSipItemsChange, onLoanItemsChange]);
+
+  // ── Buy Stocks from monthly view ──────────────────────────────────────────
+  const runBsStockSearch = query => {
+    clearTimeout(bsStockSearchTimer.current);
+    if (!query.trim()) { setBsStockSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
+    setBsStockSearch(p => p && ({ ...p, loading: true }));
+    bsStockSearchTimer.current = setTimeout(async () => {
+      try {
+        const res  = await fetch(`/api/stock/search?q=${encodeURIComponent(query.trim())}`);
+        const data = await res.json();
+        setBsStockSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data : [] }));
+      } catch { setBsStockSearch(p => p && ({ ...p, loading: false, results: [] })); }
+    }, 400);
+  };
+
+  const addBsStock = useCallback(() => {
+    if (!bsPendingStock?.symbol) return;
+    const units = parseInt(bsStockUnits, 10) || 0;
+    if (!units) return;
+    const avgCost = parseFloat(bsStockAvgCost) || undefined;
+    const amount  = units * (avgCost || 0);
+    const stockId = Date.now();
+    if (onHoldingsChange) {
+      onHoldingsChange(h => ({ ...h, stocks: [...(h.stocks || []), {
+        id: stockId, symbol: bsPendingStock.symbol,
+        name: bsPendingStock.name || bsPendingStock.symbol,
+        exchange: bsPendingStock.exchange || "", units, avgCostINR: avgCost,
+        purchaseDate: selectedMonthId,
+      }] }));
+    }
+    if (amount > 0) {
+      updateSelectedRecord(rec => ({
+        ...rec,
+        stockPurchases: [...(rec.stockPurchases || []), { id: stockId, label: `${bsPendingStock.symbol} ×${units}`, amount }],
+      }));
+    }
+    setBsPendingStock(null); setBsStockUnits(""); setBsStockAvgCost(""); setBsStockSearch(null);
+  }, [bsPendingStock, bsStockUnits, bsStockAvgCost, onHoldingsChange, updateSelectedRecord, selectedMonthId]);
+
+  const removeStockPurchase = useCallback((purchaseId) => {
+    updateSelectedRecord(rec => ({ ...rec, stockPurchases: (rec.stockPurchases || []).filter(p => p.id !== purchaseId) }));
+    if (onHoldingsChange) onHoldingsChange(h => ({ ...h, stocks: (h.stocks || []).filter(s => s.id !== purchaseId) }));
+  }, [updateSelectedRecord, onHoldingsChange]);
 
   const addExtraIncome = useCallback(() => {
     const amt = parseFloat(exIncRawAmt.replace(/,/g, ""));
@@ -1924,18 +2006,61 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     );
   }, [monthlyRecords, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, onMonthlyRecordChange]);
 
+  // ── Month navigator limits (±12 from today) ───────────────────────────────
+  const [minMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() - 11; while (m <= 0) { m += 12; y--; } return toMonthId(y, m); });
+  const [maxMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 13; while (m > 12) { m -= 12; y++; } return toMonthId(y, m); });
+
   // ── Per-month balance ─────────────────────────────────────────────────────
   const monthNet = useMemo(() => getMonthNet({
     record: selectedRecord, expenseItems: effectiveExpenses,
     yearlyExpenses, yearlyOtherIncomes, otherIncomes,
     salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly,
-  }), [selectedRecord, effectiveExpenses, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly]);
+  }) + mFdMaturity, [selectedRecord, effectiveExpenses, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, mFdMaturity]);
   const monthOpeningBalance = selectedRecord?.openingBalance ?? null;
   const monthClosingBalance = monthOpeningBalance !== null ? monthOpeningBalance + monthNet : null;
 
-  // ── Month navigator limits (±12 from today) ───────────────────────────────
-  const [minMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() - 11; while (m <= 0) { m += 12; y--; } return toMonthId(y, m); });
-  const [maxMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 13; while (m > 12) { m -= 12; y++; } return toMonthId(y, m); });
+  // ── Auto-cascade closing balance forward whenever a future month is viewed ──
+  useEffect(() => {
+    if (!onMonthlyRecordChange || !isFuture || monthClosingBalance === null) return;
+    let updatedRecords = [...monthlyRecords];
+    let prevClosing = monthClosingBalance;
+    let mid = nextMonthId(selectedMonthId);
+    while (mid <= maxMonthId) {
+      const existing = updatedRecords.find(r => r.id === mid);
+      const record = existing || makeEmptyRecord(mid);
+      const net = getMonthNet({
+        record,
+        expenseItems: record.expenses ?? expenseItems,
+        yearlyExpenses, yearlyOtherIncomes, otherIncomes,
+        salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly,
+      });
+      const newOB = Math.round(prevClosing);
+      if (existing) {
+        updatedRecords = updatedRecords.map(r => r.id === mid ? { ...r, openingBalance: newOB } : r);
+      } else {
+        updatedRecords = [...updatedRecords, { ...makeEmptyRecord(mid), expenses: [...expenseItems], openingBalance: newOB }];
+      }
+      prevClosing = newOB + net;
+      mid = nextMonthId(mid);
+    }
+    onMonthlyRecordChange(updatedRecords);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMonthId, monthClosingBalance]);
+
+  // ── Sync closing balance → "Liquid Cash" in Other Holdings ───────────────
+  useEffect(() => {
+    if (!onHoldingsChange || isYearly || !isCurrentMonth || monthClosingBalance === null) return;
+    const rounded = Math.round(monthClosingBalance);
+    if (lastSyncedBalanceRef.current === rounded) return;
+    lastSyncedBalanceRef.current = rounded;
+    onHoldingsChange(h => {
+      const items = h.items || [];
+      if (items.some(it => it.id === "__liquid_cash__")) {
+        return { ...h, items: items.map(it => it.id === "__liquid_cash__" ? { ...it, amount: rounded } : it) };
+      }
+      return { ...h, items: [...items, { id: "__liquid_cash__", label: "Liquid Cash", amount: rounded, category: "savings" }] };
+    });
+  }, [monthClosingBalance, isYearly, isCurrentMonth, onHoldingsChange]);
 
   return (
     <Card style={{ marginBottom: 8 }}>
@@ -2146,6 +2271,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {!isYearly && mYearlyIncApplied > 0 && <KVRow label="Yearly event income" value={lakh(mYearlyIncApplied)} col="#06b6d4" />}
           {!isYearly && mBonusApplied > 0 && <KVRow label="Salary bonus (net)" value={lakh(mBonusApplied)} col="#10b981" />}
           {!isYearly && mExtraInc > 0 && <KVRow label="Extra income" value={lakh(mExtraInc)} col="#06b6d4" />}
+          {!isYearly && mFdMaturity > 0 && <KVRow label={`FD Maturity ×${derivedFdMaturities.length}`} value={lakh(mFdMaturity)} col="#a855f7" />}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
             <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 800 }}>Total</span>
             <span style={{ color: C_GRN, fontSize: 13, fontWeight: 900 }}>{lakh(totalInflow)}</span>
@@ -2165,7 +2291,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {isYearly && yNonInvest > 0 && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && yInvest === 0}            label={`One-time ×${yNonInvestCount}`}          value={lakh(yNonInvest)}        col="#ec4899"   />}
           {!isYearly && mYearlyExpApplied > 0 && <KVRow label="Yearly event expense"  value={lakh(mYearlyExpApplied)} col="#ec4899" />}
           {!isYearly && mExtraExp > 0          && <KVRow label="Extra expenses"        value={lakh(mExtraExp)}         col={C_AMB}   />}
-          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && mExtraExp === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yNonInvest === 0)) && (
+          {!isYearly && mStockPurchases > 0    && <KVRow label={`Stock Purchases ×${(selectedRecord?.stockPurchases || []).length}`} value={lakh(mStockPurchases)} col="#f97316" />}
+          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yNonInvest === 0)) && (
             <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No outflows yet</div>
           )}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
@@ -2246,12 +2373,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                         <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                           <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "month", ev.target.value, effectiveExpenses)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                            <option value="">Select existing mutual fund SIP…</option>
-                            {eligibleSips.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select existing mutual fund SIP…</option>
+                            {eligibleSips.map(s => <option key={s.id} value={s.id} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{s.name}</option>)}
                           </select>
-                          <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); onAddSipPrefilled?.({ expenseId: e.id, expenseSource: "template", amount: e.amount }); }} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Open SIP Calc →</button>
                           <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
                         </div>
+                        <span style={{ color: "var(--text-muted)", fontSize: 10 }}>To add a new SIP or SWP, go to the <strong>Instruments</strong> tab first.</span>
                       </div>
                     )}
                     {isLinkingLoan && (
@@ -2259,11 +2386,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                         <span style={{ color: "#f97316", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to loan</span>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                           <select defaultValue="" onChange={ev => ev.target.value && linkToExistingLoan(e.id, "month", ev.target.value, effectiveExpenses)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                            <option value="">Select loan…</option>
-                            {loanItems.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                            <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select loan…</option>
+                            {loanItems.map(l => <option key={l.id} value={l.id} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l.name}</option>)}
                           </select>
                           <button onClick={() => { setLinkingLoanExpId(null); setLinkingLoanExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
                         </div>
+                        <span style={{ color: "var(--text-muted)", fontSize: 10 }}>To add a new loan, go to the <strong>Instruments</strong> tab first.</span>
                       </div>
                     )}
                   </React.Fragment>
@@ -2279,6 +2407,90 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <button onClick={addMonthExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
           </div>
           </>}
+          {/* ── Buy Stocks (current month only) ─────────────────────────── */}
+          {isCurrentMonth && <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 14, marginTop: 14 }}>
+            <div onClick={() => setStocksOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: stocksOpen ? 12 : 0 }}>
+              <span style={{ color: "#f97316", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Buy Stocks / ETFs This Month</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{stocksOpen ? "▾" : "▸"}</span>
+            </div>
+            {stocksOpen && (
+              <>
+                {/* Existing purchases this month */}
+                {(selectedRecord?.stockPurchases || []).length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
+                    {(selectedRecord.stockPurchases).map(p => (
+                      <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(249,115,22,0.06)", border: "1px solid rgba(249,115,22,0.2)", borderRadius: 8, padding: "6px 10px" }}>
+                        <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{p.label}</span>
+                        <span style={{ color: "#f97316", fontSize: 12, fontWeight: 700 }}>−{cur(p.amount)}</span>
+                        <RemovePill onClick={() => removeStockPurchase(p.id)} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Add stock UI */}
+                {!bsPendingStock && !bsStockSearch && (
+                  <button onClick={() => setBsStockSearch({ query: "", results: [], loading: false })}
+                    style={{ display: "flex", alignItems: "center", gap: 6, background: "#f9731611", border: "1.5px dashed #f97316", borderRadius: 8, color: "#f97316", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+                    + Add Stock / ETF
+                  </button>
+                )}
+                {bsStockSearch && !bsPendingStock && (
+                  <div style={{ marginBottom: 10 }}>
+                    <input autoFocus type="text" placeholder="Search by name or symbol (e.g. INFY, Apple…)"
+                      value={bsStockSearch.query}
+                      onChange={e => { setBsStockSearch(p => ({ ...p, query: e.target.value })); runBsStockSearch(e.target.value); }}
+                      style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none", width: "100%", boxSizing: "border-box", marginBottom: 4 }} />
+                    {bsStockSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: 11, padding: "4px 0" }}>Searching…</div>}
+                    {!bsStockSearch.loading && bsStockSearch.results.length > 0 && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 180, overflowY: "auto" }}>
+                        {bsStockSearch.results.map((r, i) => (
+                          <button key={i} onClick={() => setBsPendingStock(r)}
+                            style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 7, color: "var(--text-primary)", cursor: "pointer", fontSize: 12, padding: "6px 10px", textAlign: "left" }}>
+                            <strong>{r.symbol}</strong> · {r.name} {r.exchange ? `(${r.exchange})` : ""}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button onClick={() => setBsStockSearch(null)} style={{ marginTop: 4, background: "transparent", border: "none", color: "var(--text-muted)", fontSize: 11, cursor: "pointer", padding: 0 }}>Cancel</button>
+                  </div>
+                )}
+                {bsPendingStock && (
+                  <div style={{ background: "var(--card-bg-subtle)", border: "1px solid #f97316", borderRadius: 8, marginBottom: 10, padding: "10px 12px" }}>
+                    <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+                      {bsPendingStock.name} <span style={{ color: "#f97316", fontSize: 11 }}>({bsPendingStock.symbol}{bsPendingStock.exchange ? ` · ${bsPendingStock.exchange}` : ""})</span>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <div style={{ flex: "1 1 100px" }}>
+                        <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Shares held *</div>
+                        <input type="number" min="1" placeholder="e.g. 50" value={bsStockUnits} onChange={e => setBsStockUnits(e.target.value)}
+                          style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none", width: "100%", boxSizing: "border-box" }} />
+                      </div>
+                      <div style={{ flex: "1 1 130px" }}>
+                        <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Avg cost/share ₹ *</div>
+                        <input type="number" min="0" placeholder="purchase price" value={bsStockAvgCost} onChange={e => setBsStockAvgCost(e.target.value)}
+                          style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none", width: "100%", boxSizing: "border-box" }} />
+                      </div>
+                    </div>
+                    {bsStockUnits && bsStockAvgCost && +bsStockUnits > 0 && +bsStockAvgCost > 0 && (
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 6 }}>
+                        Total outflow: <strong style={{ color: "#f97316" }}>{cur(+bsStockUnits * +bsStockAvgCost)}</strong>
+                      </div>
+                    )}
+                    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                      <button onClick={addBsStock}
+                        style={{ background: "#f97316", border: "none", borderRadius: 7, color: "#fff", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
+                        Add to Portfolio
+                      </button>
+                      <button onClick={() => { setBsPendingStock(null); setBsStockUnits(""); setBsStockAvgCost(""); setBsStockSearch(null); }}
+                        style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 7, color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>}
         </div>
       ) : (
         <>
@@ -2337,12 +2549,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                           <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
                           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                             <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "yearly", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                              <option value="">Select existing mutual fund SIP…</option>
-                              {eligibleSips.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                              <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select existing mutual fund SIP…</option>
+                              {eligibleSips.map(s => <option key={s.id} value={s.id} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{s.name}</option>)}
                             </select>
-                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); onAddSipPrefilled?.({ expenseId: e.id, expenseSource: "yearly", amount: e.amount }); }} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Open SIP Calc →</button>
                             <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
                           </div>
+                          <span style={{ color: "var(--text-muted)", fontSize: 10 }}>To add a new SIP or SWP, go to the <strong>Instruments</strong> tab first.</span>
                         </div>
                       )}
                       {isLinkingLoan && (
@@ -2350,11 +2562,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                           <span style={{ color: "#f97316", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to loan</span>
                           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                             <select defaultValue="" onChange={ev => ev.target.value && linkToExistingLoan(e.id, "yearly", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                              <option value="">Select loan…</option>
-                              {loanItems.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                              <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select loan…</option>
+                              {loanItems.map(l => <option key={l.id} value={l.id} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l.name}</option>)}
                             </select>
                             <button onClick={() => { setLinkingLoanExpId(null); setLinkingLoanExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
                           </div>
+                          <span style={{ color: "var(--text-muted)", fontSize: 10 }}>To add a new loan, go to the <strong>Instruments</strong> tab first.</span>
                         </div>
                       )}
                     </React.Fragment>
@@ -2460,6 +2673,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             </div>
             </>}
           </div>
+
         </>
       )}
 
@@ -2575,6 +2789,15 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             </div>
               {extraIncOpen && (
                 <>
+                  {/* FD maturities — auto-derived, read-only */}
+                  {derivedFdMaturities.map(e => (
+                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(168,85,247,0.05)", border: "1px dashed rgba(168,85,247,0.25)", borderRadius: 8, padding: "6px 10px", marginBottom: 4 }}>
+                      <span style={{ background: "rgba(168,85,247,0.12)", color: "#a855f7", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 999, flexShrink: 0 }}>FD</span>
+                      <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                      <span style={{ color: "var(--text-muted)", fontSize: 10, flexShrink: 0 }}>{e._fdMaturity.taxPct}% tax · gross {cur(e._fdMaturity.gross)}</span>
+                      <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>+{cur(e.amount)}</span>
+                    </div>
+                  ))}
                   {/* Extra incomes */}
                   {(selectedRecord?.extraIncomes || []).length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>
@@ -2771,6 +2994,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   onLoanItemsChange={newLoans => setDashboardState(p => ({ ...p, loan: newLoans }))}
                   navMap={navMap}
                   onAddSipPrefilled={onAddSipPrefilled}
+                  holdings={holdings}
+                  onHoldingsChange={fn => setDashboardState(p => ({ ...p, holdings: fn(p.holdings ?? {}) }))}
                 />
                 <AIInsightsCard
                   newR={newR}
