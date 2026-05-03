@@ -1802,7 +1802,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, yearStartMonth = 1, onYearStartMonthChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, yearStartMonth = 1, onYearStartMonthChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
   const [rawAmt,     setRawAmt]       = useState("");
@@ -2458,11 +2458,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             )}
             {isAdmin && selectedMonthId > effectiveNow && (
               <button
-                onClick={() => {
-                  setRolloverSnapshot(JSON.parse(JSON.stringify(dashboardState)));
-                  setMockCurrentMonth(selectedMonthId);
-                  setDismissedRollover(false);
-                }}
+                onClick={() => onRolloverTo && onRolloverTo(selectedMonthId)}
                 title="Simulate this month as current — triggers rollover from your last confirmed month"
                 style={{ padding: "3px 9px", fontSize: 10, fontWeight: 700, borderRadius: 6, border: "1px solid rgba(99,102,241,0.25)", background: "rgba(99,102,241,0.07)", color: "#6366f1", cursor: "pointer", whiteSpace: "nowrap" }}>
                 🗓 Rollover to {monthLabel(selectedMonthId)}
@@ -3482,6 +3478,13 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   onAddSipPrefilled={onAddSipPrefilled}
                   holdings={holdings}
                   onHoldingsChange={fn => setDashboardState(p => ({ ...p, holdings: fn(p.holdings ?? {}) }))}
+                  effectiveNow={effectiveNow}
+                  isAdmin={isAdmin}
+                  onRolloverTo={monthId => {
+                    setRolloverSnapshot(JSON.parse(JSON.stringify(dashboardState)));
+                    setMockCurrentMonth(monthId);
+                    setDismissedRollover(false);
+                  }}
                 />
                 <AIInsightsCard
                   newR={newR}
