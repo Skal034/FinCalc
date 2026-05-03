@@ -1504,7 +1504,7 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
       }
       extraInvestments = extraInvestments.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
 
-      const toWithdraw = extraWithdrawals.filter(e => e.type === "onetime" && e.year === y && e.month === mo);
+      const toWithdraw = extraWithdrawals.filter(e => e.type === "onetime" && e.year === y && e.month === mo && !e.applied);
       for (const e of toWithdraw) {
         if (item.schemeCode) {
           if (e.units)  units = Math.max(0, units - e.units);
@@ -1548,7 +1548,7 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
-export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, monthlyRecords, onConfirm, onDismiss, onGoToTax, onGoToInstruments, effectiveNow, holdings, newR, oldR }) {
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, newR, oldR }) {
   const n = missedMonths.length;
   const curLabel = monthLabel(effectiveNow ?? currentMonthId());
   const winner = (newR && oldR)
@@ -1565,6 +1565,22 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
     return [{ name: item.name, totalAmt, nav, units: nav ? totalAmt / nav : null }];
   });
 
+  const rdContribs = sipItems.filter(item =>
+    item.mode === "rd" && (item.monthlySIP || 0) > 0
+  ).flatMap(item => {
+    const activeMonths = missedMonths.filter(m => isActiveInMonth(item, m));
+    if (!activeMonths.length) return [];
+    return [{ name: item.name, totalAmt: item.monthlySIP * activeMonths.length, months: activeMonths.length }];
+  });
+
+  const loanEmiPreviews = loanItems.flatMap((item, i) => {
+    const emi = loanResults[i]?.emi;
+    if (!emi) return [];
+    const activeMonths = missedMonths.filter(m => isActiveInMonth(item, m));
+    if (!activeMonths.length) return [];
+    return [{ name: item.name, emi, months: activeMonths.length, total: Math.round(emi * activeMonths.length) }];
+  });
+
   const extraPreviews = [];
   for (const item of sipItems) {
     if (item.mode === "fd" || item.mode === "rd") continue;
@@ -1572,7 +1588,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
     for (const m of missedMonths) {
       const [y, mo] = m.split("-").map(Number);
       for (const e of (item.extraInvestments || [])) {
-        if (e.type === "onetime" && e.year === y && e.month === mo) {
+        if (e.type === "onetime" && e.year === y && e.month === mo && !e.applied) {
           const units = nav ? (e.units ?? (e.amount / nav)) : null;
           extraPreviews.push({ name: item.name, monthLabel: monthLabel(m), amount: e.amount, units, nav });
         }
@@ -1587,7 +1603,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
     for (const m of missedMonths) {
       const [y, mo] = m.split("-").map(Number);
       for (const e of (item.extraWithdrawals || [])) {
-        if (e.type === "onetime" && e.year === y && e.month === mo) {
+        if (e.type === "onetime" && e.year === y && e.month === mo && !e.applied) {
           const wUnits = nav ? (e.units || (e.amount ? e.amount / nav : null)) : null;
           wdrPreviews.push({ name: item.name, monthLabel: monthLabel(m), amount: e.amount, units: wUnits, nav });
         }
@@ -1643,26 +1659,26 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
           <div>
             <div style={{ fontWeight: 800, fontSize: 17, color: "var(--text-primary)" }}>Welcome to {curLabel}</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-              {n === 1 ? "1 month has passed." : `${n} months have passed.`} Update your info before we close the books.
+              {n === 1 ? "1 month has passed." : `${n} months have passed.`} Review what will be applied, then complete the rollover.
             </div>
           </div>
         </div>
 
-        {/* Confirm changes checklist */}
-        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.18)", borderRadius: 10, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C_ACCENT, textTransform: "uppercase", letterSpacing: 0.5 }}>Before you confirm — check for changes</div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: "var(--text-secondary)" }}>
-            <span>Has your salary or tax regime changed?</span>
-            <button onClick={onGoToTax} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(99,102,241,0.3)", background: "rgba(99,102,241,0.08)", color: C_ACCENT, cursor: "pointer" }}>Tax Setup →</button>
+        {/* Post-rollover reminder */}
+        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.18)", borderRadius: 10, padding: "12px 14px" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: C_ACCENT, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>After rollover — update your info for {curLabel}</div>
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+            Once the rollover is complete, the previous month is locked as history. Then update the following if anything has changed:
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: "var(--text-secondary)" }}>
-            <span>Any new or changed loans, SIPs, or SWPs?</span>
-            <button onClick={onGoToInstruments} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(99,102,241,0.3)", background: "rgba(99,102,241,0.08)", color: C_ACCENT, cursor: "pointer" }}>Instruments →</button>
-          </div>
+          <ol style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.8 }}>
+            <li>Salary or tax regime — go to <strong>Tax Setup</strong> and re-enter your details.</li>
+            <li>New or modified loans, SIPs, or SWPs — go to <strong>Instruments</strong> and update them.</li>
+            <li>Monthly expenses — update your expense list in the budget tracker for the new month.</li>
+          </ol>
         </div>
 
         {/* What will be updated */}
-        {(sipContribs.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || pfContribs.length > 0 || loanPrepayPreviews.length > 0) && (
+        {(sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || pfContribs.length > 0 || loanPrepayPreviews.length > 0) && (
           <div style={{ marginTop: 16 }}>
             <div style={sectionHead}>What will be updated</div>
 
@@ -1722,6 +1738,40 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
               </>
             )}
 
+            {rdContribs.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>
+                  RD monthly deposits {n > 1 ? `(×${n} months)` : ""}
+                </div>
+                {rdContribs.map((s, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{s.name}</span>
+                    <span style={{ color: "#10b981", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                      +{fmtAmt(s.totalAmt)}
+                      <br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>added to RD corpus</span>
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {loanEmiPreviews.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>
+                  Loan EMIs {n > 1 ? `(×${n} months)` : ""}
+                </div>
+                {loanEmiPreviews.map((l, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{l.name}</span>
+                    <span style={{ color: "#ef4444", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                      −{fmtAmt(l.total)}
+                      {l.months > 1 && <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{fmtAmt(l.emi)} × {l.months} months</span></>}
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
             {pfContribs.length > 0 && (
               <>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>
@@ -1749,14 +1799,14 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
             )}
 
             <div style={{ marginTop: 10, fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>
-              FD / RD values and loan outstanding are auto-calculated — no changes needed.
+              FD maturity values and loan outstanding balances are auto-calculated — no changes needed.
             </div>
           </div>
         )}
 
-        {sipContribs.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && pfContribs.length === 0 && loanPrepayPreviews.length === 0 && (
+        {sipContribs.length === 0 && rdContribs.length === 0 && loanEmiPreviews.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && pfContribs.length === 0 && loanPrepayPreviews.length === 0 && (
           <div style={{ marginTop: 14, fontSize: 13, color: "var(--text-muted)", fontStyle: "italic" }}>
-            No active SIP contributions or PF / NPS contributions to apply. FD / RD and loan values are auto-calculated.
+            No active contributions to apply. FD maturity values and loan balances are auto-calculated.
           </div>
         )}
 
@@ -1823,6 +1873,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [extraIncOpen, setExtraIncOpen]       = useState(true);
   const [exIncLabelInput, setExIncLabelInput] = useState("");
   const [exIncRawAmt, setExIncRawAmt]         = useState("");
+  const [pastExpLabel,  setPastExpLabel]       = useState("");
+  const [pastExpRawAmt, setPastExpRawAmt]      = useState("");
   const [obRaw, setObRaw]                     = useState("");
   const [editOb, setEditOb]                   = useState(false);
   const [editingExp, setEditingExp]           = useState(null); // { id, label, rawAmt, list: "month"|"yearly"|"template" }
@@ -1847,6 +1899,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   );
   const isFuture       = monthDiff(selectedMonthId) > 0;
   const isCurrentMonth = selectedMonthId === effectiveNow;
+  const isPastMonth    = !isYearly && selectedMonthId < effectiveNow;
+  const hasHistory     = useMemo(() => monthlyRecords.some(r => r.id < effectiveNow), [monthlyRecords, effectiveNow]);
 
   // ── Salary source ──────────────────────────────────────────────────────────
   const salarySource = useMemo(() => {
@@ -1936,6 +1990,29 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     return items;
   }, [isYearly, selectedMonthId, sipItems]);
 
+  // ── SIP withdrawals for the selected month → virtual extra income entries ────
+  const derivedMonthWithdrawals = useMemo(() => {
+    if (isYearly) return [];
+    const [viewY, viewM] = selectedMonthId.split("-").map(Number);
+    const items = [];
+    for (const sip of sipItems) {
+      for (const entry of (sip.extraWithdrawals || [])) {
+        if (entry.type !== "onetime" || entry.year !== viewY || entry.month !== viewM) continue;
+        const nav = sip.schemeCode ? navMap[sip.schemeCode]?.nav : null;
+        const amount = entry.amount || (entry.units && nav ? Math.round(entry.units * nav) : 0);
+        if (!amount) continue;
+        items.push({
+          id: `_xw_sip_${entry.id}`,
+          label: `${sip.name || "SIP"} — Withdrawal`,
+          amount,
+          applied: entry.applied || false,
+          _autoWithdrawal: { sipId: sip.id, sipName: sip.name, units: entry.units, nav },
+        });
+      }
+    }
+    return items;
+  }, [isYearly, selectedMonthId, sipItems, navMap]);
+
   const effectiveExpenses = !isYearly
     ? [...baseEffectiveExpenses, ...derivedMonthExtras]
     : baseEffectiveExpenses;
@@ -1968,11 +2045,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const mExtraInc       = !isYearly ? (selectedRecord?.extraIncomes  || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
   const mExtraExp       = !isYearly ? (selectedRecord?.extraExpenses || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
   const mFdMaturity     = !isYearly ? derivedFdMaturities.reduce((s, e) => s + e.amount, 0) : 0;
+  const mWithdrawal     = !isYearly ? derivedMonthWithdrawals.reduce((s, e) => s + e.amount, 0) : 0;
   const mStockPurchases = !isYearly ? (selectedRecord?.stockPurchases || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
   const mYearlyIncApplied = !isYearly ? (selectedRecord?.yearlyIncomesApplied || []).reduce((s, id) => { const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0); }, 0) : 0;
   const mYearlyExpApplied = !isYearly ? (selectedRecord?.yearlyExpensesApplied || []).reduce((s, id) => { const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0); }, 0) : 0;
   const mBonusApplied     = !isYearly ? (selectedRecord?.bonusesApplied || []).reduce((s, id) => { const b = salaryBonuses.find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0); }, 0) : 0;
-  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity);
+  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity + mWithdrawal);
   const totalOutflow = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
   const netSurplus   = totalInflow - totalOutflow;
   const hasSurplus   = netSurplus >= 0;
@@ -2158,10 +2236,16 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
     const expItem = lookupArr.find(e => e.id === expId);
     if (expItem?.linkedSipId && onSipItemsChange) {
-      onSipItemsChange(sipItems.map(s => s.id === expItem.linkedSipId
-        ? { ...s, extraInvestments: (s.extraInvestments || []).filter(e => e.expenseId !== expId), linkedExpenseId: undefined }
-        : s
-      ));
+      onSipItemsChange(sipItems.map(s => {
+        if (s.id !== expItem.linkedSipId) return s;
+        const entry = (s.extraInvestments || []).find(e => e.expenseId === expId);
+        let units = s.units || 0, lumpsum = s.lumpsum || 0;
+        if (entry?.applied) {
+          if (s.schemeCode) units = Math.max(0, units - (entry.units || 0));
+          else lumpsum = Math.max(0, lumpsum - (entry.amount || 0));
+        }
+        return { ...s, units, lumpsum, extraInvestments: (s.extraInvestments || []).filter(e => e.expenseId !== expId), linkedExpenseId: undefined };
+      }));
     }
     const updater = e => e.id === expId ? { ...e, linkedSipId: undefined } : e;
     if (expList === "month") updateSelectedRecord(rec => ({ ...rec, expenses: (rec.expenses ?? expenseItems).map(updater) }));
@@ -2172,10 +2256,16 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const cleanExpenseLinks = useCallback((expItem) => {
     if (!expItem) return;
     if (expItem.linkedSipId && onSipItemsChange) {
-      onSipItemsChange(sipItems.map(s => s.id === expItem.linkedSipId
-        ? { ...s, extraInvestments: (s.extraInvestments || []).filter(e => e.expenseId !== expItem.id), linkedExpenseId: undefined }
-        : s
-      ));
+      onSipItemsChange(sipItems.map(s => {
+        if (s.id !== expItem.linkedSipId) return s;
+        const entry = (s.extraInvestments || []).find(e => e.expenseId === expItem.id);
+        let units = s.units || 0, lumpsum = s.lumpsum || 0;
+        if (entry?.applied) {
+          if (s.schemeCode) units = Math.max(0, units - (entry.units || 0));
+          else lumpsum = Math.max(0, lumpsum - (entry.amount || 0));
+        }
+        return { ...s, units, lumpsum, extraInvestments: (s.extraInvestments || []).filter(e => e.expenseId !== expItem.id), linkedExpenseId: undefined };
+      }));
     }
     if (expItem.linkedLoanId && onLoanItemsChange) {
       onLoanItemsChange(loanItems.map(l => l.id === expItem.linkedLoanId
@@ -2327,6 +2417,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
   const navigateToMonth = useCallback((newMonthId) => {
     setSelectedMonthId(newMonthId);
+    if (newMonthId < effectiveNow) return; // past months have records from rollover; don't auto-mutate
 
     const newRecord = monthlyRecords.find(r => r.id === newMonthId);
     if (newRecord?.openingBalance != null) return; // already set by user — don't overwrite
@@ -2353,9 +2444,21 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     );
   }, [monthlyRecords, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, onMonthlyRecordChange]);
 
-  // ── Month navigator limits (±12 from today) ───────────────────────────────
-  const [minMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() - 11; while (m <= 0) { m += 12; y--; } return toMonthId(y, m); });
+  // ── Month navigator limits ────────────────────────────────────────────────
+  // Past navigation only unlocks once real history exists (rollover has occurred).
+  const minMonthId = useMemo(() => {
+    if (!hasHistory) return effectiveNow;
+    const [y, m] = effectiveNow.split("-").map(Number);
+    let ny = y, nm = m - 11;
+    while (nm <= 0) { nm += 12; ny--; }
+    return toMonthId(ny, nm);
+  }, [hasHistory, effectiveNow]);
   const [maxMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 13; while (m > 12) { m -= 12; y++; } return toMonthId(y, m); });
+
+  // Reset to current month if selected month is now out of bounds (e.g. after rollover resets history).
+  useEffect(() => {
+    if (selectedMonthId < minMonthId) setSelectedMonthId(effectiveNow);
+  }, [selectedMonthId, minMonthId, effectiveNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Per-month balance ─────────────────────────────────────────────────────
   const monthNet = useMemo(() => getMonthNet({
@@ -2456,6 +2559,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             {isFuture && (
               <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 6, padding: "3px 9px", background: "rgba(99,102,241,0.1)", color: "#6366f1", border: "1px solid rgba(99,102,241,0.2)" }}>Projected</span>
             )}
+            {isPastMonth && (
+              <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 6, padding: "3px 9px", background: "rgba(245,158,11,0.1)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.2)" }}>History</span>
+            )}
             {isAdmin && selectedMonthId > effectiveNow && (
               <button
                 onClick={() => onRolloverTo && onRolloverTo(selectedMonthId)}
@@ -2500,6 +2606,75 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
         })()}
       </div>
 
+      {/* Past month — historical read-only view with editable extra items */}
+      {isPastMonth && (
+        <div style={{ paddingTop: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 12 }}>
+            <span style={{ fontSize: 15 }}>📋</span>
+            <span style={{ color: "var(--text-secondary)", flex: 1, lineHeight: 1.5 }}>Historical record — only extra income and expense items can be edited here. These are for reference only and do not affect any calculations.</span>
+          </div>
+
+          {/* ── Read-only income snapshot ─────────────────────────────────── */}
+          {(salarySource || otherIncomes.length > 0) && (
+            <div style={{ marginBottom: 16, background: "rgba(16,185,129,0.04)", border: "1px solid rgba(16,185,129,0.15)", borderRadius: 10, padding: "10px 14px" }}>
+              <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Income</div>
+              {salarySource && <KVRow first label={salarySource.label} value={cur(salarySource.amount)} col={C_GRN} />}
+              {otherIncomes.map((inc, i) => <KVRow key={inc.id} label={inc.label} value={cur(inc.amount)} col={C_GRN} first={!salarySource && i === 0} />)}
+            </div>
+          )}
+
+          {/* ── Read-only expense snapshot ────────────────────────────────── */}
+          {(() => {
+            const snapExpenses = selectedRecord?.expenses || [];
+            const hasSnap = snapExpenses.length > 0 || mSip > 0 || mEmi > 0 || (selectedRecord?.extraExpenses || []).length > 0;
+            if (!hasSnap) return null;
+            return (
+              <div style={{ marginBottom: 16, background: "rgba(245,158,11,0.04)", border: "1px solid rgba(245,158,11,0.15)", borderRadius: 10, padding: "10px 14px" }}>
+                <div style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Expenses</div>
+                {mSip > 0 && <KVRow first label={`SIP contributions (${activeSipItems.length})`} value={cur(mSip)} col={C_AMB} />}
+                {mEmi > 0 && <KVRow label={`EMIs (${activeLoansForMonth.length})`} value={cur(mEmi)} col={C_AMB} />}
+                {snapExpenses.map((e, i) => <KVRow key={e.id} label={e.label} value={cur(e.amount)} col={C_AMB} first={mSip === 0 && mEmi === 0 && i === 0} />)}
+                {(selectedRecord?.extraExpenses || []).map(e => <KVRow key={e.id} label={e.label} value={cur(e.amount)} col={C_AMB} />)}
+              </div>
+            );
+          })()}
+
+          {/* ── Editable extra income ─────────────────────────────────────── */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Income</div>
+            {(selectedRecord?.extraIncomes || []).map(e => (
+              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 8, padding: "6px 10px", marginBottom: 4 }}>
+                <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>+{cur(e.amount)}</span>
+                <RemovePill onClick={() => removeExtraIncome(e.id)} />
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+              <input value={exIncLabelInput} onChange={e => setExIncLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="Income label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(16,185,129,0.3)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+              <input value={exIncRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExIncRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(16,185,129,0.3)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+              <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "linear-gradient(135deg,#10b981,#059669)", border: "none", borderRadius: 8, padding: "7px 14px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
+            </div>
+          </div>
+
+          {/* ── Editable extra expenses ───────────────────────────────────── */}
+          <div>
+            <div style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Expense</div>
+            {(selectedRecord?.extraExpenses || []).map(e => (
+              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 8, padding: "6px 10px", marginBottom: 4 }}>
+                <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                <span style={{ color: C_AMB, fontSize: 12, fontWeight: 700 }}>−{cur(e.amount)}</span>
+                <RemovePill onClick={() => updateSelectedRecord(rec => ({ ...rec, extraExpenses: (rec.extraExpenses || []).filter(x => x.id !== e.id) }))} />
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+              <input value={pastExpLabel} onChange={e => setPastExpLabel(e.target.value)} onKeyDown={e => { if (e.key !== "Enter") return; const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} placeholder="Expense label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(245,158,11,0.3)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+              <input value={pastExpRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setPastExpRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => { if (e.key !== "Enter") return; const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(245,158,11,0.3)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
+              <button onClick={() => { const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} style={{ flexShrink: 0, background: "linear-gradient(135deg,#f59e0b,#d97706)", border: "none", borderRadius: 8, padding: "7px 14px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Expense</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {!isPastMonth && <>
       {/* "Set balance" prompt */}
       {!isYearly && monthOpeningBalance === null && !editOb && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(99,102,241,0.07)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 10, padding: "10px 14px", marginBottom: 16, fontSize: 12 }}>
@@ -2627,6 +2802,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {!isYearly && mBonusApplied > 0 && <KVRow label="Salary bonus (net)" value={lakh(mBonusApplied)} col="#10b981" />}
           {!isYearly && mExtraInc > 0 && <KVRow label="Extra income" value={lakh(mExtraInc)} col="#06b6d4" />}
           {!isYearly && mFdMaturity > 0 && <KVRow label={`FD Maturity ×${derivedFdMaturities.length}`} value={lakh(mFdMaturity)} col="#a855f7" />}
+          {!isYearly && mWithdrawal > 0 && <KVRow label={`Fund Redemption ×${derivedMonthWithdrawals.length}`} value={lakh(mWithdrawal)} col="#0ea5e9" />}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
             <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 800 }}>Total</span>
             <span style={{ color: C_GRN, fontSize: 13, fontWeight: 900 }}>{lakh(totalInflow)}</span>
@@ -3153,6 +3329,17 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>+{cur(e.amount)}</span>
                     </div>
                   ))}
+                  {/* Fund redemptions — auto-derived from extraWithdrawals, read-only */}
+                  {derivedMonthWithdrawals.map(e => (
+                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(14,165,233,0.05)", border: "1px dashed rgba(14,165,233,0.25)", borderRadius: 8, padding: "6px 10px", marginBottom: 4 }}>
+                      <span style={{ background: "rgba(14,165,233,0.12)", color: "#0ea5e9", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 999, flexShrink: 0 }}>{e.applied ? "REDEEMED" : "REDEEM"}</span>
+                      <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                      {e._autoWithdrawal.units > 0 && e._autoWithdrawal.nav && (
+                        <span style={{ color: "var(--text-muted)", fontSize: 10, flexShrink: 0 }}>{e._autoWithdrawal.units.toFixed(3)} units @ {cur(e._autoWithdrawal.nav)}</span>
+                      )}
+                      <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>+{cur(e.amount)}</span>
+                    </div>
+                  ))}
                   {/* Extra incomes */}
                   {(selectedRecord?.extraIncomes || []).length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>
@@ -3175,6 +3362,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             </div>
         </>
       )}
+      </>}
     </Card>
   );
 }
@@ -3212,11 +3400,17 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
 
   const missedMonths = useMemo(() => {
     if (!authLoaded || !user || lastRolledOverMonth === null) return [];
+    // In test mode, a previously confirmed mock rollover may have advanced
+    // lastRolledOverMonth to a future month. Clamp it to the real current month
+    // so missed months are computed from the right starting point.
+    const base = (mockCurrentMonth && lastRolledOverMonth > currentMonthId())
+      ? currentMonthId()
+      : lastRolledOverMonth;
     const missed = [];
-    let mid = nextMonthId(lastRolledOverMonth);
+    let mid = nextMonthId(base);
     while (mid <= effectiveNow) { missed.push(mid); mid = nextMonthId(mid); }
     return missed;
-  }, [authLoaded, user, lastRolledOverMonth, effectiveNow]);
+  }, [authLoaded, user, lastRolledOverMonth, effectiveNow, mockCurrentMonth]);
 
   const needsRollover = missedMonths.length > 0 && !dismissedRollover;
 
@@ -3249,8 +3443,8 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
       const updatedSip = sip.map(item => {
         if (item.mode === "fd" || item.mode === "rd") return item;
         const isPast = e => e.type === "onetime" && (e.year < curY || (e.year === curY && e.month <= curM));
-        const toApply    = (item.extraInvestments || []).filter(isPast);
-        const toWithdraw = (item.extraWithdrawals || []).filter(isPast);
+        const toApply    = (item.extraInvestments || []).filter(e => isPast(e) && !e.applied);
+        const toWithdraw = (item.extraWithdrawals || []).filter(e => isPast(e) && !e.applied);
         if (!toApply.length && !toWithdraw.length) return item;
 
         const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
@@ -3284,14 +3478,19 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
         changed = true;
         return {
           ...item, units, lumpsum,
-          extraInvestments: (item.extraInvestments || []).filter(e => !processedInvIds.has(e.id)),
-          extraWithdrawals: (item.extraWithdrawals || []).filter(e => !processedWdrIds.has(e.id)),
+          extraInvestments: (item.extraInvestments || [])
+            .filter(e => !processedInvIds.has(e.id) || e.expenseId)
+            .map(e => processedInvIds.has(e.id) && e.expenseId ? { ...e, applied: true } : e),
+          extraWithdrawals: (item.extraWithdrawals || []).filter(e => !processedWdrIds.has(e.id) && !(e.applied && isPast(e))),
         };
       });
       return changed ? { ...prev, sip: updatedSip } : prev;
     });
+  // mockCurrentMonth intentionally excluded: we don't want auto-apply to consume
+  // extras before the rollover modal has a chance to preview them. performRollover
+  // handles extras for the mock month when the user confirms.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navMap, authLoaded, user, sipItems, mockCurrentMonth]);
+  }, [navMap, authLoaded, user, sipItems]);
 
   const hasTax     = !!(newTax || oldTax);
   const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
@@ -3339,6 +3538,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           missedMonths={missedMonths}
           sipItems={sipItems}
           loanItems={loanItems}
+          loanResults={loanResults}
           navMap={navMap}
           monthlyRecords={monthlyRecords}
           holdings={holdings}
@@ -3346,25 +3546,27 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           oldR={oldR}
           effectiveNow={effectiveNow}
           onConfirm={(updatedSips, trimmedRecords, updatedHoldings) => {
+            // Snapshot the outgoing month so it appears in history
+            const outgoingId = lastRolledOverMonth;
+            let records = trimmedRecords;
+            if (outgoingId) {
+              const existing = records.find(r => r.id === outgoingId);
+              if (!existing) {
+                records = [...records, { ...makeEmptyRecord(outgoingId), expenses: [...expenseItems] }];
+              } else if (!existing.expenses) {
+                records = records.map(r => r.id === outgoingId ? { ...r, expenses: [...expenseItems] } : r);
+              }
+            }
             setDashboardState(p => ({
               ...p,
               sip: updatedSips,
-              monthlyRecords: trimmedRecords,
+              monthlyRecords: records,
               holdings: updatedHoldings ?? p.holdings,
               lastRolledOverMonth: effectiveNow,
             }));
             setDismissedRollover(true);
           }}
           onDismiss={() => setDismissedRollover(true)}
-          onGoToTax={() => {
-            setDismissedRollover(true);
-            if (onEditNewTax) onEditNewTax();
-            else if (onEditOldTax) onEditOldTax();
-          }}
-          onGoToInstruments={() => {
-            setDismissedRollover(true);
-            setActiveTab("instruments");
-          }}
         />
       )}
 
