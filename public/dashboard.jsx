@@ -163,9 +163,8 @@ function emr(annualRate, compounding) {
 }
 
 // ── Current snapshot value of an FD or RD as of today ────────────────────────
-function bankCurrentValue(item) {
+function bankCurrentValue(item, now = new Date()) {
   const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
-  const now = new Date();
   const n   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
   const r   = emr(item.returnRate || 0, item.compounding ?? "quarterly");
   if (item.mode === "fd") return (item.lumpsum || 0) * Math.pow(1 + r, n);
@@ -177,11 +176,10 @@ function bankCurrentValue(item) {
 }
 
 // ── Current value of any SIP/FD/RD item (used in net worth) ──────────────────
-function sipCurrentValue(item, navMap) {
+function sipCurrentValue(item, navMap, now = new Date()) {
   const mode = item.mode ?? "sip";
-  if (mode === "fd" || mode === "rd") return bankCurrentValue(item);
-  const today = new Date();
-  const ty = today.getFullYear(), tm = today.getMonth() + 1;
+  if (mode === "fd" || mode === "rd") return bankCurrentValue(item, now);
+  const ty = now.getFullYear(), tm = now.getMonth() + 1;
   const pastEntries = (item.extraInvestments || []).filter(
     e => e.type === "onetime" && (e.year < ty || (e.year === ty && e.month <= tm))
   );
@@ -622,15 +620,34 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView, onRenam
 // ══════════════════════════════════════════════════════════════════════════════
 const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [] }) {
-  const sipWithExtras  = sipItems.filter(i => (i.extraInvestments?.length || 0) + (i.extraWithdrawals?.length || 0) > 0);
+function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effectiveNow }) {
+  const eff  = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
+  const curY = eff.getFullYear(), curM = eff.getMonth() + 1; // 1-indexed for SIP months
+
+  // Only future one-time entries are pending; recurring extras are always shown.
+  // Past/current one-time SIP extras are auto-applied by the Dashboard useEffect.
+  const isFutureSipEntry = e =>
+    e.type === "recurring" || e.year > curY || (e.year === curY && e.month > curM);
+
+  const sipWithExtras  = sipItems.filter(i =>
+    (i.extraInvestments || []).some(isFutureSipEntry) ||
+    (i.extraWithdrawals || []).some(isFutureSipEntry)
+  );
+  // Loan prepayments are never removed (backend amortisation uses them) — show all.
   const loanWithExtras = loanItems.filter(i => (i.extraPayments?.length || 0) > 0);
+
   if (!sipWithExtras.length && !loanWithExtras.length) return null;
 
+  const [sipOpen,  setSipOpen]  = useState(false);
+  const [loanOpen, setLoanOpen] = useState(false);
   const SCHED_GRAD = "linear-gradient(135deg,#f59e0b,#f97316)";
 
   const Chip = ({ label, col }) => (
     <span style={{ background: col + "22", color: col, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap", flexShrink: 0 }}>{label}</span>
+  );
+
+  const Chevron = ({ open }) => (
+    <span style={{ fontSize: 11, color: "var(--text-muted)", marginLeft: "auto", flexShrink: 0 }}>{open ? "▾" : "▸"}</span>
   );
 
   const renderSIPEntry = (e, isWithdrawal) => {
@@ -666,76 +683,109 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [] }) {
     );
   };
 
+  const totalSipTx   = sipWithExtras.reduce((s, i) =>
+    s + (i.extraInvestments || []).filter(isFutureSipEntry).length
+      + (i.extraWithdrawals || []).filter(isFutureSipEntry).length, 0);
+  const totalLoanTx  = loanWithExtras.reduce((s, i) => s + i.extraPayments.length, 0);
+
+  const sectionHead = (label, count, open, toggle, accent) => (
+    <button onClick={toggle} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", cursor: "pointer", padding: "8px 0", textAlign: "left" }}>
+      <span style={{ width: 3, height: 14, background: accent, borderRadius: 2, flexShrink: 0 }} />
+      <span style={{ fontWeight: 700, fontSize: 13, color: "var(--text-primary)" }}>{label}</span>
+      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>· {count} transaction{count !== 1 ? "s" : ""}</span>
+      <Chevron open={open} />
+    </button>
+  );
+
   return (
     <Card style={{ marginBottom: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
         <span style={{ width: 3, height: 20, background: SCHED_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Scheduled Transactions</div>
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Already factored into projections — shown here as a reminder</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Already factored into projections — expand to review</div>
         </div>
       </div>
 
-      {sipWithExtras.map((i, idx) => {
-        const invs = i.extraInvestments || [];
-        const wdrs = i.extraWithdrawals || [];
-        const origIdx = sipItems.indexOf(i);
-        const r = (origIdx >= 0 ? sipResults[origIdx] : null) ?? DEFAULT_SIP_RESULT;
-        return (
-          <div key={i.id} style={{ marginBottom: 12, paddingBottom: 4, borderBottom: idx < sipWithExtras.length - 1 || loanWithExtras.length > 0 ? "1px solid var(--row-border)" : "none" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
-              <span style={{ background: "rgba(16,185,129,0.12)", color: "#10b981", fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>SIP</span>
-              <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{i.name}</span>
-              <span style={{ color: "var(--text-muted)", fontSize: 11 }}>· {invs.length + wdrs.length} transaction{invs.length + wdrs.length !== 1 ? "s" : ""}</span>
+      {/* ── Planned SIP Investments section ──────────────────────────── */}
+      {sipWithExtras.length > 0 && (
+        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 2 }}>
+          {sectionHead("Planned SIP Investments", totalSipTx, sipOpen, () => setSipOpen(p => !p), "#10b981")}
+          {sipOpen && (
+            <div style={{ paddingBottom: 8 }}>
+              {sipWithExtras.map((i, idx) => {
+                const invs = (i.extraInvestments || []).filter(isFutureSipEntry);
+                const wdrs = (i.extraWithdrawals || []).filter(isFutureSipEntry);
+                const origIdx = sipItems.indexOf(i);
+                const r = (origIdx >= 0 ? sipResults[origIdx] : null) ?? DEFAULT_SIP_RESULT;
+                return (
+                  <div key={i.id} style={{ marginBottom: 10, paddingBottom: 4, borderBottom: idx < sipWithExtras.length - 1 ? "1px solid var(--row-border)" : "none" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 6, marginTop: 4 }}>
+                      <span style={{ background: "rgba(16,185,129,0.12)", color: "#10b981", fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>SIP</span>
+                      <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{i.name}</span>
+                    </div>
+                    {invs.length > 0 && (
+                      <div style={{ paddingLeft: 12, marginBottom: 4 }}>
+                        <div style={{ color: C_GRN, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Extra Investments</div>
+                        {invs.map(e => renderSIPEntry(e, false))}
+                      </div>
+                    )}
+                    {wdrs.length > 0 && (
+                      <div style={{ paddingLeft: 12, marginTop: invs.length ? 6 : 0 }}>
+                        <div style={{ color: C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Extra Withdrawals</div>
+                        {wdrs.map(e => renderSIPEntry(e, true))}
+                        <div style={{ marginTop: 8, padding: "8px 10px", background: r.cgIsDebt ? "rgba(245,158,11,0.07)" : "rgba(239,68,68,0.07)", border: `1px solid ${r.cgIsDebt ? "rgba(245,158,11,0.25)" : "rgba(239,68,68,0.25)"}`, borderRadius: 8 }}>
+                          <div style={{ color: r.cgIsDebt ? C_AMB : C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Est. Capital Gains Tax</div>
+                          {r.cgIsDebt ? (
+                            <div style={{ color: "var(--text-secondary)", fontSize: 11 }}>
+                              Total gains: <b style={{ color: "var(--text-primary)" }}>{cur(r.totalLTCGGain + r.totalSTCGGain)}</b>
+                              <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>· taxed at slab rate</span>
+                            </div>
+                          ) : (
+                            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>LTCG: <b style={{ color: C_BLUE }}>{cur(r.totalLTCGGain)}</b></span>
+                              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>STCG: <b style={{ color: C_AMB }}>{cur(r.totalSTCGGain)}</b></span>
+                              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>Tax: <b style={{ color: C_RED }}>{cur(r.totalCGTax)}</b></span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
+                ✱ Year numbers are relative to the investment start date.
+              </div>
             </div>
-            {invs.length > 0 && (
-              <div style={{ paddingLeft: 12, marginBottom: 4 }}>
-                <div style={{ color: C_GRN, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Extra Investments</div>
-                {invs.map(e => renderSIPEntry(e, false))}
-              </div>
-            )}
-            {wdrs.length > 0 && (
-              <div style={{ paddingLeft: 12, marginTop: invs.length ? 6 : 0 }}>
-                <div style={{ color: C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Extra Withdrawals</div>
-                {wdrs.map(e => renderSIPEntry(e, true))}
-                {/* CG Tax summary */}
-                <div style={{ marginTop: 8, padding: "8px 10px", background: r.cgIsDebt ? "rgba(245,158,11,0.07)" : "rgba(239,68,68,0.07)", border: `1px solid ${r.cgIsDebt ? "rgba(245,158,11,0.25)" : "rgba(239,68,68,0.25)"}`, borderRadius: 8 }}>
-                  <div style={{ color: r.cgIsDebt ? C_AMB : C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Est. Capital Gains Tax</div>
-                  {r.cgIsDebt ? (
-                    <div style={{ color: "var(--text-secondary)", fontSize: 11 }}>
-                      Total gains: <b style={{ color: "var(--text-primary)" }}>{cur(r.totalLTCGGain + r.totalSTCGGain)}</b>
-                      <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>· taxed at slab rate</span>
-                    </div>
-                  ) : (
-                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>LTCG: <b style={{ color: C_BLUE }}>{cur(r.totalLTCGGain)}</b></span>
-                      <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>STCG: <b style={{ color: C_AMB }}>{cur(r.totalSTCGGain)}</b></span>
-                      <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>Tax: <b style={{ color: C_RED }}>{cur(r.totalCGTax)}</b></span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      {loanWithExtras.map((i, idx) => (
-        <div key={i.id} style={{ marginBottom: 12, paddingBottom: 4, borderBottom: idx < loanWithExtras.length - 1 ? "1px solid var(--row-border)" : "none" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
-            <span style={{ background: "rgba(239,68,68,0.12)", color: C_RED, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>LOAN</span>
-            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{i.name}</span>
-            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>· {i.extraPayments.length} prepayment{i.extraPayments.length !== 1 ? "s" : ""}</span>
-          </div>
-          <div style={{ paddingLeft: 12 }}>
-            {i.extraPayments.map(e => renderLoanEntry(e))}
-          </div>
+          )}
         </div>
-      ))}
+      )}
 
-      <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 8, lineHeight: 1.5 }}>
-        ✱ SIP year numbers are relative to the investment start. Loan dates are calendar month/year.
-      </div>
+      {/* ── Loan Prepayments section ──────────────────────────────────── */}
+      {loanWithExtras.length > 0 && (
+        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 2 }}>
+          {sectionHead("Loan Prepayments", totalLoanTx, loanOpen, () => setLoanOpen(p => !p), C_RED)}
+          {loanOpen && (
+            <div style={{ paddingBottom: 8 }}>
+              {loanWithExtras.map((i, idx) => (
+                <div key={i.id} style={{ marginBottom: 10, paddingBottom: 4, borderBottom: idx < loanWithExtras.length - 1 ? "1px solid var(--row-border)" : "none" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 6, marginTop: 4 }}>
+                    <span style={{ background: "rgba(239,68,68,0.12)", color: C_RED, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>LOAN</span>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{i.name}</span>
+                  </div>
+                  <div style={{ paddingLeft: 12 }}>
+                    {i.extraPayments.map(e => renderLoanEntry(e))}
+                  </div>
+                </div>
+              ))}
+              <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
+                ✱ Loan dates are calendar month/year. All prepayments factor into the amortisation schedule.
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -743,7 +793,8 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [] }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {}, stockPriceMap = {} }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {}, stockPriceMap = {}, effectiveNow }) {
+  const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
   const h   = holdings ?? { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput,   setLabelInput]   = useState("");
@@ -762,7 +813,6 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const loanBalances = loanItems.map((item, i) => {
     const res = loanResults[i];
     if (!res?.rows?.length) return { name: item.name, remaining: item.loanAmount };
-    const now = new Date();
     const [sm, sy] = (item.startDate || "0-2025").split("-").map(Number);
     const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
     if (elapsed <= 0) return { name: item.name, remaining: item.loanAmount };
@@ -784,11 +834,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const pfVal           = (parseFloat(h.epfBalance) || 0) + (parseFloat(h.vpfBalance) || 0) + (parseFloat(h.gpfBalance) || 0);
   const npsVal          = parseFloat(h.npsBalance) || 0;
   const otherAssets     = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
-  const sipCurrentTotal  = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
+  const sipCurrentTotal  = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
   const fdItems          = sipItems.filter(i => i.mode === "fd");
   const nonFdSipItems    = sipItems.filter(i => i.mode !== "fd");
-  const fdTotal          = fdItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
-  const nonFdSipTotal    = nonFdSipItems.reduce((s, i) => s + sipCurrentValue(i, navMap), 0);
+  const fdTotal          = fdItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
+  const nonFdSipTotal    = nonFdSipItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
   const stocksTotal      = (h.stocks || []).reduce((sum, st) => {
     const d = stockPriceMap[st.symbol];
     return sum + (d ? (st.units || 0) * d.priceINR : 0);
@@ -883,7 +933,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const navEntry     = hasCode ? navMap[item.schemeCode] : null;
             const isLinked     = hasCode && !!navEntry;
             const isLoadingNav = hasCode && !navEntry;
-            const currentVal   = sipCurrentValue(item, navMap);
+            const currentVal   = sipCurrentValue(item, navMap, now);
             const [sM, sY]     = (item.startDate || "0-2026").split("-").map(Number);
             const startLabel   = `${MN[sM]} ${sY}`;
             const accentCol    = mode === "fd" ? "#a855f7" : mode === "rd" ? "#38bdf8" : isLinked ? "#10b981" : "#94a3b8";
@@ -930,7 +980,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       {secOpen.fds && (fdItems.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
           {fdItems.map(item => {
-            const currentVal  = bankCurrentValue(item);
+            const currentVal  = bankCurrentValue(item, now);
             const [sM, sY]    = (item.startDate || "0-2026").split("-").map(Number);
             const startLabel  = `${MN[sM]} ${sY}`;
             const totalMonths = (item.durationYears || 0) * 12 + (item.durationMonths || 0);
@@ -1016,7 +1066,6 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                       // Show gain type + holding period; tax is shown in aggregate below
                       if (!d || !st.avgCostINR || !st.purchaseDate || pnl == null || pnl <= 0) return null;
                       const [py, pm] = st.purchaseDate.split("-").map(Number);
-                      const now = new Date();
                       const heldMonths = (now.getFullYear() * 12 + now.getMonth() + 1) - (py * 12 + pm);
                       const isLTCG = heldMonths >= 12;
                       return (
@@ -1083,7 +1132,6 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           })}
           {(h.stocks || []).length > 1 && <KVRow label="Total Stock Value" value={lakh(stocksTotal)} col="#f97316" />}
           {(() => {
-            const now = new Date();
             let totalLTCG = 0, totalSTCG = 0, count = 0;
             for (const st of (h.stocks || [])) {
               const d = stockPriceMap[st.symbol];
@@ -1431,13 +1479,14 @@ function computeMissedMonths(lastRolledOverMonth) {
   return missed;
 }
 
-function performRollover({ sipItems, monthlyRecords, navMap, missedMonths }) {
+function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner }) {
   const updatedSips = sipItems.map(item => {
     if (item.mode === "fd" || item.mode === "rd") return item;
 
     let units = item.units || 0;
     let lumpsum = item.lumpsum || 0;
     let extraInvestments = [...(item.extraInvestments || [])];
+    let extraWithdrawals = [...(item.extraWithdrawals || [])];
     const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
 
     for (const m of missedMonths) {
@@ -1450,16 +1499,26 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths }) {
 
       const toApply = extraInvestments.filter(e => e.type === "onetime" && e.year === y && e.month === mo);
       for (const e of toApply) {
-        // Prefer stored units; fall back to amount/nav for entries created before NAV was linked.
         if (nav) units += e.units || (e.amount ? e.amount / nav : 0);
         else     lumpsum += e.amount || 0;
       }
       extraInvestments = extraInvestments.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
+
+      const toWithdraw = extraWithdrawals.filter(e => e.type === "onetime" && e.year === y && e.month === mo);
+      for (const e of toWithdraw) {
+        if (item.schemeCode) {
+          if (e.units)  units = Math.max(0, units - e.units);
+          else if (nav) units = Math.max(0, units - e.amount / nav);
+        } else {
+          lumpsum = Math.max(0, lumpsum - (e.amount || 0));
+        }
+      }
+      extraWithdrawals = extraWithdrawals.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
     }
-    return { ...item, units, lumpsum, extraInvestments };
+    return { ...item, units, lumpsum, extraInvestments, extraWithdrawals };
   });
 
-  const cur = currentMonthId();
+  const cur = effectiveNow ?? currentMonthId();
   const keep = new Set();
   keep.add(cur);
   let w = cur;
@@ -1468,13 +1527,33 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths }) {
   for (let i = 0; i < 11; i++) { w = nextMonthId(w); keep.add(w); }
   const trimmedRecords = monthlyRecords.filter(r => keep.has(r.id));
 
-  return { updatedSips, trimmedRecords };
+  // PF/NPS: add monthly contributions for each missed month
+  let updatedHoldings = holdings ? { ...holdings } : null;
+  if (updatedHoldings && winner) {
+    const n = missedMonths.length;
+    const monthlyEPF = ((winner.empEPF || 0) + (winner.empPF || 0)) / 12;
+    const monthlyVPF = (winner.vpf  || 0) / 12;
+    const monthlyGPF = (winner.gpf  || 0) / 12;
+    const monthlyNPS = ((winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0)) / 12;
+    updatedHoldings = {
+      ...updatedHoldings,
+      epfBalance: (parseFloat(updatedHoldings.epfBalance) || 0) + monthlyEPF * n,
+      vpfBalance: (parseFloat(updatedHoldings.vpfBalance) || 0) + monthlyVPF * n,
+      gpfBalance: (parseFloat(updatedHoldings.gpfBalance) || 0) + monthlyGPF * n,
+      npsBalance: (parseFloat(updatedHoldings.npsBalance) || 0) + monthlyNPS * n,
+    };
+  }
+
+  return { updatedSips, trimmedRecords, updatedHoldings };
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
-export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, monthlyRecords, onConfirm, onDismiss, onGoToTax, onGoToInstruments }) {
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, monthlyRecords, onConfirm, onDismiss, onGoToTax, onGoToInstruments, effectiveNow, holdings, newR, oldR }) {
   const n = missedMonths.length;
-  const curLabel = monthLabel(currentMonthId());
+  const curLabel = monthLabel(effectiveNow ?? currentMonthId());
+  const winner = (newR && oldR)
+    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
+    : (newR || oldR);
 
   const sipContribs = sipItems.filter(item =>
     item.mode !== "fd" && item.mode !== "rd" && (item.monthlySIP || 0) > 0
@@ -1501,9 +1580,51 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
     }
   }
 
+  const wdrPreviews = [];
+  for (const item of sipItems) {
+    if (item.mode === "fd" || item.mode === "rd") continue;
+    const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
+    for (const m of missedMonths) {
+      const [y, mo] = m.split("-").map(Number);
+      for (const e of (item.extraWithdrawals || [])) {
+        if (e.type === "onetime" && e.year === y && e.month === mo) {
+          const wUnits = nav ? (e.units || (e.amount ? e.amount / nav : null)) : null;
+          wdrPreviews.push({ name: item.name, monthLabel: monthLabel(m), amount: e.amount, units: wUnits, nav });
+        }
+      }
+    }
+  }
+
+  const loanPrepayPreviews = [];
+  for (const item of loanItems) {
+    for (const m of missedMonths) {
+      const [y, mo] = m.split("-").map(Number);
+      const mo0 = mo - 1; // loan extraPayments use 0-indexed months
+      for (const e of (item.extraPayments || [])) {
+        if (e.type === "onetime" && e.year === y && e.month === mo0) {
+          loanPrepayPreviews.push({ name: item.name, monthLabel: monthLabel(m), amount: e.amount, mode: e.mode });
+        } else if (e.type === "recurring" && e.recMonth === mo0 && e.recStartYear <= y && e.recEndYear >= y) {
+          loanPrepayPreviews.push({ name: item.name, monthLabel: monthLabel(m), amount: e.amount, mode: e.mode, recurring: true });
+        }
+      }
+    }
+  }
+
+  const pfContribs = [];
+  if (winner) {
+    const monthlyEPF = ((winner.empEPF || 0) + (winner.empPF || 0)) / 12;
+    const monthlyVPF = (winner.vpf  || 0) / 12;
+    const monthlyGPF = (winner.gpf  || 0) / 12;
+    const monthlyNPS = ((winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0)) / 12;
+    if (monthlyEPF > 0) pfContribs.push({ label: "EPF (Employee + Employer)", total: monthlyEPF * n });
+    if (monthlyVPF > 0) pfContribs.push({ label: "VPF",                        total: monthlyVPF * n });
+    if (monthlyGPF > 0) pfContribs.push({ label: "GPF",                        total: monthlyGPF * n });
+    if (monthlyNPS > 0) pfContribs.push({ label: "NPS",                        total: monthlyNPS * n });
+  }
+
   const handleConfirm = () => {
-    const { updatedSips, trimmedRecords } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths });
-    onConfirm(updatedSips, trimmedRecords);
+    const { updatedSips, trimmedRecords, updatedHoldings } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner });
+    onConfirm(updatedSips, trimmedRecords, updatedHoldings);
   };
 
   const fmtAmt  = v => "₹" + Math.round(v).toLocaleString("en-IN");
@@ -1541,7 +1662,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
         </div>
 
         {/* What will be updated */}
-        {(sipContribs.length > 0 || extraPreviews.length > 0) && (
+        {(sipContribs.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || pfContribs.length > 0 || loanPrepayPreviews.length > 0) && (
           <div style={{ marginTop: 16 }}>
             <div style={sectionHead}>What will be updated</div>
 
@@ -1583,15 +1704,59 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, navMap, 
               </>
             )}
 
+            {wdrPreviews.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>Scheduled one-time withdrawals (will be deducted)</div>
+                {wdrPreviews.map((e, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{e.name} <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11 }}>({e.monthLabel})</span></span>
+                    <span style={{ color: "#ef4444", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                      −{fmtAmt(e.amount)}
+                      {e.nav
+                        ? <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>−{(e.units ?? (e.amount / e.nav)).toFixed(4)} units @ NAV {fmtAmt(e.nav)}</span></>
+                        : <><br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>deducted from corpus</span></>
+                      }
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {pfContribs.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>
+                  PF &amp; NPS contributions {n > 1 ? `(×${n} months)` : ""}
+                </div>
+                {pfContribs.map((c, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{c.label}</span>
+                    <span style={{ color: "#10b981", fontWeight: 700, fontSize: 12 }}>+{fmtAmt(c.total)}</span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {loanPrepayPreviews.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>Loan prepayments — already factored into projections</div>
+                {loanPrepayPreviews.map((e, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{e.name} <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11 }}>({e.monthLabel}{e.recurring ? " · recurring" : ""})</span></span>
+                    <span style={{ color: "var(--text-muted)", fontWeight: 700, fontSize: 12 }}>−{fmtAmt(e.amount)} · {e.mode === "reduce_emi" ? "reduce EMI" : "shorten loan"}</span>
+                  </div>
+                ))}
+              </>
+            )}
+
             <div style={{ marginTop: 10, fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>
               FD / RD values and loan outstanding are auto-calculated — no changes needed.
             </div>
           </div>
         )}
 
-        {sipContribs.length === 0 && extraPreviews.length === 0 && (
+        {sipContribs.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && pfContribs.length === 0 && loanPrepayPreviews.length === 0 && (
           <div style={{ marginTop: 14, fontSize: 13, color: "var(--text-muted)", fontStyle: "italic" }}>
-            No active SIP contributions to apply. FD / RD and loan values are auto-calculated.
+            No active SIP contributions or PF / NPS contributions to apply. FD / RD and loan values are auto-calculated.
           </div>
         )}
 
@@ -1681,7 +1846,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     [monthlyRecords, selectedMonthId]
   );
   const isFuture       = monthDiff(selectedMonthId) > 0;
-  const isCurrentMonth = selectedMonthId === currentMonthId();
+  const isCurrentMonth = selectedMonthId === effectiveNow;
 
   // ── Salary source ──────────────────────────────────────────────────────────
   const salarySource = useMemo(() => {
@@ -2285,11 +2450,23 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 disabled={selectedMonthId >= maxMonthId}
                 style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 10px", cursor: selectedMonthId >= maxMonthId ? "default" : "pointer", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, opacity: selectedMonthId >= maxMonthId ? 0.35 : 1 }}>›</button>
               {!isCurrentMonth && (
-                <button onClick={() => navigateToMonth(currentMonthId())} style={{ background: "transparent", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 9px", cursor: "pointer", color: "var(--text-muted)", fontSize: 10, fontWeight: 700 }}>Today</button>
+                <button onClick={() => navigateToMonth(effectiveNow)} style={{ background: "transparent", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 9px", cursor: "pointer", color: "var(--text-muted)", fontSize: 10, fontWeight: 700 }}>Today</button>
               )}
             </div>
             {isFuture && (
               <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 6, padding: "3px 9px", background: "rgba(99,102,241,0.1)", color: "#6366f1", border: "1px solid rgba(99,102,241,0.2)" }}>Projected</span>
+            )}
+            {isAdmin && selectedMonthId > effectiveNow && (
+              <button
+                onClick={() => {
+                  setRolloverSnapshot(JSON.parse(JSON.stringify(dashboardState)));
+                  setMockCurrentMonth(selectedMonthId);
+                  setDismissedRollover(false);
+                }}
+                title="Simulate this month as current — triggers rollover from your last confirmed month"
+                style={{ padding: "3px 9px", fontSize: 10, fontWeight: 700, borderRadius: 6, border: "1px solid rgba(99,102,241,0.25)", background: "rgba(99,102,241,0.07)", color: "#6366f1", cursor: "pointer", whiteSpace: "nowrap" }}>
+                🗓 Rollover to {monthLabel(selectedMonthId)}
+              </button>
             )}
           </div>
         )}
@@ -3023,10 +3200,13 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const { isAdmin, user, authLoaded } = useAuth();
   const MAX_SLOTS = isAdmin ? 50 : 10;
   const [activeTab, setActiveTab] = useState("overview");
-  const [dismissedRollover, setDismissedRollover] = useState(false);
-  const [forceRollover, setForceRollover]         = useState(false);
+  const [dismissedRollover,  setDismissedRollover]  = useState(false);
+  const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
+  const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
   const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], yearStartMonth = 1, lastRolledOverMonth = null } = dashboardState;
+
+  const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
   // First-launch: silently stamp the current month so future visits can detect rollover
   useEffect(() => {
@@ -3035,10 +3215,12 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   }, [authLoaded, user, lastRolledOverMonth, setDashboardState]);
 
   const missedMonths = useMemo(() => {
-    if (forceRollover) return [prevMonthId(currentMonthId())];
     if (!authLoaded || !user || lastRolledOverMonth === null) return [];
-    return computeMissedMonths(lastRolledOverMonth);
-  }, [forceRollover, authLoaded, user, lastRolledOverMonth]);
+    const missed = [];
+    let mid = nextMonthId(lastRolledOverMonth);
+    while (mid <= effectiveNow) { missed.push(mid); mid = nextMonthId(mid); }
+    return missed;
+  }, [authLoaded, user, lastRolledOverMonth, effectiveNow]);
 
   const needsRollover = missedMonths.length > 0 && !dismissedRollover;
 
@@ -3056,6 +3238,64 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
   const { navMap, navError }             = useNavData(linkedCodes);
   const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
+
+  // Auto-apply past/current one-time SIP extras into item.units / item.lumpsum.
+  // Runs when navMap loads (covers linked SIPs) and when sipItems changes (covers
+  // newly expense-linked entries). Loop-safe: second run returns prev unchanged.
+  useEffect(() => {
+    if (!authLoaded || !user) return;
+    const eff  = mockCurrentMonth ? new Date(mockCurrentMonth + "-01") : new Date();
+    const curY = eff.getFullYear(), curM = eff.getMonth() + 1;
+
+    setDashboardState(prev => {
+      const sip = prev.sip || [];
+      let changed = false;
+      const updatedSip = sip.map(item => {
+        if (item.mode === "fd" || item.mode === "rd") return item;
+        const isPast = e => e.type === "onetime" && (e.year < curY || (e.year === curY && e.month <= curM));
+        const toApply    = (item.extraInvestments || []).filter(isPast);
+        const toWithdraw = (item.extraWithdrawals || []).filter(isPast);
+        if (!toApply.length && !toWithdraw.length) return item;
+
+        const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
+        let units = item.units || 0, lumpsum = item.lumpsum || 0;
+        const processedInvIds = new Set();
+        const processedWdrIds = new Set();
+
+        for (const e of toApply) {
+          if (item.schemeCode) {
+            if (e.units)  { units += e.units;        processedInvIds.add(e.id); }
+            else if (nav) { units += e.amount / nav; processedInvIds.add(e.id); }
+            // else: NAV not loaded yet — retried when navMap updates
+          } else {
+            lumpsum += e.amount || 0;
+            processedInvIds.add(e.id);
+          }
+        }
+
+        for (const e of toWithdraw) {
+          if (item.schemeCode) {
+            if (e.units)  { units = Math.max(0, units - e.units);        processedWdrIds.add(e.id); }
+            else if (nav) { units = Math.max(0, units - e.amount / nav); processedWdrIds.add(e.id); }
+            // else: NAV not loaded yet — retried when navMap updates
+          } else {
+            lumpsum = Math.max(0, lumpsum - (e.amount || 0));
+            processedWdrIds.add(e.id);
+          }
+        }
+
+        if (!processedInvIds.size && !processedWdrIds.size) return item;
+        changed = true;
+        return {
+          ...item, units, lumpsum,
+          extraInvestments: (item.extraInvestments || []).filter(e => !processedInvIds.has(e.id)),
+          extraWithdrawals: (item.extraWithdrawals || []).filter(e => !processedWdrIds.has(e.id)),
+        };
+      });
+      return changed ? { ...prev, sip: updatedSip } : prev;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navMap, authLoaded, user, sipItems, mockCurrentMonth]);
 
   const hasTax     = !!(newTax || oldTax);
   const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
@@ -3105,26 +3345,28 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           loanItems={loanItems}
           navMap={navMap}
           monthlyRecords={monthlyRecords}
-          onConfirm={(updatedSips, trimmedRecords) => {
+          holdings={holdings}
+          newR={newR}
+          oldR={oldR}
+          effectiveNow={effectiveNow}
+          onConfirm={(updatedSips, trimmedRecords, updatedHoldings) => {
             setDashboardState(p => ({
               ...p,
               sip: updatedSips,
               monthlyRecords: trimmedRecords,
-              lastRolledOverMonth: currentMonthId(),
+              holdings: updatedHoldings ?? p.holdings,
+              lastRolledOverMonth: effectiveNow,
             }));
             setDismissedRollover(true);
-            setForceRollover(false);
           }}
-          onDismiss={() => { setDismissedRollover(true); setForceRollover(false); }}
+          onDismiss={() => setDismissedRollover(true)}
           onGoToTax={() => {
             setDismissedRollover(true);
-            setForceRollover(false);
             if (onEditNewTax) onEditNewTax();
             else if (onEditOldTax) onEditOldTax();
           }}
           onGoToInstruments={() => {
             setDismissedRollover(true);
-            setForceRollover(false);
             setActiveTab("instruments");
           }}
         />
@@ -3194,12 +3436,17 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                 );
               })}
               <div style={{ flex: 1 }} />
-              {isAdmin && (
+              {isAdmin && mockCurrentMonth && (
                 <button
-                  onClick={() => { setForceRollover(true); setDismissedRollover(false); }}
-                  title="Simulate a month rollover to test the feature"
-                  style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: 6, border: "1px solid rgba(99,102,241,0.25)", background: "rgba(99,102,241,0.07)", color: "#6366f1", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
-                  🗓 Test Rollover
+                  onClick={() => {
+                    setDashboardState(rolloverSnapshot);
+                    setMockCurrentMonth(null);
+                    setRolloverSnapshot(null);
+                    setDismissedRollover(false);
+                  }}
+                  title="Restore state from before the rollover test"
+                  style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: 6, border: "1px solid rgba(239,68,68,0.25)", background: "rgba(239,68,68,0.07)", color: "#ef4444", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+                  ↺ Reset Test (back to {monthLabel(currentMonthId())})
                 </button>
               )}
             </div>
@@ -3255,7 +3502,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             {/* ── Net Worth tab ────────────────────────────────────────── */}
             {activeTab === "networth" && (
               <>
-                <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} />
+                <ScheduledTransactionsCard sipItems={sipItems} loanItems={loanItems} sipResults={sipResults} effectiveNow={effectiveNow} />
                 <HoldingsCard
                   sipItems={sipItems}
                   loanItems={loanItems}
@@ -3266,6 +3513,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
                   navMap={navMap}
                   stockPriceMap={stockPriceMap}
+                  effectiveNow={effectiveNow}
                 />
               </>
             )}

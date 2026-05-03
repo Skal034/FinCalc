@@ -3,7 +3,9 @@
     "allow": [
       "PowerShell(\\(Get-Content \"d:\\\\DEV\\\\CALC\\\\FinCalc\\\\public\\\\dashboard.jsx\" | Measure-Object -Line\\).Lines)",
       "Bash(npm run *)",
-      "Bash(Remove-Item -Path \"d:\\\\DEV\\\\CALC\\\\FinCalc\\\\dist\" -Recurse -Force -ErrorAction SilentlyContinue)"
+      "Bash(Remove-Item -Path \"d:\\\\DEV\\\\CALC\\\\FinCalc\\\\dist\" -Recurse -Force -ErrorAction SilentlyContinue)",
+      "Bash(cd /d \"d:\\\\DEV\\\\CALC\\\\FinCalc\")",
+      "Bash(findstr /n \"rdItems\\\\|filter.*rd\\\\|mode === \\\\\"rd\\\\\"\" public\\\\dashboard.jsx)"
     ]
   }
 }
