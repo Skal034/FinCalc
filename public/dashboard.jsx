@@ -194,6 +194,16 @@ function sipCurrentValue(item, navMap, now = new Date()) {
   return (item.lumpsum || 0) + extraAmounts;
 }
 
+// ── Price history date formatter ──────────────────────────────────────────────
+const HIST_MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtHistDate(dateStr) {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) return `${parts[2]} ${HIST_MN[+parts[1] - 1]}`;
+  if (parts.length === 2) return `${HIST_MN[+parts[1] - 1]} ${parts[0]}`;
+  return dateStr;
+}
+
 // ── Default calculation result shapes ────────────────────────────────────────
 const DEFAULT_TAX_RESULT   = { base: 0, mode: "ctc", flex: 0, finalInHand: 0, totalTax: 0,
   empEPF: 0, empPF: 0, empNPS: 0, taxableIncome: 0, totalExempt: 0, netBonus: 0,
@@ -793,7 +803,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {}, stockPriceMap = {}, effectiveNow }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {}, stockPriceMap = {}, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
   const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
   const h   = holdings ?? { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
@@ -963,8 +973,31 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     {isLinked  && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
                   </div>
                 </div>
-
-
+                {isLinked && (() => {
+                  const hist = (priceHistory.nav || {})[item.schemeCode] || [];
+                  if (!hist.length) return null;
+                  return (
+                    <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
+                      {hist.map((entry, i) => {
+                        const prev = hist[i - 1];
+                        const navDelta = prev ? entry.nav - prev.nav : null;
+                        const valDelta = navDelta != null ? (item.units || 0) * navDelta : null;
+                        return (
+                          <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+                            <span style={{ minWidth: 44, color: "var(--text-faint)", fontWeight: 600 }}>{fmtHistDate(entry.date)}</span>
+                            <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>NAV ₹{entry.nav.toFixed(4)}</span>
+                            {navDelta != null && (
+                              <span style={{ color: navDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
+                                {navDelta >= 0 ? "▲ +" : "▼ −"}₹{Math.abs(navDelta).toFixed(4)}
+                                {valDelta != null && <span style={{ color: "var(--text-muted)", fontWeight: 600 }}> ({valDelta >= 0 ? "+" : "−"}{lakh(Math.abs(valDelta))} total)</span>}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
@@ -1082,6 +1115,31 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                   </div>
                   <RemovePill onClick={() => upd(p => ({ ...p, stocks: (p.stocks || []).filter(s => s.id !== st.id) }))} />
                 </div>
+                {d && (() => {
+                  const hist = (priceHistory.stocks || {})[st.symbol] || [];
+                  if (!hist.length) return null;
+                  return (
+                    <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
+                      {hist.map((entry, i) => {
+                        const prev = hist[i - 1];
+                        const priceDelta = prev ? entry.priceINR - prev.priceINR : null;
+                        const valDelta   = priceDelta != null ? (st.units || 0) * priceDelta : null;
+                        return (
+                          <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+                            <span style={{ minWidth: 44, color: "var(--text-faint)", fontWeight: 600 }}>{fmtHistDate(entry.date)}</span>
+                            <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>₹{entry.priceINR.toFixed(2)}/sh</span>
+                            {priceDelta != null && (
+                              <span style={{ color: priceDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
+                                {priceDelta >= 0 ? "▲ +" : "▼ −"}₹{Math.abs(priceDelta).toFixed(2)}
+                                {valDelta != null && <span style={{ color: "var(--text-muted)", fontWeight: 600 }}> ({valDelta >= 0 ? "+" : "−"}{lakh(Math.abs(valDelta))} total)</span>}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 {/* Growth rate for goal projections */}
                 {(() => {
                   const DEFAULT_STOCK_GROWTH = 12;
@@ -1407,11 +1465,35 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       </>}
 
       {/* ── Net Worth Summary ── */}
+      {(() => {
+        // Net worth delta: sum change across all NAV-linked SIPs and stocks (prev → current)
+        const _navDelta = nonFdSipItems
+          .filter(item => item.schemeCode)
+          .reduce((sum, item) => {
+            const hist = (priceHistory.nav || {})[item.schemeCode] || [];
+            if (hist.length < 2) return sum;
+            return sum + (item.units || 0) * (hist[1].nav - hist[0].nav);
+          }, 0);
+        const _stockDelta = (h.stocks || []).reduce((sum, st) => {
+          const hist = (priceHistory.stocks || {})[st.symbol] || [];
+          if (hist.length < 2) return sum;
+          return sum + (st.units || 0) * (hist[1].priceINR - hist[0].priceINR);
+        }, 0);
+        const nwDelta = _navDelta + _stockDelta;
+        const hasNwDelta = nwDelta !== 0;
+        return (
       <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 16, paddingTop: 14 }}>
         <KVRow first label="Total Assets"      value={lakh(totalAssets)}       col={C_GRN} />
         {totalLiabilities > 0 && <KVRow label="Total Liabilities" value={`−${lakh(totalLiabilities)}`} col={C_RED} />}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: netWorth >= 0 ? "rgba(99,102,241,0.08)" : "rgba(239,68,68,0.08)", border: `1.5px solid ${netWorth >= 0 ? "rgba(99,102,241,0.3)" : "rgba(239,68,68,0.3)"}`, borderRadius: 10, padding: "12px 14px", marginTop: 8 }}>
-          <span style={{ color: "var(--text-secondary)", fontWeight: 700, fontSize: 13 }}>Estimated Net Worth</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, background: netWorth >= 0 ? "rgba(99,102,241,0.08)" : "rgba(239,68,68,0.08)", border: `1.5px solid ${netWorth >= 0 ? "rgba(99,102,241,0.3)" : "rgba(239,68,68,0.3)"}`, borderRadius: 10, padding: "12px 14px", marginTop: 8 }}>
+          <div>
+            <span style={{ color: "var(--text-secondary)", fontWeight: 700, fontSize: 13 }}>Estimated Net Worth</span>
+            {hasNwDelta && (
+              <div style={{ fontSize: 11, fontWeight: 700, color: nwDelta >= 0 ? C_GRN : C_RED, marginTop: 2 }}>
+                {nwDelta >= 0 ? "▲ +" : "▼ −"}{lakh(Math.abs(nwDelta))} since last update
+              </div>
+            )}
+          </div>
           <span style={{ color: netWorth >= 0 ? SNAP_ACC : C_RED, fontWeight: 900, fontSize: 22 }}>
             {netWorth < 0 ? "−" : ""}{lakh(Math.abs(netWorth))}
           </span>
@@ -1420,6 +1502,8 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           ✱ Loan balances estimated from loan start date. FD/RD values auto-calculated to today. Linked mutual funds use live NAV × units. Stocks use live price × shares. Unlinked SIPs show starting corpus. Future SIP projections are not included.
         </div>
       </div>
+        );
+      })()}
     </Card>
   );
 }
@@ -3380,7 +3464,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} } } = dashboardState;
 
   const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
@@ -3420,6 +3504,38 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
   const { navMap, navError }             = useNavData(linkedCodes);
   const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
+
+  // Record price history (max 2 entries per code/symbol, keyed by published date).
+  // Runs whenever navMap or stockPriceMap updates with a new date — loop-safe because
+  // it only triggers on navMap/stockPriceMap changes, not on dashboardState changes.
+  useEffect(() => {
+    if (!authLoaded || !user) return;
+    if (!Object.keys(navMap).length && !Object.keys(stockPriceMap).length) return;
+    setDashboardState(prev => {
+      const ph = prev.priceHistory ?? { nav: {}, stocks: {} };
+      const newNavHist   = { ...ph.nav };
+      const newStockHist = { ...ph.stocks };
+      let changed = false;
+      for (const [code, entry] of Object.entries(navMap)) {
+        const existing = newNavHist[code] || [];
+        const latest   = existing[existing.length - 1];
+        if (!latest || latest.date !== entry.date) {
+          newNavHist[code] = [...existing, { nav: entry.nav, date: entry.date }].slice(-2);
+          changed = true;
+        }
+      }
+      for (const [symbol, entry] of Object.entries(stockPriceMap)) {
+        const existing = newStockHist[symbol] || [];
+        const latest   = existing[existing.length - 1];
+        if (!latest || latest.date !== entry.date) {
+          newStockHist[symbol] = [...existing, { priceINR: entry.priceINR, date: entry.date }].slice(-2);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      return { ...prev, priceHistory: { nav: newNavHist, stocks: newStockHist } };
+    });
+  }, [navMap, stockPriceMap, authLoaded, user]);
 
   // Auto-apply past/current one-time SIP extras into item.units / item.lumpsum.
   // Runs when navMap loads (covers linked SIPs) and when sipItems changes (covers
@@ -3729,6 +3845,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   navMap={navMap}
                   stockPriceMap={stockPriceMap}
                   effectiveNow={effectiveNow}
+                  priceHistory={priceHistory}
                 />
               </>
             )}
