@@ -1852,7 +1852,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, yearStartMonth = 1, onYearStartMonthChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
   const [rawAmt,     setRawAmt]       = useState("");
@@ -2029,13 +2029,15 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const mLiving         = effectiveExpenses.reduce((s, e) => s + (e.amount || 0), 0);
   const mNonInvest      = mLiving - mInvest - mLoanRepay;
   const mInvestCount    = effectiveExpenses.filter(e => e.isInvestment).length;
-  const mNonInvestCount = effectiveExpenses.length - mInvestCount;
+  const mLoanRepayCount = effectiveExpenses.filter(e => e.isLoanRepayment).length;
+  const mNonInvestCount = effectiveExpenses.length - mInvestCount - mLoanRepayCount;
   const oneTimeTotal    = yearlyExpenses.reduce((s, e) => s + (e.amount || 0), 0);
   const yInvest         = yearlyExpenses.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const yLoanRepay      = yearlyExpenses.reduce((s, e) => s + (e.isLoanRepayment ? (e.amount || 0) : 0), 0);
   const yNonInvest      = oneTimeTotal - yInvest - yLoanRepay;
   const yInvestCount    = yearlyExpenses.filter(e => e.isInvestment).length;
-  const yNonInvestCount = yearlyExpenses.length - yInvestCount;
+  const yLoanRepayCount = yearlyExpenses.filter(e => e.isLoanRepayment).length;
+  const yNonInvestCount = yearlyExpenses.length - yInvestCount - yLoanRepayCount;
 
   // ── Scale by view ─────────────────────────────────────────────────────────
   const mult         = isYearly ? 12 : 1;
@@ -2520,7 +2522,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ width: 3, height: 20, background: DASH_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
             <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>
-              {isYearly ? "Yearly" : "Monthly"} Budget Summary
+              {isYearly ? "Yearly Plan" : "Monthly"} Budget Summary
             </span>
           </div>
           {/* Monthly / Yearly pill toggle */}
@@ -2533,7 +2535,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 color: view === v ? "#fff" : "var(--text-muted)",
                 transition: "all 0.2s",
               }}>
-                {v === "monthly" ? "Monthly" : "Yearly"}
+                {v === "monthly" ? "Monthly" : "Yearly Plan"}
               </button>
             ))}
           </div>
@@ -2573,37 +2575,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           </div>
         )}
 
-        {/* Financial year label + start-month picker (yearly view only) */}
-        {isYearly && (() => {
-          const now = new Date();
-          const todayM = now.getMonth() + 1;
-          const todayY = now.getFullYear();
-          const fyStartYear = todayM >= yearStartMonth ? todayY : todayY - 1;
-          const fyEndMonth  = ((yearStartMonth - 2 + 12) % 12) + 1;
-          const fyEndYear   = fyStartYear + (fyEndMonth < yearStartMonth ? 1 : 0);
-          const fmtMY = (m, y) => new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
-          const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-          return (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
-              <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>
-                {fmtMY(yearStartMonth, fyStartYear)} – {fmtMY(fyEndMonth, fyEndYear)}
-              </span>
-              <span style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic" }}>Current financial year</span>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
-                <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600 }}>Year starts in</span>
-                <select
-                  value={yearStartMonth}
-                  onChange={e => onYearStartMonthChange && onYearStartMonthChange(Number(e.target.value))}
-                  style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600, padding: "8px 10px", outline: "none", cursor: "pointer" }}
-                >
-                  {MONTHS.map((name, i) => (
-                    <option key={i + 1} value={i + 1}>{name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          );
-        })()}
       </div>
 
       {/* Past month — historical read-only view with editable extra items */}
@@ -2615,26 +2586,45 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           </div>
 
           {/* ── Read-only income snapshot ─────────────────────────────────── */}
-          {(salarySource || otherIncomes.length > 0) && (
-            <div style={{ marginBottom: 16, background: "rgba(16,185,129,0.04)", border: "1px solid rgba(16,185,129,0.15)", borderRadius: 10, padding: "10px 14px" }}>
-              <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Income</div>
-              {salarySource && <KVRow first label={salarySource.label} value={cur(salarySource.amount)} col={C_GRN} />}
-              {otherIncomes.map((inc, i) => <KVRow key={inc.id} label={inc.label} value={cur(inc.amount)} col={C_GRN} first={!salarySource && i === 0} />)}
-            </div>
-          )}
+          {(() => {
+            const histSalary      = selectedRecord?.salarySnap ?? salarySource;
+            const histOtherIncs   = selectedRecord?.otherIncomesSnap ?? otherIncomes;
+            const histSwp         = selectedRecord?.swpSnap ?? swpItems.filter(i => isActiveInMonth(i, selectedMonthId)).map(i => ({ name: i.name, amount: i.monthlyWithdrawal }));
+            const histEpf         = selectedRecord?.epfSnap ?? epfMonthly;
+            const hasIncome = histSalary || histOtherIncs.length > 0 || histSwp.length > 0 || histEpf > 0;
+            if (!hasIncome) return null;
+            let firstDone = false;
+            const first = () => { if (firstDone) return false; firstDone = true; return true; };
+            return (
+              <div style={{ marginBottom: 16, background: "rgba(16,185,129,0.04)", border: "1px solid rgba(16,185,129,0.15)", borderRadius: 10, padding: "10px 14px" }}>
+                <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Income</div>
+                {histSalary    && <KVRow first={first()} label={histSalary.label}                    value={cur(histSalary.amount)} col={C_GRN} />}
+                {histSwp.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (SWP)`}    value={cur(s.amount)}          col={C_GRN} />)}
+                {histEpf > 0   && <KVRow first={first()} label="EPF (Emp + Employer)"               value={cur(histEpf)}           col="#0d9488" />}
+                {histOtherIncs.map(inc => <KVRow key={inc.id} first={first()} label={inc.label}     value={cur(inc.amount)}        col={C_GRN} />)}
+              </div>
+            );
+          })()}
 
           {/* ── Read-only expense snapshot ────────────────────────────────── */}
           {(() => {
-            const snapExpenses = selectedRecord?.expenses || [];
-            const hasSnap = snapExpenses.length > 0 || mSip > 0 || mEmi > 0 || (selectedRecord?.extraExpenses || []).length > 0;
+            const histSips      = selectedRecord?.sipSnap ?? activeSipItems.map(i => ({ name: i.name, amount: i.monthlySIP }));
+            const histEmis      = selectedRecord?.emiSnap ?? activeLoansForMonth.map((r, i) => ({ name: loanItems[i]?.name ?? "Loan", emi: Math.round(r.emi) })).filter(x => x.emi > 0);
+            const histEpf       = selectedRecord?.epfSnap ?? epfMonthly;
+            const snapExpenses  = selectedRecord?.expenses || [];
+            const extraExps     = selectedRecord?.extraExpenses || [];
+            const hasSnap = histSips.length > 0 || histEmis.length > 0 || histEpf > 0 || snapExpenses.length > 0 || extraExps.length > 0;
             if (!hasSnap) return null;
+            let firstDone = false;
+            const first = () => { if (firstDone) return false; firstDone = true; return true; };
             return (
               <div style={{ marginBottom: 16, background: "rgba(245,158,11,0.04)", border: "1px solid rgba(245,158,11,0.15)", borderRadius: 10, padding: "10px 14px" }}>
                 <div style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Expenses</div>
-                {mSip > 0 && <KVRow first label={`SIP contributions (${activeSipItems.length})`} value={cur(mSip)} col={C_AMB} />}
-                {mEmi > 0 && <KVRow label={`EMIs (${activeLoansForMonth.length})`} value={cur(mEmi)} col={C_AMB} />}
-                {snapExpenses.map((e, i) => <KVRow key={e.id} label={e.label} value={cur(e.amount)} col={C_AMB} first={mSip === 0 && mEmi === 0 && i === 0} />)}
-                {(selectedRecord?.extraExpenses || []).map(e => <KVRow key={e.id} label={e.label} value={cur(e.amount)} col={C_AMB} />)}
+                {histSips.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (SIP)`}  value={cur(s.amount)} col="#6366f1" />)}
+                {histEmis.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (EMI)`}  value={cur(s.emi)}    col={C_RED}   />)}
+                {histEpf > 0     && <KVRow first={first()} label="EPF Investment"                   value={cur(histEpf)}  col="#0d9488" />}
+                {snapExpenses.map(e  => <KVRow key={e.id} first={first()} label={e.label}           value={cur(e.amount)} col={C_AMB}   />)}
+                {extraExps.map(e     => <KVRow key={e.id} first={first()} label={e.label}           value={cur(e.amount)} col={C_AMB}   />)}
               </div>
             );
           })()}
@@ -2700,7 +2690,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       )}
 
       {/* Hero: balances primary when present, surplus primary otherwise */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start", marginBottom: 20 }}>
+      {!isYearly && <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start", marginBottom: 20 }}>
         {!isYearly && monthOpeningBalance !== null && monthClosingBalance !== null ? (
           // ── Balance mode: opening/closing are the hero ──────────────────────
           <div style={{ display: "flex", alignItems: "center", gap: 16, flex: "1 1 280px", flexWrap: "wrap" }}>
@@ -2758,11 +2748,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
 
       {/* Allocation bar */}
-      {barSegs.length > 0 && (
+      {!isYearly && barSegs.length > 0 && (
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: "flex", height: 10, borderRadius: 999, overflow: "hidden", gap: 2 }}>
             {barSegs.map(s => (
@@ -2781,7 +2771,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       )}
 
       {/* Inflow / Outflow grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px", marginBottom: 20 }}>
+      {!isYearly && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px", marginBottom: 20 }}>
         {/* Inflows */}
         <div>
           <div style={{ color: C_GRN, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
@@ -2816,14 +2806,16 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {mEmi > 0            && <KVRow first                                                                                                                          label={`EMI ×${activeLoansForMonth.length}`}     value={lakh(mEmi * mult)}       col={C_RED}     />}
           {mSip > 0            && <KVRow first={mEmi === 0}                                                                                                           label={`SIP ×${activeSipItems.length}`}         value={lakh(mSip * mult)}       col="#6366f1"   />}
           {epfMonthly > 0      && <KVRow first={mEmi === 0 && mSip === 0}                                                                                             label="EPF Investment"                          value={lakh(epfMonthly * mult)} col="#0d9488"   />}
-          {mInvest > 0         && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0}                                                                         label={`Investments ×${mInvestCount}`}          value={lakh(mInvest * mult)}    col="#a855f7"   />}
-          {mNonInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0}                                                        label={`Expenses ×${mNonInvestCount}`}          value={lakh(mNonInvest * mult)} col={C_AMB}     />}
-          {isYearly && yInvest > 0    && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0}                             label={`One-time Invst. ×${yInvestCount}`}      value={lakh(yInvest)}           col="#a855f7"   />}
-          {isYearly && yNonInvest > 0 && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && yInvest === 0}            label={`One-time ×${yNonInvestCount}`}          value={lakh(yNonInvest)}        col="#ec4899"   />}
+          {mInvest > 0         && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0}                                                                                        label={`Investments ×${mInvestCount}`}          value={lakh(mInvest * mult)}    col="#a855f7"   />}
+          {mLoanRepay > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0}                                                                   label={`Loan Repayments ×${mLoanRepayCount}`}   value={lakh(mLoanRepay * mult)} col="#f97316"   />}
+          {mNonInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0}                                               label={`Expenses ×${mNonInvestCount}`}          value={lakh(mNonInvest * mult)} col={C_AMB}     />}
+          {isYearly && yInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0}                  label={`One-time Invst. ×${yInvestCount}`}      value={lakh(yInvest)}           col="#a855f7"   />}
+          {isYearly && yLoanRepay > 0   && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && yInvest === 0} label={`One-time Repay. ×${yLoanRepayCount}`}  value={lakh(yLoanRepay)}        col="#f97316"   />}
+          {isYearly && yNonInvest > 0   && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && yInvest === 0 && yLoanRepay === 0} label={`One-time ×${yNonInvestCount}`} value={lakh(yNonInvest)} col="#ec4899" />}
           {!isYearly && mYearlyExpApplied > 0 && <KVRow label="Yearly event expense"  value={lakh(mYearlyExpApplied)} col="#ec4899" />}
           {!isYearly && mExtraExp > 0          && <KVRow label="Extra expenses"        value={lakh(mExtraExp)}         col={C_AMB}   />}
           {!isYearly && mStockPurchases > 0    && <KVRow label={`Stock Purchases ×${(selectedRecord?.stockPurchases || []).length}`} value={lakh(mStockPurchases)} col="#f97316" />}
-          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yNonInvest === 0)) && (
+          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yLoanRepay === 0 && yNonInvest === 0)) && (
             <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No outflows yet</div>
           )}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
@@ -2831,7 +2823,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <span style={{ color: C_RED, fontSize: 13, fontWeight: 900 }}>{lakh(totalOutflow)}</span>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Expenses section — per-month in monthly view, one-time + template in yearly view */}
       {!isYearly ? (
@@ -3388,7 +3380,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], yearStartMonth = 1, lastRolledOverMonth = null } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null } = dashboardState;
 
   const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
@@ -3550,11 +3542,31 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
             const outgoingId = lastRolledOverMonth;
             let records = trimmedRecords;
             if (outgoingId) {
+              // Build a full dead-data snapshot of the outgoing month
+              const getSal = (r, label) => ({ amount: r.monthly.finalInHand, label });
+              const salarySnap = newR && oldR
+                ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? getSal(newR, "Salary · New Regime") : getSal(oldR, "Salary · Old Regime"))
+                : newR ? getSal(newR, "Salary · New Regime")
+                : oldR ? getSal(oldR, "Salary · Old Regime")
+                : null;
+              const sipSnap = sipItems
+                .filter(item => item.mode !== "fd" && (item.monthlySIP || 0) > 0 && isActiveInMonth(item, outgoingId))
+                .map(item => ({ name: item.name, amount: item.monthlySIP }));
+              const swpSnap = swpItems
+                .filter(item => isActiveInMonth(item, outgoingId))
+                .map(item => ({ name: item.name, amount: item.monthlyWithdrawal }));
+              const emiSnap = loanItems
+                .map((item, i) => ({ name: item.name, emi: Math.round(loanResults[i]?.emi || 0) }))
+                .filter((_, i) => (loanResults[i]?.emi || 0) > 0 && isActiveInMonth(loanItems[i], outgoingId));
+              const monthSnap = { salarySnap, otherIncomesSnap: [...otherIncomes], swpSnap, epfSnap: epfMonthly, sipSnap, emiSnap };
+
               const existing = records.find(r => r.id === outgoingId);
               if (!existing) {
-                records = [...records, { ...makeEmptyRecord(outgoingId), expenses: [...expenseItems] }];
-              } else if (!existing.expenses) {
-                records = records.map(r => r.id === outgoingId ? { ...r, expenses: [...expenseItems] } : r);
+                records = [...records, { ...makeEmptyRecord(outgoingId), expenses: [...expenseItems], ...monthSnap }];
+              } else {
+                records = records.map(r => r.id === outgoingId
+                  ? { ...r, ...(!r.expenses ? { expenses: [...expenseItems] } : {}), ...monthSnap }
+                  : r);
               }
             }
             setDashboardState(p => ({
@@ -3672,8 +3684,6 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   monthlyRecords={monthlyRecords}
                   onBankBalanceChange={v => setDashboardState(p => ({ ...p, bankBalance: v }))}
                   onMonthlyRecordChange={recs => setDashboardState(p => ({ ...p, monthlyRecords: recs }))}
-                  yearStartMonth={yearStartMonth}
-                  onYearStartMonthChange={m => setDashboardState(p => ({ ...p, yearStartMonth: m }))}
                   onSipItemsChange={newSips => setDashboardState(p => ({ ...p, sip: newSips }))}
                   onLoanItemsChange={newLoans => setDashboardState(p => ({ ...p, loan: newLoans }))}
                   navMap={navMap}

@@ -5,7 +5,9 @@
       "Bash(npm run *)",
       "Bash(Remove-Item -Path \"d:\\\\DEV\\\\CALC\\\\FinCalc\\\\dist\" -Recurse -Force -ErrorAction SilentlyContinue)",
       "Bash(cd /d \"d:\\\\DEV\\\\CALC\\\\FinCalc\")",
-      "Bash(findstr /n \"rdItems\\\\|filter.*rd\\\\|mode === \\\\\"rd\\\\\"\" public\\\\dashboard.jsx)"
+      "Bash(findstr /n \"rdItems\\\\|filter.*rd\\\\|mode === \\\\\"rd\\\\\"\" public\\\\dashboard.jsx)",
+      "Bash(npx vite *)",
+      "PowerShell(npm run build 2>&1)"
     ]
   }
 }
