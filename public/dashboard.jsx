@@ -26,6 +26,13 @@ import { NameInputModal } from "./name-input-modal";
 
 const dashLog = logger.child("dashboard");
 
+if (typeof document !== "undefined" && !document.getElementById("_dash_kf")) {
+  const s = document.createElement("style");
+  s.id = "_dash_kf";
+  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}`;
+  document.head.appendChild(s);
+}
+
 // ── Theme ────────────────────────────────────────────────────────────────────
 const DASH_GRAD = "linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%)";
 const ACCENT    = "#7c3aed";
@@ -181,7 +188,7 @@ function sipCurrentValue(item, navMap, now = new Date()) {
   if (mode === "fd" || mode === "rd") return bankCurrentValue(item, now);
   const ty = now.getFullYear(), tm = now.getMonth() + 1;
   const pastEntries = (item.extraInvestments || []).filter(
-    e => e.type === "onetime" && (e.year < ty || (e.year === ty && e.month <= tm))
+    e => e.type === "onetime" && !e.applied && (e.year < ty || (e.year === ty && e.month <= tm))
   );
   if (item.schemeCode && navMap[item.schemeCode]) {
     const nav = navMap[item.schemeCode].nav;
@@ -1564,6 +1571,9 @@ function computeMissedMonths(lastRolledOverMonth) {
 }
 
 function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner }) {
+  let obAdjustment = 0;
+  const missedWithdrawals = {}; // { [monthId]: [{ name, amount }] }
+
   const updatedSips = sipItems.map(item => {
     if (item.mode === "fd" || item.mode === "rd") return item;
 
@@ -1581,21 +1591,32 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
         else     lumpsum += item.monthlySIP;
       }
 
-      const toApply = extraInvestments.filter(e => e.type === "onetime" && e.year === y && e.month === mo);
+      const toApply = extraInvestments.filter(e => e.type === "onetime" && !e.applied && e.year === y && e.month === mo);
       for (const e of toApply) {
         if (nav) units += e.units || (e.amount ? e.amount / nav : 0);
         else     lumpsum += e.amount || 0;
+        // Non-expense-linked investments reduce cash: subtract from OB
+        if (!e.expenseId) obAdjustment -= e.amount || 0;
       }
-      extraInvestments = extraInvestments.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
+      extraInvestments = extraInvestments.filter(e => !(e.type === "onetime" && !e.applied && e.year === y && e.month === mo));
 
       const toWithdraw = extraWithdrawals.filter(e => e.type === "onetime" && e.year === y && e.month === mo && !e.applied);
       for (const e of toWithdraw) {
+        let cashAmount = e.amount || 0;
         if (item.schemeCode) {
-          if (e.units)  units = Math.max(0, units - e.units);
-          else if (nav) units = Math.max(0, units - e.amount / nav);
+          if (e.units) {
+            cashAmount = e.units * (nav || 0);
+            units = Math.max(0, units - e.units);
+          } else if (nav) {
+            units = Math.max(0, units - cashAmount / nav);
+          }
         } else {
-          lumpsum = Math.max(0, lumpsum - (e.amount || 0));
+          lumpsum = Math.max(0, lumpsum - cashAmount);
         }
+        // Withdrawals add cash: increase OB
+        obAdjustment += cashAmount;
+        if (!missedWithdrawals[m]) missedWithdrawals[m] = [];
+        missedWithdrawals[m].push({ name: item.name, amount: cashAmount });
       }
       extraWithdrawals = extraWithdrawals.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
     }
@@ -1606,7 +1627,7 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
   const keep = new Set();
   keep.add(cur);
   let w = cur;
-  for (let i = 0; i < 12; i++) { w = prevMonthId(w); keep.add(w); }
+  for (let i = 0; i < 11; i++) { w = prevMonthId(w); keep.add(w); }
   w = cur;
   for (let i = 0; i < 11; i++) { w = nextMonthId(w); keep.add(w); }
   const trimmedRecords = monthlyRecords.filter(r => keep.has(r.id));
@@ -1628,7 +1649,7 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
     };
   }
 
-  return { updatedSips, trimmedRecords, updatedHoldings };
+  return { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals };
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
@@ -1723,8 +1744,8 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
   }
 
   const handleConfirm = () => {
-    const { updatedSips, trimmedRecords, updatedHoldings } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner });
-    onConfirm(updatedSips, trimmedRecords, updatedHoldings);
+    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner });
+    onConfirm(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals);
   };
 
   const fmtAmt  = v => "₹" + Math.round(v).toLocaleString("en-IN");
@@ -1937,6 +1958,7 @@ function makeEmptyRecord(id) {
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
 function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
+  const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
   const [rawAmt,     setRawAmt]       = useState("");
@@ -2599,35 +2621,34 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   }, [monthClosingBalance, isYearly, isCurrentMonth, onHoldingsChange]);
 
   return (
-    <Card style={{ marginBottom: 8 }}>
+    <Card style={{ marginBottom: 8, padding: isMobile ? 16 : 24 }}>
       {/* Header with toggle */}
       <div style={{ marginBottom: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ width: 3, height: 20, background: DASH_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
-            <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>
-              {isYearly ? "Yearly Plan" : "Monthly"} Budget Summary
-            </span>
-          </div>
-          {/* Monthly / Yearly pill toggle */}
-          <div style={{ display: "flex", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 10, padding: 3, gap: 2 }}>
-            {["monthly", "yearly"].map(v => (
-              <button key={v} onClick={() => setView(v)} style={{
-                padding: "5px 14px", borderRadius: 8, border: "none", cursor: "pointer",
-                fontWeight: 700, fontSize: 12,
-                background: view === v ? DASH_GRAD : "transparent",
-                color: view === v ? "#fff" : "var(--text-muted)",
-                transition: "all 0.2s",
-              }}>
-                {v === "monthly" ? "Monthly" : "Yearly Plan"}
-              </button>
-            ))}
-          </div>
+        {/* Title row */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+          <span style={{ width: 3, height: 20, background: DASH_GRAD, borderRadius: 2, display: "inline-block", flexShrink: 0 }} />
+          <span style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>
+            {isYearly ? "Yearly Plan" : "Monthly"} Budget Summary
+          </span>
+        </div>
+        {/* Monthly / Yearly pill toggle — own row */}
+        <div style={{ display: "flex", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 10, padding: 3, gap: 2, alignSelf: "flex-start", width: "fit-content", marginBottom: !isYearly ? 10 : 0 }}>
+          {["monthly", "yearly"].map(v => (
+            <button key={v} onClick={() => setView(v)} style={{
+              padding: "5px 14px", borderRadius: 8, border: "none", cursor: "pointer",
+              fontWeight: 700, fontSize: 12,
+              background: view === v ? DASH_GRAD : "transparent",
+              color: view === v ? "#fff" : "var(--text-muted)",
+              transition: "all 0.2s",
+            }}>
+              {v === "monthly" ? "Monthly" : "Yearly Plan"}
+            </button>
+          ))}
         </div>
 
         {/* Month navigator (monthly view only) */}
         {!isYearly && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10, flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <button
                 onClick={() => navigateToMonth(prevMonthId(selectedMonthId))}
@@ -2717,10 +2738,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           <div style={{ marginBottom: 16 }}>
             <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Income</div>
             {(selectedRecord?.extraIncomes || []).map(e => (
-              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 8, padding: "6px 10px", marginBottom: 4 }}>
+              <div key={e.id} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 3 : 8, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 8, padding: "6px 10px", marginBottom: 4 }}>
                 <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>+{cur(e.amount)}</span>
-                <RemovePill onClick={() => removeExtraIncome(e.id)} />
+                <div style={{ display: "flex", alignItems: "center", gap: 8, alignSelf: isMobile ? "flex-end" : "auto" }}>
+                  <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>+{cur(e.amount)}</span>
+                  <RemovePill onClick={() => removeExtraIncome(e.id)} />
+                </div>
               </div>
             ))}
             <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
@@ -2777,26 +2800,34 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {!isYearly && <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start", marginBottom: 20 }}>
         {!isYearly && monthOpeningBalance !== null && monthClosingBalance !== null ? (
           // ── Balance mode: opening/closing are the hero ──────────────────────
-          <div style={{ display: "flex", alignItems: "center", gap: 16, flex: "1 1 280px", flexWrap: "wrap" }}>
-            <div>
+          (() => {
+            const obStr = lakh(Math.round(monthOpeningBalance));
+            const cbStr = lakh(Math.round(monthClosingBalance));
+            const maxLen = Math.max(obStr.length, cbStr.length);
+            const balFontSize = maxLen > 10 ? 18 : maxLen > 8 ? 21 : 26;
+            return (
+          <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 10 : 16, flex: "1 1 280px", flexWrap: "nowrap" }}>
+            <div style={{ flexShrink: 1, minWidth: 0 }}>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Opening Balance</div>
-              <div style={{ fontWeight: 900, fontSize: 26, lineHeight: 1, color: "var(--text-primary)" }}>{lakh(Math.round(monthOpeningBalance))}</div>
+              <div style={{ fontWeight: 900, fontSize: balFontSize, lineHeight: 1, color: "var(--text-primary)", whiteSpace: "nowrap" }}>{obStr}</div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, flex: 1, minWidth: 80, textAlign: "center" }}>
-              <div style={{ color: hasSurplus ? C_GRN : C_RED, fontWeight: 800, fontSize: 13, lineHeight: 1 }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, flexShrink: 0, textAlign: "center" }}>
+              <div style={{ color: hasSurplus ? C_GRN : C_RED, fontWeight: 800, fontSize: 12, lineHeight: 1 }}>
                 {hasSurplus ? "+" : "−"}{lakh(Math.abs(netSurplus))}
               </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 20, lineHeight: 1 }}>→</div>
-              <div style={{ color: "var(--text-faint)", fontSize: 10, whiteSpace: "nowrap" }}>
+              <div style={{ color: "var(--text-muted)", fontSize: 18, lineHeight: 1 }}>→</div>
+              <div style={{ color: "var(--text-faint)", fontSize: 9, whiteSpace: "nowrap" }}>
                 In {lakh(totalInflow)} · Out {lakh(totalOutflow)}
               </div>
             </div>
-            <div style={{ textAlign: "right" }}>
+            <div style={{ textAlign: "right", flexShrink: 1, minWidth: 0 }}>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Closing Balance</div>
-              <div style={{ fontWeight: 900, fontSize: 26, lineHeight: 1, color: monthClosingBalance >= monthOpeningBalance ? C_GRN : C_RED }}>{lakh(Math.round(monthClosingBalance))}</div>
+              <div style={{ fontWeight: 900, fontSize: balFontSize, lineHeight: 1, color: monthClosingBalance >= monthOpeningBalance ? C_GRN : C_RED, whiteSpace: "nowrap" }}>{cbStr}</div>
             </div>
             <button onClick={() => setEditOb(true)} title="Edit opening balance" style={{ background: "transparent", border: "1px solid var(--row-border)", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "var(--text-muted)", fontSize: 11, alignSelf: "center" }}>✎</button>
           </div>
+            );
+          })()
         ) : (
           // ── Surplus mode: surplus is the hero ──────────────────────────────
           <div style={{ minWidth: 160 }}>
@@ -2843,7 +2874,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
               <div key={s.key} style={{ width: `${(s.pct * 100).toFixed(2)}%`, background: s.col, transition: "width 0.4s" }} />
             ))}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginTop: 7 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px 8px", marginTop: 7 }}>
             {barSegs.map(s => (
               <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text-muted)" }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: s.col, display: "inline-block", flexShrink: 0 }} />
@@ -2855,12 +2886,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       )}
 
       {/* Inflow / Outflow grid */}
-      {!isYearly && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px", marginBottom: 20 }}>
+      {!isYearly && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 16px", marginBottom: 20 }}>
         {/* Inflows */}
-        <div>
-          <div style={{ color: C_GRN, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
-            ↑ Inflows{isYearly ? " (Annual)" : ""}
-          </div>
+        <div style={{ borderLeft: `2px solid ${C_GRN}`, paddingLeft: 8 }}>
           {salarySource
             ? <>
               <KVRow first label={salarySource.label} value={lakh(salarySource.amount * mult)} col={C_GRN} />
@@ -2883,10 +2911,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           </div>
         </div>
         {/* Outflows */}
-        <div>
-          <div style={{ color: C_RED, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
-            ↓ Outflows{isYearly ? " (Annual)" : ""}
-          </div>
+        <div style={{ borderLeft: `2px solid ${C_RED}`, paddingLeft: 8 }}>
           {mEmi > 0            && <KVRow first                                                                                                                          label={`EMI ×${activeLoansForMonth.length}`}     value={lakh(mEmi * mult)}       col={C_RED}     />}
           {mSip > 0            && <KVRow first={mEmi === 0}                                                                                                           label={`SIP ×${activeSipItems.length}`}         value={lakh(mSip * mult)}       col="#6366f1"   />}
           {epfMonthly > 0      && <KVRow first={mEmi === 0 && mSip === 0}                                                                                             label="EPF Investment"                          value={lakh(epfMonthly * mult)} col="#0d9488"   />}
@@ -2939,15 +2964,14 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                   </React.Fragment>
                 ) : (
                   <React.Fragment key={e.id}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, background: e._autoExtra ? "rgba(99,102,241,0.04)" : "var(--card-bg-subtle)", border: `1px ${e._autoExtra ? "dashed" : "solid"} ${e._autoExtra ? "rgba(99,102,241,0.2)" : "var(--row-border)"}`, borderRadius: 8, padding: "6px 10px" }}>
-                      <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                      {e._autoExtra ? (
+                    {(() => {
+                      const needsTwoRows = isMobile;
+                      const tagEl = e._autoExtra ? (
                         <span style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : "rgba(249,115,22,0.35)"}`, borderRadius: 6, fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : "rgba(249,115,22,0.12)", color: e.isInvestment ? "#a855f7" : "#f97316", lineHeight: 1 }}>{e.isInvestment ? "↑ Invest" : "↓ Loan"}</span>
                       ) : (
                         <button onClick={() => cycleExpType(e.id, "month", e, effectiveExpenses)} title={e.isInvestment ? "Investment — click for Loan Repayment" : e.isLoanRepayment ? "Loan Repayment — click to clear" : "Mark as Investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : e.isLoanRepayment ? "rgba(249,115,22,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : e.isLoanRepayment ? "rgba(249,115,22,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : "var(--text-muted)", lineHeight: 1 }}>{e.isInvestment ? "↑ Invest" : e.isLoanRepayment ? "↓ Loan" : "○"}</button>
-                      )}
-                      <span style={{ color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                      {e._autoExtra ? (
+                      );
+                      const linkEl = e._autoExtra ? (
                         <span style={{ display: "flex", alignItems: "center", gap: 3, background: e.isInvestment ? "rgba(99,102,241,0.1)" : "rgba(249,115,22,0.1)", border: `1px solid ${e.isInvestment ? "rgba(99,102,241,0.25)" : "rgba(249,115,22,0.25)"}`, borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: e.isInvestment ? "#6366f1" : "#f97316", flexShrink: 0 }}>
                           → {e._autoExtra.sipName || e._autoExtra.loanName}
                           <button onClick={() => removeAutoExtra(e._autoExtra)} title="Remove extra entry" style={{ background: "none", border: "none", cursor: "pointer", color: e.isInvestment ? "#6366f1" : "#f97316", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
@@ -2971,10 +2995,26 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                             <button onClick={() => { setLinkingLoanExpId(e.id); setLinkingLoanExpList("month"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(249,115,22,0.07)", color: "#f97316", lineHeight: 1 }}>🔗 Link Loan</button>
                           ))}
                         </>
-                      )}
-                      <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month", ...(e._autoExtra ? { _autoExtra: e._autoExtra } : {}) })} />
-                      <RemovePill onClick={() => e._autoExtra ? removeAutoExtra(e._autoExtra) : removeMonthExpense(e.id, e)} />
-                    </div>
+                      );
+                      return (
+                        <div style={{ display: "flex", flexDirection: needsTwoRows ? "column" : "row", alignItems: needsTwoRows ? "stretch" : "center", gap: needsTwoRows ? 5 : 8, background: e._autoExtra ? "rgba(99,102,241,0.04)" : "var(--card-bg-subtle)", border: `1px ${e._autoExtra ? "dashed" : "solid"} ${e._autoExtra ? "rgba(99,102,241,0.2)" : "var(--row-border)"}`, borderRadius: 8, padding: "6px 10px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
+                            {!needsTwoRows && tagEl}
+                            <span style={{ color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                            {!needsTwoRows && linkEl}
+                            <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month", ...(e._autoExtra ? { _autoExtra: e._autoExtra } : {}) })} />
+                            <RemovePill onClick={() => e._autoExtra ? removeAutoExtra(e._autoExtra) : removeMonthExpense(e.id, e)} />
+                          </div>
+                          {needsTwoRows && (
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              {tagEl}
+                              {linkEl}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {isLinking && (
                       <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
                         <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
@@ -3346,40 +3386,61 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     {yearlyExpenses.map(e => {
                       const checked = (selectedRecord?.yearlyExpensesApplied || []).includes(e.id);
                       return (
-                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, false)} style={{ display: "flex", alignItems: "center", gap: 10, background: checked ? "rgba(236,72,153,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(236,72,153,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
-                          <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#ec4899" : "var(--row-border)"}`, background: checked ? "#ec4899" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, false)} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 4 : 10, background: checked ? "rgba(236,72,153,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(236,72,153,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+                            <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#ec4899" : "var(--row-border)"}`, background: checked ? "#ec4899" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                            </div>
+                            <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                            {!isMobile && <><span style={{ color: e.isInvestment ? "#a855f7" : "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↓ Expense</span></>}
                           </div>
-                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                          <span style={{ color: e.isInvestment ? "#a855f7" : "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                          <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↓ Expense</span>
+                          {isMobile && (
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
+                              <span style={{ color: e.isInvestment ? "#a855f7" : "#ec4899", fontSize: 12, fontWeight: 700 }}>{cur(e.amount)}</span>
+                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↓ Expense</span>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                     {yearlyOtherIncomes.map(e => {
                       const checked = (selectedRecord?.yearlyIncomesApplied || []).includes(e.id);
                       return (
-                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, true)} style={{ display: "flex", alignItems: "center", gap: 10, background: checked ? "rgba(6,182,212,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(6,182,212,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
-                          <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#06b6d4" : "var(--row-border)"}`, background: checked ? "#06b6d4" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, true)} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 4 : 10, background: checked ? "rgba(6,182,212,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(6,182,212,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+                            <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#06b6d4" : "var(--row-border)"}`, background: checked ? "#06b6d4" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                            </div>
+                            <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
+                            {!isMobile && <><span style={{ color: "#06b6d4", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span></>}
                           </div>
-                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                          <span style={{ color: "#06b6d4", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                          <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span>
+                          {isMobile && (
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
+                              <span style={{ color: "#06b6d4", fontSize: 12, fontWeight: 700 }}>{cur(e.amount)}</span>
+                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                     {salaryBonuses.map(b => {
                       const checked = (selectedRecord?.bonusesApplied || []).includes(b.id);
                       return (
-                        <div key={b.id} onClick={() => toggleBonus(b.id)} style={{ display: "flex", alignItems: "center", gap: 10, background: checked ? "rgba(16,185,129,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(16,185,129,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
-                          <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#10b981" : "var(--row-border)"}`, background: checked ? "#10b981" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                        <div key={b.id} onClick={() => toggleBonus(b.id)} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 4 : 10, background: checked ? "rgba(16,185,129,0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(16,185,129,0.3)" : "var(--row-border)"}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+                            <div style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${checked ? "#10b981" : "var(--row-border)"}`, background: checked ? "#10b981" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {checked && <span style={{ color: "#fff", fontSize: 9, fontWeight: 900 }}>✓</span>}
+                            </div>
+                            <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{b.label}</span>
+                            {!isMobile && <><span style={{ color: "var(--text-faint)", fontSize: 10, marginRight: 4 }}>gross {cur(b.amount)}</span><span style={{ color: "#10b981", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(b.netAmount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Bonus</span></>}
                           </div>
-                          <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{b.label}</span>
-                          <span style={{ color: "var(--text-faint)", fontSize: 10, marginRight: 4 }}>gross {cur(b.amount)}</span>
-                          <span style={{ color: "#10b981", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(b.netAmount)}</span>
-                          <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Bonus</span>
+                          {isMobile && (
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
+                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>gross {cur(b.amount)}</span>
+                              <span style={{ color: "#10b981", fontSize: 12, fontWeight: 700 }}>{cur(b.netAmount)}</span>
+                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Bonus</span>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -3420,10 +3481,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                   {(selectedRecord?.extraIncomes || []).length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8 }}>
                       {(selectedRecord.extraIncomes).map(e => (
-                        <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 8, padding: "6px 10px" }}>
+                        <div key={e.id} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 3 : 8, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 8, padding: "6px 10px" }}>
                           <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                          <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>+{cur(e.amount)}</span>
-                          <RemovePill onClick={() => removeExtraIncome(e.id)} />
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, alignSelf: isMobile ? "flex-end" : "auto" }}>
+                            <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>+{cur(e.amount)}</span>
+                            <RemovePill onClick={() => removeExtraIncome(e.id)} />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -3653,7 +3716,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
           newR={newR}
           oldR={oldR}
           effectiveNow={effectiveNow}
-          onConfirm={(updatedSips, trimmedRecords, updatedHoldings) => {
+          onConfirm={(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals) => {
             // Snapshot the outgoing month so it appears in history
             const outgoingId = lastRolledOverMonth;
             let records = trimmedRecords;
@@ -3685,13 +3748,42 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
                   : r);
               }
             }
-            setDashboardState(p => ({
-              ...p,
-              sip: updatedSips,
-              monthlyRecords: records,
-              holdings: updatedHoldings ?? p.holdings,
-              lastRolledOverMonth: effectiveNow,
-            }));
+
+            // Option C: record withdrawals as extraIncomes in each missed month's historical record
+            if (missedWithdrawals && Object.keys(missedWithdrawals).length > 0) {
+              for (const [monthId, withdrawals] of Object.entries(missedWithdrawals)) {
+                const newEntries = withdrawals.map(w => ({ label: `Withdrawal — ${w.name}`, amount: w.amount }));
+                const existing = records.find(r => r.id === monthId);
+                if (existing) {
+                  records = records.map(r => r.id === monthId
+                    ? { ...r, extraIncomes: [...(r.extraIncomes || []), ...newEntries] }
+                    : r);
+                } else {
+                  records = [...records, { ...makeEmptyRecord(monthId), extraIncomes: newEntries }];
+                }
+              }
+            }
+
+            setDashboardState(p => {
+              // Adjust current month OB if it has been set (user is tracking it)
+              let finalRecords = records;
+              const curId = effectiveNow;
+              if (obAdjustment !== 0) {
+                const curRec = finalRecords.find(r => r.id === curId);
+                if (curRec && curRec.openingBalance !== null && curRec.openingBalance !== undefined) {
+                  finalRecords = finalRecords.map(r => r.id === curId
+                    ? { ...r, openingBalance: (r.openingBalance || 0) + obAdjustment }
+                    : r);
+                }
+              }
+              return {
+                ...p,
+                sip: updatedSips,
+                monthlyRecords: finalRecords,
+                holdings: updatedHoldings ?? p.holdings,
+                lastRolledOverMonth: effectiveNow,
+              };
+            });
             setDismissedRollover(true);
           }}
           onDismiss={() => setDismissedRollover(true)}
@@ -3739,7 +3831,7 @@ export default function Dashboard({ dashboardState, setDashboardState, font = "'
         ) : (
           <>
             {/* ── Tab bar ─────────────────────────────────────────────── */}
-            <div style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto", alignItems: "flex-end" }}>
+            <div className="fc-tabs" style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto", alignItems: "flex-end" }}>
               {DASH_TABS.map(tab => {
                 const active = activeTab === tab.id;
                 return (
