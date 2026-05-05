@@ -2561,7 +2561,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     while (nm <= 0) { nm += 12; ny--; }
     return toMonthId(ny, nm);
   }, [hasHistory, effectiveNow]);
-  const [maxMonthId] = useState(() => { const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 13; while (m > 12) { m -= 12; y++; } return toMonthId(y, m); });
+  const maxMonthId = useMemo(() => {
+    const [y, m] = effectiveNow.split("-").map(Number);
+    let ny = y, nm = m + 11;
+    while (nm > 12) { nm -= 12; ny++; }
+    return toMonthId(ny, nm);
+  }, [effectiveNow]);
 
   // Reset to current month if selected month is now out of bounds (e.g. after rollover resets history).
   useEffect(() => {
