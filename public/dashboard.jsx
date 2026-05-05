@@ -2998,11 +2998,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       );
                       return (
                         <div style={{ display: "flex", flexDirection: needsTwoRows ? "column" : "row", alignItems: needsTwoRows ? "stretch" : "center", gap: needsTwoRows ? 5 : 8, background: e._autoExtra ? "rgba(99,102,241,0.04)" : "var(--card-bg-subtle)", border: `1px ${e._autoExtra ? "dashed" : "solid"} ${e._autoExtra ? "rgba(99,102,241,0.2)" : "var(--row-border)"}`, borderRadius: 8, padding: "6px 10px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
                             <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
                             {!needsTwoRows && tagEl}
-                            <span style={{ color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                             {!needsTwoRows && linkEl}
+                            <span style={{ color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                             <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month", ...(e._autoExtra ? { _autoExtra: e._autoExtra } : {}) })} />
                             <RemovePill onClick={() => e._autoExtra ? removeAutoExtra(e._autoExtra) : removeMonthExpense(e.id, e)} />
                           </div>
@@ -3170,53 +3170,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     <React.Fragment key={e.id}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
                         <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                        <button onClick={() => cycleExpType(e.id, "yearly", e)} title={e.isInvestment ? "Investment — click for Loan Repayment" : e.isLoanRepayment ? "Loan Repayment — click to clear" : "Mark as Investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : e.isLoanRepayment ? "rgba(249,115,22,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : e.isLoanRepayment ? "rgba(249,115,22,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : "var(--text-muted)", lineHeight: 1 }}>{e.isInvestment ? "↑ Invest" : e.isLoanRepayment ? "↓ Loan" : "○"}</button>
-                        <span style={{ color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                        {e.isInvestment && (linkedSip ? (
-                          <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#6366f1", flexShrink: 0 }}>
-                            → {linkedSip.name}
-                            <button onClick={() => unlinkSip(e.id, "yearly")} style={{ background: "none", border: "none", cursor: "pointer", color: "#6366f1", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
-                          </span>
-                        ) : (
-                          <button onClick={() => { setLinkingExpId(e.id); setLinkingExpList("yearly"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(99,102,241,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(99,102,241,0.07)", color: "#6366f1", lineHeight: 1 }}>🔗 Link SIP</button>
-                        ))}
-                        {e.isLoanRepayment && (linkedLoan ? (
-                          <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(249,115,22,0.1)", border: "1px solid rgba(249,115,22,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#f97316", flexShrink: 0 }}>
-                            → {linkedLoan.name}
-                            <button onClick={() => unlinkLoan(e.id, "yearly")} style={{ background: "none", border: "none", cursor: "pointer", color: "#f97316", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
-                          </span>
-                        ) : (
-                          <button onClick={() => { setLinkingLoanExpId(e.id); setLinkingLoanExpList("yearly"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(249,115,22,0.07)", color: "#f97316", lineHeight: 1 }}>🔗 Link Loan</button>
-                        ))}
+                        <span style={{ color: "#ec4899", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                         <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "yearly" })} />
                         <RemovePill onClick={() => { cleanExpenseLinks(e); onYearlyExpensesChange(yearlyExpenses.filter(x => x.id !== e.id)); }} />
                       </div>
-                      {isLinking && (
-                        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                          <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
-                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                            <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "yearly", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                              <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select existing mutual fund SIP…</option>
-                              {eligibleSips.map(s => <option key={s.id} value={s.id} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{s.name}</option>)}
-                            </select>
-                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-                          </div>
-                          <span style={{ color: "var(--text-muted)", fontSize: 10 }}>To add a new SIP or SWP, go to the <strong>Instruments</strong> tab first.</span>
-                        </div>
-                      )}
-                      {isLinkingLoan && (
-                        <div style={{ background: "rgba(249,115,22,0.06)", border: "1px solid rgba(249,115,22,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                          <span style={{ color: "#f97316", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to loan</span>
-                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                            <select defaultValue="" onChange={ev => ev.target.value && linkToExistingLoan(e.id, "yearly", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                              <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select loan…</option>
-                              {loanItems.map(l => <option key={l.id} value={l.id} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l.name}</option>)}
-                            </select>
-                            <button onClick={() => { setLinkingLoanExpId(null); setLinkingLoanExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-                          </div>
-                          <span style={{ color: "var(--text-muted)", fontSize: 10 }}>To add a new loan, go to the <strong>Instruments</strong> tab first.</span>
-                        </div>
-                      )}
                     </React.Fragment>
                   );
                 })}
@@ -3225,8 +3182,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input value={yLabelInput} onChange={e => setYLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="e.g. Car Insurance, Vacation" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
               <input value={yRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
-              <button onClick={() => { setYAddAsInvest(p => !p); setYAddAsLoanRepay(false); }} title={yAddAsInvest ? "Will be added as investment" : "Mark as investment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${yAddAsInvest ? "rgba(168,85,247,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: yAddAsInvest ? "rgba(168,85,247,0.12)" : "var(--input-bg)", color: yAddAsInvest ? "#a855f7" : "var(--text-muted)" }}>↑ Invest</button>
-              <button onClick={() => { setYAddAsLoanRepay(p => !p); setYAddAsInvest(false); }} title={yAddAsLoanRepay ? "Will be added as loan repayment" : "Mark as loan repayment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${yAddAsLoanRepay ? "rgba(249,115,22,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: yAddAsLoanRepay ? "rgba(249,115,22,0.12)" : "var(--input-bg)", color: yAddAsLoanRepay ? "#f97316" : "var(--text-muted)" }}>↓ Loan</button>
               <button onClick={addYearlyExpense} style={{ flexShrink: 0, background: "linear-gradient(135deg,#ec4899,#a855f7)", border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
             </div>
             </>}
@@ -3260,52 +3215,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     <React.Fragment key={e.id}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 10px" }}>
                         <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                        <button onClick={() => cycleExpType(e.id, "template", e)} title={e.isInvestment ? "Investment — click for Loan Repayment" : e.isLoanRepayment ? "Loan Repayment — click to clear" : "Mark as Investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(168,85,247,0.35)" : e.isLoanRepayment ? "rgba(249,115,22,0.35)" : "var(--row-border)"}`, borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(168,85,247,0.12)" : e.isLoanRepayment ? "rgba(249,115,22,0.12)" : "transparent", color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : "var(--text-muted)", lineHeight: 1 }}>{e.isInvestment ? "↑ Invest" : e.isLoanRepayment ? "↓ Loan" : "○"}</button>
-                        <span style={{ color: e.isInvestment ? "#a855f7" : e.isLoanRepayment ? "#f97316" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                        {e.isInvestment && (linkedSip ? (
-                          <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#6366f1", flexShrink: 0 }}>
-                            → {linkedSip.name}
-                            <button onClick={() => unlinkSip(e.id, "template")} style={{ background: "none", border: "none", cursor: "pointer", color: "#6366f1", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
-                          </span>
-                        ) : (
-                          <button onClick={() => { setLinkingExpId(e.id); setLinkingExpList("template"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(99,102,241,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(99,102,241,0.07)", color: "#6366f1", lineHeight: 1 }}>🔗 Link SIP</button>
-                        ))}
-                        {e.isLoanRepayment && (linkedLoan ? (
-                          <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(249,115,22,0.1)", border: "1px solid rgba(249,115,22,0.25)", borderRadius: 6, padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "#f97316", flexShrink: 0 }}>
-                            → {linkedLoan.name}
-                            <button onClick={() => unlinkLoan(e.id, "template")} style={{ background: "none", border: "none", cursor: "pointer", color: "#f97316", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}>✕</button>
-                          </span>
-                        ) : (
-                          <button onClick={() => { setLinkingLoanExpId(e.id); setLinkingLoanExpList("template"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(249,115,22,0.3)", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(249,115,22,0.07)", color: "#f97316", lineHeight: 1 }}>🔗 Link Loan</button>
-                        ))}
+                        <span style={{ color: C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                         <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "template" })} />
                         <RemovePill onClick={() => { cleanExpenseLinks(e); onExpensesChange(expenseItems.filter(x => x.id !== e.id)); }} />
                       </div>
-                      {isLinking && (
-                        <div style={{ background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                          <span style={{ color: "#6366f1", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to investment instrument</span>
-                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                            <select defaultValue="" onChange={ev => ev.target.value && linkToExistingSip(e.id, "template", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                              <option value="">Select existing mutual fund SIP…</option>
-                              {eligibleSips.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
-                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); onAddSipPrefilled?.({ expenseId: e.id, expenseSource: "template", amount: e.amount }); }} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Open SIP Calc →</button>
-                            <button onClick={() => { setLinkingExpId(null); setLinkingExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-                          </div>
-                        </div>
-                      )}
-                      {isLinkingLoan && (
-                        <div style={{ background: "rgba(249,115,22,0.06)", border: "1px solid rgba(249,115,22,0.2)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                          <span style={{ color: "#f97316", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to loan</span>
-                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                            <select defaultValue="" onChange={ev => ev.target.value && linkToExistingLoan(e.id, "template", ev.target.value)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
-                              <option value="">Select loan…</option>
-                              {loanItems.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                            </select>
-                            <button onClick={() => { setLinkingLoanExpId(null); setLinkingLoanExpList(null); }} style={{ flexShrink: 0, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: 8, padding: "6px 12px", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-                          </div>
-                        </div>
-                      )}
                     </React.Fragment>
                   );
                 })}
@@ -3314,8 +3227,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="e.g. Rent, Groceries" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
               <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 8, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
-              <button onClick={() => { setAddAsInvest(p => !p); setAddAsLoanRepay(false); }} title={addAsInvest ? "Will be added as investment" : "Mark as investment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsInvest ? "rgba(168,85,247,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsInvest ? "rgba(168,85,247,0.12)" : "var(--input-bg)", color: addAsInvest ? "#a855f7" : "var(--text-muted)" }}>↑ Invest</button>
-              <button onClick={() => { setAddAsLoanRepay(p => !p); setAddAsInvest(false); }} title={addAsLoanRepay ? "Will be added as loan repayment" : "Mark as loan repayment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsLoanRepay ? "rgba(249,115,22,0.35)" : "var(--input-border)"}`, borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsLoanRepay ? "rgba(249,115,22,0.12)" : "var(--input-bg)", color: addAsLoanRepay ? "#f97316" : "var(--text-muted)" }}>↓ Loan</button>
               <button onClick={addExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
             </div>
             </>}
