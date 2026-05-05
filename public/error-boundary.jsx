@@ -25,7 +25,7 @@ export class ErrorBoundary extends React.Component {
         minHeight: "100vh",
         display: "flex", alignItems: "center", justifyContent: "center",
         background: "linear-gradient(160deg, #0f0c29, #1a1a40, #24243e)",
-        fontFamily: "'Inter', sans-serif", padding: 24,
+        padding: 24,
       }}>
         <div style={{
           maxWidth: 420, width: "100%", textAlign: "center",

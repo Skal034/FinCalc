@@ -22,8 +22,8 @@ import {
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
-const GRAD   = "linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)";
-const ACCENT = "#0ea5e9";
+const GRAD   = "#3b82f6";
+const ACCENT = "#3b82f6";
 const STEPS  = ["Salary Structure", "Tax Deductions", "Salary Deductions", "Results"];
 
 const ICON_CALC = (
@@ -150,7 +150,7 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
               <span style={{ color:"var(--text-secondary)" }}>{b.label}</span>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                 <span style={{ fontWeight:600 }}>{lakh(b.amount)}</span>
-                <button onClick={()=>remove(b.id)} style={{ color:"#ef4444", background:"transparent", border:"none", cursor:"pointer", fontSize:14 }}>×</button>
+                <button onClick={()=>remove(b.id)} style={{ color:"#f43f5e", background:"transparent", border:"none", cursor:"pointer", fontSize:14 }}>×</button>
               </div>
             </div>
           ))}
@@ -281,7 +281,7 @@ function calcNewTax(s) {
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font="'Inter', sans-serif" }) {
+function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
@@ -305,7 +305,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
   ].filter(d=>d.value>0);
 
   return (
-    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"var(--app-bg)", fontFamily:font, color:"var(--text-primary)" }}>
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"var(--app-bg)", color:"var(--text-primary)" }}>
 
       <CalcHeader
         onBack={onBack} icon={ICON_CALC}
@@ -316,7 +316,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
         stats={[
           [r.mode==="basic"?"Annual Gross":"Total CTC", lakh(r.base), "#0ea5e9"],
           ["Monthly In-Hand", lakh(r.monthly.finalInHand), "#10b981"],
-          ["Monthly Tax",     lakh(r.monthly.totalTax),    "#ef4444"],
+          ["Monthly Tax",     lakh(r.monthly.totalTax),    "#f43f5e"],
         ]}
       />
 
@@ -393,7 +393,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} tip="Fully taxable in new regime. Only affects the CTC breakdown — no HRA exemption is available here." />
                 <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
                 {r.flexP < 0 && (
-                  <div style={{ color:"#ef4444", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(239,68,68,0.08)", borderRadius:8, border:"1px solid rgba(239,68,68,0.2)" }}>
+                  <div style={{ color:"#f43f5e", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(244,63,94,0.08)", borderRadius:8, border:"1px solid rgba(239,68,68,0.2)" }}>
                     ⚠ Component percentages exceed 100% — reduce Base % or HRA %.
                   </div>
                 )}
@@ -483,7 +483,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               {[
                 {label:"Annual In-Hand",  val:lakh(r.finalInHand),              col:"#10b981", bg:"rgba(16,185,129,0.1)",  border:"rgba(16,185,129,0.2)"},
                 {label:"Monthly In-Hand", val:lakh(r.monthly.finalInHand),      col:"#38bdf8", bg:"rgba(56,189,248,0.1)",  border:"rgba(56,189,248,0.2)"},
-                {label:"Total Tax",       val:lakh(r.totalTax),                 col:"#ef4444", bg:"rgba(239,68,68,0.1)",   border:"rgba(239,68,68,0.2)"},
+                {label:"Total Tax",       val:lakh(r.totalTax),                 col:"#f43f5e", bg:"rgba(244,63,94,0.1)",   border:"rgba(244,63,94,0.2)"},
                 {label:"Eff. Tax Rate",   val:`${r.effectiveTaxRate.toFixed(2)}%`, col:"#f59e0b", bg:"rgba(245,158,11,0.1)", border:"rgba(245,158,11,0.2)"},
               ].map(({label,val,col,bg,border})=>(
                 <StatCard key={label} label={label} value={val} col={col} bg={bg} border={border} />
@@ -595,18 +595,18 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
             style={{ padding:"11px 26px", borderRadius:10, border:"1.5px solid var(--input-border)", background:"var(--card-bg)", color:step===0?"var(--text-disabled)":"var(--text-secondary)", fontWeight:700, fontSize:14, cursor:step===0?"not-allowed":"pointer", flexShrink:0 }}>← Back</button>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"flex-end" }}>
             {step<3
-              ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", boxShadow:"0 4px 16px rgba(14,165,233,0.4)" }}>Next →</button>
+              ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", boxShadow:"0 4px 16px rgba(59,130,246,0.35)" }}>Next →</button>
               :<button onClick={()=>setStep(0)} style={{ padding:"11px 26px", borderRadius:10, border:"none", background:GRAD, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer" }}>Edit Inputs</button>
             }
           </div>
         </div>
       </div>
 
-      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(14,165,233,0.45)" />
+      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(59,130,246,0.3)" />
       <FloatingAddToDashboard
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => { const { step: _s, ...clean } = state; onAddToDashboard(clean); }}
         grad={GRAD}
-        shadow="rgba(14,165,233,0.45)"
+        shadow="rgba(59,130,246,0.3)"
         isEditing={isEditing}
       />
     </div>

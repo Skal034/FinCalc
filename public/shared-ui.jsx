@@ -43,7 +43,7 @@ export function fmtINR(str) {
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 /** Pie/donut fill colours — index-matched across all calculators. */
-export const PIE_COLORS = ["#10b981", "#ef4444", "#f59e0b", "#8b5cf6", "#06b6d4"];
+export const PIE_COLORS = ["#10b981", "#f43f5e", "#f59e0b", "#3b82f6", "#94a3b8"];
 
 /** Standard bar-top radius for BarChart bars. */
 export const BAR_RADIUS = [6, 6, 0, 0];
@@ -68,7 +68,7 @@ export const yFmt = v =>
 export const inputBase = {
   width: "100%", boxSizing: "border-box",
   background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 10, color: "var(--text-primary)", fontSize: 15, fontWeight: 600,
+  borderRadius: 8, color: "var(--text-primary)", fontSize: 15, fontWeight: 600,
   outline: "none", transition: "border-color 0.2s",
 };
 
@@ -98,15 +98,15 @@ if (typeof document !== "undefined" && !document.getElementById("_fincalc_kf")) 
 
 /** Consistent card with border, background and uniform padding. */
 export const Card = ({ children, style }) => (
-  <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:16, padding:24, ...style }}>
+  <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:8, padding:24, ...style }}>
     {children}
   </div>
 );
 
-/** Section heading with coloured accent bar. accent = calculator primary hex. */
-export const SectionTitle = ({ children, accent = "#0ea5e9" }) => (
-  <h3 style={{ margin:"0 0 18px", color:"var(--text-primary)", fontSize:15, fontWeight:700, display:"flex", alignItems:"center", gap:8 }}>
-    <span style={{ width:3, height:18, background:accent, borderRadius:2, display:"inline-block" }} />
+/** Section heading with emerald accent bar. */
+export const SectionTitle = ({ children, accent = "#10b981" }) => (
+  <h3 style={{ margin:"0 0 16px", color:"var(--text-secondary)", fontSize:12, fontWeight:600, display:"flex", alignItems:"center", gap:8, textTransform:"uppercase", letterSpacing:0.5 }}>
+    <span style={{ width:2, height:12, background:"#10b981", borderRadius:1, display:"inline-block", flexShrink:0 }} />
     {children}
   </h3>
 );
@@ -134,7 +134,6 @@ export function CalcStatusBar({ loading, error }) {
         backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)",
         zIndex:9990,
         display:"flex", alignItems:"center", justifyContent:"center",
-        fontFamily:"'Inter',sans-serif",
         animation:"_fincalc_fadein 0.18s ease",
       }}>
         <div style={{
@@ -149,7 +148,7 @@ export function CalcStatusBar({ loading, error }) {
         }}>
           <div style={{
             width:40, height:40,
-            border:"3.5px solid rgba(16,185,129,0.2)",
+            border:"3.5px solid rgba(148,163,184,0.15)",
             borderTopColor:"#10b981",
             borderRadius:"50%",
             animation:"_fincalc_spin 0.75s linear infinite",
@@ -163,8 +162,8 @@ export function CalcStatusBar({ loading, error }) {
   }
 
   return (
-    <div style={{ background:"rgba(239,68,68,0.08)", borderBottom:"1px solid rgba(239,68,68,0.18)", padding:"8px 24px", display:"flex", alignItems:"center", gap:8, fontSize:13, color:"#ef4444", fontWeight:600, animation:"_fincalc_fadein 0.2s ease" }}>
-      <span style={{ fontSize:15 }}>⚠</span>
+    <div style={{ background:"rgba(244,63,94,0.08)", borderBottom:"1px solid rgba(244,63,94,0.18)", padding:"8px 24px", display:"flex", alignItems:"center", gap:8, fontSize:13, color:"#f43f5e", fontWeight:600, animation:"_fincalc_fadein 0.2s ease" }}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       <span>{error} — showing last calculated values</span>
     </div>
   );
@@ -175,17 +174,17 @@ export const Row = ({ label, value, bold, highlight, muted, sub }) => (
   <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"9px 0", borderBottom:"1px solid var(--row-border)", opacity:muted?0.45:1 }}>
     <span style={{ color:bold?"var(--text-heading)":"var(--text-secondary)", fontSize:sub?12:13, fontWeight:bold?700:400 }}>{label}</span>
     <span style={{
-      color: highlight==="green"?"#10b981":highlight==="red"?"#ef4444":highlight==="yellow"?"#f59e0b":"var(--text-primary)",
+      color: highlight==="green"?"#10b981":highlight==="red"?"#f43f5e":highlight==="yellow"?"#f59e0b":"var(--text-primary)",
       fontSize:13, fontWeight:bold?700:600,
-      background: highlight?(highlight==="green"?"rgba(16,185,129,0.1)":highlight==="red"?"rgba(239,68,68,0.1)":"rgba(245,158,11,0.1)"):"transparent",
-      padding:highlight?"2px 8px":"0", borderRadius:6,
+      background: highlight?(highlight==="green"?"rgba(16,185,129,0.1)":highlight==="red"?"rgba(244,63,94,0.1)":"rgba(245,158,11,0.1)"):"transparent",
+      padding:highlight?"2px 8px":"0", borderRadius:4,
     }}>{value}</span>
   </div>
 );
 
 /** Summary stat card — uniform height/padding across all calculators. */
 export const StatCard = ({ label, value, sub, col, bg, border }) => (
-  <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:12, padding:"10px 14px", height:"100%", boxSizing:"border-box", display:"flex", flexDirection:"column", justifyContent:"center" }}>
+  <div style={{ background:bg, border:`1px solid ${border}`, borderRadius:8, padding:"10px 14px", height:"100%", boxSizing:"border-box", display:"flex", flexDirection:"column", justifyContent:"center" }}>
     <div style={{ marginBottom:4 }}>
       <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:600, letterSpacing:0.2 }}>{label}</div>
     </div>
@@ -198,7 +197,7 @@ export const StatCard = ({ label, value, sub, col, bg, border }) => (
 // FORM CONTROLS  (accent = theme primary colour, drives focus ring)
 // ══════════════════════════════════════════════════════════════════════════════
 
-export function Input({ label, value, onChange, prefix="₹", suffix, hint, disabled, accent="#0ea5e9", tip }) {
+export function Input({ label, value, onChange, prefix="₹", suffix, hint, disabled, accent="#10b981", tip }) {
   const isRupee = prefix === "₹";
   const toDisplay = v => (v === 0 || v === "") ? "" : (isRupee ? fmtINR(String(v)) : String(v));
   const [raw, setRaw] = useState(() => toDisplay(value));
@@ -245,7 +244,7 @@ export function Input({ label, value, onChange, prefix="₹", suffix, hint, disa
   );
 }
 
-export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5e9", tip }) {
+export function CappedInput({ label, value, onChange, limit, hint, accent="#10b981", tip }) {
   const toDisplay = v => (v === 0 || v === "") ? "" : fmtINR(String(v));
   const [raw, setRaw] = useState(() => toDisplay(value));
   useMemo(() => { setRaw(toDisplay(value)); }, [value]);
@@ -276,13 +275,13 @@ export function CappedInput({ label, value, onChange, limit, hint, accent="#0ea5
           style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor:over?"#ef4444":"var(--input-border)" }}
         />
       </div>
-      {over&&<div style={{ color:"#ef4444", fontSize:11, marginTop:4, fontWeight:600 }}>⚠ Exceeds limit of {cur(safeLimit)}</div>}
+      {over&&<div style={{ color:"#f43f5e", fontSize:11, marginTop:4, fontWeight:600, display:"flex", alignItems:"center", gap:4 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Exceeds limit of {cur(safeLimit)}</div>}
       {!over&&safeLimit!==Infinity&&safeLimit>0&&value>0&&<div style={{ color:"var(--text-muted)", fontSize:11, marginTop:4 }}>Used {((value/safeLimit)*100).toFixed(0)}% of limit</div>}
     </div>
   );
 }
 
-export const ReadOnlyField = ({ label, value, formulaHint, accent="#0ea5e9" }) => (
+export const ReadOnlyField = ({ label, value, formulaHint, accent="#10b981" }) => (
   <div style={{ marginBottom:16 }}>
     <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>
       {label}
@@ -295,7 +294,7 @@ export const ReadOnlyField = ({ label, value, formulaHint, accent="#0ea5e9" }) =
   </div>
 );
 
-export function EPFDropdown({ value, onChange, accent="#0ea5e9" }) {
+export function EPFDropdown({ value, onChange, accent="#10b981" }) {
   return (
     <div style={{ marginBottom:16 }}>
       <label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>Employer EPF % of Basic (PF)</label>
@@ -311,7 +310,7 @@ export function EPFDropdown({ value, onChange, accent="#0ea5e9" }) {
   );
 }
 
-export function Select({ label, value, onChange, options, accent="#0ea5e9" }) {
+export function Select({ label, value, onChange, options, accent="#10b981" }) {
   return (
     <div style={{ marginBottom:16 }}>
       {label&&<label style={{ display:"block", color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:5, letterSpacing:0.5, textTransform:"uppercase" }}>{label}</label>}
@@ -327,7 +326,7 @@ export function Select({ label, value, onChange, options, accent="#0ea5e9" }) {
   );
 }
 
-export function Toggle({ label, value, onChange, accent="#0ea5e9", tip }) {
+export function Toggle({ label, value, onChange, accent="#10b981", tip }) {
   return (
     <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
       <span style={{ color:"var(--text-secondary)", fontSize:13, fontWeight:600 }}>{label}{tip && <FieldHelp tip={tip} accent={accent} />}</span>
@@ -338,7 +337,7 @@ export function Toggle({ label, value, onChange, accent="#0ea5e9", tip }) {
   );
 }
 
-export function FlexBar({ used, total, grad, accent="#0ea5e9" }) {
+export function FlexBar({ used, total, grad, accent="#10b981" }) {
   const p=total>0?Math.min((used/total)*100,100):0, rem=total-used;
   return (
     <div style={{ background:hr(accent,0.07), border:`1px solid ${hr(accent,0.2)}`, borderRadius:10, padding:"12px 14px", marginTop:4 }}>
@@ -357,7 +356,7 @@ export function FlexBar({ used, total, grad, accent="#0ea5e9" }) {
   );
 }
 
-export function Slider({ label, value, onChange, min, max, step, suffix="%", accent="#0ea5e9", tip }) {
+export function Slider({ label, value, onChange, min, max, step, suffix="%", accent="#10b981", tip }) {
   return (
     <div style={{ marginBottom:18 }}>
       <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
@@ -373,7 +372,7 @@ export function Slider({ label, value, onChange, min, max, step, suffix="%", acc
   );
 }
 
-export function MonthYearPicker({ label, value, onChange, accent="#0ea5e9", yearCount=16 }) {
+export function MonthYearPicker({ label, value, onChange, accent="#10b981", yearCount=16 }) {
   const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const [m,y]=value.split("-").map(Number);
   return (
@@ -465,8 +464,8 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
 
         {/* Title */}
         <div>
-          <div style={{ fontSize:16, fontWeight:800 }}>{title}</div>
-          <div style={{ fontSize:11, fontWeight:700, background:grad, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>{subtitle}</div>
+          <div style={{ fontSize:16, fontWeight:700, color:"var(--text-primary)" }}>{title}</div>
+          <div style={{ fontSize:11, fontWeight:500, color:"var(--text-secondary)" }}>{subtitle}</div>
         </div>
 
         {/* Right side: help button + auth pill */}
@@ -549,7 +548,6 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
             borderRadius: 16, padding: "32px",
             maxWidth: 360, width: "calc(100% - 48px)",
             boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
-            fontFamily: "'Inter', sans-serif",
           }}>
             <h2 style={{ margin: "0 0 8px", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700 }}>Sign out?</h2>
             <p style={{ margin: "0 0 24px", color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5 }}>
@@ -562,7 +560,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
               >No, stay</button>
               <button
                 onClick={() => { setConfirmOpen(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "none", background: "linear-gradient(135deg,#ef4444,#f43f5e)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: 8, border: "none", background: "#f43f5e", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >Yes, sign out</button>
             </div>
           </div>
@@ -573,14 +571,14 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
 }
 
 /** Horizontal step navigator — used only by the two tax calculators. */
-export function StepNav({ steps, step, setStep, isMobile, accent="#0ea5e9", grad }) {
+export function StepNav({ steps, step, setStep, isMobile, accent="#10b981", grad }) {
   return (
     <div className="flex-row-lock" style={{ display:"flex", padding:isMobile?"12px 16px 0":"20px 24px 0", maxWidth:960, margin:"0 auto", width:"100%" }}>
       {steps.map((st,i)=>(
         <div key={st} onClick={()=>setStep(i)} style={{ flex:1, cursor:"pointer", textAlign:"center", position:"relative" }}>
-          <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?(grad||accent):"var(--chip-bg)", border:`2px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:i<=step?"#fff":"var(--text-faint)", transition:"all 0.3s" }}>{i<step?"✓":i+1}</div>
-          <div style={{ fontSize:11, fontWeight:700, color:i===step?accent:"var(--text-faint)" }}>{st}</div>
-          {i<steps.length-1&&<div style={{ position:"absolute", top:15, left:"55%", width:"90%", height:2, backgroundColor:i<step?accent:"var(--chip-bg)" }} />}
+          <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?"#10b981":"var(--chip-bg)", border:`1.5px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:i<=step?"#fff":"var(--text-faint)", transition:"all 0.25s" }}>{i<step?<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>:i+1}</div>
+          <div style={{ fontSize:11, fontWeight:600, color:i===step?"#10b981":"var(--text-faint)" }}>{st}</div>
+          {i<steps.length-1&&<div style={{ position:"absolute", top:15, left:"55%", width:"90%", height:1.5, backgroundColor:i<step?"#10b981":"var(--chip-bg)" }} />}
         </div>
       ))}
     </div>
@@ -590,7 +588,7 @@ export function StepNav({ steps, step, setStep, isMobile, accent="#0ea5e9", grad
 // ══════════════════════════════════════════════════════════════════════════════
 // FLOATING CALCULATOR — single shared implementation
 // ══════════════════════════════════════════════════════════════════════════════
-export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d4)", primary="#0ea5e9", shadow="rgba(14,165,233,0.45)" }) {
+export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="rgba(16,185,129,0.35)" }) {
   const [open,    setOpen]    = useState(false);
   const [tokens,  setTokens]  = useState([]); // committed expression tokens (strings)
   const [cur,     setCur]     = useState(""); // number currently being typed (raw, no commas)
@@ -894,8 +892,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
         <div style={{ position:"fixed",right:"clamp(8px,4vw,16px)",top:"50%",transform:"translateY(-50%)",
           zIndex:510,width:"clamp(240px,calc(100vw - 24px),280px)",background:"var(--tooltip-bg)",
           border:"1px solid var(--card-border)",borderRadius:18,
-          boxShadow:"0 24px 60px rgba(0,0,0,0.45)",overflow:"hidden",
-          fontFamily:"'Inter',system-ui,sans-serif" }}>
+          boxShadow:"0 24px 60px rgba(0,0,0,0.45)",overflow:"hidden" }}>
 
           {/* ── Title bar ─────────────────────────────────────────────── */}
           <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",
@@ -988,7 +985,7 @@ export function FloatingCalculator({ grad="linear-gradient(135deg,#0ea5e9,#06b6d
 // onPin: undefined = hidden | false = sign-in required | "filled" = slot taken
 //        "full" = at 10/10 limit | function = active
 // ══════════════════════════════════════════════════════════════════════════════
-export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#7c3aed,#4f46e5)", shadow = "rgba(124,58,237,0.45)", isEditing = false }) {
+export function FloatingAddToDashboard({ onPin, grad = "#10b981", shadow = "rgba(16,185,129,0.35)", isEditing = false }) {
   const [pinned, setPinned] = useState(false);
   if (onPin === undefined) return null;
   const isDisabled = onPin !== false && onPin !== "filled" && onPin !== "full" ? false : true;
@@ -1024,7 +1021,14 @@ export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#
       onMouseEnter={e => { if (!isDisabled && !pinned) e.currentTarget.style.transform = "translateY(-50%) scale(1.05)"; }}
       onMouseLeave={e => { e.currentTarget.style.transform = "translateY(-50%)"; }}
     >
-      <span style={{ fontSize: 16, lineHeight: 1, width: 18, display: "inline-block", textAlign: "center" }}>{pinned ? "✓" : isEditing ? "✎" : "➕"}</span>
+      <span style={{ width: 18, height: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {pinned
+          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          : isEditing
+          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        }
+      </span>
       <span style={{
         fontSize: 9, fontWeight: 800,
         color: isDisabled ? "var(--text-muted)" : "#fff",
@@ -1043,7 +1047,7 @@ export function FloatingAddToDashboard({ onPin, grad = "linear-gradient(135deg,#
 export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", children, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div style={{ marginTop: 16, border: `1px solid ${hr(accent, 0.25)}`, borderRadius: 12, overflow: "hidden" }}>
+    <div style={{ marginTop: 16, border: `1px solid ${hr(accent, 0.2)}`, borderRadius: 8, overflow: "hidden" }}>
       <div onClick={() => setOpen(o => !o)}
         style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
           padding: "11px 14px", cursor: "pointer", background: hr(accent, 0.07), userSelect: "none" }}>

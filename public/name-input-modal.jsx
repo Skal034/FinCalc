@@ -68,7 +68,6 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
           maxWidth: 400,
           width: "calc(100% - 48px)",
           boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
-          fontFamily: "'Inter', sans-serif",
         }}
       >
         <h2 style={{

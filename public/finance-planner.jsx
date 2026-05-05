@@ -18,59 +18,64 @@ import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
 
-// ── Global Font ───────────────────────────────────────────────────────────────
-const FONT = "'Inter', sans-serif";
-
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
   :root, [data-theme="dark"] {
-    --app-bg:          #111113;
-    --header-bg:       #0c0c0e;
-    --card-bg:         rgba(255,255,255,0.06);
-    --card-bg-subtle:  rgba(255,255,255,0.02);
-    --card-bg-hover:   rgba(255,255,255,0.10);
-    --card-border:     rgba(255,255,255,0.09);
-    --card-border-hover: rgba(255,255,255,0.18);
-    --chip-bg:         rgba(255,255,255,0.07);
-    --chip-border:     rgba(255,255,255,0.12);
-    --input-bg:        rgba(255,255,255,0.06);
-    --input-border:    rgba(255,255,255,0.1);
-    --row-border:      rgba(255,255,255,0.07);
-    --row-stripe:      rgba(255,255,255,0.02);
-    --grid-stroke:     rgba(255,255,255,0.05);
-    --refline-stroke:  rgba(255,255,255,0.15);
-    --tooltip-bg:      #111113;
-    --text-primary:    #f1f5f9;
+    --app-bg:          #0f172a;
+    --header-bg:       #1e293b;
+    --card-bg:         #1e293b;
+    --card-bg-subtle:  #0f172a;
+    --card-bg-hover:   #263548;
+    --card-border:     rgba(148,163,184,0.12);
+    --card-border-hover: rgba(148,163,184,0.22);
+    --chip-bg:         rgba(148,163,184,0.08);
+    --chip-border:     rgba(148,163,184,0.15);
+    --input-bg:        #0f172a;
+    --input-border:    rgba(148,163,184,0.18);
+    --row-border:      rgba(148,163,184,0.08);
+    --row-stripe:      rgba(148,163,184,0.04);
+    --grid-stroke:     rgba(148,163,184,0.06);
+    --refline-stroke:  rgba(148,163,184,0.18);
+    --tooltip-bg:      #1e293b;
+    --text-primary:    #f8fafc;
     --text-heading:    #e2e8f0;
     --text-secondary:  #94a3b8;
     --text-muted:      #64748b;
     --text-faint:      #475569;
     --text-disabled:   #334155;
+    --radius-sm:       4px;
+    --radius-md:       10px;
+    --radius-lg:       16px;
+    --radius-full:     999px;
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
-    --app-bg:          #f1f5f9;
-    --header-bg:       rgba(255,255,255,0.97);
-    --card-bg:         rgba(255,255,255,0.82);
-    --card-bg-subtle:  rgba(0,0,0,0.03);
-    --card-bg-hover:   rgba(255,255,255,0.97);
-    --card-border:     rgba(0,0,0,0.1);
-    --card-border-hover: rgba(0,0,0,0.2);
-    --chip-bg:         rgba(0,0,0,0.06);
-    --chip-border:     rgba(0,0,0,0.1);
-    --input-bg:        rgba(0,0,0,0.04);
-    --input-border:    rgba(0,0,0,0.15);
-    --row-border:      rgba(0,0,0,0.07);
-    --row-stripe:      rgba(0,0,0,0.025);
-    --grid-stroke:     rgba(0,0,0,0.08);
-    --refline-stroke:  rgba(0,0,0,0.15);
+    --app-bg:          #f8fafc;
+    --header-bg:       #ffffff;
+    --card-bg:         #ffffff;
+    --card-bg-subtle:  #f8fafc;
+    --card-bg-hover:   #f1f5f9;
+    --card-border:     rgba(30,41,59,0.1);
+    --card-border-hover: rgba(30,41,59,0.2);
+    --chip-bg:         rgba(30,41,59,0.06);
+    --chip-border:     rgba(30,41,59,0.1);
+    --input-bg:        #f8fafc;
+    --input-border:    rgba(30,41,59,0.18);
+    --row-border:      rgba(30,41,59,0.08);
+    --row-stripe:      rgba(30,41,59,0.025);
+    --grid-stroke:     rgba(30,41,59,0.08);
+    --refline-stroke:  rgba(30,41,59,0.15);
     --tooltip-bg:      #ffffff;
     --text-primary:    #0f172a;
     --text-heading:    #1e293b;
     --text-secondary:  #475569;
-    --text-muted:      #64748b;
-    --text-faint:      #94a3b8;
-    --text-disabled:   #94a3b8;
+    --text-muted:      #94a3b8;
+    --text-faint:      #cbd5e1;
+    --text-disabled:   #e2e8f0;
+    --radius-sm:       4px;
+    --radius-md:       10px;
+    --radius-lg:       16px;
+    --radius-full:     999px;
   }
   :root input, :root select, :root textarea,
   [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { color-scheme: dark; }
@@ -83,12 +88,12 @@ const THEME_STYLE = `
 
 // ── Landing page calculator definitions ──────────────────────────────────────
 const CALCULATORS = [
-  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         gradient:"linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%)", shadow:"rgba(14,165,233,0.35)", icon:"calculator"  },
-  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   gradient:"linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", shadow:"rgba(99,102,241,0.35)", icon:"calculator"  },
-  { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",     description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      gradient:"linear-gradient(135deg, #10b981 0%, #059669 100%)", shadow:"rgba(16,185,129,0.35)", icon:"trending-up" },
-  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         gradient:"linear-gradient(135deg, #ef4444 0%, #f43f5e 100%)", shadow:"rgba(239,68,68,0.35)",  icon:"home"       },
-  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       gradient:"linear-gradient(135deg, #f59e0b 0%, #f97316 100%)", shadow:"rgba(245,158,11,0.35)", icon:"wallet"     },
-  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.",gradient:"linear-gradient(135deg, #ec4899 0%, #a855f7 100%)", shadow:"rgba(236,72,153,0.35)", icon:"percent" },
+  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         color:"#3b82f6", icon:"calculator"  },
+  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   color:"#64748b", icon:"calculator"  },
+  { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",   description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      color:"#10b981", icon:"trending-up" },
+  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         color:"#f43f5e", icon:"home"       },
+  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       color:"#f59e0b", icon:"wallet"     },
+  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.", color:"#14b8a6", icon:"percent" },
 ];
 
 const LP_ICONS = {
@@ -159,7 +164,6 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
         transform: open ? "translateX(0)" : "translateX(-100%)",
         transition: "transform 0.28s cubic-bezier(.4,0,.2,1)",
         display: "flex", flexDirection: "column",
-        fontFamily: FONT,
       }}>
 
         {/* Header row */}
@@ -290,24 +294,22 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
               display: "grid", gridTemplateColumns: "1fr 1fr",
             }}>
               {[
-                { label: "Dark",  icon: "🌙", value: false },
-                { label: "Light", icon: "☀️", value: true  },
-              ].map(({ label, icon, value }) => (
+                { label: "Dark",  value: false },
+                { label: "Light", value: true  },
+              ].map(({ label, value }) => (
                 <button
                   key={label}
                   onClick={() => setLightMode(value)}
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    gap: 7, padding: "10px 0", borderRadius: 9, border: "none",
-                    cursor: "pointer", fontSize: 13, fontWeight: 700,
+                    gap: 6, padding: "10px 0", borderRadius: 6, border: "none",
+                    cursor: "pointer", fontSize: 12, fontWeight: 600,
                     transition: "all 0.18s",
-                    background: lightMode === value ? "var(--card-bg)" : "transparent",
-                    color: lightMode === value ? "var(--text-primary)" : "var(--text-muted)",
-                    boxShadow: lightMode === value ? "0 1px 6px rgba(0,0,0,0.15)" : "none",
+                    background: lightMode === value ? "#10b981" : "transparent",
+                    color: lightMode === value ? "#fff" : "var(--text-muted)",
                   }}
                 >
-                  <span style={{ fontSize: 15 }}>{icon}</span>
-                  <span>{label}</span>
+                  {label}
                 </button>
               ))}
             </div>
@@ -338,7 +340,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
   const { user, authLoaded, login: handleLogin, logout: handleLogout, isAdmin } = useAuth();
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--app-bg)", fontFamily: FONT, padding: "0 0 60px" }}>
+    <div style={{ minHeight: "100vh", background: "var(--app-bg)", padding: "0 0 60px" }}>
 
       {/* Logout confirmation modal */}
       {confirmLogout && (
@@ -362,7 +364,6 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
             borderRadius: 16, padding: "32px",
             maxWidth: 360, width: "calc(100% - 48px)",
             boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
-            fontFamily: FONT,
           }}>
             <h2 style={{ margin: "0 0 8px", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700 }}>Sign out?</h2>
             <p style={{ margin: "0 0 24px", color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5 }}>
@@ -375,7 +376,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
               >No, stay</button>
               <button
                 onClick={() => { setConfirmLogout(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "none", background: "linear-gradient(135deg,#ef4444,#f43f5e)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "none", background: "#f43f5e", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >Yes, sign out</button>
             </div>
           </div>
@@ -447,7 +448,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
         </div>
         <h1 style={{ margin: "0 0 0px", fontSize: "clamp(1rem,5vw,1.5rem)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.15, letterSpacing: -1 }}>
           Your Financial Toolkit,<br />
-          <span style={{ background: "linear-gradient(90deg, #818cf8, #c084fc, #f472b6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>All in One Place</span>
+          <span style={{ color: "#10b981" }}>All in One Place</span>
         </h1>
 
         {/* Logged-in welcome note */}
@@ -485,25 +486,24 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
               onMouseLeave={() => setHovered(null)}
               style={{
                 background: isHov ? "var(--card-bg-hover)" : "var(--card-bg)",
-                border: `1.5px solid ${isHov ? "var(--card-border-hover)" : "var(--card-border)"}`,
-                borderRadius: 20, padding: "28px 28px 24px",
-                transition: "all 0.25s cubic-bezier(.4,0,.2,1)",
-                transform: isHov ? "translateY(-6px)" : "translateY(0)",
-                boxShadow: isHov ? `0 20px 48px ${calc.shadow}` : "0 2px 12px rgba(0,0,0,0.2)",
-                cursor: "pointer", position: "relative", overflow: "hidden",
+                border: `1px solid ${isHov ? "var(--card-border-hover)" : "var(--card-border)"}`,
+                borderRadius: 8, padding: "24px",
+                transition: "all 0.2s ease",
+                transform: isHov ? "translateY(-3px)" : "translateY(0)",
+                boxShadow: isHov ? "0 8px 24px rgba(0,0,0,0.15)" : "none",
+                cursor: "pointer",
               }}
             >
-              <div style={{ position: "absolute", top: -40, right: -40, width: 140, height: 140, background: calc.gradient, borderRadius: "50%", opacity: isHov ? 0.18 : 0.08, filter: "blur(32px)", transition: "opacity 0.3s", pointerEvents: "none" }} />
-              <div style={{ width: 62, height: 62, borderRadius: 16, background: calc.gradient, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", marginBottom: 20, boxShadow: `0 8px 24px ${calc.shadow}`, transition: "transform 0.25s", transform: isHov ? "scale(1.08)" : "scale(1)" }}>
+              <div style={{ width: 44, height: 44, borderRadius: 8, background: calc.color, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", marginBottom: 16 }}>
                 {LP_ICONS[calc.icon]}
               </div>
-              <h2 style={{ margin: "0 0 2px", color: "var(--text-primary)", fontSize: "1.15rem", fontWeight: 700 }}>{calc.title}</h2>
+              <h2 style={{ margin: "0 0 2px", color: "var(--text-primary)", fontSize: "1rem", fontWeight: 700 }}>{calc.title}</h2>
               {calc.subtitle && (
-                <div style={{ background: calc.gradient, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>{calc.subtitle}</div>
+                <div style={{ color: calc.color, fontWeight: 600, fontSize: "0.88rem", marginBottom: 4 }}>{calc.subtitle}</div>
               )}
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", lineHeight: 1.65, margin: "8px 0 20px" }}>{calc.description}</p>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: calc.gradient, borderRadius: 10, padding: "9px 18px" }}>
-                <span style={{ color: "#fff", fontSize: 12, fontWeight: 700 }}>Open Calculator →</span>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", lineHeight: 1.6, margin: "8px 0 16px" }}>{calc.description}</p>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#10b981", fontSize: 12, fontWeight: 600 }}>
+                Open →
               </div>
             </div>
           );
@@ -530,7 +530,7 @@ function LoginRequired() {
   return (
     <div style={{
       minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-      background: "var(--app-bg)", fontFamily: FONT, padding: 24,
+      background: "var(--app-bg)", padding: 24,
     }}>
       <div style={{
         maxWidth: 400, width: "100%", background: "var(--card-bg)",
@@ -538,8 +538,10 @@ function LoginRequired() {
         padding: "40px 36px", textAlign: "center",
         boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
       }}>
-        <div style={{ fontSize: 52, marginBottom: 18 }}>🔒</div>
-        <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20, marginBottom: 10 }}>
+        <div style={{ width: 52, height: 52, borderRadius: 8, background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
           Sign in to view your Dashboard
         </div>
         <div style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.65, marginBottom: 28 }}>
@@ -549,10 +551,9 @@ function LoginRequired() {
           onClick={login}
           style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
-            gap: 10, width: "100%", padding: "13px 0", borderRadius: 12, border: "none",
-            background: "linear-gradient(135deg,#7c3aed,#4f46e5)", color: "#fff",
-            fontWeight: 700, fontSize: 15, cursor: "pointer",
-            boxShadow: "0 4px 18px rgba(124,58,237,0.4)",
+            gap: 10, width: "100%", padding: "12px 0", borderRadius: 8, border: "none",
+            background: "#10b981", color: "#fff",
+            fontWeight: 700, fontSize: 14, cursor: "pointer",
           }}
         >
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={16} height={16} alt="" />
@@ -757,7 +758,6 @@ function AppInner({ states, setters }) {
             ? <Dashboard
                 dashboardState={states.dashboardState}
                 setDashboardState={setters.setDashboardState}
-                font={FONT}
                 onEditNewTax={() => {
                   setters.setNewTaxState({ ...states.dashboardState.newTax, step: 3 });
                   navigate("/new-tax");
@@ -801,7 +801,6 @@ function AppInner({ states, setters }) {
                 setters.setNewTaxState(CALC_DEFAULTS.newTax);
                 navigate("/dashboard");
               }}
-              font={FONT}
             />
           );
         })()} />
@@ -817,7 +816,6 @@ function AppInner({ states, setters }) {
                 setters.setOldTaxState(CALC_DEFAULTS.oldTax);
                 navigate("/dashboard");
               }}
-              font={FONT}
             />
           );
         })()} />
@@ -833,7 +831,6 @@ function AppInner({ states, setters }) {
                 setters.setSipState(CALC_DEFAULTS.sip);
                 navigate("/dashboard");
               }}
-              font={FONT}
             />
           );
         })()} />
@@ -849,7 +846,6 @@ function AppInner({ states, setters }) {
                 setters.setSwpState(CALC_DEFAULTS.swp);
                 navigate("/dashboard");
               }}
-              font={FONT}
             />
           );
         })()} />
@@ -865,7 +861,6 @@ function AppInner({ states, setters }) {
                 setters.setLoanState(CALC_DEFAULTS.loan);
                 navigate("/dashboard");
               }}
-              font={FONT}
             />
           );
         })()}  />
@@ -873,7 +868,6 @@ function AppInner({ states, setters }) {
           <ReturnsCalculator
             state={states.returnsState}
             setState={setters.setReturnsState}
-            font={FONT}
           />
         } />
         <Route path="/learn" element={<LearnPage />} />

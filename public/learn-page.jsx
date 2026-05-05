@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { HELP, LEARN_TABS } from "./help-content";
 
-const FONT = "'Inter', sans-serif";
-
 // ── SVG tab icons ────────────────────────────────────────────────────────────
 function TabIcon({ id, color = "currentColor" }) {
   const p = { width:15, height:15, viewBox:"0 0 24 24", fill:"none", stroke:color, strokeWidth:2.2, strokeLinecap:"round", strokeLinejoin:"round", style:{ flexShrink:0 } };
@@ -18,16 +16,16 @@ function TabIcon({ id, color = "currentColor" }) {
 function Section({ heading, body, accent, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div style={{ background:"var(--card-bg)", border:`1px solid ${accent}30`, borderRadius:10, overflow:"hidden" }}>
+    <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:8, overflow:"hidden" }}>
       <div
         onClick={() => setOpen(o => !o)}
         style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
           padding:"12px 16px", cursor:"pointer",
-          background:open ? `${accent}18` : "transparent",
+          background:open ? "rgba(16,185,129,0.06)" : "transparent",
           userSelect:"none" }}
       >
-        <span style={{ color:"var(--text-primary)", fontWeight:700, fontSize:14, flex:1, paddingRight:8 }}>{heading}</span>
-        <span style={{ color:accent, fontSize:10, fontWeight:800, flexShrink:0 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color:"var(--text-primary)", fontWeight:600, fontSize:13, flex:1, paddingRight:8 }}>{heading}</span>
+        <span style={{ color:"var(--text-muted)", fontSize:10, fontWeight:600, flexShrink:0 }}>{open ? "▲" : "▼"}</span>
       </div>
       {open && (
         <div style={{ padding:"14px 16px", color:"var(--text-primary)", fontSize:14, lineHeight:1.8,
@@ -42,13 +40,13 @@ function Section({ heading, body, accent, defaultOpen = false }) {
 // ── Group of sections under a labelled heading ───────────────────────────────
 function SectionGroup({ group, accent }) {
   const sections       = group.key ? (HELP[group.key]?.sections || []) : (group.sections || []);
-  const resolvedAccent = group.key ? (HELP[group.key]?.accent  || accent) : accent;
+  const resolvedAccent = "#10b981";
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:22, marginBottom:8 }}>
-        <div style={{ width:3, height:14, borderRadius:2, background:resolvedAccent, flexShrink:0 }} />
-        <div style={{ fontSize:11, fontWeight:800, textTransform:"uppercase", letterSpacing:0.9,
-          color:resolvedAccent }}>{group.title}</div>
+        <div style={{ width:2, height:12, borderRadius:1, background:"#10b981", flexShrink:0 }} />
+        <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase", letterSpacing:0.5,
+          color:"var(--text-secondary)" }}>{group.title}</div>
       </div>
       <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
         {sections.map((s, i) => (
@@ -67,7 +65,7 @@ export default function LearnPage() {
   const tab = LEARN_TABS.find(t => t.id === activeTab) || LEARN_TABS[0];
 
   return (
-    <div style={{ minHeight:"100vh", background:"var(--app-bg)", fontFamily:FONT, paddingBottom:48 }}>
+    <div style={{ minHeight:"100vh", background:"var(--app-bg)", paddingBottom:48 }}>
 
       {/* ── Sticky header ─────────────────────────────────────────────────── */}
       <div style={{ background:"var(--header-bg)", borderBottom:"1px solid var(--card-border)",
@@ -101,11 +99,11 @@ export default function LearnPage() {
               onClick={() => setActiveTab(t.id)}
               style={{ display:"flex", alignItems:"center", gap:7,
                 padding:"11px 16px", border:"none", background:"none", cursor:"pointer",
-                fontSize:13, fontWeight:isActive ? 800 : 500,
-                color:isActive ? t.accent : "var(--text-secondary)",
-                borderBottom:isActive ? `2.5px solid ${t.accent}` : "2.5px solid transparent",
+                fontSize:13, fontWeight:isActive ? 700 : 500,
+                color:isActive ? "#10b981" : "var(--text-secondary)",
+                borderBottom:isActive ? "2px solid #10b981" : "2px solid transparent",
                 whiteSpace:"nowrap", transition:"all 0.15s", flexShrink:0 }}>
-              <TabIcon id={t.id} color={isActive ? t.accent : "var(--text-secondary)"} />
+              <TabIcon id={t.id} color={isActive ? "#10b981" : "var(--text-secondary)"} />
               {t.label}
             </button>
           );
@@ -117,8 +115,8 @@ export default function LearnPage() {
 
         {/* Tab intro */}
         <div style={{ marginTop:22, marginBottom:4, padding:"14px 16px",
-          background:`${tab.accent}12`, border:`1px solid ${tab.accent}35`,
-          borderRadius:12, fontSize:14, lineHeight:1.75, color:"var(--text-primary)", opacity:0.9 }}>
+          background:"rgba(16,185,129,0.06)", border:"1px solid rgba(16,185,129,0.15)",
+          borderRadius:8, fontSize:14, lineHeight:1.75, color:"var(--text-secondary)" }}>
           {tab.intro}
         </div>
 

@@ -24,12 +24,12 @@ import {
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
-const GRAD   = "linear-gradient(135deg, #f59e0b 0%, #f97316 100%)";
-const ACCENT = "#f59e0b";
+const GRAD   = "#10b981";
+const ACCENT = "#10b981";
 const C_GRN  = "#10b981";
-const C_BLUE = "#38bdf8";
-const C_PUR  = "#a855f7";
-const C_RED  = "#ef4444";
+const C_BLUE = "#94a3b8";
+const C_PUR  = "#10b981";
+const C_RED  = "#f43f5e";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const ICON = (
@@ -244,7 +244,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px",
                 borderLeft: `3px solid ${col}` }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span style={{ background: e.type === "onetime" ? "rgba(56,189,248,0.15)" : "rgba(168,85,247,0.15)",
+                  <span style={{ background: e.type === "onetime" ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.15)",
                     color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
@@ -269,7 +269,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font = "'Inter', sans-serif" }) {
+function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
@@ -297,7 +297,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   }));
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", fontFamily: font, color: "var(--text-primary)" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--app-bg)", color: "var(--text-primary)" }}>
 
       <CalcHeader
         onBack={onBack} icon={ICON}
@@ -318,8 +318,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 
         {/* Depletion banner */}
-        <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)",
-          border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
+        <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
+          border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
           borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ fontSize: 22 }}>{corpusHealthy ? "✅" : "⚠️"}</div>
           <div>
@@ -365,8 +365,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
             {/* Impact banner */}
             {hasExtras && (
-              <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(16,185,129,0.08)" : "rgba(239,68,68,0.08)",
-                border: `1px solid ${corpusDelta >= 0 ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)"}`,
+              <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
+                border: `1px solid ${corpusDelta >= 0 ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
                 borderRadius: 10, padding: "11px 14px" }}>
                 <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
                   {corpusDelta >= 0 ? "➕" : "➖"} Extra transactions impact
@@ -399,11 +399,11 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           </Card>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" />
+            <StatCard label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
             <StatCard label="Total Withdrawn"      value={lakh(totalWithdrawn)} col={C_GRN}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub={`Over ${s.years} years`} />
-            <StatCard label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(56,189,248,0.08)" : "rgba(239,68,68,0.08)"} border={corpusHealthy ? "rgba(56,189,248,0.25)" : "rgba(239,68,68,0.25)"} />
-            <StatCard label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(139,92,246,0.08)"  border="rgba(139,92,246,0.25)"  sub="Real value in today's money" />
-            <StatCard label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"} border={depletionYear ? "rgba(239,68,68,0.25)" : "rgba(16,185,129,0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
+            <StatCard label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(148,163,184,0.08)" : "rgba(244,63,94,0.08)"} border={corpusHealthy ? "rgba(148,163,184,0.25)" : "rgba(244,63,94,0.25)"} />
+            <StatCard label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub="Real value in today's money" />
+            <StatCard label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(244,63,94,0.08)" : "rgba(16,185,129,0.08)"} border={depletionYear ? "rgba(244,63,94,0.25)" : "rgba(16,185,129,0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
             <StatCard label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : ACCENT} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
           </div>
         </div>

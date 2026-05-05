@@ -15,8 +15,8 @@ import { useIsMobile } from "./use-mobile";
 
 // ── Color palette (one per goal, cycles) ─────────────────────────────────────
 const GOAL_COLORS = [
-  "#10b981", "#38bdf8", "#a855f7", "#f59e0b",
-  "#ef4444", "#ec4899", "#14b8a6", "#f97316",
+  "#10b981", "#3b82f6", "#f59e0b", "#14b8a6",
+  "#f43f5e", "#f97316", "#38bdf8", "#94a3b8",
 ];
 
 // Growth % defaults by holding category value (mirroring HOLDING_CATEGORIES in dashboard.jsx)
@@ -266,16 +266,16 @@ const RemovePill = ({ onClick }) => {
 
   return confirming ? (
     <button onClick={doDelete} onBlur={cancel} autoFocus
-      style={{ background: "#ef4444", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
+      style={{ background: "#f43f5e", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
     >Sure?</button>
   ) : (
     <button onClick={startConfirm}
-      style={{ background: "rgba(239,68,68,0.12)", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#ef4444", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
+      style={{ background: "rgba(244,63,94,0.12)", border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#f43f5e", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
     >✕</button>
   );
 };
 const EditPill = ({ onClick, grad }) => (
-  <button onClick={onClick} style={{ border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "linear-gradient(135deg,#a855f7,#7c3aed)" }}>✎</button>
+  <button onClick={onClick} style={{ border: "none", borderRadius: 6, padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "#10b981" }}>✎</button>
 );
 
 // ── Allocation Map — SVG connecting lines ─────────────────────────────────────
@@ -367,7 +367,7 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
   return (
     <Card style={{ marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-        <span style={{ width: 3, height: 20, background: "linear-gradient(135deg,#a855f7,#7c3aed)", borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
+        <span style={{ width: 3, height: 20, background: "#10b981", borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Goal Allocation Map</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Your sources linked to each goal — hover a line to see allocation %</div>
@@ -506,8 +506,8 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
           {/* Status pill */}
           <div style={{ flex: "0 0 148px", borderLeft: "1px solid var(--card-border)", paddingLeft: 14 }}>
             {shortfall > 0 ? (
-              <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "7px 10px" }}>
-                <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Gap: {lakh(shortfall)}</div>
+              <div style={{ background: "rgba(244,63,94,0.07)", border: "1px solid rgba(244,63,94,0.25)", borderRadius: 8, padding: "7px 10px" }}>
+                <div style={{ color: "#f43f5e", fontSize: 11, fontWeight: 700 }}>Gap: {lakh(shortfall)}</div>
                 {suggestedSIP > 0 && <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>~{cur(suggestedSIP)}/mo SIP</div>}
               </div>
             ) : (
@@ -583,8 +583,8 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
 
       {/* Shortfall or ✓ */}
       {shortfall > 0 ? (
-        <div style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, padding: "8px 10px" }}>
-          <div style={{ color: "#ef4444", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
+        <div style={{ background: "rgba(244,63,94,0.07)", border: "1px solid rgba(244,63,94,0.25)", borderRadius: 8, padding: "8px 10px" }}>
+          <div style={{ color: "#f43f5e", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
           {suggestedSIP > 0 && (
             <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Add ~{cur(suggestedSIP)}/mo SIP to close gap</div>
           )}
@@ -602,7 +602,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
 function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, onSave, onClose }) {
   const [goal, setGoal] = useState(() => initialGoal ? { ...initialGoal } : { ...DEFAULT_GOAL, id: Date.now() });
   const upd = k => v => setGoal(p => ({ ...p, [k]: v }));
-  const MODAL_ACC = "#a855f7";
+  const MODAL_ACC = "#10b981";
 
   // Build source list for allocation UI
   const sources = [
@@ -729,7 +729,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
             <Slider label="Years in Retirement (withdrawal phase)" value={goal.retirementYears} onChange={upd("retirementYears")} min={5} max={50} step={1} suffix=" yrs" accent={MODAL_ACC} />
             <Slider label="Expected Return During Retirement" value={goal.returnRate} onChange={upd("returnRate")} min={1} max={20} step={0.5} suffix="%" accent={MODAL_ACC} />
             <Slider label="Withdrawal Step-up / Inflation % per Year" value={goal.inflationRate} onChange={upd("inflationRate")} min={1} max={15} step={0.5} suffix="%" accent={MODAL_ACC} />
-            <div style={{ background: "rgba(168,85,247,0.08)", border: "1px solid rgba(168,85,247,0.2)", borderRadius: 9, padding: "10px 13px", marginBottom: 8 }}>
+            <div style={{ background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 9, padding: "10px 13px", marginBottom: 8 }}>
               <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Required corpus: </span>
               <b style={{ color: MODAL_ACC, fontSize: 13 }}>{lakh(requiredRetirementCorpus(goal))}</b>
               <span style={{ color: "var(--text-muted)", fontSize: 11, marginLeft: 6 }}>
@@ -769,7 +769,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
                   <span style={{ fontSize: 16, flexShrink: 0 }}>{src.icon}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
-                    <div style={{ fontSize: 10, color: overCap ? "#ef4444" : "var(--text-muted)", marginTop: 1 }}>
+                    <div style={{ fontSize: 10, color: overCap ? "#f43f5e" : "var(--text-muted)", marginTop: 1 }}>
                       {src.purchaseDate && (() => { const [y, m] = src.purchaseDate.split("-"); return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m-1] + " " + y + " · "; })()}
                       {usedOther > 0
                         ? `${usedOther} sh used in other goals · ${maxAvail} sh available`
@@ -798,12 +798,12 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
             const overCap  = used >= 100;
             return (
               <div key={src.key}
-                style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: pct > 0 ? "#a855f712" : "var(--chip-bg)", borderRadius: 9, border: `1px solid ${pct > 0 ? "#a855f740" : "var(--input-border)"}` }}>
+                style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: pct > 0 ? "rgba(16,185,129,0.08)" : "var(--chip-bg)", borderRadius: 9, border: `1px solid ${pct > 0 ? "rgba(16,185,129,0.3)" : "var(--input-border)"}` }}>
                 <span style={{ fontSize: 16, flexShrink: 0 }}>{src.icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
                   {used > 0 && (
-                    <div style={{ fontSize: 10, color: overCap ? "#ef4444" : "var(--text-muted)", marginTop: 1 }}>
+                    <div style={{ fontSize: 10, color: overCap ? "#f43f5e" : "var(--text-muted)", marginTop: 1 }}>
                       {used}% used in other goals · {maxAvail}% available
                     </div>
                   )}
@@ -848,7 +848,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
             <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}>{progress.currentPct.toFixed(1)}% today · {progress.percent.toFixed(1)}% projected</span>
             {progress.shortfall > 0 ? (
-              <span style={{ color: "#ef4444", fontSize: 11 }}>{lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
+              <span style={{ color: "#f43f5e", fontSize: 11 }}>{lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
             ) : progress.totalCovered > 0 ? (
               <span style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Fully funded</span>
             ) : null}
@@ -871,7 +871,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
         <button
           onClick={() => { if (goal.name.trim()) onSave(goal); }}
           disabled={!goal.name.trim()}
-          style={{ marginTop: 20, width: "100%", padding: "13px", borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: goal.name.trim() ? "pointer" : "not-allowed", border: "none", background: goal.name.trim() ? `linear-gradient(135deg, ${MODAL_ACC}, #7c3aed)` : "var(--chip-bg)", color: goal.name.trim() ? "#fff" : "var(--text-muted)" }}>
+          style={{ marginTop: 20, width: "100%", padding: "13px", borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: goal.name.trim() ? "pointer" : "not-allowed", border: "none", background: goal.name.trim() ? MODAL_ACC : "var(--chip-bg)", color: goal.name.trim() ? "#fff" : "var(--text-muted)" }}>
           {initialGoal ? "Save Changes" : "Add Goal"}
         </button>
       </div>

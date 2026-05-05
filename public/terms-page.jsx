@@ -3,7 +3,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useNavigate } from "react-router-dom";
 
-const FONT = "'Inter', sans-serif";
 const ACCENT = "#10b981";
 
 const SECTIONS = [
@@ -105,7 +104,7 @@ export default function TermsPage() {
     <div style={{
       minHeight: "100vh",
       background: "var(--app-bg, linear-gradient(160deg,#0f0c29,#1a1a40,#24243e))",
-      fontFamily: FONT, padding: "0 0 60px",
+      padding: "0 0 60px",
     }}>
       {/* Header */}
       <div style={{

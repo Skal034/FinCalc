@@ -154,7 +154,6 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
     backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
     zIndex: 9998,
     display: "flex", alignItems: "center", justifyContent: "center",
-    fontFamily: "'Inter', sans-serif",
   };
   const cardStyle = {
     background: "var(--card-bg)",
@@ -279,7 +278,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
     // If modal stays mounted (validation error), useEffect above resets busy
   };
 
-  const overlay = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter',sans-serif" };
+  const overlay = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" };
   const card    = { background: "var(--card-bg)", borderRadius: 16, padding: "32px 28px", maxWidth: 430, width: "90%", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" };
   const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: 14, outline: "none", boxSizing: "border-box" };
 

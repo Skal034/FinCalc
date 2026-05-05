@@ -20,11 +20,11 @@ import {
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
-const GRAD   = "linear-gradient(135deg, #ec4899 0%, #a855f7 100%)";
-const ACCENT = "#ec4899";
-const C_PUR  = "#a855f7";
+const GRAD   = "#14b8a6";
+const ACCENT = "#14b8a6";
+const C_PUR  = "#10b981";
 const C_GRN  = "#10b981";
-const C_RED  = "#ef4444";
+const C_RED  = "#f43f5e";
 const C_BLUE = "#38bdf8";
 const C_AMB  = "#f59e0b";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -43,7 +43,7 @@ const DEFAULT_RETURNS_RESULT = {
   xirr: null, calculatedMaturityDate: { month: 0, year: new Date().getFullYear() },
 };
 
-function ReturnsCalculator({ state, setState, onBack, font="'Inter', sans-serif" }) {
+function ReturnsCalculator({ state, setState, onBack, font }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const isMobile = useIsMobile();
@@ -82,7 +82,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
   const FREQ_OPTS = [["Yearly","Yearly"],["Half-yearly","Half-yearly"],["Quarterly","Quarterly"],["Monthly","Monthly"]];
 
   return (
-    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"var(--app-bg)", fontFamily:font, color:"var(--text-primary)" }}>
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", background:"var(--app-bg)", color:"var(--text-primary)" }}>
 
       <CalcHeader
         onBack={onBack} icon={ICON}
@@ -144,18 +144,18 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
 
           {/* Stats */}
           <div style={{ display:"flex", flexDirection:"column", gap:14, height:"100%" }}>
-            <div style={{ background:"rgba(236,72,153,0.08)", border:"1px solid rgba(236,72,153,0.25)", borderRadius:16, padding:"22px 24px", textAlign:"center" }}>
+            <div style={{ background:"rgba(20,184,166,0.08)", border:"1px solid rgba(236,72,153,0.25)", borderRadius:16, padding:"22px 24px", textAlign:"center" }}>
               <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, textTransform:"uppercase", letterSpacing:1, marginBottom:6 }}>XIRR — Extended Internal Rate of Return</div>
-              <div style={{ fontSize:52, fontWeight:900, background:GRAD, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", lineHeight:1.1 }}>
+              <div style={{ fontSize:52, fontWeight:900, color:GRAD, lineHeight:1.1 }}>
                 {xirr!==null?`${xirr.toFixed(2)}%`:"N/A"}
               </div>
               <div style={{ color:"var(--text-muted)", fontSize:12, marginTop:8 }}>Annualised return accounting for exact timing of all cash flows</div>
             </div>
 
             <div style={{ display:"grid", gridTemplateColumns:"1fr", gridAutoRows:"1fr", gap:10, alignSelf:"stretch", flex:1 }}>
-              <StatCard label="Total Invested"   value={lakh(totalInvested)}  col={ACCENT}   bg="rgba(236,72,153,0.08)" border="rgba(236,72,153,0.25)" sub={`${s.invCount} payments`} />
+              <StatCard label="Total Invested"   value={lakh(totalInvested)}  col={ACCENT}   bg="rgba(20,184,166,0.08)" border="rgba(20,184,166,0.25)" sub={`${s.invCount} payments`} />
               <StatCard label="Total Received"   value={lakh(totalReceived)}  col={C_GRN}    bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
-              <StatCard label="Net Return"       value={lakh(netReturn)}      col={netColor} bg={netReturn>=0?"rgba(16,185,129,0.08)":"rgba(239,68,68,0.08)"} border={netReturn>=0?"rgba(16,185,129,0.25)":"rgba(239,68,68,0.25)"} />
+              <StatCard label="Net Return"       value={lakh(netReturn)}      col={netColor} bg={netReturn>=0?"rgba(16,185,129,0.08)":"rgba(244,63,94,0.08)"} border={netReturn>=0?"rgba(16,185,129,0.25)":"rgba(244,63,94,0.25)"} />
               <StatCard label="Total Cash Flows" value={rows.length}          col={C_BLUE}   bg="rgba(56,189,248,0.08)"  border="rgba(56,189,248,0.25)" sub={`${s.invCount} in · ${rows.length-s.invCount} out`} />
             </div>
 
@@ -262,7 +262,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
         </Card>
       </div>
 
-      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(236,72,153,0.45)" />
+      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(20,184,166,0.3)" />
     </div>
   );
 }
