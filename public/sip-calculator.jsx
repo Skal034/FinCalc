@@ -123,7 +123,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const oneOffMOpts = form.year === todayY ? mOpts.filter(([v]) => +v >= todayM) : mOpts;
 
   const tabStyle = active => ({
-    padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
+    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
     background: active ? accent : "var(--chip-bg)",
     color: active ? "#fff" : "var(--text-secondary)",
     border: "none",
@@ -138,10 +138,10 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   return (
     <div>
       {/* Kind toggle */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
+      <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
         {[["investment", "➕ Investment"], ["withdrawal", "➖ Withdrawal"]].map(([v, l]) => (
           <button key={v} onClick={() => setKind(v)} style={{
-            flex: 1, padding: "6px 0", borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
+            flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
             background: kind === v ? (v === "investment" ? ACCENT : "#f43f5e") : "transparent",
             color: kind === v ? "#fff" : "var(--text-secondary)",
             transition: "all 0.15s",
@@ -200,11 +200,11 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
       <div style={{ marginBottom: 10 }}>
         {/* Input mode toggle — when scheme is linked */}
         {hasScheme && (
-          <div style={{ display: "flex", gap: 4, marginBottom: 8, background: "var(--chip-bg)", borderRadius: 8, padding: 4 }}>
+          <div style={{ display: "flex", gap: 4, marginBottom: 8, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
             {[["amount", "₹ Amount"], ["units", "# Units"]].map(([v, l]) => (
               <button key={v} onClick={() => { sf("inputMode")(v); setRawAmt(""); setRawUnits(""); }}
                 style={{
-                  flex: 1, padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: "pointer", border: "none",
+                  flex: 1, padding: "4px 10px", borderRadius: "var(--radius-sm)", fontSize: 11, fontWeight: 700, cursor: "pointer", border: "none",
                   background: form.inputMode === v ? ACCENT : "transparent",
                   color: form.inputMode === v ? "#fff" : "var(--text-secondary)",
                   transition: "all 0.15s",
@@ -277,7 +277,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             </div>
           )}
           <div style={{ display: "flex", alignItems: "flex-end" }}>
-            <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+            <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
           </div>
         </div>
       </div>
@@ -291,11 +291,11 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             const hasUnits = hasScheme && e.units > 0;
             return (
               <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-                background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px",
+                background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "8px 12px",
                 borderLeft: `3px solid ${col}` }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "flex-start", flex: 1 }}>
                   <span style={{ background: e.type === "onetime" ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.15)",
-                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, flexShrink: 0, marginTop: 2 }}>
+                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)", flexShrink: 0, marginTop: 2 }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
@@ -342,7 +342,7 @@ function navCacheSet(code, entry) {
 
 const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
 
@@ -464,14 +464,14 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* ── Mode selector: SIP · RD · FD ─────────────────────── */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
                 {[
                   { value: "sip", label: "SIP",  sub: "Mutual Fund" },
                   { value: "rd",  label: "RD",   sub: "Recurring Deposit" },
                   { value: "fd",  label: "FD",   sub: "Fixed Deposit" },
                 ].map(opt => (
                   <button key={opt.value} onClick={() => set("mode")(opt.value)} style={{
-                    padding: "8px 6px", borderRadius: 7, border: "none", cursor: "pointer",
+                    padding: "8px 6px", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer",
                     background: mode === opt.value ? ACCENT : "transparent",
                     color: mode === opt.value ? "#fff" : "var(--text-secondary)",
                     fontWeight: 700, fontSize: 12, lineHeight: 1.3, transition: "all 0.15s",
@@ -498,13 +498,13 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 const cat = FUND_CATEGORIES.find(c => c.value === (s.category ?? "index"));
                 if (!cat) return null;
                 return (
-                  <div style={{ marginTop: 8, padding: "9px 12px", background: "var(--card-bg-subtle)", border: `1px solid ${cat.riskCol}33`, borderRadius: 9, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ marginTop: 8, padding: "9px 12px", background: "var(--card-bg-subtle)", border: `1px solid ${cat.riskCol}33`, borderRadius: "var(--radius-md)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <div style={{ flex: 1 }}>
-                      <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontWeight: 700, fontSize: 10, padding: "2px 8px", borderRadius: 999, marginRight: cat.hint ? 7 : 0 }}>RISK: {cat.risk}</span>
+                      <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontWeight: 700, fontSize: 10, padding: "2px 8px", borderRadius: "var(--radius-md)", marginRight: cat.hint ? 7 : 0 }}>RISK: {cat.risk}</span>
                       {cat.hint && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{cat.hint}</span>}
                     </div>
                     {cat.typicalReturn != null && s.returnRate !== cat.typicalReturn && (
-                      <button onClick={() => set("returnRate")(cat.typicalReturn)} style={{ padding: "4px 11px", borderRadius: 8, border: `1px solid ${cat.riskCol}55`, background: cat.riskCol + "18", color: cat.riskCol, fontWeight: 700, fontSize: 11, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+                      <button onClick={() => set("returnRate")(cat.typicalReturn)} style={{ padding: "4px 11px", borderRadius: "var(--radius-md)", border: `1px solid ${cat.riskCol}55`, background: cat.riskCol + "18", color: cat.riskCol, fontWeight: 700, fontSize: 11, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
                         Use {cat.typicalReturn}%
                       </button>
                     )}
@@ -546,7 +546,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
                 {/* Linked scheme — display + unlink */}
                 {s.schemeCode ? (
-                  <div style={{ marginBottom: 14, padding: "10px 12px", background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 9 }}>
+                  <div style={{ marginBottom: 14, padding: "10px 12px", background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)" }}>
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 3 }}>Linked Scheme</div>
@@ -562,7 +562,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                       </div>
                       <button
                         onClick={() => setState(p => ({ ...p, schemeCode: null, units: 0 }))}
-                        style={{ background: "none", border: "1px solid rgba(244,63,94,0.3)", borderRadius: 6, padding: "3px 9px", color: "#f43f5e", fontSize: 11, cursor: "pointer", flexShrink: 0 }}>
+                        style={{ background: "none", border: "1px solid rgba(244,63,94,0.3)", borderRadius: "var(--radius-sm)", padding: "3px 9px", color: "#f43f5e", fontSize: 11, cursor: "pointer", flexShrink: 0 }}>
                         Unlink
                       </button>
                     </div>
@@ -571,7 +571,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <div style={{ marginBottom: 14 }}>
                     <button
                       onClick={() => setSchemeSearch({ query: "", results: [], loading: false })}
-                      style={{ background: "none", border: "1px solid rgba(16,185,129,0.35)", borderRadius: 7, padding: "6px 14px", color: "#10b981", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+                      style={{ background: "none", border: "1px solid rgba(16,185,129,0.35)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "#10b981", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
                       🔗 Link to mutual fund scheme (optional)
                     </button>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
@@ -580,7 +580,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   </div>
                 ) : (
                   /* Inline scheme search */
-                  <div style={{ marginBottom: 14, padding: "10px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: 9 }}>
+                  <div style={{ marginBottom: 14, padding: "10px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)" }}>
                     <div style={{ display: "flex", gap: 6, marginBottom: 4 }}>
                       <input
                         value={schemeSearch.query}
@@ -588,16 +588,16 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         onKeyDown={e => e.key === "Escape" && setSchemeSearch(null)}
                         placeholder="Search AMFI scheme name…"
                         autoFocus
-                        style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: 7, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none" }}
+                        style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none" }}
                       />
-                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: 7, padding: "4px 10px", color: "var(--text-muted)", fontSize: 13, cursor: "pointer" }}>✕</button>
+                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "4px 10px", color: "var(--text-muted)", fontSize: 13, cursor: "pointer" }}>✕</button>
                     </div>
                     {schemeSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Searching…</div>}
                     {!schemeSearch.loading && schemeSearch.query.length > 1 && schemeSearch.results.length === 0 && (
                       <div style={{ color: "var(--text-muted)", fontSize: 11 }}>No schemes found. Try a different name.</div>
                     )}
                     {schemeSearch.results.length > 0 && (
-                      <div style={{ border: "1px solid var(--card-border)", borderRadius: 8, overflow: "hidden", maxHeight: 180, overflowY: "auto" }}>
+                      <div style={{ border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", overflow: "hidden", maxHeight: 180, overflowY: "auto" }}>
                         {schemeSearch.results.map(r => (
                           <button key={r.schemeCode}
                             onClick={() => { setState(p => ({ ...p, schemeCode: r.schemeCode })); setSchemeSearch(null); }}
@@ -667,7 +667,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
             {/* ── Fund Costs Disclaimer — SIP only ──────────────────────── */}
             {!isBankMode && (
-              <div style={{ marginBottom: 14, padding: "9px 13px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: 10, color: "var(--text-muted)", fontSize: 11, lineHeight: 1.5 }}>
+              <div style={{ marginBottom: 14, padding: "9px 13px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", fontSize: 11, lineHeight: 1.5 }}>
                 <b>Note:</b> These projections do not account for expense ratio (TER) or exit loads, which will reduce real-world returns. Index funds typically have 0.1–0.2% TER; active funds 0.5–2%. Most equity funds charge 1% exit load if redeemed within 12 months.
               </div>
             )}
@@ -719,7 +719,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
             {/* Year-1 summary box — SIP only */}
             {!isBankMode && (
-            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
+            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly SIP</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlySIP)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
@@ -744,7 +744,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {hasExtras && (
               <div style={{ marginTop: 12, background: corpusBoost >= 0 ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
                 border: `1px solid ${corpusBoost >= 0 ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
-                borderRadius: 10, padding: "11px 14px" }}>
+                borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
                 <div style={{ color: corpusBoost >= 0 ? ACCENT : "#f43f5e", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
                   {corpusBoost >= 0 ? "➕" : "➖"} Extra transactions impact
                 </div>
@@ -944,7 +944,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 <StatCard label={`Est. Tax (${s.taxSlab ?? 30}% slab)`} value={cur(totalBankInterestTax)} col="#f43f5e" bg="rgba(244,63,94,0.08)" border="rgba(244,63,94,0.25)" sub="Interest taxed as income each year" />
                 <StatCard label="Post-Tax Maturity" value={lakh(finalValue - totalBankInterestTax)} col={PURPLE} bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub="Approx. after income tax on interest" />
               </div>
-              <div style={{ background: "rgba(148,163,184,0.08)", border: "1px solid var(--chip-bg)", borderRadius: 9, padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
+              <div style={{ background: "rgba(148,163,184,0.08)", border: "1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
                 <b style={{ color: "var(--text-secondary)" }}>Note:</b> FD/RD interest is taxed as income every year at your slab rate. Banks deduct TDS at 10% if annual interest exceeds ₹40,000 (₹50,000 for seniors). You may owe additional tax at filing if your slab is higher. This estimate uses a simple accrual model — not tax advice.
               </div>
             </div>
@@ -956,7 +956,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           <Card style={{ marginTop: 20 }}>
             <SectionTitle accent={ACCENT}>Capital Gains Tax Estimate</SectionTitle>
             {cgIsDebt ? (
-              <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 10, padding: "14px 16px" }}>
+              <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
                 <div style={{ color: "#f59e0b", fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Debt Fund — Slab Rate Taxation</div>
                 <div style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                   Total withdrawal gains: <b style={{ color: "var(--text-primary)" }}>{cur(totalLTCGGain + totalSTCGGain)}</b>
@@ -972,7 +972,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <StatCard label="STCG Gains"  value={cur(totalSTCGGain)} col="#f59e0b" bg="rgba(245,158,11,0.08)"  border="rgba(245,158,11,0.25)" sub="<12 months · flat 20%" />
                   <StatCard label="Est. CG Tax" value={cur(totalCGTax)}    col="#f43f5e" bg="rgba(244,63,94,0.08)"   border="rgba(244,63,94,0.25)"  sub="₹1.25L exemption applied/yr" />
                 </div>
-                <div style={{ background: "rgba(148,163,184,0.08)", border: "1px solid var(--chip-bg)", borderRadius: 9, padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
+                <div style={{ background: "rgba(148,163,184,0.08)", border: "1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
                   <b style={{ color: "var(--text-secondary)" }}>Note:</b> Estimated using weighted-average cost basis with a portfolio-age LTCG/STCG split. ₹1.25L LTCG exemption applied per calendar year. Actual tax depends on specific unit purchase dates and all other equity transactions in the year. Not tax advice.
                 </div>
               </div>

@@ -105,7 +105,7 @@ function calcSWP(s) {
 // ── Extra Withdrawals UI ─────────────────────────────────────────────────────
 const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
 
@@ -136,7 +136,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
   const tabStyle = active => ({
-    padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
+    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
     background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
   });
 
@@ -148,10 +148,10 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   return (
     <div>
       {/* Kind toggle */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: 10, padding: 4 }}>
+      <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
         {[["withdrawal", "➖ Withdrawal"], ["investment", "➕ Investment"]].map(([v, l]) => (
           <button key={v} onClick={() => setKind(v)} style={{
-            flex: 1, padding: "6px 0", borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
+            flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
             background: kind === v ? (v === "withdrawal" ? C_RED : C_GRN) : "transparent",
             color: kind === v ? "#fff" : "var(--text-secondary)",
             transition: "all 0.15s",
@@ -230,7 +230,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -241,11 +241,11 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             const col = isW ? C_RED : C_GRN;
             return (
               <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-                background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px",
+                background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "8px 12px",
                 borderLeft: `3px solid ${col}` }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <span style={{ background: e.type === "onetime" ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.15)",
-                    color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                    color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
                   <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
@@ -320,7 +320,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         {/* Depletion banner */}
         <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
           border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
-          borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
+          borderRadius: "var(--radius-md)", padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ fontSize: 22 }}>{corpusHealthy ? "✅" : "⚠️"}</div>
           <div>
             <div style={{ color: corpusHealthy ? C_GRN : C_RED, fontWeight: 700, fontSize: 14 }}>{depletionMsg}</div>
@@ -338,7 +338,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <Input label="Starting Corpus (Lumpsum)" value={s.lumpsum}            onChange={set("lumpsum")}           accent={ACCENT} tip="Total amount ready to be drawn down. This is the starting balance of your investment portfolio." />
             <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} tip="Keep this below the monthly return on your corpus to avoid depleting the fund over time." />
             <MonthYearPicker label="SWP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
-            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
+            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Equivalent withdrawal in today's money</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>
@@ -346,7 +346,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <Slider label="Expected Rate of Return"    value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" accent={ACCENT} tip="Expected annual CAGR from your portfolio. Conservative: 8–10%. Equity-heavy: 12–14%. Keep above step-up to preserve corpus." />
             <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Withdrawal Duration"        value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
-            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 10, padding: "11px 14px", marginTop: 4 }}>
+            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly Withdrawal</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
@@ -367,7 +367,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {hasExtras && (
               <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
                 border: `1px solid ${corpusDelta >= 0 ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
-                borderRadius: 10, padding: "11px 14px" }}>
+                borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
                 <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
                   {corpusDelta >= 0 ? "➕" : "➖"} Extra transactions impact
                 </div>

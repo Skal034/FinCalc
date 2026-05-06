@@ -169,7 +169,7 @@ function calcEMI(s) {
 // ── Shared mini-styles ────────────────────────────────────────────────────────
 const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: 8, color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
 
@@ -204,11 +204,11 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
   const oneOffMOpts = form.year === todayY ? mOpts.filter(([v]) => +v >= todayM0) : mOpts;
 
   const tabStyle = active => ({
-    padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
+    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
     background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
   });
   const modeStyle = active => ({
-    padding: "4px 11px", borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: "pointer",
+    padding: "4px 11px", borderRadius: "var(--radius-sm)", fontSize: 11, fontWeight: 700, cursor: "pointer",
     background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
   });
 
@@ -285,7 +285,7 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: 10, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -302,14 +302,14 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {extras.map(e => (
             <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-              background: "var(--chip-bg)", borderRadius: 8, padding: "8px 12px" }}>
+              background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "8px 12px" }}>
               <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ background: e.type === "onetime" ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.15)",
-                  color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                  color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                   {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                 </span>
                 <span style={{ background: e.mode === "shorten" ? "rgba(244,63,94,0.12)" : "rgba(245,158,11,0.12)",
-                  color: e.mode === "shorten" ? accent : C_AMB, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>
+                  color: e.mode === "shorten" ? accent : C_AMB, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                   {e.mode === "shorten" ? "SHORTEN" : "REDUCE EMI"}
                 </span>
                 <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
@@ -381,7 +381,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
         {/* Impact banner */}
         {hasImpact && (
           <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)",
-            borderRadius: 12, padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+            borderRadius: "var(--radius-md)", padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
             <div style={{ fontSize: 22 }}></div>
             <div>
               <div style={{ color: C_GRN, fontWeight: 700, fontSize: 14 }}>Prepayments are making a difference!</div>
@@ -391,7 +391,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
                 {totalPrepaid > 0 && <span> · Total prepaid: <b style={{ color: "var(--text-primary)" }}>{lakh(totalPrepaid)}</b></span>}
               </div>
             </div>
-            <div style={{ marginLeft: "auto", background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: 10, padding: "8px 16px", textAlign: "center" }}>
+            <div style={{ marginLeft: "auto", background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "var(--radius-md)", padding: "8px 16px", textAlign: "center" }}>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>New payoff</div>
               <div style={{ color: C_GRN, fontWeight: 800, fontSize: 15 }}>{paidOffMonth}</div>
             </div>
@@ -407,7 +407,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
             <Slider label="Annual Interest Rate"  value={s.annualRate} onChange={set("annualRate")} min={1}   max={30}  step={0.1} suffix="%" accent={ACCENT} tip="Rate of interest on outstanding principal. Check your loan sanction letter for the exact figure." />
             <MonthYearPicker label="Starting Month" value={s.startDate} onChange={set("startDate")} accent={ACCENT} />
 
-            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: 10, padding: "14px", marginTop: 4 }}>
+            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: "var(--radius-md)", padding: "14px", marginTop: 4 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Base EMI</div>
@@ -505,10 +505,10 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
             <SectionTitle accent={ACCENT}>Full Amortisation Schedule</SectionTitle>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button onClick={() => setActivePage(p => Math.max(1, p - 1))} disabled={activePage === 1}
-                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 8, color: activePage === 1 ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === 1 ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>‹</button>
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: activePage === 1 ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === 1 ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>‹</button>
               <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>Year {activePage} of {totalPages}</span>
               <button onClick={() => setActivePage(p => Math.min(totalPages, p + 1))} disabled={activePage === totalPages}
-                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: 8, color: activePage === totalPages ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === totalPages ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>›</button>
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: activePage === totalPages ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === totalPages ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>›</button>
             </div>
           </div>
           <div style={{ overflowX: "auto" }}>

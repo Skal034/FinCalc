@@ -158,7 +158,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
   const cardStyle = {
     background: "var(--card-bg)",
     border: "1px solid var(--card-border)",
-    borderRadius: 20,
+    borderRadius: "var(--radius-lg)",
     padding: "36px 40px",
     display: "flex", flexDirection: "column", alignItems: "center", gap: 16,
     boxShadow: "0 32px 80px rgba(0,0,0,0.6)",
@@ -188,18 +188,18 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
                 Your saved data could not be loaded. Check your internet connection and try again.
               </div>
             </div>
-            <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 10, padding: "8px 14px", fontSize: 11, color: "#ef4444", fontWeight: 500, width: "100%", wordBreak: "break-word" }}>
+            <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontSize: 11, color: "#ef4444", fontWeight: 500, width: "100%", wordBreak: "break-word" }}>
               {error}
             </div>
             <button
               onClick={onRetry}
-              style={{ width: "100%", padding: "13px 0", borderRadius: 12, border: "none", background: "linear-gradient(135deg,#10b981,#059669)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+              style={{ width: "100%", padding: "13px 0", borderRadius: "var(--radius-md)", border: "none", background: "linear-gradient(135deg,#10b981,#059669)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
             >
               Retry
             </button>
             <button
               onClick={onContinue}
-              style={{ width: "100%", padding: "11px 0", borderRadius: 12, border: "1px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
+              style={{ width: "100%", padding: "11px 0", borderRadius: "var(--radius-md)", border: "1px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
             >
               Continue without saved data
             </button>
@@ -279,8 +279,8 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
   };
 
   const overlay = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" };
-  const card    = { background: "var(--card-bg)", borderRadius: 16, padding: "32px 28px", maxWidth: 430, width: "90%", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" };
-  const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: 14, outline: "none", boxSizing: "border-box" };
+  const card    = { background: "var(--card-bg)", borderRadius: "var(--radius-lg)", padding: "32px 28px", maxWidth: 430, width: "90%", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" };
+  const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: 14, outline: "none", boxSizing: "border-box" };
 
   // ── Forgot step 1: warning ─────────────────────────────────────────────────
   if (forgotStep === "warn") {
@@ -301,13 +301,13 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
           </p>
           <button
             onClick={() => { setForgotStep("math"); setMathInput(""); }}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: 10, border: "1.5px solid #ef4444", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "1.5px solid #ef4444", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
           >
             I understand — continue to verification
           </button>
           <button
             onClick={() => setForgotStep(null)}
-            style={{ display: "block", width: "100%", padding: 11, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+            style={{ display: "block", width: "100%", padding: 11, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
           >
             Cancel — go back
           </button>
@@ -331,7 +331,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
           <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 20px" }}>
             Solve this to confirm you really want to delete everything. This prevents accidental data loss.
           </p>
-          <div style={{ background: "rgba(239,68,68,0.07)", border: "1.5px solid rgba(239,68,68,0.25)", borderRadius: 12, padding: "18px 20px", marginBottom: 20, textAlign: "center" }}>
+          <div style={{ background: "rgba(239,68,68,0.07)", border: "1.5px solid rgba(239,68,68,0.25)", borderRadius: "var(--radius-md)", padding: "18px 20px", marginBottom: 20, textAlign: "center" }}>
             <div style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>What is</div>
             <div style={{ color: "var(--text-primary)", fontSize: 28, fontWeight: 900, letterSpacing: 2 }}>
               {mathChallenge.a} + {mathChallenge.b} = ?
@@ -349,13 +349,13 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
           <button
             disabled={!answered}
             onClick={onForgot}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: 10, border: "none", background: answered ? "#ef4444" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: 700, fontSize: 14, cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: answered ? "#ef4444" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: 700, fontSize: 14, cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
           >
             Delete all my data permanently
           </button>
           <button
             onClick={() => setForgotStep(null)}
-            style={{ display: "block", width: "100%", padding: 11, borderRadius: 10, border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+            style={{ display: "block", width: "100%", padding: 11, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
           >
             Cancel — go back
           </button>
@@ -381,7 +381,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
         </p>
         {/* Show stored hint in existing mode */}
         {mode === "existing" && hint && (
-          <div style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
+          <div style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16 }}>
             <div style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
             <div style={{ color: "var(--text-primary)", fontSize: 14 }}>{hint}</div>
           </div>
@@ -400,8 +400,8 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
             const st = passphraseStrength(pass);
             return st ? (
               <div style={{ marginTop: -8, marginBottom: 12 }}>
-                <div style={{ height: 4, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${st.pct}%`, background: st.color, borderRadius: 2, transition: "width 0.3s, background 0.3s" }} />
+                <div style={{ height: 4, borderRadius: "var(--radius-sm)", background: "var(--chip-bg)", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${st.pct}%`, background: st.color, borderRadius: "var(--radius-sm)", transition: "width 0.3s, background 0.3s" }} />
                 </div>
                 <div style={{ fontSize: 11, color: st.color, fontWeight: 700, marginTop: 4 }}>{st.label}</div>
               </div>
@@ -431,7 +431,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
           <button
             type="submit"
             disabled={busy}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: 10, border: "none", background: "#10b981", color: "#fff", fontWeight: 700, fontSize: 15, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: "#10b981", color: "#fff", fontWeight: 700, fontSize: 15, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
           >
             {busy ? "Processing…" : mode === "existing" ? "Unlock" : "Set Passphrase & Continue"}
           </button>

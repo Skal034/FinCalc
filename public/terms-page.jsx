@@ -118,7 +118,7 @@ export default function TermsPage() {
           style={{
             display: "flex", alignItems: "center", justifyContent: "center",
             background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-            borderRadius: 9, width: 34, height: 34, cursor: "pointer", flexShrink: 0,
+            borderRadius: "var(--radius-md)", width: 34, height: 34, cursor: "pointer", flexShrink: 0,
             color: "var(--text-secondary)",
           }}
         >
@@ -138,7 +138,7 @@ export default function TermsPage() {
         <div style={{
           background: `${ACCENT}12`,
           border: `1px solid ${ACCENT}35`,
-          borderRadius: 14, padding: "18px 20px", marginBottom: 32,
+          borderRadius: "var(--radius-lg)", padding: "18px 20px", marginBottom: 32,
         }}>
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -157,14 +157,14 @@ export default function TermsPage() {
           <div key={i} style={{
             background: "var(--card-bg)",
             border: "1px solid var(--card-border)",
-            borderRadius: 14, padding: "22px 24px", marginBottom: 16,
+            borderRadius: "var(--radius-lg)", padding: "22px 24px", marginBottom: 16,
           }}>
             <h2 style={{
               color: "var(--text-primary)", fontWeight: 800, fontSize: 15,
               margin: "0 0 12px", display: "flex", alignItems: "center", gap: 10,
             }}>
               <span style={{ width: 3, height: 18, background: `linear-gradient(135deg, ${ACCENT}, #059669)`,
-                borderRadius: 2, flexShrink: 0, display: "inline-block" }} />
+                borderRadius: "var(--radius-sm)", flexShrink: 0, display: "inline-block" }} />
               {s.title}
             </h2>
             <p style={{

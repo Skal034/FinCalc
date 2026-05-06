@@ -212,7 +212,7 @@ export default function AIInsightsCard({
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{
-            width: 32, height: 32, borderRadius: 9, background: DASH_GRAD,
+            width: 32, height: 32, borderRadius: "var(--radius-md)", background: DASH_GRAD,
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 16, flexShrink: 0,
           }}>&#x2728;</div>
@@ -233,7 +233,7 @@ export default function AIInsightsCard({
           disabled={btnDisabled}
           style={{
             background: btnDisabled ? "var(--chip-bg)" : DASH_GRAD,
-            border: "none", borderRadius: 10, padding: "9px 18px",
+            border: "none", borderRadius: "var(--radius-md)", padding: "9px 18px",
             color: btnDisabled ? "var(--text-muted)" : "#fff",
             fontSize: 13, fontWeight: 700,
             cursor: btnDisabled ? "not-allowed" : "pointer",
@@ -248,7 +248,7 @@ export default function AIInsightsCard({
       <div style={{
         display: "flex", gap: 10, alignItems: "flex-start",
         background: "rgba(245,158,11,0.07)", border: "1px solid rgba(245,158,11,0.25)",
-        borderRadius: 10, padding: "10px 13px", marginBottom: hasContent ? 14 : 0,
+        borderRadius: "var(--radius-md)", padding: "10px 13px", marginBottom: hasContent ? 14 : 0,
       }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b"
           strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
@@ -276,14 +276,14 @@ export default function AIInsightsCard({
       {insights && (
         <div style={{
           background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)",
-          borderRadius: 12, padding: "14px 16px",
+          borderRadius: "var(--radius-md)", padding: "14px 16px",
           opacity: loading ? 0.8 : 1, transition: "opacity 0.3s",
         }}>
           <AiText text={insights} />
           {loading && (
             <span style={{
               display: "inline-block", width: 7, height: 14,
-              background: "#7c3aed", borderRadius: 2, marginLeft: 2,
+              background: "#7c3aed", borderRadius: "var(--radius-sm)", marginLeft: 2,
               animation: "_ai_blink 1s step-end infinite",
               verticalAlign: "middle",
             }} />
@@ -303,7 +303,7 @@ export default function AIInsightsCard({
                 style={{
                   display: "inline-flex", alignItems: "center", gap: 5,
                   background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-                  borderRadius: 8, padding: "5px 10px",
+                  borderRadius: "var(--radius-md)", padding: "5px 10px",
                   fontSize: 11, fontWeight: 600, color: "var(--text-secondary)",
                   textDecoration: "none", transition: "border-color 0.15s, color 0.15s",
                 }}
@@ -325,7 +325,7 @@ export default function AIInsightsCard({
       {error && (
         <div style={{
           background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)",
-          borderRadius: 10, padding: "12px 14px", marginTop: 10,
+          borderRadius: "var(--radius-md)", padding: "12px 14px", marginTop: 10,
           color: C_RED, fontSize: 12, lineHeight: 1.6,
         }}>
           &#9888; {error}

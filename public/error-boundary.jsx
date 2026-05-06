@@ -31,7 +31,7 @@ export class ErrorBoundary extends React.Component {
           maxWidth: 420, width: "100%", textAlign: "center",
           background: "rgba(255,255,255,0.07)",
           border: "1px solid rgba(255,255,255,0.10)",
-          borderRadius: 20, padding: "44px 36px",
+          borderRadius: "var(--radius-lg)", padding: "44px 36px",
           boxShadow: "0 8px 40px rgba(0,0,0,0.4)",
         }}>
           <div style={{ marginBottom: 20 }}>
@@ -48,14 +48,14 @@ export class ErrorBoundary extends React.Component {
             FinCalc encountered an unexpected error. Your saved data is safe — it is encrypted on the server and unaffected by this issue.
           </p>
           <p style={{ color: "#64748b", fontSize: 12, lineHeight: 1.6, margin: "0 0 24px",
-            background: "rgba(0,0,0,0.25)", borderRadius: 8, padding: "10px 12px",
+            background: "rgba(0,0,0,0.25)", borderRadius: "var(--radius-md)", padding: "10px 12px",
             textAlign: "left", fontFamily: "monospace", wordBreak: "break-word" }}>
             {this.state.error?.message || "Unknown error"}
           </p>
           <button
             onClick={() => window.location.reload()}
             style={{
-              width: "100%", padding: 13, borderRadius: 10, border: "none",
+              width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none",
               background: "linear-gradient(135deg, #10b981, #059669)",
               color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer",
               marginBottom: 12,
@@ -66,7 +66,7 @@ export class ErrorBoundary extends React.Component {
           <button
             onClick={() => { this.setState({ error: null }); window.location.href = "/"; }}
             style={{
-              width: "100%", padding: 11, borderRadius: 10,
+              width: "100%", padding: 11, borderRadius: "var(--radius-md)",
               border: "1px solid rgba(255,255,255,0.12)", background: "transparent",
               color: "#94a3b8", fontWeight: 600, fontSize: 13, cursor: "pointer",
             }}

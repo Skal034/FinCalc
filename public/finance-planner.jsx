@@ -43,10 +43,27 @@ const THEME_STYLE = `
     --text-muted:      #64748b;
     --text-faint:      #475569;
     --text-disabled:   #334155;
-    --radius-sm:       4px;
-    --radius-md:       10px;
-    --radius-lg:       16px;
+    --radius-sm:       3px;
+    --radius-md:       5px;
+    --radius-lg:       5px;
     --radius-full:     999px;
+    /* ── Semantic colors & button/input defaults ────────────────────── */
+    --accent-primary:  #10b981;
+    --accent-danger:   #f43f5e;
+    --accent-warning:  #f59e0b;
+    --color-green:     #10b981;
+    --color-green-dark: #059669;
+    --color-blue:      #3b82f6;
+    --color-cyan:      #38bdf8;
+    --color-cyan-dark: #0891b2;
+    --color-orange:    #f59e0b;
+    --color-orange-dark: #d97706;
+    --color-orange-alt: #f97316;
+    --color-red:       #f43f5e;
+    --color-slate:     #64748b;
+    --color-slate-muted: #94a3b8;
+    --button-text:     #ffffff;
+    --input-text:      #f8fafc;
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
@@ -72,11 +89,280 @@ const THEME_STYLE = `
     --text-muted:      #94a3b8;
     --text-faint:      #cbd5e1;
     --text-disabled:   #e2e8f0;
-    --radius-sm:       4px;
-    --radius-md:       10px;
+    --radius-sm:       6px;
+    --radius-md:       11px;
     --radius-lg:       16px;
     --radius-full:     999px;
+    /* ── Semantic colors & button/input for light theme ────────────── */
+    --accent-primary:  #10b981;
+    --accent-danger:   #f43f5e;
+    --accent-warning:  #f59e0b;
+    --color-green:     #10b981;
+    --color-green-dark: #059669;
+    --color-blue:      #3b82f6;
+    --color-cyan:      #38bdf8;
+    --color-cyan-dark: #0891b2;
+    --color-orange:    #f59e0b;
+    --color-orange-dark: #d97706;
+    --color-orange-alt: #f97316;
+    --color-red:       #f43f5e;
+    --color-slate:     #64748b;
+    --color-slate-muted: #94a3b8;
+    --button-text:     #000000;
+    --input-text:      #0f172a;
   }
+
+  /* ════════════════════════════════════════════════════════════════════ */
+  /* UNIFIED BUTTON STYLES ────────────────────────────────────────────── */
+  /* ════════════════════════════════════════════════════════════════════ */
+
+  /* Primary action button */
+  .button-primary {
+    background: var(--accent-primary);
+    border: none;
+    color: var(--button-text);
+    padding: 11px 22px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .button-primary:hover { opacity: 0.85; }
+  .button-primary:active { opacity: 0.7; }
+
+  /* Secondary button */
+  .button-secondary {
+    background: var(--chip-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
+    padding: 11px 22px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .button-secondary:hover { border-color: var(--card-border-hover); }
+
+  /* Danger button (remove/delete) */
+  .button-danger {
+    background: rgba(244, 63, 94, 0.1);
+    border: 1px solid rgba(244, 63, 94, 0.25);
+    color: #f43f5e;
+    padding: 11px 22px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .button-danger:hover { border-color: #f43f5e; opacity: 0.8; }
+
+  /* Small pill button */
+  .button-pill-small {
+    background: var(--chip-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
+    padding: 6px 13px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .button-pill-small:hover { border-color: var(--card-border-hover); }
+
+  /* Icon button square */
+  .button-icon-square {
+    background: var(--chip-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-md);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+  .button-icon-square:hover { border-color: var(--card-border-hover); }
+
+  /* Icon button circular */
+  .button-icon-circle {
+    background: var(--chip-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+  .button-icon-circle:hover { border-color: var(--card-border-hover); }
+
+  /* ════════════════════════════════════════════════════════════════════ */
+  /* UNIFIED INPUT STYLES ─────────────────────────────────────────────── */
+  /* ════════════════════════════════════════════════════════════════════ */
+
+  /* Base input/select/textarea */
+  .input-base,
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  input[type="month"],
+  input[type="year"],
+  select,
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--input-bg);
+    border: 1.5px solid var(--input-border);
+    border-radius: var(--radius-md);
+    color: var(--input-text);
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="date"]:focus,
+  input[type="month"]:focus,
+  input[type="year"]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--accent-primary);
+  }
+
+  input[type="text"]:disabled,
+  input[type="number"]:disabled,
+  input[type="email"]:disabled,
+  input[type="password"]:disabled,
+  input[type="date"]:disabled,
+  input[type="month"]:disabled,
+  input[type="year"]:disabled,
+  select:disabled,
+  textarea:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Input label */
+  .input-label {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 5px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* Input wrapper container */
+  .input-wrapper {
+    position: relative;
+    margin-bottom: 16px;
+  }
+
+  /* Input prefix text */
+  .input-prefix {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 1;
+  }
+
+  /* Input with prefix - add left padding */
+  .input-with-prefix {
+    padding-left: 42px !important;
+  }
+
+  /* Input suffix text */
+  .input-suffix {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 1;
+  }
+
+  /* Select dropdown arrow */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px;
+    padding: 11px 40px 11px 13px;
+  }
+
+  /* ════════════════════════════════════════════════════════════════════ */
+  /* UNIFIED SLIDER STYLES ────────────────────────────────────────────── */
+  /* ════════════════════════════════════════════════════════════════════ */
+
+  .slider-container {
+    margin-bottom: 18px;
+  }
+
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .slider-label-text {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .slider-label-value {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    cursor: pointer;
+    accent-color: var(--accent-primary);
+  }
+
+  .slider-range-text {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 3px;
+    color: var(--text-faint);
+    font-size: 10px;
+  }
+
+  /* ════════════════════════════════════════════════════════════════════ */
+  /* TEXT COLOR STANDARDIZATION ───────────────────────────────────────── */
+  /* ════════════════════════────────────────────────────────────────── */
   :root input, :root select, :root textarea,
   [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { color-scheme: dark; }
   [data-theme="light"] input,
@@ -177,7 +463,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
             onClick={onClose}
             style={{
               background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-              borderRadius: 8, width: 32, height: 32, cursor: "pointer",
+              borderRadius: "var(--radius-md)", width: 32, height: 32, cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
               color: "var(--text-secondary)", fontSize: 18, lineHeight: 1,
             }}
@@ -290,7 +576,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
 
             <div style={{
               background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-              borderRadius: 12, padding: "4px",
+              borderRadius: "var(--radius-md)", padding: "4px",
               display: "grid", gridTemplateColumns: "1fr 1fr",
             }}>
               {[
@@ -302,7 +588,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                   onClick={() => setLightMode(value)}
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    gap: 6, padding: "10px 0", borderRadius: 6, border: "none",
+                    gap: 6, padding: "10px 0", borderRadius: "var(--radius-sm)", border: "none",
                     cursor: "pointer", fontSize: 12, fontWeight: 600,
                     transition: "all 0.18s",
                     background: lightMode === value ? "#10b981" : "transparent",
@@ -361,7 +647,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
             zIndex: 1000,
             background: "var(--card-bg)",
             border: "1.5px solid var(--card-border)",
-            borderRadius: 16, padding: "32px",
+            borderRadius: "var(--radius-lg)", padding: "32px",
             maxWidth: 360, width: "calc(100% - 48px)",
             boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
           }}>
@@ -372,11 +658,11 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
             <div style={{ display: "flex", gap: 10 }}>
               <button
                 onClick={() => setConfirmLogout(false)}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "1.5px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "1.5px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >No, stay</button>
               <button
                 onClick={() => { setConfirmLogout(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: 10, border: "none", background: "#f43f5e", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "#f43f5e", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >Yes, sign out</button>
             </div>
           </div>
@@ -401,7 +687,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
           style={{
             position: "absolute", top: 8, left: 8,
             background: "var(--card-bg)", border: "1px solid var(--card-border)",
-            borderRadius: 10, width: 40, height: 30, cursor: "pointer",
+            borderRadius: "var(--radius-md)", width: 40, height: 30, cursor: "pointer",
             display: "flex", flexDirection: "column",
             alignItems: "center", justifyContent: "center", gap: 4,
             backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
@@ -439,7 +725,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
           </div>
         )}
 
-        <div style={{ boxShadow: lightMode === true ? "0 2px 12px rgba(0,0,0,0.2)" : "0 2px 12px rgba(255, 255, 255, 0.2)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: 999, padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
+        <div style={{ boxShadow: lightMode === true ? "0 2px 12px rgba(0,0,0,0.2)" : "0 2px 12px rgba(255, 255, 255, 0.2)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
           <img
             src="FINCALC_dark.png"
             alt="FinCalc Logo"
@@ -487,14 +773,14 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
               style={{
                 background: isHov ? "var(--card-bg-hover)" : "var(--card-bg)",
                 border: `1px solid ${isHov ? "var(--card-border-hover)" : "var(--card-border)"}`,
-                borderRadius: 8, padding: "24px",
+                borderRadius: "var(--radius-md)", padding: "24px",
                 transition: "all 0.2s ease",
                 transform: isHov ? "translateY(-3px)" : "translateY(0)",
                 boxShadow: isHov ? "0 8px 24px rgba(0,0,0,0.15)" : "none",
                 cursor: "pointer",
               }}
             >
-              <div style={{ width: 44, height: 44, borderRadius: 8, background: calc.color, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", marginBottom: 16 }}>
+              <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: calc.color, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", marginBottom: 16 }}>
                 {LP_ICONS[calc.icon]}
               </div>
               <h2 style={{ margin: "0 0 2px", color: "var(--text-primary)", fontSize: "1rem", fontWeight: 700 }}>{calc.title}</h2>
@@ -534,11 +820,11 @@ function LoginRequired() {
     }}>
       <div style={{
         maxWidth: 400, width: "100%", background: "var(--card-bg)",
-        border: "1.5px solid var(--card-border)", borderRadius: 24,
+        border: "1.5px solid var(--card-border)", borderRadius: "var(--radius-lg)",
         padding: "40px 36px", textAlign: "center",
         boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
       }}>
-        <div style={{ width: 52, height: 52, borderRadius: 8, background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
+        <div style={{ width: 52, height: 52, borderRadius: "var(--radius-md)", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
         <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
@@ -551,7 +837,7 @@ function LoginRequired() {
           onClick={login}
           style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
-            gap: 10, width: "100%", padding: "12px 0", borderRadius: 8, border: "none",
+            gap: 10, width: "100%", padding: "12px 0", borderRadius: "var(--radius-md)", border: "none",
             background: "#10b981", color: "#fff",
             fontWeight: 700, fontSize: 14, cursor: "pointer",
           }}
@@ -929,7 +1215,7 @@ function ConsentBanner() {
         onClick={dismiss}
         style={{
           background: '#10b981', color: '#fff', border: 'none',
-          borderRadius: 6, padding: '6px 18px', cursor: 'pointer', fontWeight: 700, fontSize: 13,
+          borderRadius: "var(--radius-sm)", padding: '6px 18px', cursor: 'pointer', fontWeight: 700, fontSize: 13,
         }}
       >Got it</button>
     </div>
