@@ -16,7 +16,7 @@ function TabIcon({ id, color = "currentColor" }) {
 function Section({ heading, body, accent, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:8, overflow:"hidden" }}>
+    <div style={{ background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius: "var(--radius-md)", overflow:"hidden" }}>
       <div
         onClick={() => setOpen(o => !o)}
         style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
@@ -44,7 +44,7 @@ function SectionGroup({ group, accent }) {
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:22, marginBottom:8 }}>
-        <div style={{ width:2, height:12, borderRadius:1, background: "var(--accent-primary)", flexShrink:0 }} />
+        <div style={{ width:2, height:12, borderRadius: "var(--radius-md)", background: "var(--accent-primary)", flexShrink:0 }} />
         <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase", letterSpacing:0.5,
           color:"var(--text-secondary)" }}>{group.title}</div>
       </div>
@@ -116,7 +116,7 @@ export default function LearnPage() {
         {/* Tab intro */}
         <div style={{ marginTop:22, marginBottom:4, padding:"14px 16px",
           background:"rgba(16,185,129,0.06)", border:"1px solid rgba(16,185,129,0.15)",
-          borderRadius:8, fontSize:14, lineHeight:1.75, color:"var(--text-secondary)" }}>
+          borderRadius: "var(--radius-md)", fontSize:14, lineHeight:1.75, color:"var(--text-secondary)" }}>
           {tab.intro}
         </div>
 

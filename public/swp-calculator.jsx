@@ -33,9 +33,7 @@ const C_RED  = "var(--accent-danger)";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const ICON = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
-    <rect x="2" y="5" width="20" height="16" rx="2"/><path d="M2 10h20"/><path d="M6 15h2m4 0h6"/>
-  </svg>
+  <img src="/favicon.png" alt="FinCalc" style={{ width: 24, height: 24, display: "block" }} />
 );
 
 // ── Helpers ─────────────────────────────────────────────────────────────────

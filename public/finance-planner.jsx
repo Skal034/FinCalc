@@ -17,105 +17,41 @@ import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
+import { Wallet, TrendingUp, Banknote, Percent } from "lucide-react";
 
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
   :root, [data-theme="dark"] {
-    --app-bg:          #0f172a;
-    --header-bg:       #1e293b;
-    --card-bg:         #1e293b;
-    --card-bg-subtle:  #0f172a;
-    --card-bg-hover:   #263548;
-    --card-border:     rgba(148,163,184,0.12);
-    --card-border-hover: rgba(148,163,184,0.22);
-    --chip-bg:         rgba(148,163,184,0.08);
-    --chip-border:     rgba(148,163,184,0.15);
-    --input-bg:        #0f172a;
-    --input-border:    rgba(148,163,184,0.18);
-    --row-border:      rgba(148,163,184,0.08);
-    --row-stripe:      rgba(148,163,184,0.04);
-    --grid-stroke:     rgba(148,163,184,0.06);
-    --refline-stroke:  rgba(148,163,184,0.18);
-    --tooltip-bg:      #1e293b;
-    --text-primary:    #f8fafc;
-    --text-heading:    #e2e8f0;
-    --text-secondary:  #94a3b8;
-    --text-muted:      #64748b;
-    --text-faint:      #475569;
-    --text-disabled:   #334155;
+    --app-bg:          #0a0a0a;
+    --header-bg:       #151515;
+    --card-bg:         #151515;
+    --card-bg-subtle:  #202020;
+    --card-bg-hover:   #202020;
+    --card-border:     rgba(70, 70, 70, 0.65);
+    --card-border-hover: rgba(70, 70, 70, 0.65);
+    --chip-bg:         #202020;
+    --chip-border:     rgba(70, 70, 70, 0.65);
+    --input-bg:        #0a0a0a;
+    --input-border:    rgba(70, 70, 70, 0.65);
+    --row-border:      rgba(70, 70, 70, 0.65);
+    --row-stripe:      rgba(70, 70, 70, 0.65);
+    --grid-stroke:     rgba(70, 70, 70, 0.65);
+    --refline-stroke:  rgba(70, 70, 70, 0.65);
+    --tooltip-bg:      #0a0a0a;
+    --text-primary:    #f5f5f5;
+    --text-heading:    #9add79;
+    --text-secondary:  #c0c0c0;
+    --text-muted:      #a2a2a2;
+    --text-faint:      #747474;
+    --text-disabled:   #6d6d6d;
+    --box-shadow:      rgba(255, 255, 255, 0.5);
     --radius-sm:       3px;
-    --radius-md:       5px;
-    --radius-lg:       5px;
+    --radius-md:       3px;
+    --radius-lg:       3px;
     --radius-full:     999px;
     /* ── Semantic colors & button/input defaults ────────────────────── */
     --accent-primary:    #9add79;
-    --accent-primary-rgb: 16, 185, 129;
-    --accent-danger:     #f43f5e;
-    --accent-danger-rgb: 244, 63, 94;
-    --accent-warning:    #f59e0b;
-    --accent-warning-rgb: 245, 158, 11;
-    --color-green:       #ffffff;
-    --color-green-dark:  #ffffff;
-    --color-green-dark-rgb: 5, 150, 105;
-    --color-blue:        #ffffff;
-    --color-blue-rgb:    59, 130, 246;
-    --color-cyan:        #ffffff;
-    --color-cyan-rgb:    56, 189, 248;
-    --color-cyan-dark:   #ffffff;
-    --color-cyan-dark-rgb: 8, 145, 178;
-    --color-teal:        #ffffff;
-    --color-teal-rgb:    6, 182, 212;
-    --color-purple:      #ffffff;
-    --color-purple-rgb:  124, 58, 237;
-    --color-purple-dark: #ffffff;
-    --color-pink:        #ffffff;
-    --color-pink-rgb:    244, 114, 182;
-    --color-orange:      #ffffff;
-    --color-orange-rgb:  245, 158, 11;
-    --color-orange-dark: #ffffff;
-    --color-orange-dark-rgb: 217, 119, 6;
-    --color-orange-alt:  #ffffff;
-    --color-orange-alt-rgb: 249, 115, 22;
-    --color-red:         #ffffff;
-    --color-red-rgb:     244, 63, 94;
-    --color-slate:       #64748b;
-    --color-slate-rgb:   100, 116, 139;
-    --color-slate-muted: #94a3b8;
-    --color-slate-muted-rgb: 148, 163, 184;
-    --button-text:       #111111;
-    --input-text:        #f8fafc;
-  }
-  /* ── Light theme ─────────────────────────────────────────────────────── */
-  [data-theme="light"] {
-    --app-bg:          #f8fafc;
-    --header-bg:       #ffffff;
-    --card-bg:         #ffffff;
-    --card-bg-subtle:  #f8fafc;
-    --card-bg-hover:   #f1f5f9;
-    --card-border:     rgba(30,41,59,0.1);
-    --card-border-hover: rgba(30,41,59,0.2);
-    --chip-bg:         rgba(30,41,59,0.06);
-    --chip-border:     rgba(30,41,59,0.1);
-    --input-bg:        #f8fafc;
-    --input-border:    rgba(30,41,59,0.18);
-    --row-border:      rgba(30,41,59,0.08);
-    --row-stripe:      rgba(30,41,59,0.025);
-    --grid-stroke:     rgba(30,41,59,0.08);
-    --refline-stroke:  rgba(30,41,59,0.15);
-    --tooltip-bg:      #ffffff;
-    --text-primary:    #0f172a;
-    --text-heading:    #1e293b;
-    --text-secondary:  #475569;
-    --text-muted:      #94a3b8;
-    --text-faint:      #cbd5e1;
-    --text-disabled:   #e2e8f0;
-    --radius-sm:       6px;
-    --radius-md:       11px;
-    --radius-lg:       16px;
-    --radius-full:     999px;
-    /* ── Semantic colors & button/input for light theme ────────────── */
-    --accent-primary:    #10b981;
-    --accent-primary-rgb: 16, 185, 129;
+    --accent-primary-rgb: 154, 221, 121;
     --accent-danger:     #f43f5e;
     --accent-danger-rgb: 244, 63, 94;
     --accent-warning:    #f59e0b;
@@ -148,8 +84,77 @@ const THEME_STYLE = `
     --color-slate-rgb:   100, 116, 139;
     --color-slate-muted: #94a3b8;
     --color-slate-muted-rgb: 148, 163, 184;
-    --button-text:       #000000;
-    --input-text:        #0f172a;
+    --button-text:       #121212;
+    --normal-text:       #f0f0f0;
+    --input-text:        #f0f0f0;
+  }
+  /* ── Light theme ─────────────────────────────────────────────────────── */
+  [data-theme="light"] {
+    --app-bg:          #f5f5f5;
+    --header-bg:       #eaeaea;
+    --card-bg:         #eaeaea;
+    --card-bg-subtle:  #dfdfdf;
+    --card-bg-hover:   #dfdfdf;
+    --card-border:     rgba(185,185,185,0.65);
+    --card-border-hover: rgba(185,185,185,0.65);
+    --chip-bg:         #dfdfdf;
+    --chip-border:     rgba(185,185,185,0.65);
+    --input-bg:        #f5f5f5;
+    --input-border:    rgba(185,185,185,0.65);
+    --row-border:      rgba(185,185,185,0.65);
+    --row-stripe:      rgba(185,185,185,0.65);
+    --grid-stroke:     rgba(185,185,185,0.65);
+    --refline-stroke:  rgba(185,185,185,0.65);
+    --tooltip-bg:      #f5f5f5;
+    --text-primary:    #0a0a0a;
+    --text-heading:    #234d0e;
+    --text-secondary:  #3f3f3f;
+    --text-muted:      #5d5d5d;
+    --text-faint:      #8b8b8b;
+    --text-disabled:   #929292;
+    --box-shadow:      rgba(0, 0, 0, 0.5);
+    --radius-sm:       3px;
+    --radius-md:       3px;
+    --radius-lg:       3px;
+    --radius-full:     999px;
+    /* ── Semantic colors & button/input for light theme ────────────── */
+    --accent-primary:    #234d0e;
+    --accent-primary-rgb: 35, 77, 14;
+    --accent-danger:     #f43f5e;
+    --accent-danger-rgb: 244, 63, 94;
+    --accent-warning:    #f59e0b;
+    --accent-warning-rgb: 245, 158, 11;
+    --color-green:       #10b981;
+    --color-green-dark:  #059669;
+    --color-green-dark-rgb: 5, 150, 105;
+    --color-blue:        #3b82f6;
+    --color-blue-rgb:    59, 130, 246;
+    --color-cyan:        #38bdf8;
+    --color-cyan-rgb:    56, 189, 248;
+    --color-cyan-dark:   #0891b2;
+    --color-cyan-dark-rgb: 8, 145, 178;
+    --color-teal:        #06b6d4;
+    --color-teal-rgb:    6, 182, 212;
+    --color-purple:      #7c3aed;
+    --color-purple-rgb:  124, 58, 237;
+    --color-purple-dark: #4f46e5;
+    --color-pink:        #f472b6;
+    --color-pink-rgb:    244, 114, 182;
+    --color-orange:      #f59e0b;
+    --color-orange-rgb:  245, 158, 11;
+    --color-orange-dark: #d97706;
+    --color-orange-dark-rgb: 217, 119, 6;
+    --color-orange-alt:  #f97316;
+    --color-orange-alt-rgb: 249, 115, 22;
+    --color-red:         #f43f5e;
+    --color-red-rgb:     244, 63, 94;
+    --color-slate:       #64748b;
+    --color-slate-rgb:   100, 116, 139;
+    --color-slate-muted: #94a3b8;
+    --color-slate-muted-rgb: 148, 163, 184;
+    --button-text:       #f0f0f0;
+    --normal-text:       #121212;
+    --input-text:        #121212;
   }
 
   /* ════════════════════════════════════════════════════════════════════ */
@@ -414,20 +419,19 @@ const THEME_STYLE = `
 
 // ── Landing page calculator definitions ──────────────────────────────────────
 const CALCULATORS = [
-  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         color: "var(--color-blue)", icon:"calculator"  },
-  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   color: "var(--color-slate)", icon:"calculator"  },
+  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         color: "var(--color-blue)", icon:"wallet"  },
+  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   color: "var(--color-slate)", icon:"wallet"  },
   { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",   description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      color: "var(--accent-primary)", icon:"trending-up" },
-  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         color:"#f43f5e", icon:"home"       },
-  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       color: "var(--color-orange)", icon:"wallet"     },
+  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         color:"#f43f5e", icon:"banknote"       },
+  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       color: "var(--color-orange)", icon:"trending-up"     },
   { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.", color:"#14b8a6", icon:"percent" },
 ];
 
 const LP_ICONS = {
-  "calculator":  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><rect x="2" y="5" width="20" height="16" rx="2" ry="2"/><path d="M8 9h8M8 13h8M8 17h4"/><line x1="16" y1="9" x2="16" y2="17"/></svg>,
-  "trending-up": <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>,
-  "wallet":      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><path d="M1 10h22"/><circle cx="17" cy="15" r="1"/></svg>,
-  "home":        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
-  "percent":     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="32" height="32"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/></svg>,
+  "wallet": Wallet,
+  "trending-up": TrendingUp,
+  "banknote": Banknote,
+  "percent": Percent,
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -517,7 +521,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
           {user && (
             <div style={{ display:"flex", alignItems:"center", gap:10,
               background:"var(--chip-bg)", border:"1px solid var(--card-border)",
-              borderRadius:12, padding:"10px 14px" }}>
+              borderRadius: "var(--radius-md)", padding:"10px 14px" }}>
               <img src={user.photoURL} referrerPolicy="no-referrer" alt=""
                 style={{ width:28, height:28, borderRadius:"50%", flexShrink:0 }} />
               <div style={{ flex:1, minWidth:0 }}>
@@ -534,7 +538,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                 <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.4,
                   color: "var(--accent-primary)", background:"rgba(16,185,129,0.12)",
                   border: "1px solid rgba(var(--accent-primary-rgb),0.35)",
-                  borderRadius:5, padding:"2px 6px", flexShrink:0 }}>ADMIN</span>
+                  borderRadius: "var(--radius-md)", padding:"2px 6px", flexShrink:0 }}>ADMIN</span>
               )}
             </div>
           )}
@@ -546,7 +550,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
               onClick={() => { navigate("/learn"); onClose(); }}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:10,
                 background:"var(--chip-bg)", border:"1px solid var(--card-border)",
-                borderRadius:12, padding:"11px 14px", cursor:"pointer",
+                borderRadius: "var(--radius-md)", padding:"11px 14px", cursor:"pointer",
                 fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -564,7 +568,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
               onClick={() => setPrivacyOpen(o => !o)}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:10,
                 background:"var(--chip-bg)", border:"1px solid var(--card-border)",
-                borderRadius:12, padding:"11px 14px", cursor:"pointer",
+                borderRadius: "var(--radius-md)", padding:"11px 14px", cursor:"pointer",
                 fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -582,7 +586,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                   FinCalc encrypts all your data on your device before storing it. Here's exactly how it works:
                 </p>
                 {PRIVACY_ITEMS.map((item, i) => (
-                  <div key={i} style={{ borderRadius:10, border:"1px solid var(--card-border)", overflow:"hidden" }}>
+                  <div key={i} style={{ borderRadius: "var(--radius-md)", border:"1px solid var(--card-border)", overflow:"hidden" }}>
                     <button
                       onClick={() => setExpandedQ(expandedQ === i ? null : i)}
                       style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
@@ -631,8 +635,8 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                     gap: 6, padding: "10px 0", borderRadius: "var(--radius-sm)", border: "none",
                     cursor: "pointer", fontSize: 12, fontWeight: 600,
                     transition: "all 0.18s",
-                    background: lightMode === value ? "#10b981" : "transparent",
-                    color: lightMode === value ? "#fff" : "var(--text-muted)",
+                    background: lightMode === value ? "var(--accent-primary)" : "transparent",
+                    color: lightMode === value ? "var(--button-text)" : "var(--text-muted)",
                   }}
                 >
                   {label}
@@ -748,13 +752,13 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
             {user === null ? (
               <button
                 onClick={handleLogin}
-                style={{ height: 30, display:"flex", alignItems:"center", gap:7, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"7px 14px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}
+                style={{ height: 30, display:"flex", alignItems:"center", gap:7, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"7px 14px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}
               >
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={13} height={13} alt="" />
                 Sign in
               </button>
             ) : (
-              <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:999, padding:"4px 10px 4px 5px", flexShrink:0 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"4px 10px 4px 5px", flexShrink:0 }}>
                 <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
                 <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>
                   {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
@@ -765,7 +769,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
           </div>
         )}
 
-        <div style={{ boxShadow: lightMode === true ? "0 2px 12px rgba(0,0,0,0.2)" : "0 2px 12px rgba(255, 255, 255, 0.2)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
+        <div style={{ boxShadow: lightMode === true ? "0 2px 12px var(--box-shadow)" : "0 2px 12px var(--box-shadow)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-full)", padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
           <img
             src="FINCALC_dark.png"
             alt="FinCalc Logo"
@@ -797,8 +801,8 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
       {/* ── Calculator cards ─────────────────────────────────────────────── */}
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px 8px" }}>
         <div style={{
-          fontSize: 11, fontWeight: 700, letterSpacing: 0.8,
-          textTransform: "uppercase", color: "var(--text-muted)",
+          fontSize: 24, fontWeight: 700, letterSpacing: 0.8,
+          textTransform: "uppercase", color: "var(--text-heading)",
           marginBottom: 16,
         }}>Calculators</div>
       </div>
@@ -816,21 +820,21 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
                 borderRadius: "var(--radius-md)", padding: "24px",
                 transition: "all 0.2s ease",
                 transform: isHov ? "translateY(-3px)" : "translateY(0)",
-                boxShadow: isHov ? "0 8px 24px rgba(0,0,0,0.15)" : "none",
+                boxShadow: isHov ? "0 20px 48px rgba(var(--accent-primary-rgb),0.15)" : "none",
                 cursor: "pointer",
               }}
             >
-              <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: calc.color, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--button-text)", marginBottom: 16 }}>
-                {LP_ICONS[calc.icon]}
+              <div style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "var(--radius-md)", color: "var(--text-primary)", marginBottom: 16 }}>
+                {(() => {
+                  const IconComponent = LP_ICONS[calc.icon];
+                  return <IconComponent size={32} />;
+                })()}
               </div>
-              <h2 style={{ margin: "0 0 2px", color: "var(--text-primary)", fontSize: "1rem", fontWeight: 700 }}>{calc.title}</h2>
+              <h2 style={{ margin: "0 0 2px", color: "var(--text-heading)", fontSize: "1rem", fontWeight: 700 }}>{calc.title}</h2>
               {calc.subtitle && (
-                <div style={{ color: calc.color, fontWeight: 600, fontSize: "0.88rem", marginBottom: 4 }}>{calc.subtitle}</div>
+                <div style={{ color: "var(--text-primary)", fontWeight: 600, fontSize: "0.88rem", marginBottom: 4 }}>{calc.subtitle}</div>
               )}
               <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", lineHeight: 1.6, margin: "8px 0 16px" }}>{calc.description}</p>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--accent-primary)", fontSize: 12, fontWeight: 600 }}>
-                Open →
-              </div>
             </div>
           );
         })}
@@ -892,7 +896,7 @@ function LoginRequired() {
             color: "var(--text-muted)", fontSize: 13, fontWeight: 600,
           }}
         >
-          ← Back to Home
+          Back to Home
         </button>
       </div>
     </div>

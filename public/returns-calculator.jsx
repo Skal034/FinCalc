@@ -30,9 +30,7 @@ const C_AMB  = "var(--color-orange)";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const ICON = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
-    <circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M18 6L6 18"/>
-  </svg>
+  <img src="/favicon.png" alt="FinCalc" style={{ width: 24, height: 24, display: "block" }} />
 );
 
 const fmtMonth = (m, y) => `${MONTH_NAMES[m]}-${y}`;
@@ -110,7 +108,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
               <MonthYearPicker label="Start Date" value={`${s.invStartM}-${s.invStartY}`} onChange={setMY("invStart")} accent={ACCENT} yearCount={31} />
               <Slider label="No. of Payments" value={s.invCount} onChange={set("invCount")} min={1} max={50} step={1} suffix="" accent={ACCENT} tip="Total number of equal investments made over the policy or scheme tenure." />
               <Select label="Frequency" value={s.frequency} onChange={set("frequency")} options={FREQ_OPTS} accent={ACCENT} />
-              <div style={{ background:"rgba(var(--color-pink-rgb),0.07)", border:"1px solid rgba(var(--color-pink-rgb),0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
+              <div style={{ background:"rgba(var(--color-pink-rgb),0.07)", border:"1px solid rgba(var(--color-pink-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", fontSize:12 }}>
                 <span style={{ color:"var(--text-secondary)" }}>Last payment: </span>
                 <span style={{ color:ACCENT, fontWeight:700 }}>{fmtMonth(lastInvDate.month, lastInvDate.year)}</span>
                 <span style={{ color:"var(--text-faint)", marginLeft:12 }}>Total: </span>
@@ -124,7 +122,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
               <Slider label="No. of Withdrawals" value={s.withCount} onChange={set("withCount")} min={0} max={50} step={1} suffix="" accent={ACCENT} />
               <Select label="Frequency" value={s.withFrequency} onChange={set("withFrequency")} options={FREQ_OPTS} accent={ACCENT} />
               {s.withAmount>0 && s.withCount>0 && lastWithDate && (
-                <div style={{ background:"rgba(var(--accent-primary-rgb),0.07)", border:"1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
+                <div style={{ background:"rgba(var(--accent-primary-rgb),0.07)", border:"1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", fontSize:12 }}>
                   <span style={{ color:"var(--text-secondary)" }}>Last withdrawal: </span>
                   <span style={{ color:C_GRN, fontWeight:700 }}>{fmtMonth(lastWithDate.month, lastWithDate.year)}</span>
                   <span style={{ color:"var(--text-faint)", marginLeft:12 }}>Total: </span>
@@ -135,7 +133,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
             <Card>
               <SectionTitle accent={ACCENT}>Maturity / Final Value</SectionTitle>
               <Input label="Maturity / Final Amount" value={s.maturityAmount} onChange={set("maturityAmount")} accent={ACCENT} tip="Final value of the investment: maturity amount, fund corpus, surrender value, or final withdrawal proceeds." />
-              <div style={{ background:"rgba(var(--color-orange-rgb),0.07)", border:"1px solid rgba(var(--color-orange-rgb),0.18)", borderRadius:9, padding:"10px 13px", fontSize:12 }}>
+              <div style={{ background:"rgba(var(--color-orange-rgb),0.07)", border:"1px solid rgba(var(--color-orange-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", fontSize:12 }}>
                 <span style={{ color:"var(--text-secondary)" }}>Auto-calculated date: </span>
                 <span style={{ color:C_AMB, fontWeight:700 }}>{fmtMonth(calculatedMaturityDate.month, calculatedMaturityDate.year)}</span>
               </div>
@@ -144,7 +142,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
 
           {/* Stats */}
           <div style={{ display:"flex", flexDirection:"column", gap:14, height:"100%" }}>
-            <div style={{ background:"rgba(var(--color-teal-rgb),0.08)", border:"1px solid rgba(var(--color-pink-rgb),0.25)", borderRadius:16, padding:"22px 24px", textAlign:"center" }}>
+            <div style={{ background:"rgba(var(--color-teal-rgb),0.08)", border:"1px solid rgba(var(--color-pink-rgb),0.25)", borderRadius: "var(--radius-md)", padding:"22px 24px", textAlign:"center" }}>
               <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, textTransform:"uppercase", letterSpacing:1, marginBottom:6 }}>XIRR — Extended Internal Rate of Return</div>
               <div style={{ fontSize:52, fontWeight:900, color:GRAD, lineHeight:1.1 }}>
                 {xirr!==null?`${xirr.toFixed(2)}%`:"N/A"}
@@ -236,7 +234,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
                       <td style={{ padding:"8px 13px", textAlign:"right", color:"var(--text-muted)", fontWeight:700 }}>{row.idx}</td>
                       <td style={{ padding:"8px 13px", textAlign:"right", color:"var(--text-secondary)" }}>{fmtMonth(row.month,row.year)}</td>
                       <td style={{ padding:"8px 13px", textAlign:"right" }}>
-                        <span style={{ background:isInv?"rgba(var(--color-pink-rgb),0.12)":isMat?"rgba(var(--color-orange-rgb),0.12)":"rgba(var(--accent-primary-rgb),0.12)", color:isInv?ACCENT:isMat?C_AMB:C_GRN, fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:999 }}>{row.label}</span>
+                        <span style={{ background:isInv?"rgba(var(--color-pink-rgb),0.12)":isMat?"rgba(var(--color-orange-rgb),0.12)":"rgba(var(--accent-primary-rgb),0.12)", color:isInv?ACCENT:isMat?C_AMB:C_GRN, fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:"var(--radius-full)" }}>{row.label}</span>
                       </td>
                       <td style={{ padding:"8px 13px", textAlign:"right", color:amtCol, fontWeight:700 }}>{cur(row.amount)}</td>
                       <td style={{ padding:"8px 13px", textAlign:"right", color:"var(--text-secondary)" }}>{lakh(row.totalInvested)}</td>

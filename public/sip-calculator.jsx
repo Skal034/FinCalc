@@ -47,9 +47,7 @@ export const FUND_CATEGORIES = [
 ];
 
 const ICON = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
-    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
-  </svg>
+  <img src="/favicon.png" alt="FinCalc" style={{ width: 24, height: 24, display: "block" }} />
 );
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -473,7 +471,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <button key={opt.value} onClick={() => set("mode")(opt.value)} style={{
                     padding: "8px 6px", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer",
                     background: mode === opt.value ? ACCENT : "transparent",
-                    color: mode === opt.value ? "#fff" : "var(--text-secondary)",
+                    color: mode === opt.value ? "var(--text-muted)" : "var(--text-secondary)",
                     fontWeight: 700, fontSize: 12, lineHeight: 1.3, transition: "all 0.15s",
                   }}>
                     <div>{opt.label}</div>

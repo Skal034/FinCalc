@@ -636,7 +636,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
       {saveError && (
         <div style={{
           position:"fixed", bottom:24, left:"50%", transform:"translateX(-50%)",
-          background: "rgba(var(--accent-danger-rgb),0.95)", color: "var(--button-text)", borderRadius:12,
+          background: "rgba(var(--accent-danger-rgb),0.95)", color: "var(--button-text)", borderRadius: "var(--radius-md)",
           padding:"12px 20px", fontSize:13, fontWeight:600,
           boxShadow:"0 8px 32px rgba(0,0,0,0.35)", zIndex:9999,
           display:"flex", alignItems:"center", gap:10, maxWidth:"90vw",
