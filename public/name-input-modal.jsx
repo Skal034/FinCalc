@@ -181,7 +181,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               borderRadius: "var(--radius-md)",
               border: "none",
               background: error ? "#ccc" : "linear-gradient(135deg,#7c3aed,#4f46e5)",
-              color: "#fff",
+              color: "var(--button-text)",
               fontWeight: 700,
               fontSize: 13,
               cursor: error ? "not-allowed" : "pointer",

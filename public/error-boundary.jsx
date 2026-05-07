@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component {
           <p style={{ color: "#94a3b8", fontSize: 14, lineHeight: 1.65, margin: "0 0 28px" }}>
             FinCalc encountered an unexpected error. Your saved data is safe — it is encrypted on the server and unaffected by this issue.
           </p>
-          <p style={{ color: "#64748b", fontSize: 12, lineHeight: 1.6, margin: "0 0 24px",
+          <p style={{ color: "var(--color-slate)", fontSize: 12, lineHeight: 1.6, margin: "0 0 24px",
             background: "rgba(0,0,0,0.25)", borderRadius: "var(--radius-md)", padding: "10px 12px",
             textAlign: "left", fontFamily: "monospace", wordBreak: "break-word" }}>
             {this.state.error?.message || "Unknown error"}
@@ -57,7 +57,7 @@ export class ErrorBoundary extends React.Component {
             style={{
               width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none",
               background: "linear-gradient(135deg, #10b981, #059669)",
-              color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer",
+              color: "var(--button-text)", fontWeight: 700, fontSize: 14, cursor: "pointer",
               marginBottom: 12,
             }}
           >

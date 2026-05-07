@@ -193,7 +193,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
             </div>
             <button
               onClick={onRetry}
-              style={{ width: "100%", padding: "13px 0", borderRadius: "var(--radius-md)", border: "none", background: "linear-gradient(135deg,#10b981,#059669)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+              style={{ width: "100%", padding: "13px 0", borderRadius: "var(--radius-md)", border: "none", background: "linear-gradient(135deg,var(--accent-primary),var(--color-green-dark))", color: "var(--button-text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
             >
               Retry
             </button>
@@ -220,7 +220,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
           <div style={{
             width: 40, height: 40,
             border: "3.5px solid rgba(16,185,129,0.2)",
-            borderTopColor: "#10b981",
+            borderTopColor: "var(--accent-primary)",
             borderRadius: "50%",
             animation: "_fc_spin 0.75s linear infinite",
           }} />
@@ -245,9 +245,9 @@ function passphraseStrength(p) {
   if (/[0-9]/.test(p))         s++;
   if (/[^A-Za-z0-9]/.test(p)) s++;
   if (s <= 2) return { label: "Weak",   color: "#ef4444", pct: 25  };
-  if (s <= 4) return { label: "Fair",   color: "#f59e0b", pct: 50  };
-  if (s <= 5) return { label: "Good",   color: "#10b981", pct: 75  };
-  return              { label: "Strong", color: "#10b981", pct: 100 };
+  if (s <= 4) return { label: "Fair",   color: "var(--color-orange)", pct: 50  };
+  if (s <= 5) return { label: "Good",   color: "var(--accent-primary)", pct: 75  };
+  return              { label: "Strong", color: "var(--accent-primary)", pct: 100 };
 }
 
 // ── Passphrase modal ──────────────────────────────────────────────────────────
@@ -382,7 +382,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
         {/* Show stored hint in existing mode */}
         {mode === "existing" && hint && (
           <div style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16 }}>
-            <div style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
+            <div style={{ color: "var(--color-orange)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
             <div style={{ color: "var(--text-primary)", fontSize: 14 }}>{hint}</div>
           </div>
         )}
@@ -431,7 +431,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
           <button
             type="submit"
             disabled={busy}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: "#10b981", color: "#fff", fontWeight: 700, fontSize: 15, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-primary)", color: "var(--button-text)", fontWeight: 700, fontSize: 15, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
           >
             {busy ? "Processing…" : mode === "existing" ? "Unlock" : "Set Passphrase & Continue"}
           </button>
@@ -636,7 +636,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
       {saveError && (
         <div style={{
           position:"fixed", bottom:24, left:"50%", transform:"translateX(-50%)",
-          background:"rgba(239,68,68,0.95)", color:"#fff", borderRadius:12,
+          background: "rgba(var(--accent-danger-rgb),0.95)", color: "var(--button-text)", borderRadius:12,
           padding:"12px 20px", fontSize:13, fontWeight:600,
           boxShadow:"0 8px 32px rgba(0,0,0,0.35)", zIndex:9999,
           display:"flex", alignItems:"center", gap:10, maxWidth:"90vw",

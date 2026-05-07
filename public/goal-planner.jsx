@@ -266,7 +266,7 @@ const RemovePill = ({ onClick }) => {
 
   return confirming ? (
     <button onClick={doDelete} onBlur={cancel} autoFocus
-      style={{ background: "#f43f5e", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
+      style={{ background: "var(--accent-danger)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "var(--button-text)", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
     >Sure?</button>
   ) : (
     <button onClick={startConfirm}
@@ -275,7 +275,7 @@ const RemovePill = ({ onClick }) => {
   );
 };
 const EditPill = ({ onClick, grad }) => (
-  <button onClick={onClick} style={{ border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "#10b981" }}>✎</button>
+  <button onClick={onClick} style={{ border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "var(--button-text)", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "#10b981" }}>✎</button>
 );
 
 // ── Allocation Map — SVG connecting lines ─────────────────────────────────────
@@ -367,7 +367,7 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
   return (
     <Card style={{ marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-        <span style={{ width: 3, height: 20, background: "#10b981", borderRadius: "var(--radius-sm)", flexShrink: 0, display: "inline-block" }} />
+        <span style={{ width: 3, height: 20, background: "var(--accent-primary)", borderRadius: "var(--radius-sm)", flexShrink: 0, display: "inline-block" }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Goal Allocation Map</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Your sources linked to each goal — hover a line to see allocation %</div>
@@ -512,7 +512,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
               </div>
             ) : (
               <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
-                <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Fully funded</div>
+                <div style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 700 }}>Fully funded</div>
               </div>
             )}
           </div>
@@ -591,7 +591,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
         </div>
       ) : (
         <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)", padding: "8px 10px" }}>
-          <div style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Goal fully funded</div>
+          <div style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 700 }}>Goal fully funded</div>
         </div>
       )}
     </Card>
@@ -850,7 +850,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
             {progress.shortfall > 0 ? (
               <span style={{ color: "#f43f5e", fontSize: 11 }}>{lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
             ) : progress.totalCovered > 0 ? (
-              <span style={{ color: "#10b981", fontSize: 11, fontWeight: 700 }}>Fully funded</span>
+              <span style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 700 }}>Fully funded</span>
             ) : null}
           </div>
 

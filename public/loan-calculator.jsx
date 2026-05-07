@@ -24,13 +24,13 @@ import {
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
-const GRAD   = "#10b981";
-const ACCENT = "#10b981";
-const C_ORG  = "#f43f5e";
-const C_AMB  = "#f59e0b";
-const C_GRN  = "#10b981";
-const C_BLUE = "#94a3b8";
-const C_PUR  = "#10b981";
+const GRAD   = "var(--color-green)";
+const ACCENT = "var(--color-green)";
+const C_ORG  = "var(--accent-danger)";
+const C_AMB  = "var(--color-orange)";
+const C_GRN  = "var(--color-green)";
+const C_BLUE = "var(--color-slate-muted)";
+const C_PUR  = "var(--color-green)";
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const LOAN_PIE_COLORS = [C_BLUE, C_ORG];
 
@@ -205,11 +205,11 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
 
   const tabStyle = active => ({
     padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
-    background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
+    background: active ? accent : "var(--chip-bg)", color: active ? "var(--button-text)" : "var(--text-secondary)", border: "none",
   });
   const modeStyle = active => ({
     padding: "4px 11px", borderRadius: "var(--radius-sm)", fontSize: 11, fontWeight: 700, cursor: "pointer",
-    background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
+    background: active ? accent : "var(--chip-bg)", color: active ? "var(--button-text)" : "var(--text-secondary)", border: "none",
   });
 
   return (
@@ -285,7 +285,7 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: accent, color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -304,11 +304,11 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
             <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
               background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "8px 12px" }}>
               <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ background: e.type === "onetime" ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.15)",
+                <span style={{ background: e.type === "onetime" ? "rgba(var(--color-slate-muted-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.15)",
                   color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                   {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                 </span>
-                <span style={{ background: e.mode === "shorten" ? "rgba(244,63,94,0.12)" : "rgba(245,158,11,0.12)",
+                <span style={{ background: e.mode === "shorten" ? "rgba(var(--accent-danger-rgb),0.12)" : "rgba(var(--color-orange-rgb),0.12)",
                   color: e.mode === "shorten" ? accent : C_AMB, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                   {e.mode === "shorten" ? "SHORTEN" : "REDUCE EMI"}
                 </span>
@@ -380,7 +380,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
 
         {/* Impact banner */}
         {hasImpact && (
-          <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)",
+          <div style={{ background: "rgba(var(--accent-primary-rgb),0.08)", border: "1px solid rgba(var(--accent-primary-rgb),0.3)",
             borderRadius: "var(--radius-md)", padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
             <div style={{ fontSize: 22 }}></div>
             <div>
@@ -391,7 +391,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
                 {totalPrepaid > 0 && <span> · Total prepaid: <b style={{ color: "var(--text-primary)" }}>{lakh(totalPrepaid)}</b></span>}
               </div>
             </div>
-            <div style={{ marginLeft: "auto", background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "var(--radius-md)", padding: "8px 16px", textAlign: "center" }}>
+            <div style={{ marginLeft: "auto", background: "rgba(var(--accent-primary-rgb),0.12)", border: "1px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", padding: "8px 16px", textAlign: "center" }}>
               <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>New payoff</div>
               <div style={{ color: C_GRN, fontWeight: 800, fontSize: 15 }}>{paidOffMonth}</div>
             </div>
@@ -407,7 +407,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
             <Slider label="Annual Interest Rate"  value={s.annualRate} onChange={set("annualRate")} min={1}   max={30}  step={0.1} suffix="%" accent={ACCENT} tip="Rate of interest on outstanding principal. Check your loan sanction letter for the exact figure." />
             <MonthYearPicker label="Starting Month" value={s.startDate} onChange={set("startDate")} accent={ACCENT} />
 
-            <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: "var(--radius-md)", padding: "14px", marginTop: 4 }}>
+            <div style={{ background: "rgba(var(--accent-primary-rgb),0.08)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "14px", marginTop: 4 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Base EMI</div>
@@ -436,14 +436,14 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
           </Card>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard label="Monthly EMI"        value={cur(emi)}            col={ACCENT}  bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
-            <StatCard label="Total Amount Paid"  value={lakh(totalPaid)}     col={C_AMB}   bg="rgba(245,158,11,0.08)" border="rgba(245,158,11,0.25)" />
-            <StatCard label="Total Interest"     value={lakh(totalInterest)} col={C_ORG}   bg="rgba(244,63,94,0.08)" border="rgba(244,63,94,0.25)" sub={`${interestPct}% of total payment`} />
-            <StatCard label="Principal Amount"   value={lakh(s.loanAmount)}  col={C_BLUE}  bg="rgba(148,163,184,0.08)" border="rgba(148,163,184,0.25)" />
-            <StatCard label="Loan Duration"      value={`${rows.length} EMIs`} col={C_PUR} bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub={monthsSaved > 0 ? `${monthsSaved} months saved` : `Original: ${s.years} yrs`} />
-            <StatCard label="Paid Off By"        value={paidOffMonth}         col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" />
+            <StatCard label="Monthly EMI"        value={cur(emi)}            col={ACCENT}  bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)" />
+            <StatCard label="Total Amount Paid"  value={lakh(totalPaid)}     col={C_AMB}   bg="rgba(var(--color-orange-rgb),0.08)" border="rgba(var(--color-orange-rgb),0.25)" />
+            <StatCard label="Total Interest"     value={lakh(totalInterest)} col={C_ORG}   bg="rgba(var(--accent-danger-rgb),0.08)" border="rgba(var(--accent-danger-rgb),0.25)" sub={`${interestPct}% of total payment`} />
+            <StatCard label="Principal Amount"   value={lakh(s.loanAmount)}  col={C_BLUE}  bg="rgba(var(--color-slate-muted-rgb),0.08)" border="rgba(var(--color-slate-muted-rgb),0.25)" />
+            <StatCard label="Loan Duration"      value={`${rows.length} EMIs`} col={C_PUR} bg="rgba(var(--accent-primary-rgb),0.08)" border="rgba(var(--accent-primary-rgb),0.25)" sub={monthsSaved > 0 ? `${monthsSaved} months saved` : `Original: ${s.years} yrs`} />
+            <StatCard label="Paid Off By"        value={paidOffMonth}         col={C_GRN}  bg="rgba(var(--accent-primary-rgb),0.08)" border="rgba(var(--accent-primary-rgb),0.25)" />
             {totalPrepaid > 0 && (
-              <StatCard label="Total Prepaid"    value={lakh(totalPrepaid)}   col={C_GRN}  bg="rgba(16,185,129,0.08)" border="rgba(16,185,129,0.25)" sub={`Saved ${lakh(interestSaved)} interest`} />
+              <StatCard label="Total Prepaid"    value={lakh(totalPrepaid)}   col={C_GRN}  bg="rgba(var(--accent-primary-rgb),0.08)" border="rgba(var(--accent-primary-rgb),0.25)" sub={`Saved ${lakh(interestSaved)} interest`} />
             )}
           </div>
         </div>
@@ -520,7 +520,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
               </thead>
               <tbody>
                 {pageRows.map((row, i) => (
-                  <tr key={row.idx} style={{ background: row.isPrepay ? "rgba(16,185,129,0.07)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                  <tr key={row.idx} style={{ background: row.isPrepay ? "rgba(var(--accent-primary-rgb),0.07)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700 }}>{row.idx}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: row.isPrepay ? C_GRN : "var(--text-secondary)", fontWeight: row.isPrepay ? 700 : 400 }}>{row.month}{row.isPrepay ? "" : ""}</td>
                     <td style={{ padding: "8px 12px", textAlign: "right", color: "var(--text-primary)" }}>{row.monthEmi > 0 ? cur(row.monthEmi) : "—"}</td>
@@ -549,12 +549,12 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
         </Card>
       </div>
 
-      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(16,185,129,0.45)" />
+      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(var(--accent-primary-rgb),0.45)" />
       <FloatingAddToDashboard
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
         isEditing={isEditing}
         grad={GRAD}
-        shadow="rgba(16,185,129,0.45)"
+        shadow="rgba(var(--accent-primary-rgb),0.45)"
       />
     </div>
   );

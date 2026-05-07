@@ -44,7 +44,7 @@ function SectionGroup({ group, accent }) {
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:22, marginBottom:8 }}>
-        <div style={{ width:2, height:12, borderRadius:1, background:"#10b981", flexShrink:0 }} />
+        <div style={{ width:2, height:12, borderRadius:1, background: "var(--accent-primary)", flexShrink:0 }} />
         <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase", letterSpacing:0.5,
           color:"var(--text-secondary)" }}>{group.title}</div>
       </div>

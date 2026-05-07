@@ -48,22 +48,42 @@ const THEME_STYLE = `
     --radius-lg:       5px;
     --radius-full:     999px;
     /* ── Semantic colors & button/input defaults ────────────────────── */
-    --accent-primary:  #10b981;
-    --accent-danger:   #f43f5e;
-    --accent-warning:  #f59e0b;
-    --color-green:     #10b981;
-    --color-green-dark: #059669;
-    --color-blue:      #3b82f6;
-    --color-cyan:      #38bdf8;
-    --color-cyan-dark: #0891b2;
-    --color-orange:    #f59e0b;
-    --color-orange-dark: #d97706;
-    --color-orange-alt: #f97316;
-    --color-red:       #f43f5e;
-    --color-slate:     #64748b;
+    --accent-primary:    #9add79;
+    --accent-primary-rgb: 16, 185, 129;
+    --accent-danger:     #f43f5e;
+    --accent-danger-rgb: 244, 63, 94;
+    --accent-warning:    #f59e0b;
+    --accent-warning-rgb: 245, 158, 11;
+    --color-green:       #ffffff;
+    --color-green-dark:  #ffffff;
+    --color-green-dark-rgb: 5, 150, 105;
+    --color-blue:        #ffffff;
+    --color-blue-rgb:    59, 130, 246;
+    --color-cyan:        #ffffff;
+    --color-cyan-rgb:    56, 189, 248;
+    --color-cyan-dark:   #ffffff;
+    --color-cyan-dark-rgb: 8, 145, 178;
+    --color-teal:        #ffffff;
+    --color-teal-rgb:    6, 182, 212;
+    --color-purple:      #ffffff;
+    --color-purple-rgb:  124, 58, 237;
+    --color-purple-dark: #ffffff;
+    --color-pink:        #ffffff;
+    --color-pink-rgb:    244, 114, 182;
+    --color-orange:      #ffffff;
+    --color-orange-rgb:  245, 158, 11;
+    --color-orange-dark: #ffffff;
+    --color-orange-dark-rgb: 217, 119, 6;
+    --color-orange-alt:  #ffffff;
+    --color-orange-alt-rgb: 249, 115, 22;
+    --color-red:         #ffffff;
+    --color-red-rgb:     244, 63, 94;
+    --color-slate:       #64748b;
+    --color-slate-rgb:   100, 116, 139;
     --color-slate-muted: #94a3b8;
-    --button-text:     #ffffff;
-    --input-text:      #f8fafc;
+    --color-slate-muted-rgb: 148, 163, 184;
+    --button-text:       #111111;
+    --input-text:        #f8fafc;
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
@@ -94,22 +114,42 @@ const THEME_STYLE = `
     --radius-lg:       16px;
     --radius-full:     999px;
     /* ── Semantic colors & button/input for light theme ────────────── */
-    --accent-primary:  #10b981;
-    --accent-danger:   #f43f5e;
-    --accent-warning:  #f59e0b;
-    --color-green:     #10b981;
-    --color-green-dark: #059669;
-    --color-blue:      #3b82f6;
-    --color-cyan:      #38bdf8;
-    --color-cyan-dark: #0891b2;
-    --color-orange:    #f59e0b;
+    --accent-primary:    #10b981;
+    --accent-primary-rgb: 16, 185, 129;
+    --accent-danger:     #f43f5e;
+    --accent-danger-rgb: 244, 63, 94;
+    --accent-warning:    #f59e0b;
+    --accent-warning-rgb: 245, 158, 11;
+    --color-green:       #10b981;
+    --color-green-dark:  #059669;
+    --color-green-dark-rgb: 5, 150, 105;
+    --color-blue:        #3b82f6;
+    --color-blue-rgb:    59, 130, 246;
+    --color-cyan:        #38bdf8;
+    --color-cyan-rgb:    56, 189, 248;
+    --color-cyan-dark:   #0891b2;
+    --color-cyan-dark-rgb: 8, 145, 178;
+    --color-teal:        #06b6d4;
+    --color-teal-rgb:    6, 182, 212;
+    --color-purple:      #7c3aed;
+    --color-purple-rgb:  124, 58, 237;
+    --color-purple-dark: #4f46e5;
+    --color-pink:        #f472b6;
+    --color-pink-rgb:    244, 114, 182;
+    --color-orange:      #f59e0b;
+    --color-orange-rgb:  245, 158, 11;
     --color-orange-dark: #d97706;
-    --color-orange-alt: #f97316;
-    --color-red:       #f43f5e;
-    --color-slate:     #64748b;
+    --color-orange-dark-rgb: 217, 119, 6;
+    --color-orange-alt:  #f97316;
+    --color-orange-alt-rgb: 249, 115, 22;
+    --color-red:         #f43f5e;
+    --color-red-rgb:     244, 63, 94;
+    --color-slate:       #64748b;
+    --color-slate-rgb:   100, 116, 139;
     --color-slate-muted: #94a3b8;
-    --button-text:     #000000;
-    --input-text:      #0f172a;
+    --color-slate-muted-rgb: 148, 163, 184;
+    --button-text:       #000000;
+    --input-text:        #0f172a;
   }
 
   /* ════════════════════════════════════════════════════════════════════ */
@@ -374,11 +414,11 @@ const THEME_STYLE = `
 
 // ── Landing page calculator definitions ──────────────────────────────────────
 const CALCULATORS = [
-  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         color:"#3b82f6", icon:"calculator"  },
-  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   color:"#64748b", icon:"calculator"  },
-  { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",   description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      color:"#10b981", icon:"trending-up" },
+  { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         color: "var(--color-blue)", icon:"calculator"  },
+  { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   color: "var(--color-slate)", icon:"calculator"  },
+  { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",   description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      color: "var(--accent-primary)", icon:"trending-up" },
   { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         color:"#f43f5e", icon:"home"       },
-  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       color:"#f59e0b", icon:"wallet"     },
+  { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       color: "var(--color-orange)", icon:"wallet"     },
   { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.", color:"#14b8a6", icon:"percent" },
 ];
 
@@ -486,14 +526,14 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                   {user.displayName}
                 </div>
                 {isAdmin && (
-                  <div style={{ fontSize:10, fontWeight:800, color:"#10b981",
+                  <div style={{ fontSize:10, fontWeight:800, color: "var(--accent-primary)",
                     letterSpacing:0.5, marginTop:1 }}>◆ Admin</div>
                 )}
               </div>
               {isAdmin && (
                 <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.4,
-                  color:"#10b981", background:"rgba(16,185,129,0.12)",
-                  border:"1px solid rgba(16,185,129,0.35)",
+                  color: "var(--accent-primary)", background:"rgba(16,185,129,0.12)",
+                  border: "1px solid rgba(var(--accent-primary-rgb),0.35)",
                   borderRadius:5, padding:"2px 6px", flexShrink:0 }}>ADMIN</span>
               )}
             </div>
@@ -662,7 +702,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
               >No, stay</button>
               <button
                 onClick={() => { setConfirmLogout(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "#f43f5e", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-danger)", color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >Yes, sign out</button>
             </div>
           </div>
@@ -734,7 +774,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
         </div>
         <h1 style={{ margin: "0 0 0px", fontSize: "clamp(1rem,5vw,1.5rem)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.15, letterSpacing: -1 }}>
           Your Financial Toolkit,<br />
-          <span style={{ color: "#10b981" }}>All in One Place</span>
+          <span style={{ color: "var(--accent-primary)" }}>All in One Place</span>
         </h1>
 
         {/* Logged-in welcome note */}
@@ -780,7 +820,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
                 cursor: "pointer",
               }}
             >
-              <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: calc.color, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", marginBottom: 16 }}>
+              <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: calc.color, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--button-text)", marginBottom: 16 }}>
                 {LP_ICONS[calc.icon]}
               </div>
               <h2 style={{ margin: "0 0 2px", color: "var(--text-primary)", fontSize: "1rem", fontWeight: 700 }}>{calc.title}</h2>
@@ -788,7 +828,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
                 <div style={{ color: calc.color, fontWeight: 600, fontSize: "0.88rem", marginBottom: 4 }}>{calc.subtitle}</div>
               )}
               <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", lineHeight: 1.6, margin: "8px 0 16px" }}>{calc.description}</p>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#10b981", fontSize: 12, fontWeight: 600 }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--accent-primary)", fontSize: 12, fontWeight: 600 }}>
                 Open →
               </div>
             </div>
@@ -824,7 +864,7 @@ function LoginRequired() {
         padding: "40px 36px", textAlign: "center",
         boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
       }}>
-        <div style={{ width: 52, height: 52, borderRadius: "var(--radius-md)", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
+        <div style={{ width: 52, height: 52, borderRadius: "var(--radius-md)", background: "rgba(var(--accent-primary-rgb),0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
         <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
@@ -838,7 +878,7 @@ function LoginRequired() {
           style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
             gap: 10, width: "100%", padding: "12px 0", borderRadius: "var(--radius-md)", border: "none",
-            background: "#10b981", color: "#fff",
+            background: "var(--accent-primary)", color: "var(--button-text)",
             fontWeight: 700, fontSize: 14, cursor: "pointer",
           }}
         >

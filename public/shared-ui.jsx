@@ -43,7 +43,7 @@ export function fmtINR(str) {
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 /** Pie/donut fill colours — index-matched across all calculators. */
-export const PIE_COLORS = ["#10b981", "#f43f5e", "#f59e0b", "#3b82f6", "#94a3b8"];
+export const PIE_COLORS = ["var(--color-green)", "var(--color-red)", "var(--color-orange)", "var(--color-blue)", "var(--color-slate-muted)"];
 
 /** Standard bar-top radius for BarChart bars. */
 export const BAR_RADIUS = [6, 6, 0, 0];
@@ -73,9 +73,15 @@ export const inputBase = {
 };
 
 // ── Internal hex→rgba helper ───────────────────────────────────────────────────
-function hr(hex, a) {
-  if (!hex || !hex.startsWith("#")) return `rgba(0,0,0,${a})`;
-  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+function hr(value, a) {
+  if (!value) return `rgba(0,0,0,${a})`;
+  if (value.startsWith("var(")) {
+    const match = value.match(/^var\((--[a-zA-Z0-9-_]+)\)$/);
+    if (match) return `rgba(var(${match[1]}-rgb),${a})`;
+    return `rgba(0,0,0,${a})`;
+  }
+  if (!value.startsWith("#")) return `rgba(0,0,0,${a})`;
+  const r = parseInt(value.slice(1,3),16), g = parseInt(value.slice(3,5),16), b = parseInt(value.slice(5,7),16);
   return `rgba(${r},${g},${b},${a})`;
 }
 
@@ -149,7 +155,7 @@ export function CalcStatusBar({ loading, error }) {
           <div style={{
             width:40, height:40,
             border:"3.5px solid rgba(148,163,184,0.15)",
-            borderTopColor:"#10b981",
+            borderTopColor:"var(--accent-primary)",
             borderRadius:"50%",
             animation:"_fincalc_spin 0.75s linear infinite",
           }} />
@@ -162,7 +168,7 @@ export function CalcStatusBar({ loading, error }) {
   }
 
   return (
-    <div style={{ background:"rgba(244,63,94,0.08)", borderBottom:"1px solid rgba(244,63,94,0.18)", padding:"8px 24px", display:"flex", alignItems:"center", gap:8, fontSize:13, color:"#f43f5e", fontWeight:600, animation:"_fincalc_fadein 0.2s ease" }}>
+    <div style={{ background:"rgba(var(--accent-danger-rgb),0.08)", borderBottom:"1px solid rgba(var(--accent-danger-rgb),0.18)", padding:"8px 24px", display:"flex", alignItems:"center", gap:8, fontSize:13, color:"var(--accent-danger)", fontWeight:600, animation:"_fincalc_fadein 0.2s ease" }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       <span>{error} — showing last calculated values</span>
     </div>
@@ -270,12 +276,12 @@ export function CappedInput({ label, value, onChange, limit, hint, accent="var(-
         <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"var(--text-muted)", fontSize:14, fontWeight:700, zIndex:1 }}>₹</span>
         <input type="text" inputMode="decimal" value={raw} placeholder="0"
           onChange={handleChange}
-          onFocus={e=>e.target.style.borderColor=over?"#ef4444":accent}
-          onBlur={e=>{e.target.style.borderColor=over?"#ef4444":"var(--input-border)";if(!raw){setRaw("");onChange(0);}}}
-          style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor:over?"#ef4444":"var(--input-border)" }}
+          onFocus={e=>e.target.style.borderColor=over?"var(--accent-danger)":accent}
+          onBlur={e=>{e.target.style.borderColor=over?"var(--accent-danger)":"var(--input-border)";if(!raw){setRaw("");onChange(0);}}}
+          style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor:over?"var(--accent-danger)":"var(--input-border)" }}
         />
       </div>
-      {over&&<div style={{ color:"#f43f5e", fontSize:11, marginTop:4, fontWeight:600, display:"flex", alignItems:"center", gap:4 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Exceeds limit of {cur(safeLimit)}</div>}
+      {over&&<div style={{ color:"var(--accent-danger)", fontSize:11, marginTop:4, fontWeight:600, display:"flex", alignItems:"center", gap:4 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Exceeds limit of {cur(safeLimit)}</div>}
       {!over&&safeLimit!==Infinity&&safeLimit>0&&value>0&&<div style={{ color:"var(--text-muted)", fontSize:11, marginTop:4 }}>Used {((value/safeLimit)*100).toFixed(0)}% of limit</div>}
     </div>
   );
@@ -331,7 +337,7 @@ export function Toggle({ label, value, onChange, accent="var(--accent-primary)",
     <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
       <span style={{ color:"var(--text-secondary)", fontSize:13, fontWeight:600 }}>{label}{tip && <FieldHelp tip={tip} accent={accent} />}</span>
       <div onClick={()=>onChange(!value)} style={{ width:46, height:24, borderRadius:999, cursor:"pointer", position:"relative", background:value?accent:"var(--input-border)", transition:"background 0.2s" }}>
-        <div style={{ position:"absolute", top:3, left:value?24:3, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left 0.2s", boxShadow:"0 1px 4px rgba(0,0,0,0.3)" }} />
+        <div style={{ position:"absolute", top:3, left:value?24:3, width:18, height:18, borderRadius:"50%", background:"var(--button-text)", transition:"left 0.2s", boxShadow:"0 1px 4px rgba(0,0,0,0.3)" }} />
       </div>
     </div>
   );
@@ -433,7 +439,7 @@ export const ChartTooltip = ({ active, payload, label, labelPrefix="Year" }) => 
 // ══════════════════════════════════════════════════════════════════════════════
 
 /** Sticky header + collapsible stats banner below it. */
-export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, accent = "#0ea5e9" }) {
+export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, accent = "var(--color-cyan)" }) {
   const navigate = useNavigate();
   const [user,        setUser]        = useState(undefined);
   const [statsOpen,   setStatsOpen]   = useState(true);
@@ -457,7 +463,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
         <div
           onClick={() => navigate("/")}
           title="Back to Home"
-          style={{ width:36, height:36, borderRadius:10, background:grad, display:"flex", alignItems:"center", justifyContent:"center", color:"#fff", cursor:"pointer", transition:"transform 0.18s, box-shadow 0.18s", flexShrink:0 }}
+          style={{ width:36, height:36, borderRadius:10, background:grad, display:"flex", alignItems:"center", justifyContent:"center", color:"var(--button-text)", cursor:"pointer", transition:"transform 0.18s, box-shadow 0.18s", flexShrink:0 }}
           onMouseEnter={e => { e.currentTarget.style.transform="scale(1.1)"; e.currentTarget.style.boxShadow=`0 4px 16px rgba(0,0,0,0.3)`; }}
           onMouseLeave={e => { e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.boxShadow="none"; }}
         >{icon}</div>
@@ -474,7 +480,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
             <button
               onClick={() => setHelpOpen(o => !o)}
               title="Help & Guide"
-              style={{ display:"flex", alignItems:"center", justifyContent:"center", width:32, height:32, borderRadius:"50%", background:helpOpen?accent:hr(accent,0.15), border:`1.5px solid ${hr(accent,0.3)}`, cursor:"pointer", color:helpOpen?"#fff":accent, fontSize:14, fontWeight:800, flexShrink:0, transition:"all 0.18s" }}
+              style={{ display:"flex", alignItems:"center", justifyContent:"center", width:32, height:32, borderRadius:"50%", background:helpOpen?accent:hr(accent,0.15), border:`1.5px solid ${hr(accent,0.3)}`, cursor:"pointer", color:helpOpen?"var(--button-text)":accent, fontSize:14, fontWeight:800, flexShrink:0, transition:"all 0.18s" }}
             >?</button>
           )}
           {user === undefined ? null : user === null ? (
@@ -560,7 +566,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
               >No, stay</button>
               <button
                 onClick={() => { setConfirmOpen(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "#f43f5e", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-danger)", color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >Yes, sign out</button>
             </div>
           </div>
@@ -571,14 +577,14 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
 }
 
 /** Horizontal step navigator — used only by the two tax calculators. */
-export function StepNav({ steps, step, setStep, isMobile, accent="#10b981", grad }) {
+export function StepNav({ steps, step, setStep, isMobile, accent="var(--accent-primary)", grad }) {
   return (
     <div className="flex-row-lock" style={{ display:"flex", padding:isMobile?"12px 16px 0":"20px 24px 0", maxWidth:960, margin:"0 auto", width:"100%" }}>
       {steps.map((st,i)=>(
         <div key={st} onClick={()=>setStep(i)} style={{ flex:1, cursor:"pointer", textAlign:"center", position:"relative" }}>
-          <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?"#10b981":"var(--chip-bg)", border:`1.5px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:i<=step?"#fff":"var(--text-faint)", transition:"all 0.25s" }}>{i<step?<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>:i+1}</div>
-          <div style={{ fontSize:11, fontWeight:600, color:i===step?"#10b981":"var(--text-faint)" }}>{st}</div>
-          {i<steps.length-1&&<div style={{ position:"absolute", top:15, left:"55%", width:"90%", height:1.5, backgroundColor:i<step?"#10b981":"var(--chip-bg)" }} />}
+          <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?"var(--accent-primary)":"var(--chip-bg)", border:`1.5px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:i<=step?"var(--button-text)":"var(--text-faint)", transition:"all 0.25s" }}>{i<step?<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>:i+1}</div>
+          <div style={{ fontSize:11, fontWeight:600, color:i===step?"var(--accent-primary)":"var(--text-faint)" }}>{st}</div>
+          {i<steps.length-1&&<div style={{ position:"absolute", top:15, left:"55%", width:"90%", height:1.5, backgroundColor:i<step?"var(--accent-primary)":"var(--chip-bg)" }} />}
         </div>
       ))}
     </div>
@@ -588,7 +594,7 @@ export function StepNav({ steps, step, setStep, isMobile, accent="#10b981", grad
 // ══════════════════════════════════════════════════════════════════════════════
 // FLOATING CALCULATOR — single shared implementation
 // ══════════════════════════════════════════════════════════════════════════════
-export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="rgba(16,185,129,0.35)" }) {
+export function FloatingCalculator({ grad="var(--accent-primary)", primary="var(--accent-primary)", shadow="rgba(var(--accent-primary-rgb),0.35)" }) {
   const [open,    setOpen]    = useState(false);
   const [tokens,  setTokens]  = useState([]); // committed expression tokens (strings)
   const [cur,     setCur]     = useState(""); // number currently being typed (raw, no commas)
@@ -844,7 +850,7 @@ export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="
       transition:"all 0.12s", userSelect:"none", display:"flex",
       alignItems:"center", justifyContent:"center" };
     if (btn==="=")
-      return {...base, fontSize:17, background:grad, color:"#fff", boxShadow:`0 4px 14px ${shadow}`};
+      return {...base, fontSize:17, background:grad, color:"var(--button-text)", boxShadow:`0 4px 14px ${shadow}`};
     if (["+","−","×","÷"].includes(btn))
       return {...base, fontSize:17, background:isActiveOp(btn)?hr(primary,0.3):hr(primary,0.15), color:primary, border:`1px solid ${hr(primary,0.25)}`};
     if (btn==="xʸ")
@@ -854,13 +860,13 @@ export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="
     if (btn==="%" || btn==="±")
       return {...base, fontSize:17, background:hr(primary,0.15), color:primary, border:`1px solid ${hr(primary,0.25)}`};
     if (btn==="C")
-      return {...base, fontSize:17, background:"rgba(239,68,68,0.12)", color:"#ef4444", border:"1px solid rgba(239,68,68,0.2)"};
+      return {...base, fontSize:17, background:"rgba(var(--accent-danger-rgb),0.12)", color:"var(--accent-danger)", border:"1px solid rgba(var(--accent-danger-rgb),0.2)"};
     if (btn==="⌫")
-      return {...base, fontSize:18, background:"rgba(239,68,68,0.08)", color:"#ef4444", border:"1px solid rgba(239,68,68,0.15)"};
+      return {...base, fontSize:18, background:"rgba(var(--accent-danger-rgb),0.08)", color:"var(--accent-danger)", border:"1px solid rgba(var(--accent-danger-rgb),0.15)"};
     return {...base, fontSize:17, background:"var(--card-bg)", color:"var(--text-primary)", border:"1px solid var(--card-border)"};
   };
 
-  const ICON_SM = (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>);
+  const ICON_SM = (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/></svg>);
 
   // Button rows — last row uses 2fr for = so it spans double width
   const BTN_ROWS = [
@@ -885,7 +891,7 @@ export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="
             cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",
             display:"flex",flexDirection:"column",alignItems:"center",gap:6,
             boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="#fff" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="#fff" stroke="none"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/></svg>
         </div>
       )}
       {open && (
@@ -945,7 +951,7 @@ export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="
                     border:`1px solid ${copied?"rgba(16,185,129,0.4)":"var(--card-border)"}`,
                     borderRadius:7,padding:"4px 10px",cursor:"pointer",fontSize:11,
                     fontWeight:700,transition:"all 0.2s",
-                    color:copied?"#10b981":"var(--text-secondary)" }}>
+                    color:copied?"var(--accent-primary)":"var(--text-secondary)" }}>
                   {copied
                     ? <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copied</>
                     : <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</>
@@ -985,7 +991,7 @@ export function FloatingCalculator({ grad="#10b981", primary="#10b981", shadow="
 // onPin: undefined = hidden | false = sign-in required | "filled" = slot taken
 //        "full" = at 10/10 limit | function = active
 // ══════════════════════════════════════════════════════════════════════════════
-export function FloatingAddToDashboard({ onPin, grad = "#10b981", shadow = "rgba(16,185,129,0.35)", isEditing = false }) {
+export function FloatingAddToDashboard({ onPin, grad = "var(--accent-primary)", shadow = "rgba(var(--accent-primary-rgb),0.35)", isEditing = false }) {
   const [pinned, setPinned] = useState(false);
   if (onPin === undefined) return null;
   const isDisabled = onPin !== false && onPin !== "filled" && onPin !== "full" ? false : true;
@@ -1008,11 +1014,11 @@ export function FloatingAddToDashboard({ onPin, grad = "#10b981", shadow = "rgba
         position: "fixed", right: 0, top: "60%", transform: "translateY(-50%)",
         zIndex: 500,
         cursor: isDisabled ? "not-allowed" : pinned ? "default" : "pointer",
-        background: isDisabled ? "var(--chip-bg)" : pinned ? "#10b981" : grad,
+        background: isDisabled ? "var(--chip-bg)" : pinned ? "var(--accent-primary)" : grad,
         borderRadius: "12px 0 0 12px",
         padding: "14px 10px",
         display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
-        boxShadow: isDisabled ? "-2px 0 8px rgba(0,0,0,0.12)" : pinned ? "-4px 0 20px rgba(16,185,129,0.5)" : `-4px 0 20px ${shadow}`,
+        boxShadow: isDisabled ? "-2px 0 8px rgba(0,0,0,0.12)" : pinned ? "-4px 0 20px rgba(var(--accent-primary-rgb),0.5)" : `-4px 0 20px ${shadow}`,
         transition: "all 0.2s",
         opacity: isDisabled ? 0.6 : 1,
         border: isDisabled ? "1px solid var(--card-border)" : "none",
@@ -1023,15 +1029,15 @@ export function FloatingAddToDashboard({ onPin, grad = "#10b981", shadow = "rgba
     >
       <span style={{ width: 18, height: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {pinned
-          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           : isEditing
-          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         }
       </span>
       <span style={{
         fontSize: 9, fontWeight: 800,
-        color: isDisabled ? "var(--text-muted)" : "#fff",
+        color: isDisabled ? "var(--text-muted)" : "var(--button-text)",
         writingMode: "vertical-rl", transform: "rotate(180deg)",
         letterSpacing: 1, textTransform: "uppercase", whiteSpace: "nowrap",
       }}>
@@ -1044,7 +1050,7 @@ export function FloatingAddToDashboard({ onPin, grad = "#10b981", shadow = "rgba
 // ══════════════════════════════════════════════════════════════════════════════
 // COLLAPSIBLE SECTION — used by all calculators for extra-entry panels
 // ══════════════════════════════════════════════════════════════════════════════
-export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", children, defaultOpen = false }) {
+export function CollapsibleSection({ title, count = 0, accent = "var(--accent-primary)", children, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div style={{ marginTop: 16, border: `1px solid ${hr(accent, 0.2)}`, borderRadius: "var(--radius-md)", overflow: "hidden" }}>
@@ -1054,7 +1060,7 @@ export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", child
         <span style={{ color: accent, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>
           {title}
           {count > 0 && (
-            <span style={{ background: accent, color: "#fff", fontSize: 10, fontWeight: 800,
+            <span style={{ background: accent, color: "var(--button-text)", fontSize: 10, fontWeight: 800,
               padding: "2px 8px", borderRadius: "var(--radius-md)" }}>{count}</span>
           )}
         </span>
@@ -1068,7 +1074,7 @@ export function CollapsibleSection({ title, count = 0, accent = "#0ea5e9", child
 // ══════════════════════════════════════════════════════════════════════════════
 // FIELD HELP — inline ? tooltip on form field labels
 // ══════════════════════════════════════════════════════════════════════════════
-export function FieldHelp({ tip, accent = "#0ea5e9" }) {
+export function FieldHelp({ tip, accent = "var(--accent-primary)" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -1088,7 +1094,7 @@ export function FieldHelp({ tip, accent = "#0ea5e9" }) {
         style={{ display:"inline-flex", alignItems:"center", justifyContent:"center",
           width:14, height:14, borderRadius:"50%",
           background:open ? accent : hr(accent, 0.15),
-          color:open ? "#fff" : accent,
+          color:open ? "var(--button-text)" : accent,
           fontSize:9, fontWeight:900, cursor:"pointer",
           border:`1px solid ${hr(accent, 0.3)}`,
           transition:"all 0.15s", userSelect:"none", flexShrink:0 }}
@@ -1132,7 +1138,7 @@ function HelpSection({ section, accent }) {
   );
 }
 
-export function HelpPanel({ content, onClose, accent = "#0ea5e9", grad = "linear-gradient(135deg,#0ea5e9,#06b6d4)" }) {
+export function HelpPanel({ content, onClose, accent = "var(--color-cyan)", grad = "linear-gradient(135deg,var(--color-cyan),var(--color-cyan-dark))" }) {
   const isMobile = useIsMobile();
   const [visible, setVisible] = useState(false);
   useEffect(() => {

@@ -24,12 +24,12 @@ import {
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
-const GRAD   = "#10b981";
-const ACCENT = "#10b981";
-const C_GRN  = "#10b981";
-const C_BLUE = "#94a3b8";
-const C_PUR  = "#10b981";
-const C_RED  = "#f43f5e";
+const GRAD   = "var(--color-green)";
+const ACCENT = "var(--color-green)";
+const C_GRN  = "var(--color-green)";
+const C_BLUE = "var(--color-slate-muted)";
+const C_PUR  = "var(--color-green)";
+const C_RED  = "var(--accent-danger)";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const ICON = (
@@ -137,7 +137,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
   const tabStyle = active => ({
     padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
-    background: active ? accent : "var(--chip-bg)", color: active ? "#fff" : "var(--text-secondary)", border: "none",
+    background: active ? accent : "var(--chip-bg)", color: active ? "var(--button-text)" : "var(--text-secondary)", border: "none",
   });
 
   const allEntries = [
@@ -153,7 +153,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           <button key={v} onClick={() => setKind(v)} style={{
             flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
             background: kind === v ? (v === "withdrawal" ? C_RED : C_GRN) : "transparent",
-            color: kind === v ? "#fff" : "var(--text-secondary)",
+            color: kind === v ? "var(--button-text)" : "var(--text-secondary)",
             transition: "all 0.15s",
           }}>{l}</button>
         ))}
@@ -230,7 +230,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -244,7 +244,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "8px 12px",
                 borderLeft: `3px solid ${col}` }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span style={{ background: e.type === "onetime" ? "rgba(148,163,184,0.15)" : "rgba(16,185,129,0.15)",
+                  <span style={{ background: e.type === "onetime" ? "rgba(var(--color-slate-muted-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.15)",
                     color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
@@ -309,7 +309,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           ["Starting Corpus",    lakh(s.lumpsum),           ACCENT],
           ["Total Withdrawn",    lakh(totalWithdrawn),       C_GRN],
           ["Final Balance",      lakh(finalValue),           corpusHealthy ? C_BLUE : C_RED],
-          ["Monthly Withdrawal", lakh(s.monthlyWithdrawal),  "#f97316"],
+          ["Monthly Withdrawal", lakh(s.monthlyWithdrawal),  "var(--color-orange-alt)"],
         ]}
       />
 
@@ -318,8 +318,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 40px" : "22px 24px 48px", flex: 1, display: "flex", flexDirection: "column", width: "100%" }}>
 
         {/* Depletion banner */}
-        <div style={{ background: corpusHealthy ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
-          border: `1px solid ${corpusHealthy ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
+        <div style={{ background: corpusHealthy ? "rgba(var(--accent-primary-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)",
+          border: `1px solid ${corpusHealthy ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
           borderRadius: "var(--radius-md)", padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ fontSize: 22 }}>{corpusHealthy ? "✅" : "⚠️"}</div>
           <div>
@@ -338,7 +338,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <Input label="Starting Corpus (Lumpsum)" value={s.lumpsum}            onChange={set("lumpsum")}           accent={ACCENT} tip="Total amount ready to be drawn down. This is the starting balance of your investment portfolio." />
             <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} tip="Keep this below the monthly return on your corpus to avoid depleting the fund over time." />
             <MonthYearPicker label="SWP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
-            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
+            <div style={{ background: "rgba(var(--color-orange-rgb),0.08)", border: "1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Equivalent withdrawal in today's money</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
             </div>
@@ -346,7 +346,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <Slider label="Expected Rate of Return"    value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" accent={ACCENT} tip="Expected annual CAGR from your portfolio. Conservative: 8–10%. Equity-heavy: 12–14%. Keep above step-up to preserve corpus." />
             <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Withdrawal Duration"        value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
-            <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4 }}>
+            <div style={{ background: "rgba(var(--color-orange-rgb),0.08)", border: "1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4 }}>
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly Withdrawal</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
@@ -365,8 +365,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
             {/* Impact banner */}
             {hasExtras && (
-              <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(16,185,129,0.08)" : "rgba(244,63,94,0.08)",
-                border: `1px solid ${corpusDelta >= 0 ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)"}`,
+              <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(var(--accent-primary-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)",
+                border: `1px solid ${corpusDelta >= 0 ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
                 borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
                 <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
                   {corpusDelta >= 0 ? "➕" : "➖"} Extra transactions impact
@@ -399,11 +399,11 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           </Card>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
-            <StatCard label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)" />
-            <StatCard label="Total Withdrawn"      value={lakh(totalWithdrawn)} col={C_GRN}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub={`Over ${s.years} years`} />
-            <StatCard label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(148,163,184,0.08)" : "rgba(244,63,94,0.08)"} border={corpusHealthy ? "rgba(148,163,184,0.25)" : "rgba(244,63,94,0.25)"} />
-            <StatCard label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(16,185,129,0.08)"  border="rgba(16,185,129,0.25)"  sub="Real value in today's money" />
-            <StatCard label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(244,63,94,0.08)" : "rgba(16,185,129,0.08)"} border={depletionYear ? "rgba(244,63,94,0.25)" : "rgba(16,185,129,0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
+            <StatCard label="Starting Corpus"      value={lakh(s.lumpsum)}     col={ACCENT}                           bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)" />
+            <StatCard label="Total Withdrawn"      value={lakh(totalWithdrawn)} col={C_GRN}                            bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)"  sub={`Over ${s.years} years`} />
+            <StatCard label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(var(--color-slate-muted-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)"} border={corpusHealthy ? "rgba(var(--color-slate-muted-rgb),0.25)" : "rgba(var(--accent-danger-rgb),0.25)"} />
+            <StatCard label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)"  sub="Real value in today's money" />
+            <StatCard label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(var(--accent-danger-rgb),0.08)" : "rgba(var(--accent-primary-rgb),0.08)"} border={depletionYear ? "rgba(var(--accent-danger-rgb),0.25)" : "rgba(var(--accent-primary-rgb),0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
             <StatCard label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : ACCENT} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
           </div>
         </div>
@@ -454,7 +454,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         ? <span style={{ color: C_GRN, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
                         : "—";
                   return (
-                    <tr key={row.year} style={{ background: depleted ? "rgba(239,68,68,0.06)" : hasRowExtra ? "rgba(245,158,11,0.05)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
+                    <tr key={row.year} style={{ background: depleted ? "rgba(var(--accent-danger-rgb),0.06)" : hasRowExtra ? "rgba(var(--color-orange-rgb),0.05)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: 700 }}>{row.year}{depleted && " ⚠"}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlyWithdrawal)}</td>
                       {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
@@ -479,12 +479,12 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         </Card>
       </div>
 
-      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(245,158,11,0.45)" />
+      <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(var(--color-orange-rgb),0.45)" />
       <FloatingAddToDashboard
         onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
         isEditing={isEditing}
         grad={GRAD}
-        shadow="rgba(245,158,11,0.45)"
+        shadow="rgba(var(--color-orange-rgb),0.45)"
       />
     </div>
   );
