@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { HELP, LEARN_TABS } from "./help-content";
+import { ChevronLeft, ChevronRight, Wallet, TrendingUp, Banknote, Goal} from "lucide-react"
 
 // ── SVG tab icons ────────────────────────────────────────────────────────────
 function TabIcon({ id, color = "currentColor" }) {
   const p = { width:15, height:15, viewBox:"0 0 24 24", fill:"none", stroke:color, strokeWidth:2.2, strokeLinecap:"round", strokeLinejoin:"round", style:{ flexShrink:0 } };
-  if (id === "tax")    return <svg {...p}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>;
-  if (id === "invest") return <svg {...p}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>;
-  if (id === "loans")  return <svg {...p}><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
-  if (id === "goals")  return <svg {...p}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>;
+  if (id === "tax")    return <Wallet size="18"/>;
+  if (id === "invest") return <TrendingUp size="18"/>;
+  if (id === "loans")  return <Banknote size="18" />;
+  if (id === "goals")  return <Goal size="18" />;
   return null;
 }
 
@@ -78,9 +79,7 @@ export default function LearnPage() {
             background:"var(--chip-bg)", border:"1px solid var(--card-border)",
             cursor:"pointer", color:"var(--text-secondary)", flexShrink:0 }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
-          </svg>
+          <ChevronLeft size={18} />
         </button>
         <div style={{ flex:1 }}>
           <div style={{ fontSize:16, fontWeight:800, color:"var(--text-primary)" }}>Finance Concepts</div>

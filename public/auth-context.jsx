@@ -21,6 +21,7 @@ import { auth, googleProvider } from "./firebase-config";
 import { apiFetch } from "./api";
 import { deriveKey, encryptData, decryptData } from "./crypto-utils";
 import { logger } from "./logger";
+import { AlertTriangle, X } from "lucide-react";
 
 const authLog = logger.child("auth");
 
@@ -176,10 +177,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
         `}</style>
         <div style={overlayStyle}>
           <div style={cardStyle}>
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
+            <AlertTriangle size={48} color="var(--text-danger)" />
             <div>
               <div style={{ color: "var(--text-primary)", fontSize: 16, fontWeight: 700, marginBottom: 6 }}>
                 Could not connect
@@ -225,7 +223,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
             animation: "_fc_spin 0.75s linear infinite",
           }} />
           <div style={{ color: "var(--text-secondary)", fontSize: 14, fontWeight: 600 }}>
-            Loading your data…
+            Loading your data
           </div>
         </div>
       </div>
@@ -288,20 +286,18 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
       <div style={overlay}>
         <div style={card}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            <h2 style={{ color: "#ef4444", margin: 0, fontSize: 19, fontWeight: 800 }}>Permanently delete all data?</h2>
+            <AlertTriangle size={28} color="var(--text-danger)" />
+            <h2 style={{ color: "var(--text-danger)", margin: 0, fontSize: 19, fontWeight: 800 }}>Permanently delete all data?</h2>
           </div>
           <p style={{ color: "var(--text-primary)", fontSize: 14, lineHeight: 1.65, margin: "0 0 10px" }}>
             This will <strong>permanently wipe</strong> all your saved financial data from the server — all SIPs, loans, holdings, goals, tax info, and dashboard settings.
           </p>
           <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 24px" }}>
-            This action <strong style={{ color: "#ef4444" }}>cannot be undone</strong>. There is no backup. Your data is end-to-end encrypted and if you have forgotten your passphrase, it is unrecoverable.
+            This action <strong style={{ color: "var(--text-danger)" }}>cannot be undone</strong>. There is no backup. Your data is end-to-end encrypted and if you have forgotten your passphrase, it is unrecoverable.
           </p>
           <button
             onClick={() => { setForgotStep("math"); setMathInput(""); }}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "1.5px solid #ef4444", background: "rgba(239,68,68,0.08)", color: "#ef4444", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "1.5px solid var(--text-danger)", background: "rgba(239,68,68,0.08)", color: "var(--text-danger)", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
           >
             I understand — continue to verification
           </button>
@@ -323,15 +319,13 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
       <div style={overlay}>
         <div style={card}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            <h2 style={{ color: "#ef4444", margin: 0, fontSize: 19, fontWeight: 800 }}>Verify before deleting</h2>
+            <AlertTriangle size={28} color="var(--text-danger)" />
+            <h2 style={{ color: "var(--text-danger)", margin: 0, fontSize: 19, fontWeight: 800 }}>Verify before deleting</h2>
           </div>
           <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 20px" }}>
             Solve this to confirm you really want to delete everything. This prevents accidental data loss.
           </p>
-          <div style={{ background: "rgba(239,68,68,0.07)", border: "1.5px solid rgba(239,68,68,0.25)", borderRadius: "var(--radius-md)", padding: "18px 20px", marginBottom: 20, textAlign: "center" }}>
+          <div style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "18px 20px", marginBottom: 20, textAlign: "center" }}>
             <div style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>What is</div>
             <div style={{ color: "var(--text-primary)", fontSize: 28, fontWeight: 900, letterSpacing: 2 }}>
               {mathChallenge.a} + {mathChallenge.b} = ?
@@ -368,7 +362,6 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
   return (
     <div style={overlay}>
       <div style={card}>
-        <div style={{ fontSize: 32, marginBottom: 8 }}>{isNew ? "🔒" : "🔑"}</div>
         <h2 style={{ color: "var(--text-primary)", margin: "0 0 8px", fontSize: 20, fontWeight: 800 }}>
           {mode === "existing" ? "Unlock your data" : mode === "migrate" ? "Upgrade to E2E encryption" : "Protect your data"}
         </h2>
@@ -381,8 +374,8 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
         </p>
         {/* Show stored hint in existing mode */}
         {mode === "existing" && hint && (
-          <div style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16 }}>
-            <div style={{ color: "var(--color-orange)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
+          <div style={{ background: "var(--chip-bg)", border: "1px solid var(--chip-border)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16 }}>
+            <div style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
             <div style={{ color: "var(--text-primary)", fontSize: 14 }}>{hint}</div>
           </div>
         )}
@@ -647,7 +640,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
           <button
             onClick={() => setSaveError(null)}
             style={{ background:"none", border:"none", color:"rgba(255,255,255,0.7)", cursor:"pointer", fontSize:16, lineHeight:1, padding:"0 0 0 6px" }}
-          >✕</button>
+          ><X size={18} /></button>
         </div>
       )}
       {children}

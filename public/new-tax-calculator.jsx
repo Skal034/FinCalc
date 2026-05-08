@@ -21,6 +21,7 @@ import {
   FloatingAddToDashboard,
 } from "./shared-ui";
 import { HELP } from "./help-content";
+import { X, Pencil, TextCursorInput } from "lucide-react";
 
 const GRAD   = "var(--color-blue)";
 const ACCENT = "var(--color-blue)";
@@ -147,7 +148,7 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
               <span style={{ color:"var(--text-secondary)" }}>{b.label}</span>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                 <span style={{ fontWeight:600 }}>{lakh(b.amount)}</span>
-                <button onClick={()=>remove(b.id)} style={{ color:"var(--accent-danger)", background:"transparent", border:"none", cursor:"pointer", fontSize:14 }}>×</button>
+                <button onClick={()=>remove(b.id)} style={{ color:"var(--accent-danger)", background:"transparent", border:"none", cursor:"pointer", fontSize:14 }}><X size={20} /></button>
               </div>
             </div>
           ))}

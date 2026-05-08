@@ -17,7 +17,7 @@ import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
-import { Wallet, TrendingUp, Banknote, Percent } from "lucide-react";
+import { Wallet, TrendingUp, Banknote, Percent, ReceiptIndianRupee, ShieldUser, UserLock, X, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
@@ -107,7 +107,7 @@ const THEME_STYLE = `
     --refline-stroke:  rgba(185,185,185,0.65);
     --tooltip-bg:      #f5f5f5;
     --text-primary:    #0a0a0a;
-    --text-heading:    #234d0e;
+    --text-heading:    #478b25;
     --text-secondary:  #3f3f3f;
     --text-muted:      #5d5d5d;
     --text-faint:      #8b8b8b;
@@ -118,8 +118,8 @@ const THEME_STYLE = `
     --radius-lg:       3px;
     --radius-full:     999px;
     /* ── Semantic colors & button/input for light theme ────────────── */
-    --accent-primary:    #234d0e;
-    --accent-primary-rgb: 35, 77, 14;
+    --accent-primary:    #478b25;
+    --accent-primary-rgb: 71, 139, 37;
     --accent-danger:     #f43f5e;
     --accent-danger-rgb: 244, 63, 94;
     --accent-warning:    #f59e0b;
@@ -511,7 +511,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
               display: "flex", alignItems: "center", justifyContent: "center",
               color: "var(--text-secondary)", fontSize: 18, lineHeight: 1,
             }}
-          >×</button>
+          ><X size={20} /></button>
         </div>
 
         {/* Body */}
@@ -553,12 +553,9 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                 borderRadius: "var(--radius-md)", padding:"11px 14px", cursor:"pointer",
                 fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-              </svg>
+              <ReceiptIndianRupee size={18} />
               Finance Concepts
-              <span style={{ marginLeft:"auto", fontSize:11, color:"var(--text-muted)" }}>→</span>
+              <span style={{ marginLeft:"auto", fontSize:11, color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
             </button>
           </div>
 
@@ -571,13 +568,11 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                 borderRadius: "var(--radius-md)", padding:"11px 14px", cursor:"pointer",
                 fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              </svg>
+              <ShieldUser size={18} />
               Privacy &amp; Data
               <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)",
                 transform: privacyOpen ? "rotate(90deg)" : "rotate(0deg)",
-                transition: "transform 0.2s", display:"inline-block" }}>›</span>
+                transition: "transform 0.2s", display:"inline-block" }}><ChevronRight size={18} /></span>
             </button>
 
             {privacyOpen && (
@@ -596,8 +591,8 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                     >
                       <span>{item.q}</span>
                       <span style={{ fontSize:14, color:"var(--text-muted)", flexShrink:0,
-                        transform: expandedQ === i ? "rotate(45deg)" : "rotate(0deg)",
-                        transition:"transform 0.18s", display:"inline-block" }}>+</span>
+                        transform: expandedQ === i ? "rotate(180deg)" : "rotate(0deg)",
+                        transition:"transform 0.18s", display:"inline-block" }}><ChevronDown size={18} /></span>
                     </button>
                     {expandedQ === i && (
                       <div style={{ padding:"8px 12px 10px", fontSize:11, color:"var(--text-secondary)", lineHeight:1.65,
@@ -763,7 +758,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
                 <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>
                   {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
                 </span>
-                <button onClick={() => setConfirmLogout(true)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}>✕</button>
+                <button onClick={() => setConfirmLogout(true)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}><X size={18} /></button>
               </div>
             )}
           </div>
@@ -869,7 +864,7 @@ function LoginRequired() {
         boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
       }}>
         <div style={{ width: 52, height: 52, borderRadius: "var(--radius-md)", background: "rgba(var(--accent-primary-rgb),0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <ShieldUser size={18} color="var(--accent-primary)" />
         </div>
         <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
           Sign in to view your Dashboard

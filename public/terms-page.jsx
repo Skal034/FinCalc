@@ -2,8 +2,9 @@
 // TERMS OF SERVICE & PRIVACY POLICY  •  /terms
 // ─────────────────────────────────────────────────────────────────────────────
 import { useNavigate } from "react-router-dom";
+import { ChevronLeft, AlertCircle } from "lucide-react";
 
-const ACCENT = "#10b981";
+const ACCENT = "var(--accent-primary)";
 
 const SECTIONS = [
   {
@@ -110,7 +111,7 @@ export default function TermsPage() {
       <div style={{
         position: "sticky", top: 0, zIndex: 100,
         background: "var(--header-bg, #000)",
-        borderBottom: "1px solid var(--card-border, rgba(255,255,255,0.08))",
+        borderBottom: "1px solid var(--card-border)",
         padding: "14px 20px", display: "flex", alignItems: "center", gap: 14,
       }}>
         <button
@@ -118,14 +119,11 @@ export default function TermsPage() {
           style={{
             display: "flex", alignItems: "center", justifyContent: "center",
             background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-            borderRadius: "var(--radius-md)", width: 34, height: 34, cursor: "pointer", flexShrink: 0,
+            borderRadius: "var(--radius-full)", width: 34, height: 34, cursor: "pointer", flexShrink: 0,
             color: "var(--text-secondary)",
           }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
+        <ChevronLeft size={18} />
         </button>
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 16 }}>Terms of Service &amp; Privacy Policy</div>
@@ -141,11 +139,7 @@ export default function TermsPage() {
           borderRadius: "var(--radius-lg)", padding: "18px 20px", marginBottom: 32,
         }}>
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke={ACCENT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}>
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
+            <AlertCircle size={20} color={ACCENT} style={{ flexShrink: 0, marginTop: 2 }} />
             <p style={{ margin: 0, color: "var(--text-primary)", fontSize: 13, lineHeight: 1.7, opacity: 0.9 }}>
               <strong>Plain-English summary:</strong> FinCalc is a free personal finance calculator. It is <strong>not financial advice</strong>. Your data is end-to-end encrypted — we cannot read it. We do not sell your data. You can delete everything at any time.
             </p>
@@ -185,7 +179,7 @@ export default function TermsPage() {
               color: "var(--text-muted)", fontSize: 12, textDecoration: "underline",
               padding: 0, marginTop: 8 }}
           >
-            ← Back
+          Back
           </button>
         </div>
       </div>

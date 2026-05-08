@@ -23,6 +23,7 @@ import {
   CollapsibleSection,
 } from "./shared-ui";
 import { HELP } from "./help-content";
+import { X, Pencil, TextCursorInput, ChevronRight, ChevronLeft } from "lucide-react";
 
 const GRAD   = "var(--color-green)";
 const ACCENT = "var(--color-green)";
@@ -318,7 +319,7 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
               </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                 <span style={{ color: C_GRN, fontWeight: 700, fontSize: 13 }}>{cur(e.amount)}</span>
-                <button onClick={() => remove(e.id)} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+                <button onClick={() => remove(e.id)} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
               </div>
             </div>
           ))}
@@ -503,10 +504,10 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
             <SectionTitle accent={ACCENT}>Full Amortisation Schedule</SectionTitle>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button onClick={() => setActivePage(p => Math.max(1, p - 1))} disabled={activePage === 1}
-                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: activePage === 1 ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === 1 ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>‹</button>
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: activePage === 1 ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === 1 ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}><ChevronLeft size={18} /></button>
               <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>Year {activePage} of {totalPages}</span>
               <button onClick={() => setActivePage(p => Math.min(totalPages, p + 1))} disabled={activePage === totalPages}
-                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: activePage === totalPages ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === totalPages ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}>›</button>
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: activePage === totalPages ? "var(--text-disabled)" : "var(--text-secondary)", padding: "6px 14px", cursor: activePage === totalPages ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 13 }}><ChevronRight size={18} /></button>
             </div>
           </div>
           <div style={{ overflowX: "auto" }}>

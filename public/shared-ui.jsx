@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, Pen} from "lucide-react";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -169,7 +170,7 @@ export function CalcStatusBar({ loading, error }) {
 
   return (
     <div style={{ background:"rgba(var(--accent-danger-rgb),0.08)", borderBottom:"1px solid rgba(var(--accent-danger-rgb),0.18)", padding:"8px 24px", display:"flex", alignItems:"center", gap:8, fontSize:13, color:"var(--accent-danger)", fontWeight:600, animation:"_fincalc_fadein 0.2s ease" }}>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <AlertTriangle size={16} color="var(--accent-danger)" style={{ flexShrink: 0, marginTop: 1 }} />
       <span>{error} — showing last calculated values</span>
     </div>
   );
@@ -281,7 +282,7 @@ export function CappedInput({ label, value, onChange, limit, hint, accent="var(-
           style={{ ...inputBase, padding:"11px 13px 11px 28px", borderColor:over?"var(--accent-danger)":"var(--input-border)" }}
         />
       </div>
-      {over&&<div style={{ color:"var(--accent-danger)", fontSize:11, marginTop:4, fontWeight:600, display:"flex", alignItems:"center", gap:4 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Exceeds limit of {cur(safeLimit)}</div>}
+      {over&&<div style={{ color:"var(--accent-danger)", fontSize:11, marginTop:4, fontWeight:600, display:"flex", alignItems:"center", gap:4 }}><AlertTriangle size={16} color="var(--accent-danger)" style={{ flexShrink: 0, marginTop: 1 }} />Exceeds limit of {cur(safeLimit)}</div>}
       {!over&&safeLimit!==Infinity&&safeLimit>0&&value>0&&<div style={{ color:"var(--text-muted)", fontSize:11, marginTop:4 }}>Used {((value/safeLimit)*100).toFixed(0)}% of limit</div>}
     </div>
   );
@@ -500,7 +501,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
               <button
                 onClick={() => setConfirmOpen(true)}
                 style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}
-              >✕</button>
+              ><X size={18} /></button>
             </div>
           )}
         </div>
@@ -581,8 +582,8 @@ export function StepNav({ steps, step, setStep, isMobile, accent="var(--accent-p
   return (
     <div className="flex-row-lock" style={{ display:"flex", padding:isMobile?"12px 16px 0":"20px 24px 0", maxWidth:960, margin:"0 auto", width:"100%" }}>
       {steps.map((st,i)=>(
-        <div key={st} onClick={()=>setStep(i)} style={{ flex:1, cursor:"pointer", textAlign:"center", position:"relative" }}>
-          <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?"var(--accent-primary)":"var(--chip-bg)", border:`1.5px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:i<=step?"var(--button-text)":"var(--text-faint)", transition:"all 0.25s" }}>{i<step?<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>:i+1}</div>
+                  <div key={st} onClick={()=>setStep(i)} style={{ flex:1, cursor:"pointer", textAlign:"center", position:"relative" }}>
+                    <div style={{ width:32, height:32, borderRadius:"50%", margin:"0 auto 6px", background:i<=step?"var(--accent-primary)":"var(--chip-bg)", border:`1.5px solid ${i<=step?"transparent":"var(--input-border)"}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:i<=step?"var(--button-text)":"var(--text-faint)", transition:"all 0.25s" }}>{i<step?<Check size={13} />:i+1}</div>
           <div style={{ fontSize:11, fontWeight:600, color:i===step?"var(--accent-primary)":"var(--text-faint)" }}>{st}</div>
           {i<steps.length-1&&<div style={{ position:"absolute", top:15, left:"55%", width:"90%", height:1.5, backgroundColor:i<step?"var(--accent-primary)":"var(--chip-bg)" }} />}
         </div>
@@ -866,7 +867,7 @@ export function FloatingCalculator({ grad="var(--accent-primary)", primary="var(
     return {...base, fontSize:17, background:"var(--card-bg)", color:"var(--text-primary)", border:"1px solid var(--card-border)"};
   };
 
-  const ICON_SM = (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/></svg>);
+  const ICON_SM = (<Calculator size={14} />);
 
   // Button rows — last row uses 2fr for = so it spans double width
   const BTN_ROWS = [
@@ -880,7 +881,7 @@ export function FloatingCalculator({ grad="var(--accent-primary)", primary="var(
   const BTN_H = { height:"clamp(40px,10vw,48px)" };
 
   const renderBtn = btn => btn==="⌫"
-    ? <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+    ? <Delete size={18} />
     : btn;
 
   return (
@@ -891,7 +892,7 @@ export function FloatingCalculator({ grad="var(--accent-primary)", primary="var(
             cursor:"pointer",background:grad,borderRadius:"12px 0 0 12px",padding:"14px 10px",
             display:"flex",flexDirection:"column",alignItems:"center",gap:6,
             boxShadow:`-4px 0 20px ${shadow}`,transition:"all 0.2s" }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="1" width="16" height="22" rx="2.5"/><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="11.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="15" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="10.5" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="18.5" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="6" y="22" width="7.5" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/><rect x="15" y="22" width="3" height="2.2" rx="0.6" fill="var(--button-text)" stroke="none"/></svg>
+          <Calculator size={20} color="var(--button-text)" />
         </div>
       )}
       {open && (
@@ -912,7 +913,7 @@ export function FloatingCalculator({ grad="var(--accent-primary)", primary="var(
               style={{ background:"var(--chip-bg)",border:"1px solid var(--card-border)",
                 borderRadius: "var(--radius-md)",width:26,height:26,cursor:"pointer",display:"flex",
                 alignItems:"center",justifyContent:"center",
-                color:"var(--text-secondary)",fontSize:14,lineHeight:1 }}>×</button>
+                color:"var(--text-secondary)",fontSize:14,lineHeight:1 }}><X size={20} /></button>
           </div>
 
           {/* ── Display ───────────────────────────────────────────────── */}
@@ -953,8 +954,7 @@ export function FloatingCalculator({ grad="var(--accent-primary)", primary="var(
                     fontWeight:700,transition:"all 0.2s",
                     color:copied?"var(--accent-primary)":"var(--text-secondary)" }}>
                   {copied
-                    ? <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Copied</>
-                    : <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</>
+                    ? <><Check size={18} /></> : <><Copy size={18} /></>
                   }
                 </button>
               </div>
@@ -1029,10 +1029,10 @@ export function FloatingAddToDashboard({ onPin, grad = "var(--accent-primary)", 
     >
       <span style={{ width: 18, height: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {pinned
-          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          ? <Check size={18} />
           : isEditing
-          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          ? <Pencil size={18} />
+          : <Plus size={18} />
         }
       </span>
       <span style={{
@@ -1190,8 +1190,8 @@ export function HelpPanel({ content, onClose, accent = "var(--color-cyan)", grad
           <button
             onClick={onClose}
             style={{ display:"flex", alignItems:"center", justifyContent:"center", width:28, height:28, background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)", borderRadius: "var(--radius-md)", flexShrink:0 }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              >
+                <X size={18} />
           </button>
         </div>
 

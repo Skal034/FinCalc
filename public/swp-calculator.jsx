@@ -23,6 +23,7 @@ import {
   CollapsibleSection,
 } from "./shared-ui";
 import { HELP } from "./help-content";
+import { X, Pencil, TextCursorInput } from "lucide-react";
 
 const GRAD   = "var(--color-green)";
 const ACCENT = "var(--color-green)";
@@ -255,7 +256,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                   <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isW ? "–" : "+"}{cur(e.amount)}</span>
                   <button onClick={() => isW ? removeWdr(e.id) : removeInv(e.id)}
-                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
                 </div>
               </div>
             );
@@ -284,7 +285,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const hasExtras     = withdrawals.length > 0 || investments.length > 0;
   const extrasCount   = withdrawals.length + investments.length;
   const corpusHealthy = finalValue > 0;
-  const depletionMsg  = depletionYear ? `⚠ Corpus depletes in Year ${depletionYear}` : `✓ Corpus survives all ${s.years} years`;
+  const depletionMsg  = depletionYear ? `⚠ Corpus depletes in Year ${depletionYear}` : `Corpus survives all ${s.years} years`;
   const zeroYear = rows.find(r => r.endValue <= 0)?.year;
 
   const chartData = rows.map(r => ({
@@ -389,7 +390,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 )}
                 {baseline.depletionYear !== null && depletionYear !== null && baseline.depletionYear !== depletionYear && (
                   <div style={{ color: C_RED, fontSize: 12, fontWeight: 700, marginTop: 4 }}>
-                    Depletion moves from Year {baseline.depletionYear} → Year {depletionYear}
+                    Depletion moves from Year {baseline.depletionYear} to Year {depletionYear}
                   </div>
                 )}
               </div>
@@ -402,7 +403,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <StatCard label="Final Corpus Balance" value={lakh(finalValue)}     col={corpusHealthy ? C_BLUE : C_RED}   bg={corpusHealthy ? "rgba(var(--color-slate-muted-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)"} border={corpusHealthy ? "rgba(var(--color-slate-muted-rgb),0.25)" : "rgba(var(--accent-danger-rgb),0.25)"} />
             <StatCard label="Inflation-Adj. Final" value={lakh(finalInflAdj)}   col={C_PUR}                            bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)"  sub="Real value in today's money" />
             <StatCard label="Corpus Survives"      value={depletionYear ? `${depletionYear - 1} yrs` : `${s.years}+ yrs`} col={depletionYear ? C_RED : C_GRN} bg={depletionYear ? "rgba(var(--accent-danger-rgb),0.08)" : "rgba(var(--accent-primary-rgb),0.08)"} border={depletionYear ? "rgba(var(--accent-danger-rgb),0.25)" : "rgba(var(--accent-primary-rgb),0.25)"} sub={depletionYear ? `Depletes in Year ${depletionYear}` : "Corpus intact at end"} />
-            <StatCard label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : ACCENT} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up ✓" : "Step-up exceeds return ⚠"} />
+            <StatCard label="Return Rate vs Step-up" value={`${s.returnRate}% vs ${s.stepUp}%`} col={s.returnRate > s.stepUp ? C_GRN : ACCENT} bg="var(--card-bg-subtle)" border="var(--input-border)" sub={s.returnRate > s.stepUp ? "Return exceeds step-up" : "Step-up exceeds return"} />
           </div>
         </div>
 

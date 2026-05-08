@@ -23,6 +23,7 @@ import {
   CollapsibleSection,
 } from "./shared-ui";
 import { HELP } from "./help-content";
+import { X, Pencil, TextCursorInput } from "lucide-react";
 
 const GRAD   = "var(--color-green)";
 const ACCENT = "var(--color-green)";
@@ -312,7 +313,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
                   <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isI ? "+" : "–"}{cur(e.amount)}</span>
                   <button onClick={() => isI ? removeInv(e.id) : removeWdr(e.id)}
-                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}>×</button>
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
                 </div>
               </div>
             );
@@ -588,7 +589,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         autoFocus
                         style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none" }}
                       />
-                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "4px 10px", color: "var(--text-muted)", fontSize: 13, cursor: "pointer" }}>✕</button>
+                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "4px 10px", color: "var(--text-muted)", fontSize: 13, cursor: "pointer" }}><X size={18} /></button>
                     </div>
                     {schemeSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Searching…</div>}
                     {!schemeSearch.loading && schemeSearch.query.length > 1 && schemeSearch.results.length === 0 && (

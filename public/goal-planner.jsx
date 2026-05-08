@@ -12,6 +12,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { cur, lakh, Card, Input, Slider } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
+import { ChevronRight, ChevronDown, Pencil, X } from "lucide-react";
 
 // ── Color palette (one per goal, cycles) ─────────────────────────────────────
 const GOAL_COLORS = [
@@ -271,11 +272,11 @@ const RemovePill = ({ onClick }) => {
   ) : (
     <button onClick={startConfirm}
       style={{ background: "rgba(244,63,94,0.12)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "#f43f5e", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
-    >✕</button>
+    ><X size={18} /></button>
   );
 };
 const EditPill = ({ onClick, grad }) => (
-  <button onClick={onClick} style={{ border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "var(--button-text)", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "#10b981" }}>✎</button>
+  <button onClick={onClick} style={{ border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "var(--button-text)", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "#10b981" }}><Pencil size={18} /></button>
 );
 
 // ── Allocation Map — SVG connecting lines ─────────────────────────────────────
@@ -690,7 +691,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 18 }}>
             {initialGoal ? "Edit Goal" : "Add Goal"}
           </div>
-          <button onClick={onClose} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 22, lineHeight: 1, padding: 4 }}>✕</button>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 22, lineHeight: 1, padding: 4 }}><X size={18} /></button>
         </div>
 
         {/* Goal name */}
