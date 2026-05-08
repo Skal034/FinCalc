@@ -7,7 +7,8 @@
       "Bash(cd /d \"d:\\\\DEV\\\\CALC\\\\FinCalc\")",
       "Bash(findstr /n \"rdItems\\\\|filter.*rd\\\\|mode === \\\\\"rd\\\\\"\" public\\\\dashboard.jsx)",
       "Bash(npx vite *)",
-      "PowerShell(npm run build 2>&1)"
+      "PowerShell(npm run build 2>&1)",
+      "Bash(dir /b d:\\\\DEV\\\\CALC\\\\FinCalc)"
     ]
   }
 }

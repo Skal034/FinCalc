@@ -97,9 +97,9 @@ function calcNewTax(s) {
   }
   const stdDed    = 75000;
   const npsLimit  = actualBase * 0.14;
-  const nps       = Math.min(s.nps, npsLimit);
+  const nps       = Math.min(s.nps ?? 0, npsLimit);
   const flexUsed  = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
-  const totalExempt = stdDed + nps + flexUsed;
+  const totalExempt = stdDed + nps + flexUsed + (s.profTax ?? 0);
   const taxableIncome = Math.max(0, beforeTax - totalExempt);
 
   const slabs = [

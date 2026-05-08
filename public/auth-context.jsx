@@ -43,7 +43,7 @@ export const CALC_DEFAULTS = {
     ctc: 1000000, baseP: 50, hraP: 20, empEPFp: 12,
     rentPaid: 0, isMetro: false, govtEmployee: false,
     sec80C: 0, sec80CCD: 0, sec80CCD2: 0,
-    sec80DSelf: 0, sec80DParent: 0, parentAge: "none",
+    sec80DSelf: 0, sec80DParent: 0, parentAge: "none", selfSenior: false,
     sec80DD: 0, ddSevere: false, sec80DDB: 0, ddbSenior: false,
     sec80E: 0, sec80U: 0, uSevere: false,
     sec80TTA: 0, sec80EEB: 0, sec80GGA: 0, sec80GGC: 0,

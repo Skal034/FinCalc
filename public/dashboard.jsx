@@ -1939,11 +1939,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [incRawAmt,      setIncRawAmt]      = useState("");
   const [yIncLabelInput, setYIncLabelInput] = useState("");
   const [yIncRawAmt,     setYIncRawAmt]     = useState("");
-  const [expOpen, setExpOpen] = useState(true);
-  const [incOpen, setIncOpen] = useState(true);
+  const [expOpen, setExpOpen] = useState(false);
+  const [incOpen, setIncOpen] = useState(false);
   const [selectedMonthId, setSelectedMonthId] = useState(() => currentMonthId());
-  const [eventsOpen, setEventsOpen]           = useState(true);
-  const [extraIncOpen, setExtraIncOpen]       = useState(true);
+  const [eventsOpen, setEventsOpen]           = useState(false);
+  const [extraIncOpen, setExtraIncOpen]       = useState(false);
   const [exIncLabelInput, setExIncLabelInput] = useState("");
   const [exIncRawAmt, setExIncRawAmt]         = useState("");
   const [pastExpLabel,  setPastExpLabel]       = useState("");

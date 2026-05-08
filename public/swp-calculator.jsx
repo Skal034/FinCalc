@@ -37,69 +37,12 @@ const ICON = (
   <img src="/favicon.png" alt="FinCalc" style={{ width: 24, height: 24, display: "block" }} />
 );
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-function matchExtra(e, yr, m) {
-  if (e.type === "onetime")   return e.year === yr && e.month === m;
-  if (e.type === "recurring") return e.recMonth === m && yr >= e.fromYear && yr <= e.toYear;
-  return false;
-}
-
 // ── Default SWP result shape ─────────────────────────────────────────────────
 const DEFAULT_SWP_RESULT = {
   rows: [], inflWithdrawal: 0, finalValue: 0, finalInflAdj: 0,
   totalWithdrawn: 0, depletionYear: null, extraWdrTotal: 0, extraInvTotal: 0,
 };
 
-function calcSWP(s) {
-  const monthlyRate = s.returnRate / 100 / 12;
-  const extraWdr = s.extraWithdrawals  || [];
-  const extraInv = s.extraInvestments  || [];
-  let balance = s.lumpsum, withdrawal = s.monthlyWithdrawal, totalWithdrawn = 0;
-  let depletionYear = null, extraWdrTotal = 0, extraInvTotal = 0;
-  const [startM, startY] = (s.startDate || "0-2026").split("-").map(Number);
-  const now = new Date();
-  const yearsFromNow = Math.max(0, (startY - now.getFullYear()) + (startM - now.getMonth()) / 12);
-  const inflWithdrawal = withdrawal / Math.pow(1 + s.inflationRate / 100, yearsFromNow);
-  const rows = [];
-
-  for (let yr = 1; yr <= s.years; yr++) {
-    const startValue = balance;
-    const wThisYear = withdrawal;
-    let yearExtraWdr = 0, yearExtraInv = 0;
-
-    for (let m = 1; m <= 12; m++) {
-      const wdrAmt = extraWdr.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (wdrAmt > 0) { balance -= wdrAmt; totalWithdrawn += wdrAmt; yearExtraWdr += wdrAmt; extraWdrTotal += wdrAmt; }
-      const invAmt = extraInv.reduce((sum, e) => sum + (matchExtra(e, yr, m) ? e.amount : 0), 0);
-      if (invAmt > 0) { balance += invAmt; yearExtraInv += invAmt; extraInvTotal += invAmt; }
-      balance = balance * (1 + monthlyRate) - withdrawal;
-    }
-
-    totalWithdrawn += wThisYear * 12;
-    const endValue = balance;
-    if (depletionYear === null && endValue <= 0) depletionYear = yr;
-
-    rows.push({
-      year: yr,
-      monthlyWithdrawal: wThisYear,
-      startValue,
-      endValue,
-      inflAdj: endValue / Math.pow(1 + s.inflationRate / 100, yr),
-      totalWithdrawn,
-      extraWdrThisYear: yearExtraWdr,
-      extraInvThisYear: yearExtraInv,
-    });
-    withdrawal = withdrawal * (1 + s.stepUp / 100);
-  }
-
-  const last = rows[rows.length - 1];
-  return {
-    rows, inflWithdrawal, finalValue: last.endValue, finalInflAdj: last.inflAdj,
-    totalWithdrawn, depletionYear, extraWdrTotal, extraInvTotal,
-  };
-}
-
-// (baseline computed via API — see SWPCalculator below)
 
 // ── Extra Withdrawals UI ─────────────────────────────────────────────────────
 const selStyle = {

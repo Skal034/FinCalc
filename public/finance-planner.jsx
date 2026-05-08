@@ -908,7 +908,11 @@ function AppInner({ states, setters }) {
   const navigate = useNavigate();
   const { saveStates, user, isAdmin } = useAuth();
   const MAX_SLOTS = isAdmin ? 50 : 10;
-  const [lightMode, setLightMode] = useState(false);
+  const [lightMode, setLightMode] = useState(() => localStorage.getItem("fc_theme") === "light");
+
+  useEffect(() => {
+    localStorage.setItem("fc_theme", lightMode ? "light" : "dark");
+  }, [lightMode]);
 
   // ── Modal state for naming new items ─────────────────────────────────────
   const [modalOpen, setModalOpen] = useState(false);

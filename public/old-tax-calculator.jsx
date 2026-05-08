@@ -707,9 +707,24 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   {s.otherCharges > 0 && <Row label="Other Charges"      value={`– ${cur(s.otherCharges)}`} />}
                   {(r.otherPayrollDed ?? 0) > 0 && <Row label="Other Payroll Deductions" value={`– ${cur(r.otherPayrollDed)}`} />}
                   <div style={{ height:1, background:"var(--row-border)", margin:"6px 0" }} />
-                  
+
                   <Row label="Annual In-Hand (Regular)"       value={lakh(r.finalInHand)} bold highlight="green" />
-                  <Row label="Monthly In-Hand (Regular)"      value={cur(r.monthly.finalInHand)} bold highlight="green" />
+                  <div style={{ background:"rgba(var(--accent-primary-rgb),0.04)", border:"1px solid rgba(var(--accent-primary-rgb),0.15)", borderRadius:"var(--radius-md)", padding:"10px 12px", marginTop:8 }}>
+                    <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Monthly Payslip Estimate</div>
+                    <Row label="Gross Monthly"              value={cur(r.beforeTax / 12)} />
+                    <Row label="Income Tax"                 value={`– ${cur(r.monthly.totalTax)}`}          highlight="red" sub />
+                    <Row label="Employee PF"                value={`– ${cur(r.empPF / 12)}`}                sub />
+                    {r.empNPS > 0        && <Row label="Employer NPS §80CCD(2)"  value={`– ${cur(r.empNPS / 12)}`}        sub />}
+                    {(r.vpf ?? 0) > 0    && <Row label="VPF"                     value={`– ${cur(r.vpf / 12)}`}           sub />}
+                    {(r.gpf ?? 0) > 0    && <Row label="GPF"                     value={`– ${cur(r.gpf / 12)}`}           sub />}
+                    {(r.empNPSSelf ?? 0) > 0 && <Row label="Own NPS §80CCD(1)"  value={`– ${cur(r.empNPSSelf / 12)}`}    sub />}
+                    {(r.empNPS1B ?? 0) > 0   && <Row label="Own NPS §80CCD(1B)" value={`– ${cur(r.empNPS1B / 12)}`}     sub />}
+                    {s.profTax > 0       && <Row label="Professional Tax"        value={`– ${cur(s.profTax / 12)}`}       sub />}
+                    {s.otherCharges > 0  && <Row label="Other Charges"           value={`– ${cur(s.otherCharges / 12)}`}  sub />}
+                    {(r.otherPayrollDed ?? 0) > 0 && <Row label="Other Payroll Ded." value={`– ${cur(r.otherPayrollDed / 12)}`} sub />}
+                    <div style={{ height:1, background:"rgba(var(--accent-primary-rgb),0.25)", margin:"6px 0" }} />
+                    <Row label="Monthly In-Hand"            value={cur(r.monthly.finalInHand)}               bold highlight="green" />
+                  </div>
 
                   {r.totalBonus > 0 && (
                     <div style={{ marginTop:12, padding:"10px 12px", background:"rgba(var(--accent-primary-rgb),0.06)", border:"1px solid rgba(var(--accent-primary-rgb),0.15)", borderRadius: "var(--radius-md)" }}>
