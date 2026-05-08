@@ -2,6 +2,77 @@
 // FINANCE PLANNER  •  Root component + Landing page + Router
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Pure function: upserts __epf_auto__ and __nps_auto__ based on winning salary regime.
+// Returns a new sip array. Safe to call whenever dashState changes due to salary save/delete.
+function syncAutoInstruments(dashState) {
+  const sip = (dashState.sip || []).filter(
+    i => i.id !== "__epf_auto__" && i.id !== "__nps_auto__"
+  );
+
+  const newFIH = dashState.newTax?._finalInHand ?? -Infinity;
+  const oldFIH = dashState.oldTax?._finalInHand ?? -Infinity;
+  const winner   = newFIH >= oldFIH ? dashState.newTax : dashState.oldTax;
+  const isNewTax = winner === dashState.newTax;
+
+  if (!winner) return sip; // both salary slots cleared — remove auto instruments
+
+  const s = winner;
+  const actualBase = s.salaryMode === "ctc"
+    ? (s.ctc ?? 0) * ((s.baseP ?? 0) / 100)
+    : (s.monthlyBasic ?? 0) * 12;
+
+  // EPF
+  const monthlyEPF = actualBase * ((s.empEPFp ?? 0) + (s.empPFp ?? 0)) / 100 / 12;
+  const existingEPF = (dashState.sip || []).find(i => i.id === "__epf_auto__");
+  sip.push({
+    lumpsum: 0,
+    startDate: `3-${new Date().getFullYear()}`,
+    years: 30,
+    ...existingEPF,
+    id: "__epf_auto__",
+    name: "Salary EPF",
+    mode: "rd",
+    instrumentType: "epf",
+    monthlySIP: monthlyEPF,
+    returnRate: 8.25,
+    compounding: "yearly",
+  });
+
+  // NPS
+  let monthlyNPS = 0;
+  if (isNewTax) {
+    const npsLimit = actualBase * 0.14;
+    monthlyNPS = (
+      Math.min(s.nps ?? 0, npsLimit) +
+      Math.min(s.empNPSSelf ?? 0, actualBase * 0.10) +
+      Math.min(s.empNPS1B ?? 0, 50000)
+    ) / 12;
+  } else {
+    const d80CCD2Limit = (s.govtEmployee ? 0.14 : 0.10) * actualBase;
+    monthlyNPS = (
+      Math.min(s.sec80CCD2 ?? 0, d80CCD2Limit) +
+      Math.min(s.empNPSSelf ?? 0, actualBase * 0.10) +
+      Math.min(s.sec80CCD ?? 0, 50000)
+    ) / 12;
+  }
+  const existingNPS = (dashState.sip || []).find(i => i.id === "__nps_auto__");
+  sip.push({
+    lumpsum: 0,
+    startDate: `3-${new Date().getFullYear()}`,
+    years: 30,
+    returnRate: 10,
+    ...existingNPS,
+    id: "__nps_auto__",
+    name: "Salary NPS",
+    mode: "rd",
+    instrumentType: "nps",
+    monthlySIP: monthlyNPS,
+    compounding: "yearly",
+  });
+
+  return sip;
+}
+
 import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth, DEFAULTS, CALC_DEFAULTS } from "./auth-context";
@@ -17,7 +88,7 @@ import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
-import { Wallet, TrendingUp, Banknote, Percent, ReceiptIndianRupee, ShieldUser, UserLock, X, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
+import { Wallet, TrendingUp, Banknote, Percent, Menu, ReceiptIndianRupee, ShieldUser, UserLock, X, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
@@ -733,12 +804,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
             boxShadow: "0 2px 12px rgba(0,0,0,0.2)",
           }}
         >
-          {[0, 1, 2].map(i => (
-            <span key={i} style={{
-              display: "block", width: 18, height: 2,
-              background: "var(--text-secondary)", borderRadius: 0,
-            }} />
-          ))}
+          <Menu size={18} color="var(--text-secondary)" />
         </button>
 
         {/* Auth pill — top right, scrolls with the page */}
@@ -933,7 +999,8 @@ function AppInner({ states, setters }) {
         // Replace the single slot (strip the UI-only step field); preserve id if updating
         const { step: _s, ...clean } = calcState;
         const existingId = prev[type]?.id;
-        return { ...prev, [type]: { id: existingId || genId(), savedAt: Date.now(), ...clean } };
+        const next = { ...prev, [type]: { id: existingId || genId(), savedAt: Date.now(), ...clean } };
+        return { ...next, sip: syncAutoInstruments(next) };
       }
       // sip / swp / loan — update in place if id already exists
       const existingIdx = prev[type].findIndex(i => i.id === calcState.id);
@@ -1087,6 +1154,7 @@ function AppInner({ states, setters }) {
             ? <Dashboard
                 dashboardState={states.dashboardState}
                 setDashboardState={setters.setDashboardState}
+                onSyncAuto={syncAutoInstruments}
                 onEditNewTax={() => {
                   setters.setNewTaxState({ ...states.dashboardState.newTax, step: 3 });
                   navigate("/new-tax");

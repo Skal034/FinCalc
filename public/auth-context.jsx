@@ -81,7 +81,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { salaryGrowth: 8, retirementYears: 30, items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
@@ -89,15 +89,18 @@ export const DEFAULTS = {
 // is renamed, moved, split, or its type changes. Adding brand-new fields with
 // a default value in DEFAULTS does NOT require a migration — the merge below
 // handles that automatically.
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 // Merges saved state with current defaults so new top-level and nested fields
 // are always present, then runs any pending migrations in order.
 function normalizeState(saved) {
-  // Deep-merge known nested objects so new sub-fields get their defaults
+  // Deep-merge known nested objects so new sub-fields get their defaults.
+  // Exclude removed v2 static balance fields from the merge so they don't
+  // get re-injected from DEFAULTS when loading old encrypted blobs mid-migration.
+  const { epfBalance: _e, vpfBalance: _v, gpfBalance: _g, npsBalance: _n, ...savedHoldings } = saved.holdings || {};
   const holdings = {
     ...DEFAULTS.dashboard.holdings,
-    ...(saved.holdings || {}),
+    ...savedHoldings,
     items: Array.isArray(saved.holdings?.items) ? saved.holdings.items : [],
     stocks: Array.isArray(saved.holdings?.stocks) ? saved.holdings.stocks : [],
   };
@@ -136,6 +139,27 @@ function normalizeState(saved) {
           };
         }
         break;
+      case 2: {
+        // v2 → v3: epfBalance/vpfBalance/gpfBalance/npsBalance static fields removed.
+        // Convert any non-zero balances into RD instrument items in sip[].
+        const yr = new Date().getFullYear();
+        const mkId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+        const sipSeeds = [...(merged.sip || [])];
+        const epfBal = parseFloat(merged.holdings?.epfBalance) || 0;
+        const vpfBal = parseFloat(merged.holdings?.vpfBalance) || 0;
+        const gpfBal = parseFloat(merged.holdings?.gpfBalance) || 0;
+        const npsBal = parseFloat(merged.holdings?.npsBalance) || 0;
+        if (epfBal > 0) sipSeeds.push({ id: "__epf_auto__", name: "Salary EPF", mode: "rd", instrumentType: "epf", lumpsum: epfBal, monthlySIP: 0, returnRate: 8.25, compounding: "yearly", startDate: `3-${yr}`, years: merged.holdings?.retirementYears ?? 30, inflationRate: 5, savedAt: Date.now() });
+        if (npsBal > 0) sipSeeds.push({ id: "__nps_auto__", name: "Salary NPS", mode: "rd", instrumentType: "nps", lumpsum: npsBal, monthlySIP: 0, returnRate: 10, compounding: "yearly", startDate: `3-${yr}`, years: merged.holdings?.retirementYears ?? 30, inflationRate: 5, savedAt: Date.now() });
+        if (vpfBal > 0) sipSeeds.push({ id: mkId(), name: "VPF", mode: "rd", lumpsum: vpfBal, monthlySIP: 0, returnRate: 8.25, compounding: "yearly", startDate: `3-${yr}`, years: 30, inflationRate: 5, savedAt: Date.now() });
+        if (gpfBal > 0) sipSeeds.push({ id: mkId(), name: "GPF", mode: "rd", lumpsum: gpfBal, monthlySIP: 0, returnRate: 8.0,  compounding: "yearly", startDate: `3-${yr}`, years: 30, inflationRate: 5, savedAt: Date.now() });
+        merged.sip = sipSeeds;
+        if (merged.holdings) {
+          const { epfBalance: _e, vpfBalance: _v, gpfBalance: _g, npsBalance: _n, ...restHoldings } = merged.holdings;
+          merged.holdings = restHoldings;
+        }
+        break;
+      }
       default:
         break;
     }

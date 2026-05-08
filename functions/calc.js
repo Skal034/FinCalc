@@ -924,15 +924,11 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
   ].filter(Boolean).join("\n");
 
   const nwSipCap           = sipItems.reduce((s, i) => s + (i.lumpsum || 0), 0);
-  const nwPF               = parseFloat(holdings?.pfBalance)  || 0;
-  const nwNPS              = parseFloat(holdings?.npsBalance) || 0;
   const nwOtherItems       = holdings?.items || [];
   const nwTotalLiabilities = loanItems.reduce((s, i) => s + getRemainingBalance(i), 0);
-  const nwTotalAssets      = nwSipCap + nwPF + nwNPS + nwOtherItems.reduce((s, it) => s + (it.amount || 0), 0);
+  const nwTotalAssets      = nwSipCap + nwOtherItems.reduce((s, it) => s + (it.amount || 0), 0);
   const nwAssetLines       = [
-    nwSipCap > 0 && `  - SIP Invested Capital: ${fmt(nwSipCap)}`,
-    nwPF     > 0 && `  - Provident Fund (accumulated): ${fmt(nwPF)}`,
-    nwNPS    > 0 && `  - NPS (accumulated): ${fmt(nwNPS)}`,
+    nwSipCap > 0 && `  - SIP / FD / RD / EPF / NPS Invested Capital: ${fmt(nwSipCap)}`,
     ...nwOtherItems.map(it => `  - ${it.label}: ${fmt(it.amount)}`),
   ].filter(Boolean).join("\n") || "  No assets recorded yet";
 

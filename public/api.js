@@ -153,10 +153,16 @@ export async function apiFetchStream(path, body, onChunk) {
 // ── Debounced calculation hook ────────────────────────────────────────────────
 
 const DEBOUNCE_MS = 350;
+// Overlay only appears if the API is still running after this many ms.
+// Fast responses (< 1000ms) complete silently without any visible flash.
+const LOADING_DISPLAY_DELAY_MS = 1000;
 
 /**
  * Post `state` to `endpoint` after a short debounce and return the computed
  * result.  Manages loading and error state for the calling component.
+ *
+ * The `loading` flag returned is deliberately delayed by LOADING_DISPLAY_DELAY_MS
+ * so that fast API responses don't cause a jarring overlay flash while typing.
  *
  * @param {string}  endpoint      e.g. "/api/calc/sip"
  * @param {object}  state         Calculator input state (serialised via JSON)
@@ -164,11 +170,12 @@ const DEBOUNCE_MS = 350;
  * @returns {{ result, loading, error }}
  */
 export function useCalcResult(endpoint, state, defaultResult) {
-  const [result, setResult] = useState(defaultResult);
-  const [loading, setLoading] = useState(false);
-  const [error,   setError]   = useState(null);
-  const timerRef = useRef(null);
-  const calcLog  = useRef(logger.child(endpoint.replace("/api/calc/", ""))).current;
+  const [result,         setResult]         = useState(defaultResult);
+  const [displayLoading, setDisplayLoading] = useState(false);
+  const [error,          setError]          = useState(null);
+  const timerRef        = useRef(null);
+  const displayTimerRef = useRef(null);
+  const calcLog = useRef(logger.child(endpoint.replace("/api/calc/", ""))).current;
 
   // Use the JSON string as a stable dep so deep-equal changes trigger a fetch
   const stateKey = JSON.stringify(state);
@@ -176,7 +183,11 @@ export function useCalcResult(endpoint, state, defaultResult) {
   useEffect(() => {
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(async () => {
-      setLoading(true);
+      // Show overlay only if the API is still running after the display delay
+      displayTimerRef.current = setTimeout(
+        () => setDisplayLoading(true),
+        LOADING_DISPLAY_DELAY_MS
+      );
       setError(null);
       try {
         const data = await apiFetch(endpoint, state);
@@ -186,13 +197,17 @@ export function useCalcResult(endpoint, state, defaultResult) {
         calcLog.error("calculation failed", err.message);
         setError(err.message);
       } finally {
-        setLoading(false);
+        clearTimeout(displayTimerRef.current);
+        setDisplayLoading(false);
       }
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timerRef.current);
+    return () => {
+      clearTimeout(timerRef.current);
+      clearTimeout(displayTimerRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint, stateKey]);
 
-  return { result, loading, error };
+  return { result, loading: displayLoading, error };
 }

@@ -42,26 +42,49 @@ export const DEFAULT_GOAL = {
 
 // ── shared: PF/NPS corpus projection ─────────────────────────────────────────
 // Mirrors the logic in HoldingsCard so the Dashboard can pass values downstream.
-export function computeRetirementCorpora(holdings, winner) {
-  const h      = holdings ?? {};
-  const pfVal  = (parseFloat(h.epfBalance) || 0)
-               + (parseFloat(h.vpfBalance) || 0)
-               + (parseFloat(h.gpfBalance) || 0);
-  const npsVal = parseFloat(h.npsBalance) || 0;
-  const salG   = (parseFloat(h.salaryGrowth) || 8) / 100;
-  const yrs    = Math.max(1, parseFloat(h.retirementYears) || 30);
-  let pf = pfVal, nps = npsVal;
-  if (winner) {
-    const aPF  = (winner.empPF  || 0) + (winner.empEPF  || 0);
-    const aVGPF= (winner.vpf    || 0) + (winner.gpf     || 0);
-    const aNPS = (winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0);
+export function computeRetirementCorpora(holdings, _winner, sipItems = []) {
+  const h    = holdings ?? {};
+  const salG = (parseFloat(h.salaryGrowth) || 8) / 100;
+  const yrs  = Math.max(1, parseFloat(h.retirementYears) || 30);
+
+  const epfItem = sipItems.find(i => i.id === "__epf_auto__");
+  const npsItem = sipItems.find(i => i.id === "__nps_auto__");
+
+  // Compute current values using the same bankCurrentValue-like formula
+  const now  = new Date();
+  const emr  = (rate, comp) => {
+    const r = rate / 100;
+    if (comp === "yearly") return Math.pow(1 + r, 1 / 12) - 1;
+    if (comp === "monthly") return r / 12;
+    return Math.pow(1 + r / 4, 1 / 3) - 1;
+  };
+  const bankVal = item => {
+    if (!item) return 0;
+    const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
+    const n = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+    const r = emr(item.returnRate || 0, item.compounding ?? "yearly");
+    const lumpsumFV = (item.lumpsum || 0) * Math.pow(1 + r, n);
+    if (!r || !n) return lumpsumFV + (item.monthlySIP || 0) * n;
+    return lumpsumFV + (item.monthlySIP || 0) * (Math.pow(1 + r, n) - 1) / r;
+  };
+
+  const pfCurrentValue  = bankVal(epfItem);
+  const npsCurrentValue = bankVal(npsItem);
+
+  const pfRate  = (epfItem?.returnRate ?? 8.25) / 100;
+  const npsRate = (npsItem?.returnRate ?? 10) / 100;
+  const annualEPF = (epfItem?.monthlySIP ?? 0) * 12;
+  const annualNPS = (npsItem?.monthlySIP ?? 0) * 12;
+
+  let pf = pfCurrentValue, nps = npsCurrentValue;
+  if (epfItem || npsItem) {
     for (let y = 0; y < yrs; y++) {
       const g = Math.pow(1 + salG, y);
-      pf  = (pf  + (aPF + aVGPF) * g) * 1.0815;
-      nps = (nps + aNPS * g)           * 1.10;
+      pf  = (pf  + annualEPF * g) * (1 + pfRate);
+      nps = (nps + annualNPS * g) * (1 + npsRate);
     }
   }
-  return { pfCorpus: pf, npsCorpus: nps, pfCurrentValue: pfVal, npsCurrentValue: npsVal };
+  return { pfCorpus: pf, npsCorpus: nps, pfCurrentValue, npsCurrentValue };
 }
 
 // ── Pure computation helpers ──────────────────────────────────────────────────

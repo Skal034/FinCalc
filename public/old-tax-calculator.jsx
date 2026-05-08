@@ -748,7 +748,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
 
         <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:22, gap:10 }}>
           <button onClick={()=>setStep(Math.max(0,step-1))} disabled={step===0}
-            style={{ padding:"11px 26px", borderRadius: "var(--radius-md)", border:"1.5px solid var(--input-border)", background:"var(--card-bg)", color:step===0?"var(--text-disabled)":"var(--text-secondary)", fontWeight:700, fontSize:14, cursor:step===0?"not-allowed":"pointer", flexShrink:0 }}>← Back</button>
+            style={{ padding:"11px 26px", borderRadius: "var(--radius-md)", border:"1.5px solid var(--input-border)", background:"var(--card-bg)", color:step===0?"var(--text-disabled)":"var(--text-secondary)", fontWeight:700, fontSize:14, cursor:step===0?"not-allowed":"pointer", flexShrink:0 }}>Back</button>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"flex-end" }}>
             {step<3
               ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius: "var(--radius-md)", border:"none", background:GRAD, color:"var(--button-text)", fontWeight:700, fontSize:14, cursor:"pointer", boxShadow:"0 4px 16px rgba(var(--color-slate-rgb),0.3)" }}>Next</button>
@@ -760,7 +760,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
 
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(var(--color-slate-rgb),0.3)" />
       <FloatingAddToDashboard
-        onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => { const { step: _s, ...clean } = state; onAddToDashboard(clean); }}
+        onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => { const { step: _s, ...clean } = state; onAddToDashboard({ ...clean, _finalInHand: r.finalInHand }); }}
         grad={GRAD}
         shadow="rgba(var(--color-slate-rgb),0.3)"
         isEditing={isEditing}

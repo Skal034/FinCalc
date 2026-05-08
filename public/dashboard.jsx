@@ -177,8 +177,9 @@ function bankCurrentValue(item, now = new Date()) {
   const r   = emr(item.returnRate || 0, item.compounding ?? "quarterly");
   if (item.mode === "fd") return (item.lumpsum || 0) * Math.pow(1 + r, n);
   if (item.mode === "rd") {
-    if (!r || !n) return (item.monthlySIP || 0) * n;
-    return (item.monthlySIP || 0) * (Math.pow(1 + r, n) - 1) / r;
+    const lumpsumFV = (item.lumpsum || 0) * Math.pow(1 + r, n);
+    if (!r || !n) return lumpsumFV + (item.monthlySIP || 0) * n;
+    return lumpsumFV + (item.monthlySIP || 0) * (Math.pow(1 + r, n) - 1) / r;
   }
   return 0;
 }
@@ -777,9 +778,9 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, navMap = {}, stockPriceMap = {}, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, navMap = {}, stockPriceMap = {}, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
   const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
-  const h   = holdings ?? { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, salaryGrowth: 8, retirementYears: 30, items: [] };
+  const h   = holdings ?? { salaryGrowth: 8, retirementYears: 30, items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput,   setLabelInput]   = useState("");
   const [rawAmt,       setRawAmt]       = useState("");
@@ -805,18 +806,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   });
   const totalLiabilities = loanBalances.reduce((s, l) => s + l.remaining, 0);
 
-  // ── PF / NPS visibility ────────────────────────────────────────────────────
-  const winner = (newR && oldR)
-    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
-    : (newR || oldR);
-  const hasPF  = winner ? (winner.empEPF ?? 0) + (winner.empPF ?? 0) > 0 : false;
-  const hasVPF = winner ? (winner.vpf  ?? 0) > 0 : false;
-  const hasGPF = winner ? (winner.gpf  ?? 0) > 0 : false;
-  const hasNPS = winner ? (winner.empNPS ?? 0) > 0 : false;
-
   // ── Totals ─────────────────────────────────────────────────────────────────
-  const pfVal           = (parseFloat(h.epfBalance) || 0) + (parseFloat(h.vpfBalance) || 0) + (parseFloat(h.gpfBalance) || 0);
-  const npsVal          = parseFloat(h.npsBalance) || 0;
   const otherAssets     = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
   const sipCurrentTotal  = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
   const fdItems          = sipItems.filter(i => i.mode === "fd");
@@ -827,26 +817,26 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     const d = stockPriceMap[st.symbol];
     return sum + (d ? (st.units || 0) * d.priceINR : 0);
   }, 0);
-  const totalAssets     = sipCurrentTotal + stocksTotal + pfVal + npsVal + otherAssets;
+  const totalAssets     = sipCurrentTotal + stocksTotal + otherAssets;
   const netWorth        = totalAssets - totalLiabilities;
 
-  // ── Retirement projection (uses winner annual contributions + holdings accumulated) ──
+  // ── Retirement projection (seeded from auto instruments) ──────────────────
+  const epfItem = sipItems.find(i => i.id === "__epf_auto__");
+  const npsItem = sipItems.find(i => i.id === "__nps_auto__");
+  const showRetirement = !!(epfItem || npsItem);
   const retSalaryGrowth = (parseFloat(h.salaryGrowth) || 8) / 100;
   const retYears        = Math.max(1, parseFloat(h.retirementYears) || 30);
-  const pfRate          = 0.0815;
-  const npsRate         = 0.10;
-  let pfProjected  = pfVal;
-  let npsProjected = npsVal;
-  const showRetirement = (winner && ((winner.empPF || 0) + (winner.empEPF || 0) + (winner.empNPS || 0) + (winner.vpf || 0) + (winner.gpf || 0)) > 0)
-    || (pfVal + npsVal) > 0;
-  if (showRetirement && winner) {
-    const annualPF     = (winner.empPF || 0) + (winner.empEPF || 0);
-    const annualVPFGPF = (winner.vpf || 0) + (winner.gpf || 0);
-    const annualNPS    = (winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0);
+  const pfRate          = (epfItem?.returnRate ?? 8.25) / 100;
+  const npsRate         = (npsItem?.returnRate ?? 10) / 100;
+  let pfProjected  = epfItem ? bankCurrentValue(epfItem, now) : 0;
+  let npsProjected = npsItem ? bankCurrentValue(npsItem, now) : 0;
+  if (showRetirement) {
+    const annualEPF = (epfItem?.monthlySIP ?? 0) * 12;
+    const annualNPS = (npsItem?.monthlySIP ?? 0) * 12;
     for (let y = 0; y < retYears; y++) {
       const g = Math.pow(1 + retSalaryGrowth, y);
-      pfProjected  = (pfProjected  + (annualPF + annualVPFGPF) * g) * (1 + pfRate);
-      npsProjected = (npsProjected + annualNPS * g)                  * (1 + npsRate);
+      pfProjected  = (pfProjected  + annualEPF * g) * (1 + pfRate);
+      npsProjected = (npsProjected + annualNPS * g) * (1 + npsRate);
     }
   }
 
@@ -1285,85 +1275,138 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       )}
 
       {/* ── PF, NPS & Retirement ── */}
-      <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-      {secToggle("pf", "PF, NPS & Retirement", "MANUAL", C_AMB, pfVal + npsVal, C_AMB)}
-      {secOpen.pf && <>
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>Enter any corpus accumulated in these accounts, even if you are not currently contributing.</div>
-          <div style={{ marginBottom: 10 }}>
-            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>EPF Balance (Employee + Employer)</div>
-            <input type="text" inputMode="numeric" placeholder="0"
-              value={h.epfBalance ? fmtINR(h.epfBalance) : ""}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, epfBalance: s ? parseFloat(s) : 0 })); }}
-              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
-          </div>
-          <div style={{ marginBottom: 10 }}>
-            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>VPF Balance (Voluntary PF)</div>
-            <input type="text" inputMode="numeric" placeholder="0"
-              value={h.vpfBalance ? fmtINR(h.vpfBalance) : ""}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, vpfBalance: s ? parseFloat(s) : 0 })); }}
-              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
-          </div>
-          <div style={{ marginBottom: 10 }}>
-            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>GPF Balance (General PF — Govt employees)</div>
-            <input type="text" inputMode="numeric" placeholder="0"
-              value={h.gpfBalance ? fmtINR(h.gpfBalance) : ""}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, gpfBalance: s ? parseFloat(s) : 0 })); }}
-              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
-          </div>
-          <div>
-            <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>NPS Accumulated Balance</div>
-            <input type="text" inputMode="numeric" placeholder="0"
-              value={h.npsBalance ? fmtINR(h.npsBalance) : ""}
-              onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) upd(p => ({ ...p, npsBalance: s ? parseFloat(s) : 0 })); }}
-              style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+      {showRetirement && <>
+        <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+        {secToggle("pf", "PF, NPS & Retirement", "AUTO", C_AMB, null, C_AMB)}
+        {secOpen.pf && <>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>
+            Managed automatically from your saved salary. Edit the starting balance, start year, and horizon here. Open the instrument card to view full projections.
           </div>
 
-          {/* ── Retirement Projection settings ── */}
-          {showRetirement && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Retirement Projection Settings</div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <div style={{ flex: "1 1 140px" }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Salary Growth % / yr</div>
-                  <input type="number" placeholder="8" min="0" max="30"
-                    value={h.salaryGrowth ?? 8}
-                    onChange={e => upd(p => ({ ...p, salaryGrowth: parseFloat(e.target.value) || 0 }))}
+          {/* ── EPF ── */}
+          {epfItem && (
+            <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "10px 12px", marginBottom: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--color-green)", fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>EPF</span>
+                <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>Salary EPF</span>
+                <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: 10 }}>8.25% p.a. · Yearly</span>
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, marginBottom: 8 }}>
+                Monthly contribution: <b style={{ color: "var(--text-secondary)" }}>{cur(epfItem.monthlySIP || 0)}</b> (locked — set in salary)
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <div style={{ flex: "1 1 120px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Current Balance (₹)</div>
+                  <input type="text" inputMode="numeric" placeholder="0"
+                    value={epfItem.lumpsum ? fmtINR(epfItem.lumpsum) : ""}
+                    onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) onSipItemChange("__epf_auto__", { lumpsum: s ? parseFloat(s) : 0 }); }}
                     style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
                 </div>
-                <div style={{ flex: "1 1 140px" }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Years to Retirement</div>
+                <div style={{ flex: "1 1 90px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Start Year</div>
+                  <input type="number" placeholder={new Date().getFullYear()} min="2000" max="2060"
+                    value={epfItem.startDate ? parseInt(epfItem.startDate.split("-")[1]) : new Date().getFullYear()}
+                    onChange={e => onSipItemChange("__epf_auto__", { startDate: `3-${e.target.value}` })}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+                <div style={{ flex: "1 1 90px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Years Horizon</div>
                   <input type="number" placeholder="30" min="1" max="50"
-                    value={h.retirementYears ?? 30}
-                    onChange={e => upd(p => ({ ...p, retirementYears: parseInt(e.target.value) || 1 }))}
+                    value={epfItem.years ?? 30}
+                    onChange={e => onSipItemChange("__epf_auto__", { years: parseInt(e.target.value) || 1 })}
                     style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
                 </div>
               </div>
             </div>
           )}
+
+          {/* ── NPS ── */}
+          {npsItem && (
+            <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "10px 12px", marginBottom: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: C_AMB, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>NPS</span>
+                <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>Salary NPS</span>
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, marginBottom: 8 }}>
+                Monthly contribution: <b style={{ color: "var(--text-secondary)" }}>{cur(npsItem.monthlySIP || 0)}</b> (locked — set in salary)
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <div style={{ flex: "1 1 120px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Current Balance (₹)</div>
+                  <input type="text" inputMode="numeric" placeholder="0"
+                    value={npsItem.lumpsum ? fmtINR(npsItem.lumpsum) : ""}
+                    onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) onSipItemChange("__nps_auto__", { lumpsum: s ? parseFloat(s) : 0 }); }}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+                <div style={{ flex: "1 1 90px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Start Year</div>
+                  <input type="number" placeholder={new Date().getFullYear()} min="2000" max="2060"
+                    value={npsItem.startDate ? parseInt(npsItem.startDate.split("-")[1]) : new Date().getFullYear()}
+                    onChange={e => onSipItemChange("__nps_auto__", { startDate: `3-${e.target.value}` })}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+                <div style={{ flex: "1 1 90px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Years Horizon</div>
+                  <input type="number" placeholder="30" min="1" max="50"
+                    value={npsItem.years ?? 30}
+                    onChange={e => onSipItemChange("__nps_auto__", { years: parseInt(e.target.value) || 1 })}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+                <div style={{ flex: "1 1 90px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Return % p.a.</div>
+                  <input type="number" placeholder="10" min="1" max="30" step="0.1"
+                    value={npsItem.returnRate ?? 10}
+                    onChange={e => onSipItemChange("__nps_auto__", { returnRate: parseFloat(e.target.value) || 10 })}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Retirement Projection settings ── */}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
+            <div style={{ flex: "1 1 140px" }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Salary Growth % / yr</div>
+              <input type="number" placeholder="8" min="0" max="30"
+                value={h.salaryGrowth ?? 8}
+                onChange={e => upd(p => ({ ...p, salaryGrowth: parseFloat(e.target.value) || 0 }))}
+                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+            </div>
+            <div style={{ flex: "1 1 140px" }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Years to Retirement</div>
+              <input type="number" placeholder="30" min="1" max="50"
+                value={h.retirementYears ?? 30}
+                onChange={e => upd(p => ({ ...p, retirementYears: parseInt(e.target.value) || 1 }))}
+                style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+            </div>
+          </div>
+
           {/* ── Retirement Corpus Projection ── */}
-          {showRetirement && <>
           <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
           {secHead("Retirement Corpus Projection", "PROJECTED", SNAP_ACC)}
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
-            At {h.salaryGrowth ?? 8}% salary growth · EPF/VPF/GPF @ 8.15% p.a. · NPS @ 10% p.a. · {h.retirementYears ?? 30} years
-            {(pfVal + npsVal) > 0 && " · Includes existing balances"}
+            At {h.salaryGrowth ?? 8}% salary growth · EPF @ {epfItem?.returnRate ?? 8.25}% · NPS @ {npsItem?.returnRate ?? 10}% · {h.retirementYears ?? 30} years
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
-            <div style={{ background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
-              <div style={{ color: "var(--color-green)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>EPF + VPF + GPF Corpus</div>
-              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22 }}>{lakh(Math.round(pfProjected))}</div>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Employee + Employer PF + voluntary contributions</div>
-            </div>
-            <div style={{ background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
-              <div style={{ color: SNAP_ACC, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>NPS Corpus</div>
-              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22 }}>{lakh(Math.round(npsProjected))}</div>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Employer + own NPS contributions</div>
-            </div>
+            {epfItem && (
+              <div style={{ background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
+                <div style={{ color: "var(--color-green)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>EPF Corpus</div>
+                <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22 }}>{lakh(Math.round(pfProjected))}</div>
+                <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Employee + Employer contributions</div>
+              </div>
+            )}
+            {npsItem && (
+              <div style={{ background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
+                <div style={{ color: SNAP_ACC, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>NPS Corpus</div>
+                <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22 }}>{lakh(Math.round(npsProjected))}</div>
+                <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>Employer + own NPS contributions</div>
+              </div>
+            )}
           </div>
           <div style={{ color: "var(--text-muted)", fontSize: 10 }}>
             * Illustrative only. Actual corpus depends on fund performance, withdrawal rules, and tax treatment at maturity.
           </div>
-          </>}
+        </>}
       </>}
 
       {/* ── Other Holdings ── */}
@@ -1537,7 +1580,7 @@ function computeMissedMonths(lastRolledOverMonth) {
   return missed;
 }
 
-function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner }) {
+function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings }) {
   let obAdjustment = 0;
   const missedWithdrawals = {}; // { [monthId]: [{ name, amount }] }
 
@@ -1599,33 +1642,13 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
   for (let i = 0; i < 11; i++) { w = nextMonthId(w); keep.add(w); }
   const trimmedRecords = monthlyRecords.filter(r => keep.has(r.id));
 
-  // PF/NPS: add monthly contributions for each missed month
-  let updatedHoldings = holdings ? { ...holdings } : null;
-  if (updatedHoldings && winner) {
-    const n = missedMonths.length;
-    const monthlyEPF = ((winner.empEPF || 0) + (winner.empPF || 0)) / 12;
-    const monthlyVPF = (winner.vpf  || 0) / 12;
-    const monthlyGPF = (winner.gpf  || 0) / 12;
-    const monthlyNPS = ((winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0)) / 12;
-    updatedHoldings = {
-      ...updatedHoldings,
-      epfBalance: (parseFloat(updatedHoldings.epfBalance) || 0) + monthlyEPF * n,
-      vpfBalance: (parseFloat(updatedHoldings.vpfBalance) || 0) + monthlyVPF * n,
-      gpfBalance: (parseFloat(updatedHoldings.gpfBalance) || 0) + monthlyGPF * n,
-      npsBalance: (parseFloat(updatedHoldings.npsBalance) || 0) + monthlyNPS * n,
-    };
-  }
-
-  return { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals };
+  return { updatedSips, trimmedRecords, updatedHoldings: holdings ? { ...holdings } : null, obAdjustment, missedWithdrawals };
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
-export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, newR, oldR }) {
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings }) {
   const n = missedMonths.length;
   const curLabel = monthLabel(effectiveNow ?? currentMonthId());
-  const winner = (newR && oldR)
-    ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
-    : (newR || oldR);
 
   const sipContribs = sipItems.filter(item =>
     item.mode !== "fd" && item.mode !== "rd" && (item.monthlySIP || 0) > 0
@@ -1698,20 +1721,8 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
     }
   }
 
-  const pfContribs = [];
-  if (winner) {
-    const monthlyEPF = ((winner.empEPF || 0) + (winner.empPF || 0)) / 12;
-    const monthlyVPF = (winner.vpf  || 0) / 12;
-    const monthlyGPF = (winner.gpf  || 0) / 12;
-    const monthlyNPS = ((winner.empNPS || 0) + (winner.empNPSSelf || 0) + (winner.empNPS1B || 0)) / 12;
-    if (monthlyEPF > 0) pfContribs.push({ label: "EPF (Employee + Employer)", total: monthlyEPF * n });
-    if (monthlyVPF > 0) pfContribs.push({ label: "VPF",                        total: monthlyVPF * n });
-    if (monthlyGPF > 0) pfContribs.push({ label: "GPF",                        total: monthlyGPF * n });
-    if (monthlyNPS > 0) pfContribs.push({ label: "NPS",                        total: monthlyNPS * n });
-  }
-
   const handleConfirm = () => {
-    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, winner });
+    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings });
     onConfirm(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals);
   };
 
@@ -1750,7 +1761,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
         </div>
 
         {/* What will be updated */}
-        {(sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || pfContribs.length > 0 || loanPrepayPreviews.length > 0) && (
+        {(sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || loanPrepayPreviews.length > 0) && (
           <div style={{ marginTop: 16 }}>
             <div style={sectionHead}>What will be updated</div>
 
@@ -1844,20 +1855,6 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
               </>
             )}
 
-            {pfContribs.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>
-                  PF &amp; NPS contributions {n > 1 ? `(×${n} months)` : ""}
-                </div>
-                {pfContribs.map((c, i) => (
-                  <div key={i} style={rowStyle}>
-                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{c.label}</span>
-                    <span style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12 }}>+{fmtAmt(c.total)}</span>
-                  </div>
-                ))}
-              </>
-            )}
-
             {loanPrepayPreviews.length > 0 && (
               <>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, marginBottom: 4 }}>Loan prepayments — already factored into projections</div>
@@ -1876,7 +1873,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
           </div>
         )}
 
-        {sipContribs.length === 0 && rdContribs.length === 0 && loanEmiPreviews.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && pfContribs.length === 0 && loanPrepayPreviews.length === 0 && (
+        {sipContribs.length === 0 && rdContribs.length === 0 && loanEmiPreviews.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && loanPrepayPreviews.length === 0 && (
           <div style={{ marginTop: 14, fontSize: 13, color: "var(--text-muted)", fontStyle: "italic" }}>
             No active contributions to apply. FD maturity values and loan balances are auto-calculated.
           </div>
@@ -3400,7 +3397,7 @@ const DASH_TABS = [
   { id: "tax",          label: "Tax & Salary"  },
 ];
 
-export default function Dashboard({ dashboardState, setDashboardState, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
+export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { isAdmin, user, authLoaded } = useAuth();
@@ -3410,7 +3407,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onEditNew
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { epfBalance: 0, vpfBalance: 0, gpfBalance: 0, npsBalance: 0, items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} } } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} } } = dashboardState;
 
   const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
@@ -3436,9 +3433,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onEditNew
 
   const needsRollover = missedMonths.length > 0 && !dismissedRollover;
 
-  const removeNewTax = () => setDashboardState(p => ({ ...p, newTax: null }));
-  const removeOldTax = () => setDashboardState(p => ({ ...p, oldTax: null }));
-  const removeSip    = id => setDashboardState(p => ({ ...p, sip:  p.sip.filter(i => i.id !== id) }));
+  const removeNewTax = () => setDashboardState(p => {
+    const next = { ...p, newTax: null };
+    return onSyncAuto ? { ...next, sip: onSyncAuto(next) } : next;
+  });
+  const removeOldTax = () => setDashboardState(p => {
+    const next = { ...p, oldTax: null };
+    return onSyncAuto ? { ...next, sip: onSyncAuto(next) } : next;
+  });
+  const removeSip    = id => {
+    if (id === "__epf_auto__" || id === "__nps_auto__") return; // lives with salary
+    setDashboardState(p => ({ ...p, sip:  p.sip.filter(i => i.id !== id) }));
+  };
   const removeSwp    = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
   const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
   const renameSip    = (id, name) => setDashboardState(p => ({ ...p, sip:  p.sip.map(i => i.id === id ? { ...i, name } : i) }));
@@ -3555,21 +3561,15 @@ export default function Dashboard({ dashboardState, setDashboardState, onEditNew
   const { result: dashCalcs, loading: dashLoading, error: dashError } = useCalcResult("/api/calc/dashboard", dashBatchInput, DEFAULT_DASH_RESULT);
   const { newR, oldR, sipResults, swpResults, loanResults } = dashCalcs;
 
-  // EPF: use the winning (or only available) regime's data
+  // EPF monthly from auto instrument
   const epfMonthly = useMemo(() => {
-    const winner = (newR && oldR)
-      ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
-      : (newR || oldR);
-    if (!winner) return 0;
-    return Math.round((winner.empEPF + winner.empPF) / 12);
-  }, [newR, oldR]);
+    const epfItem = sipItems.find(i => i.id === "__epf_auto__");
+    return Math.round(epfItem?.monthlySIP ?? 0);
+  }, [sipItems]);
 
   const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
-    const winner = (newR && oldR)
-      ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
-      : (newR || oldR);
-    return computeRetirementCorpora(holdings, winner);
-  }, [newR, oldR, holdings]);
+    return computeRetirementCorpora(holdings, null, sipItems);
+  }, [holdings, sipItems]);
 
   const bothTax     = !!(newR && oldR);
   const newWins     = bothTax ? newR.monthly.finalInHand >= oldR.monthly.finalInHand : null;
@@ -3596,8 +3596,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onEditNew
           navMap={navMap}
           monthlyRecords={monthlyRecords}
           holdings={holdings}
-          newR={newR}
-          oldR={oldR}
           effectiveNow={effectiveNow}
           onConfirm={(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals) => {
             // Snapshot the outgoing month so it appears in history
@@ -3820,6 +3818,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onEditNew
                   oldR={oldR}
                   holdings={holdings}
                   onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
+                  onSipItemChange={(id, patch) => setDashboardState(p => ({ ...p, sip: p.sip.map(i => i.id === id ? { ...i, ...patch } : i) }))}
                   navMap={navMap}
                   stockPriceMap={stockPriceMap}
                   effectiveNow={effectiveNow}

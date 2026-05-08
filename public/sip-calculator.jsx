@@ -359,6 +359,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const isRD       = mode === "rd";
   const isFD       = mode === "fd";
   const isBankMode = isRD || isFD;
+  const isEPF      = s.instrumentType === "epf";
+  const isNPS      = s.instrumentType === "nps";
+  const isPPF      = s.instrumentType === "ppf";
+  const isAutoInstrument = isEPF || isNPS; // managed by salary — most inputs read-only
 
   // ── Live NAV for linked mutual fund scheme ──────────────────────────────
   const [currentNAV,   setCurrentNAV]   = useState(null);
@@ -460,27 +464,49 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           <Card>
             <SectionTitle accent={ACCENT}>Investment Inputs</SectionTitle>
 
-            {/* ── Mode selector: SIP · RD · FD ─────────────────────── */}
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
-                {[
-                  { value: "sip", label: "SIP",  sub: "Mutual Fund" },
-                  { value: "rd",  label: "RD",   sub: "Recurring Deposit" },
-                  { value: "fd",  label: "FD",   sub: "Fixed Deposit" },
-                ].map(opt => (
-                  <button key={opt.value} onClick={() => set("mode")(opt.value)} style={{
-                    padding: "8px 6px", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer",
-                    background: mode === opt.value ? ACCENT : "transparent",
-                    color: mode === opt.value ? "var(--text-muted)" : "var(--text-secondary)",
-                    fontWeight: 700, fontSize: 12, lineHeight: 1.3, transition: "all 0.15s",
-                  }}>
-                    <div>{opt.label}</div>
-                    <div style={{ fontSize: 9, fontWeight: 600, opacity: 0.85 }}>{opt.sub}</div>
-                  </button>
-                ))}
+            {/* ── Mode selector: SIP · RD · FD · PPF (hidden for auto EPF/NPS) ── */}
+            {isAutoInstrument ? (
+              <div style={{ marginBottom: 14, padding: "10px 14px", background: "rgba(var(--accent-primary-rgb),0.07)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)" }}>
+                <div style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12, marginBottom: 3 }}>
+                  {isEPF ? "Salary EPF — Auto Instrument" : "Salary NPS — Auto Instrument"}
+                </div>
+                <div style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                  Managed automatically from your saved salary. Monthly contribution and rate are locked. Edit starting balance, start year, years{isNPS ? ", and return rate" : ""} below.
+                </div>
               </div>
-            </div>
+            ) : (
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
+                  {[
+                    { value: "sip", label: "SIP",  sub: "Mutual Fund", modeVal: "sip",  iType: undefined },
+                    { value: "rd",  label: "RD",   sub: "Recurring Deposit", modeVal: "rd", iType: undefined },
+                    { value: "fd",  label: "FD",   sub: "Fixed Deposit", modeVal: "fd", iType: undefined },
+                    { value: "ppf", label: "PPF",  sub: "Public Provident", modeVal: "rd", iType: "ppf" },
+                  ].map(opt => {
+                    const isActive = opt.value === "ppf" ? isPPF : (mode === opt.modeVal && !isPPF);
+                    return (
+                      <button key={opt.value} onClick={() => {
+                        if (opt.value === "ppf") {
+                          setState(p => ({ ...p, mode: "rd", instrumentType: "ppf", returnRate: 7.1, compounding: "yearly", years: p.years || 15 }));
+                          setRawReturnRate("7.1");
+                        } else {
+                          setState(p => ({ ...p, mode: opt.modeVal, instrumentType: undefined }));
+                        }
+                      }} style={{
+                        padding: "8px 4px", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer",
+                        background: isActive ? ACCENT : "transparent",
+                        color: isActive ? "var(--text-muted)" : "var(--text-secondary)",
+                        fontWeight: 700, fontSize: 11, lineHeight: 1.3, transition: "all 0.15s",
+                      }}>
+                        <div>{opt.label}</div>
+                        <div style={{ fontSize: 9, fontWeight: 600, opacity: 0.85 }}>{opt.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Fund category selector — SIP only */}
             {!isBankMode && (
@@ -513,10 +539,36 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             </div>
             )}
 
-            {/* Monthly amount — not for FD */}
-            {!isFD && <Input label={isRD ? "Monthly RD Installment" : "Monthly SIP Contribution"} value={s.monthlySIP} onChange={set("monthlySIP")} accent={ACCENT} tip={isRD ? "Fixed monthly amount deposited into your RD account at the bank." : "Fixed amount auto-debited from your bank each month and invested in the fund."} />}
-            {/* Principal / starting balance — not for RD */}
-            {!isRD && <Input label={isFD ? "Principal Amount" : "Starting Balance / Existing Corpus / Lumpsum Investment"} value={s.lumpsum} onChange={v => {
+            {/* Monthly amount — not for FD, read-only for auto instruments */}
+            {!isFD && (isAutoInstrument ? (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Monthly Contribution</div>
+                <div style={{ padding: "8px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>
+                  {cur(s.monthlySIP || 0)}
+                  <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11, marginLeft: 8 }}>locked — set by salary</span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <Input
+                  label={isPPF ? "Monthly PPF Contribution" : isRD ? "Monthly RD Installment" : "Monthly SIP Contribution"}
+                  value={s.monthlySIP}
+                  onChange={set("monthlySIP")}
+                  accent={ACCENT}
+                  tip={isPPF ? "PPF allows up to ₹1,50,000 per financial year (₹12,500/month)." : isRD ? "Fixed monthly amount deposited into your RD account at the bank." : "Fixed amount auto-debited from your bank each month and invested in the fund."}
+                />
+                {isPPF && (
+                  <div style={{ marginTop: -8, marginBottom: 10, padding: "7px 12px", background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)" }}>
+                    <span style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 11 }}>§80C: </span>
+                    <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                      ₹{Math.min((s.monthlySIP || 0) * 12, 150000).toLocaleString("en-IN")} / yr eligible · Annual limit ₹1,50,000 · EEE — fully tax-exempt
+                    </span>
+                  </div>
+                )}
+              </>
+            ))}
+            {/* Principal / starting balance — not for RD (EPF/NPS lumpsum always editable) */}
+            {(isAutoInstrument || !isRD) && <Input label={isAutoInstrument ? "Current Balance (Starting Corpus)" : isFD ? "Principal Amount" : "Starting Balance / Existing Corpus / Lumpsum Investment"} value={s.lumpsum} onChange={v => {
               if (!isBankMode && currentNAV && s.schemeCode) {
                 const lv = Number(v) || 0;
                 setState(p => ({ ...p, lumpsum: lv, units: +(lv / currentNAV.nav).toFixed(4) }));
@@ -613,10 +665,26 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               </>
             )}
 
-            <MonthYearPicker label={isFD ? "FD Start Date" : isRD ? "RD Start Date" : "SIP Start Date"} value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
+            {/* Start date — EPF/NPS: year-only (April locked); others: full picker */}
+            {isAutoInstrument ? (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Start Year (April)</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>April</span>
+                  <input type="number" min="2000" max="2060" placeholder={new Date().getFullYear()}
+                    value={s.startDate ? parseInt(s.startDate.split("-")[1]) : new Date().getFullYear()}
+                    onChange={e => set("startDate")(`3-${e.target.value}`)}
+                    style={{ ...selStyle, width: 90, textAlign: "center" }}
+                  />
+                </div>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 3 }}>Month locked to April — EPF/NPS compounds annually in March.</div>
+              </div>
+            ) : (
+              <MonthYearPicker label={isFD ? "FD Start Date" : (isRD ? (isPPF ? "PPF Start Date" : "RD Start Date") : "SIP Start Date")} value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
+            )}
             {!isBankMode && <Slider label="Step-up % per Year" value={s.stepUp} onChange={set("stepUp")} min={0} max={30} step={1} suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />}
 
-            {/* Compounding frequency — FD only */}
+            {/* Compounding frequency — FD only (PPF/EPF/NPS locked to yearly) */}
             {isFD && (
               <div style={{ marginBottom: 14 }}>
                 <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Compounding Frequency</div>
@@ -625,14 +693,29 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 </select>
               </div>
             )}
+            {(isPPF || isEPF) && (
+              <div style={{ marginBottom: 14, padding: "6px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Compounding: <b style={{ color: "var(--text-secondary)" }}>Yearly</b> (locked)</span>
+              </div>
+            )}
 
             <Slider label="Rate of Inflation" value={s.inflationRate} onChange={set("inflationRate")} min={1} max={15} step={0.5} suffix="%" accent={ACCENT} />
 
-            {/* Annual interest / return rate — float text input */}
-            {(() => {
+            {/* Annual interest / return rate */}
+            {isEPF ? (
+              <div style={{ marginBottom: 14, padding: "6px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Interest Rate: <b style={{ color: "var(--text-secondary)" }}>8.25% p.a.</b> (locked — EPF rate set by EPFO)</span>
+              </div>
+            ) : isPPF ? (
+              <div style={{ marginBottom: 14, padding: "6px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Interest Rate: <b style={{ color: "var(--text-secondary)" }}>7.1% p.a.</b> (current PPF rate, tax-free)</span>
+              </div>
+            ) : null}
+            {!isEPF && !isPPF && (() => {
               const rateLabel = isBankMode ? "Annual Interest Rate" : "Expected Rate of Return";
-              const rateTip   = isBankMode ? "Annual interest rate offered by the bank for this FD/RD." : "Expected CAGR of your fund. Historical equity returns: 11\u201316% over 10+ years for diversified/index funds.";
-              const rateKey   = "returnRate";
+              const rateTip   = isNPS ? "NPS returns vary by asset mix (Equity/Debt ratio in your NPS account)."
+                : isBankMode ? "Annual interest rate offered by the bank for this FD/RD."
+                : "Expected CAGR of your fund. Historical equity returns: 11\u201316% over 10+ years for diversified/index funds.";
               return (
                 <div style={{ marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
@@ -647,12 +730,12 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         const raw = e.target.value.replace(/[^0-9.]/g, "");
                         setRawReturnRate(raw);
                         const v = parseFloat(raw);
-                        if (raw === "" || (!isNaN(v) && v >= 0 && v <= 100)) set(rateKey)(raw === "" ? 0 : v);
+                        if (raw === "" || (!isNaN(v) && v >= 0 && v <= 100)) set("returnRate")(raw === "" ? 0 : v);
                       }}
                       onBlur={e => {
                         const v = parseFloat(e.target.value);
                         const clamped = isNaN(v) ? 1 : Math.min(100, Math.max(0, v));
-                        set(rateKey)(clamped);
+                        set("returnRate")(clamped);
                         setRawReturnRate(String(clamped));
                       }}
                       style={{ ...selStyle, width: 80, textAlign: "right", flexShrink: 0 }}
@@ -671,8 +754,16 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               </div>
             )}
 
-            {/* Duration — years + months */}
-            {(() => {
+            {/* Duration — years + months (PPF: 15/20/25/30 only) */}
+            {isPPF ? (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Duration</div>
+                <select value={s.years ?? 15} onChange={e => set("years")(+e.target.value)} style={selStyle}>
+                  {[15, 20, 25, 30].map(y => <option key={y} value={y} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{y} years{y === 15 ? " (min)" : ""}</option>)}
+                </select>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 3 }}>PPF matures at 15 years; can be extended in 5-year blocks.</div>
+              </div>
+            ) : (() => {
               const durLabel = isBankMode ? "Deposit Duration" : "Investment Duration";
               const yrs = s.years ?? 1;
               const mos = s.extraMonths ?? 0;
@@ -706,8 +797,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               );
             })()}
 
-            {/* Tax slab — FD/RD only */}
-            {isBankMode && (
+            {/* Tax slab — FD/RD only (PPF is EEE — no tax on interest) */}
+            {isBankMode && !isPPF && (
               <div style={{ marginBottom: 14 }}>
                 <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Income Tax Slab (for interest)</div>
                 <select value={s.taxSlab ?? 30} onChange={e => set("taxSlab")(+e.target.value)} style={selStyle}>
@@ -768,12 +859,12 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gridAutoRows: "1fr", gap: 10, alignSelf: "stretch" }}>
             {isBankMode ? (
               <>
-                <StatCard label={isFD ? "Maturity Amount" : "Maturity Value"}  value={lakh(finalValue)}    col={ACCENT}   bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)" />
+                <StatCard label={isPPF ? "PPF Maturity Value" : isFD ? "Maturity Amount" : "Maturity Value"}  value={lakh(finalValue)}    col={ACCENT}   bg="rgba(var(--accent-primary-rgb),0.08)"  border="rgba(var(--accent-primary-rgb),0.25)" sub={isPPF ? "EEE — fully tax-exempt" : undefined} />
                 <StatCard label="Inflation-Adj. Maturity" value={lakh(finalInflAdj)}  col={BLUE}     bg="rgba(var(--color-slate-muted-rgb),0.08)"  border="rgba(var(--color-slate-muted-rgb),0.25)"  sub="Real value in today's money" />
                 <StatCard label={isFD ? "Principal Amount" : "Total Deposited"}  value={lakh(totalInvested)} col="var(--color-orange)"  bg="rgba(var(--color-orange-rgb),0.08)"  border="rgba(var(--color-orange-rgb),0.25)" />
-                <StatCard label="Total Interest Earned"  value={lakh(totalBankInterest)} col={G2} bg="rgba(52,211,153,0.08)" border="rgba(52,211,153,0.25)" />
-                <StatCard label={`Est. Tax (${s.taxSlab ?? 30}% slab)`} value={lakh(totalBankInterestTax)} col="var(--accent-danger)" bg="rgba(var(--accent-danger-rgb),0.08)" border="rgba(var(--accent-danger-rgb),0.25)" sub="Annual interest taxed as income" />
-                <StatCard label="Post-Tax Maturity"      value={lakh(finalValue - totalBankInterestTax)} col={PURPLE} bg="rgba(var(--accent-primary-rgb),0.08)" border="rgba(var(--accent-primary-rgb),0.25)" sub="Approx. after income tax" />
+                <StatCard label={isPPF ? "Total Tax-Free Interest" : "Total Interest Earned"}  value={lakh(totalBankInterest)} col={G2} bg="rgba(52,211,153,0.08)" border="rgba(52,211,153,0.25)" sub={isPPF ? "§80C up to ₹1.5L/yr on contributions" : undefined} />
+                {!isPPF && <StatCard label={`Est. Tax (${s.taxSlab ?? 30}% slab)`} value={lakh(totalBankInterestTax)} col="var(--accent-danger)" bg="rgba(var(--accent-danger-rgb),0.08)" border="rgba(var(--accent-danger-rgb),0.25)" sub="Annual interest taxed as income" />}
+                {!isPPF && <StatCard label="Post-Tax Maturity"      value={lakh(finalValue - totalBankInterestTax)} col={PURPLE} bg="rgba(var(--accent-primary-rgb),0.08)" border="rgba(var(--accent-primary-rgb),0.25)" sub="Approx. after income tax" />}
               </>
             ) : (
               <>

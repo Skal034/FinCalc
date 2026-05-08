@@ -120,7 +120,7 @@ export default function AIInsightsCard({
   sipItems = [], swpItems = [], loanItems = [],
   expenseItems = [], yearlyExpenses = [],
   epfMonthly = 0,
-  holdings = { pfBalance: 0, npsBalance: 0, items: [] },
+  holdings = { items: [] },
   otherIncomes = [], yearlyOtherIncomes = [],
 }) {
   const [insights,     setInsights]     = useState("");
