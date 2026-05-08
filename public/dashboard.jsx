@@ -1893,7 +1893,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
   );
 }
 
-function getMonthNet({ record, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly }) {
+function getMonthNet({ record, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, npsMonthly }) {
   const monthExpenses = record?.expenses ?? expenseItems;
   const salary = salarySource?.amount ?? 0;
   const mOtherInc = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
@@ -1921,7 +1921,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -2092,7 +2092,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const swpMonthly      = activeSwpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
   const activeLoansForMonth = loanResults.filter((_, i) => isYearly || (loanItems[i] && isActiveInMonth(loanItems[i], selectedMonthId)));
   const mEmi            = activeLoansForMonth.reduce((s, r) => s + r.emi, 0);
-  const activeSipItems  = sipItems.filter(item => item.mode !== "fd" && (item.monthlySIP || 0) > 0 && (isYearly || isActiveInMonth(item, selectedMonthId)));
+  const activeSipItems  = sipItems.filter(item => item.mode !== "fd" && item.id !== "__epf_auto__" && item.id !== "__nps_auto__" && (item.monthlySIP || 0) > 0 && (isYearly || isActiveInMonth(item, selectedMonthId)));
   const mSip            = activeSipItems.reduce((s, item) => s + item.monthlySIP, 0);
   const mInvest         = effectiveExpenses.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const mLoanRepay      = effectiveExpenses.reduce((s, e) => s + (e.isLoanRepayment ? (e.amount || 0) : 0), 0);
@@ -2122,8 +2122,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const mYearlyIncApplied = !isYearly ? (selectedRecord?.yearlyIncomesApplied || []).reduce((s, id) => { const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0); }, 0) : 0;
   const mYearlyExpApplied = !isYearly ? (selectedRecord?.yearlyExpensesApplied || []).reduce((s, id) => { const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0); }, 0) : 0;
   const mBonusApplied     = !isYearly ? (selectedRecord?.bonusesApplied || []).reduce((s, id) => { const b = salaryBonuses.find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0); }, 0) : 0;
-  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity + mWithdrawal);
-  const totalOutflow = (mEmi + mSip + epfMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
+  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + npsMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity + mWithdrawal);
+  const totalOutflow = (mEmi + mSip + epfMonthly + npsMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
   const netSurplus   = totalInflow - totalOutflow;
   const hasSurplus   = netSurplus >= 0;
 
@@ -2131,7 +2131,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const savingsRate      = totalInflow > 0 ? (netSurplus / totalInflow) * 100 : null;
   const mLoanRepayForDti = !isYearly ? mLoanRepay : yLoanRepay / 12;
   const dtiRatio         = totalInflow > 0 && (mEmi + mLoanRepayForDti) > 0 ? ((mEmi + mLoanRepayForDti) * mult / totalInflow) * 100 : null;
-  const totalInvestments = (mSip + epfMonthly + mInvest) * mult + (isYearly ? yInvest : 0);
+  const totalInvestments = (mSip + epfMonthly + npsMonthly + mInvest) * mult + (isYearly ? yInvest : 0);
   const investRate       = totalInflow > 0 && totalInvestments > 0 ? (totalInvestments / totalInflow) * 100 : null;
 
   // ── Allocation bar ─────────────────────────────────────────────────────────
@@ -2143,6 +2143,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     xLoanRepay        > 0 && { key: "Loan Repayments",  pct: xLoanRepay          / totalInflow, col: "var(--color-orange-alt)" },
     mSip * mult       > 0 && { key: "SIPs",             pct: (mSip * mult)       / totalInflow, col: "var(--color-green)" },
     epfMonthly * mult > 0 && { key: "EPF",              pct: (epfMonthly * mult) / totalInflow, col: "var(--color-teal)" },
+    npsMonthly * mult > 0 && { key: "NPS",              pct: (npsMonthly * mult) / totalInflow, col: C_BLUE },
     xInvest           > 0 && { key: "Investments",      pct: xInvest             / totalInflow, col: "var(--color-blue)" },
     mNonInvest * mult > 0 && { key: "Expenses",         pct: (mNonInvest * mult) / totalInflow, col: C_AMB     },
     (isYearly ? yNonInvest : 0) > 0 && { key: "One-time", pct: yNonInvest / totalInflow, col: "var(--accent-danger)" },
@@ -2502,7 +2503,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       record: prevRecord,
       expenseItems: prevRecord.expenses ?? expenseItems,
       yearlyExpenses, yearlyOtherIncomes, otherIncomes,
-      salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly,
+      salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, npsMonthly,
     });
     const autoBalance = Math.round(prevRecord.openingBalance + prevNet);
 
@@ -2514,7 +2515,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       ? monthlyRecords.map(r => r.id === newMonthId ? { ...base, openingBalance: autoBalance } : r)
       : [...monthlyRecords, { ...base, openingBalance: autoBalance }]
     );
-  }, [monthlyRecords, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, onMonthlyRecordChange]);
+  }, [monthlyRecords, expenseItems, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, npsMonthly, onMonthlyRecordChange]);
 
   // ── Month navigator limits ────────────────────────────────────────────────
   // Past navigation only unlocks once real history exists (rollover has occurred).
@@ -2541,8 +2542,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const monthNet = useMemo(() => getMonthNet({
     record: selectedRecord, expenseItems: effectiveExpenses,
     yearlyExpenses, yearlyOtherIncomes, otherIncomes,
-    salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly,
-  }) + mFdMaturity, [selectedRecord, effectiveExpenses, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, mFdMaturity]);
+    salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, npsMonthly,
+  }) + mFdMaturity, [selectedRecord, effectiveExpenses, yearlyExpenses, yearlyOtherIncomes, otherIncomes, salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, npsMonthly, mFdMaturity]);
   const monthOpeningBalance = selectedRecord?.openingBalance ?? null;
   const monthClosingBalance = monthOpeningBalance !== null ? monthOpeningBalance + monthNet : null;
 
@@ -2559,7 +2560,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
         record,
         expenseItems: record.expenses ?? expenseItems,
         yearlyExpenses, yearlyOtherIncomes, otherIncomes,
-        salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly,
+        salarySource, salaryBonuses, swpMonthly, mEmi, mSip, epfMonthly, npsMonthly,
       });
       const newOB = Math.round(prevClosing);
       if (existing) {
@@ -2665,7 +2666,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             const histOtherIncs   = selectedRecord?.otherIncomesSnap ?? otherIncomes;
             const histSwp         = selectedRecord?.swpSnap ?? swpItems.filter(i => isActiveInMonth(i, selectedMonthId)).map(i => ({ name: i.name, amount: i.monthlyWithdrawal }));
             const histEpf         = selectedRecord?.epfSnap ?? epfMonthly;
-            const hasIncome = histSalary || histOtherIncs.length > 0 || histSwp.length > 0 || histEpf > 0;
+            const histNps         = selectedRecord?.npsSnap ?? npsMonthly;
+            const hasIncome = histSalary || histOtherIncs.length > 0 || histSwp.length > 0 || histEpf > 0 || histNps > 0;
             if (!hasIncome) return null;
             let firstDone = false;
             const first = () => { if (firstDone) return false; firstDone = true; return true; };
@@ -2675,6 +2677,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 {histSalary    && <KVRow first={first()} label={histSalary.label}                    value={cur(histSalary.amount)} col={C_GRN} />}
                 {histSwp.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (SWP)`}    value={cur(s.amount)}          col={C_GRN} />)}
                 {histEpf > 0   && <KVRow first={first()} label="EPF (Emp + Employer)"               value={cur(histEpf)}           col="var(--color-teal)" />}
+                {histNps > 0   && <KVRow first={first()} label="NPS (Emp + Employer)"               value={cur(histNps)}           col={C_BLUE} />}
                 {histOtherIncs.map(inc => <KVRow key={inc.id} first={first()} label={inc.label}     value={cur(inc.amount)}        col={C_GRN} />)}
               </div>
             );
@@ -2685,9 +2688,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             const histSips      = selectedRecord?.sipSnap ?? activeSipItems.map(i => ({ name: i.name, amount: i.monthlySIP }));
             const histEmis      = selectedRecord?.emiSnap ?? activeLoansForMonth.map((r, i) => ({ name: loanItems[i]?.name ?? "Loan", emi: Math.round(r.emi) })).filter(x => x.emi > 0);
             const histEpf       = selectedRecord?.epfSnap ?? epfMonthly;
+            const histNps       = selectedRecord?.npsSnap ?? npsMonthly;
             const snapExpenses  = selectedRecord?.expenses || [];
             const extraExps     = selectedRecord?.extraExpenses || [];
-            const hasSnap = histSips.length > 0 || histEmis.length > 0 || histEpf > 0 || snapExpenses.length > 0 || extraExps.length > 0;
+            const hasSnap = histSips.length > 0 || histEmis.length > 0 || histEpf > 0 || histNps > 0 || snapExpenses.length > 0 || extraExps.length > 0;
             if (!hasSnap) return null;
             let firstDone = false;
             const first = () => { if (firstDone) return false; firstDone = true; return true; };
@@ -2697,6 +2701,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 {histSips.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (SIP)`}  value={cur(s.amount)} col="var(--color-green)" />)}
                 {histEmis.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (EMI)`}  value={cur(s.emi)}    col={C_RED}   />)}
                 {histEpf > 0     && <KVRow first={first()} label="EPF Investment"                   value={cur(histEpf)}  col="var(--color-teal)" />}
+                {histNps > 0     && <KVRow first={first()} label="NPS Investment"                   value={cur(histNps)}  col={C_BLUE} />}
                 {snapExpenses.map(e  => <KVRow key={e.id} first={first()} label={e.label}           value={cur(e.amount)} col={C_AMB}   />)}
                 {extraExps.map(e     => <KVRow key={e.id} first={first()} label={e.label}           value={cur(e.amount)} col={C_AMB}   />)}
               </div>
@@ -2866,6 +2871,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             : <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No salary saved yet</div>
           }
           {epfMonthly > 0 && <KVRow label="EPF (Emp + Employer)" value={lakh(epfMonthly * mult)} col="var(--color-teal)" />}
+          {npsMonthly > 0 && <KVRow label="NPS (Emp + Employer)" value={lakh(npsMonthly * mult)} col={C_BLUE} />}
           {swpMonthly > 0 && <KVRow label={`SWP ×${activeSwpItems.length}`} value={lakh(swpMonthly * mult)} col={C_GRN} />}
           {otherIncomes.map(e => <KVRow key={e.id} label={e.label} value={lakh(e.amount * mult)} col="var(--color-teal)" />)}
           {isYearly && yearlyOtherIncomes.map(e => <KVRow key={e.id} label={e.label} value={lakh(e.amount)} col="var(--color-teal)" />)}
@@ -2883,17 +2889,18 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
         <div style={{ borderLeft: `2px solid ${C_RED}`, paddingLeft: 8 }}>
           {mEmi > 0            && <KVRow first                                                                                                                          label={`EMI ×${activeLoansForMonth.length}`}     value={lakh(mEmi * mult)}       col={C_RED}     />}
           {mSip > 0            && <KVRow first={mEmi === 0}                                                                                                           label={`SIP ×${activeSipItems.length}`}         value={lakh(mSip * mult)}       col="var(--color-green)"   />}
-          {epfMonthly > 0      && <KVRow first={mEmi === 0 && mSip === 0}                                                                                             label="EPF Investment"                          value={lakh(epfMonthly * mult)} col="var(--color-teal)"   />}
-          {mInvest > 0         && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0}                                                                                        label={`Investments ×${mInvestCount}`}          value={lakh(mInvest * mult)}    col="var(--color-blue)"   />}
-          {mLoanRepay > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0}                                                                   label={`Loan Repayments ×${mLoanRepayCount}`}   value={lakh(mLoanRepay * mult)} col="var(--color-orange-alt)"   />}
-          {mNonInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0}                                               label={`Expenses ×${mNonInvestCount}`}          value={lakh(mNonInvest * mult)} col={C_AMB}     />}
-          {isYearly && yInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0}                  label={`One-time Invst. ×${yInvestCount}`}      value={lakh(yInvest)}           col="var(--color-blue)"   />}
-          {isYearly && yLoanRepay > 0   && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && yInvest === 0} label={`One-time Repay. ×${yLoanRepayCount}`}  value={lakh(yLoanRepay)}        col="var(--color-orange-alt)"   />}
-          {isYearly && yNonInvest > 0   && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && yInvest === 0 && yLoanRepay === 0} label={`One-time ×${yNonInvestCount}`} value={lakh(yNonInvest)} col="var(--accent-danger)" />}
+          {epfMonthly > 0      && <KVRow first={mEmi === 0 && mSip === 0}                                                                                                                                              label="EPF Investment"                          value={lakh(epfMonthly * mult)} col="var(--color-teal)"       />}
+          {npsMonthly > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0}                                                                                                                              label="NPS Investment"                          value={lakh(npsMonthly * mult)} col={C_BLUE}                  />}
+          {mInvest > 0         && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0}                                                                                                          label={`Investments ×${mInvestCount}`}          value={lakh(mInvest * mult)}    col="var(--color-blue)"       />}
+          {mLoanRepay > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0}                                                                                         label={`Loan Repayments ×${mLoanRepayCount}`}   value={lakh(mLoanRepay * mult)} col="var(--color-orange-alt)" />}
+          {mNonInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0}                                                                    label={`Expenses ×${mNonInvestCount}`}          value={lakh(mNonInvest * mult)} col={C_AMB}                   />}
+          {isYearly && yInvest > 0      && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0}                                       label={`One-time Invst. ×${yInvestCount}`}      value={lakh(yInvest)}           col="var(--color-blue)"       />}
+          {isYearly && yLoanRepay > 0   && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && yInvest === 0}                      label={`One-time Repay. ×${yLoanRepayCount}`}  value={lakh(yLoanRepay)}        col="var(--color-orange-alt)" />}
+          {isYearly && yNonInvest > 0   && <KVRow first={mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && yInvest === 0 && yLoanRepay === 0}  label={`One-time ×${yNonInvestCount}`}         value={lakh(yNonInvest)}        col="var(--accent-danger)"    />}
           {!isYearly && mYearlyExpApplied > 0 && <KVRow label="Yearly event expense"  value={lakh(mYearlyExpApplied)} col="var(--accent-danger)" />}
           {!isYearly && mExtraExp > 0          && <KVRow label="Extra expenses"        value={lakh(mExtraExp)}         col={C_AMB}   />}
           {!isYearly && mStockPurchases > 0    && <KVRow label={`Stock Purchases ×${(selectedRecord?.stockPurchases || []).length}`} value={lakh(mStockPurchases)} col="var(--color-orange-alt)" />}
-          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yLoanRepay === 0 && yNonInvest === 0)) && (
+          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yLoanRepay === 0 && yNonInvest === 0)) && (
             <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No outflows yet</div>
           )}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
@@ -3561,10 +3568,14 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const { result: dashCalcs, loading: dashLoading, error: dashError } = useCalcResult("/api/calc/dashboard", dashBatchInput, DEFAULT_DASH_RESULT);
   const { newR, oldR, sipResults, swpResults, loanResults } = dashCalcs;
 
-  // EPF monthly from auto instrument
+  // EPF and NPS monthly from auto instruments (salary-linked, tracked separately from mSip)
   const epfMonthly = useMemo(() => {
     const epfItem = sipItems.find(i => i.id === "__epf_auto__");
     return Math.round(epfItem?.monthlySIP ?? 0);
+  }, [sipItems]);
+  const npsMonthly = useMemo(() => {
+    const npsItem = sipItems.find(i => i.id === "__nps_auto__");
+    return Math.round(npsItem?.monthlySIP ?? 0);
   }, [sipItems]);
 
   const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
@@ -3610,7 +3621,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 : oldR ? getSal(oldR, "Salary · Old Regime")
                 : null;
               const sipSnap = sipItems
-                .filter(item => item.mode !== "fd" && (item.monthlySIP || 0) > 0 && isActiveInMonth(item, outgoingId))
+                .filter(item => item.mode !== "fd" && item.id !== "__epf_auto__" && item.id !== "__nps_auto__" && (item.monthlySIP || 0) > 0 && isActiveInMonth(item, outgoingId))
                 .map(item => ({ name: item.name, amount: item.monthlySIP }));
               const swpSnap = swpItems
                 .filter(item => isActiveInMonth(item, outgoingId))
@@ -3618,7 +3629,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
               const emiSnap = loanItems
                 .map((item, i) => ({ name: item.name, emi: Math.round(loanResults[i]?.emi || 0) }))
                 .filter((_, i) => (loanResults[i]?.emi || 0) > 0 && isActiveInMonth(loanItems[i], outgoingId));
-              const monthSnap = { salarySnap, otherIncomesSnap: [...otherIncomes], swpSnap, epfSnap: epfMonthly, sipSnap, emiSnap };
+              const monthSnap = { salarySnap, otherIncomesSnap: [...otherIncomes], swpSnap, epfSnap: epfMonthly, npsSnap: npsMonthly, sipSnap, emiSnap };
 
               const existing = records.find(r => r.id === outgoingId);
               if (!existing) {
@@ -3766,6 +3777,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   expenseItems={expenseItems}
                   yearlyExpenses={yearlyExpenses}
                   epfMonthly={epfMonthly}
+                  npsMonthly={npsMonthly}
                   onExpensesChange={newExpenses => setDashboardState(p => ({ ...p, expenses: newExpenses }))}
                   onYearlyExpensesChange={newYearly => setDashboardState(p => ({ ...p, yearlyExpenses: newYearly }))}
                   otherIncomes={otherIncomes}
