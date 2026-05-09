@@ -8,7 +8,8 @@
       "Bash(findstr /n \"rdItems\\\\|filter.*rd\\\\|mode === \\\\\"rd\\\\\"\" public\\\\dashboard.jsx)",
       "Bash(npx vite *)",
       "PowerShell(npm run build 2>&1)",
-      "Bash(dir /b d:\\\\DEV\\\\CALC\\\\FinCalc)"
+      "Bash(dir /b d:\\\\DEV\\\\CALC\\\\FinCalc)",
+      "Bash(awk '/^function calcSIP/,/^function [a-zA-Z]|^const [a-zA-Z].*=.*function/' calc.js)"
     ]
   }
 }

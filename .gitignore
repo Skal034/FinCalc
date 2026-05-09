@@ -403,6 +403,9 @@ FodyWeavers.xsd
 !.vscode/launch.json
 !.vscode/extensions.json
 !.vscode/*.code-snippets
+.claude/
+.github/
+.firebase/
 
 # Local History for Visual Studio Code
 .history/

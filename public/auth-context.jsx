@@ -81,7 +81,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { salaryGrowth: 8, retirementYears: 30, items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
@@ -89,7 +89,7 @@ export const DEFAULTS = {
 // is renamed, moved, split, or its type changes. Adding brand-new fields with
 // a default value in DEFAULTS does NOT require a migration — the merge below
 // handles that automatically.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 // Merges saved state with current defaults so new top-level and nested fields
 // are always present, then runs any pending migrations in order.
@@ -158,6 +158,23 @@ function normalizeState(saved) {
           const { epfBalance: _e, vpfBalance: _v, gpfBalance: _g, npsBalance: _n, ...restHoldings } = merged.holdings;
           merged.holdings = restHoldings;
         }
+        break;
+      }
+      case 3: {
+        // v3 → v4: goal.targetYears → goal.targetDate ("YYYY-M"), goal.yearsToRetirement → goal.retirementDate
+        const now3 = new Date();
+        merged.goals = (merged.goals || []).map(g => {
+          const updated = { ...g };
+          if (!g.targetDate && g.targetYears != null) {
+            const d = new Date(now3.getFullYear(), now3.getMonth() + Math.round(g.targetYears * 12));
+            updated.targetDate = `${d.getFullYear()}-${d.getMonth()}`;
+          }
+          if (!g.retirementDate && g.yearsToRetirement != null) {
+            const d = new Date(now3.getFullYear(), now3.getMonth() + Math.round(g.yearsToRetirement * 12));
+            updated.retirementDate = `${d.getFullYear()}-${d.getMonth()}`;
+          }
+          return updated;
+        });
         break;
       }
       default:

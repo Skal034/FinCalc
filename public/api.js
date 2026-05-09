@@ -154,8 +154,8 @@ export async function apiFetchStream(path, body, onChunk) {
 
 const DEBOUNCE_MS = 350;
 // Overlay only appears if the API is still running after this many ms.
-// Fast responses (< 1000ms) complete silently without any visible flash.
-const LOADING_DISPLAY_DELAY_MS = 1000;
+// Fast responses (< 650ms) complete silently without any visible flash.
+const LOADING_DISPLAY_DELAY_MS = 650;
 
 /**
  * Post `state` to `endpoint` after a short debounce and return the computed

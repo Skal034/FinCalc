@@ -682,7 +682,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             ) : (
               <MonthYearPicker label={isFD ? "FD Start Date" : (isRD ? (isPPF ? "PPF Start Date" : "RD Start Date") : "SIP Start Date")} value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             )}
-            {!isBankMode && <Slider label="Step-up % per Year" value={s.stepUp} onChange={set("stepUp")} min={0} max={30} step={1} suffix="%" accent={ACCENT} tip="Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments." />}
+            {(!isBankMode || isAutoInstrument) && <Slider label={isAutoInstrument ? "Salary Growth % / yr" : "Step-up % per Year"} value={s.stepUp} onChange={set("stepUp")} min={0} max={30} step={1} suffix="%" accent={ACCENT} tip={isAutoInstrument ? "EPF/NPS contributions grow with your salary. Set your expected annual salary increment here." : "Increases your SIP by this % every year. A 10% step-up roughly matches typical annual salary increments."} />}
 
             {/* Compounding frequency — FD only (PPF/EPF/NPS locked to yearly) */}
             {isFD && (

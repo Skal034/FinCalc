@@ -31,10 +31,10 @@ export const DEFAULT_GOAL = {
   type: "target",
   name: "",
   targetAmount: 5000000,
-  targetYears: 10,
+  targetDate: null,        // "YYYY-M" absolute date; initialized in modal to now+10yr
   monthlyIncome: 50000,
-  retirementYears: 25,
-  yearsToRetirement: 25,
+  retirementYears: 25,     // withdrawal phase duration — still a plain number
+  retirementDate: null,    // "YYYY-M" absolute date; initialized in modal to now+25yr
   returnRate: 10,
   inflationRate: 6,
   allocations: [],
@@ -42,16 +42,19 @@ export const DEFAULT_GOAL = {
 
 // ── shared: PF/NPS corpus projection ─────────────────────────────────────────
 // Mirrors the logic in HoldingsCard so the Dashboard can pass values downstream.
-export function computeRetirementCorpora(holdings, _winner, sipItems = []) {
+export function computeRetirementCorpora(holdings, _winner, sipItems = [], now = new Date()) {
   const h    = holdings ?? {};
-  const salG = (parseFloat(h.salaryGrowth) || 8) / 100;
-  const yrs  = Math.max(1, parseFloat(h.retirementYears) || 30);
-
   const epfItem = sipItems.find(i => i.id === "__epf_auto__");
   const npsItem = sipItems.find(i => i.id === "__nps_auto__");
 
+  // Per-item salary growth (stepUp) with fallback to legacy holdings field
+  const pfSalG  = ((epfItem?.stepUp ?? h.salaryGrowth ?? 8)) / 100;
+  const npsSalG = ((npsItem?.stepUp ?? h.salaryGrowth ?? 8)) / 100;
+  // Per-item projection horizon with fallback to legacy holdings field
+  const pfYrs   = Math.max(1, epfItem?.years ?? h.retirementYears ?? 30);
+  const npsYrs  = Math.max(1, npsItem?.years ?? h.retirementYears ?? 30);
+
   // Compute current values using the same bankCurrentValue-like formula
-  const now  = new Date();
   const emr  = (rate, comp) => {
     const r = rate / 100;
     if (comp === "yearly") return Math.pow(1 + r, 1 / 12) - 1;
@@ -71,19 +74,25 @@ export function computeRetirementCorpora(holdings, _winner, sipItems = []) {
   const pfCurrentValue  = bankVal(epfItem);
   const npsCurrentValue = bankVal(npsItem);
 
-  const pfRate  = (epfItem?.returnRate ?? 8.25) / 100;
-  const npsRate = (npsItem?.returnRate ?? 10) / 100;
+  const pfRate    = (epfItem?.returnRate ?? 8.25) / 100;
+  const npsRate   = (npsItem?.returnRate ?? 10) / 100;
   const annualEPF = (epfItem?.monthlySIP ?? 0) * 12;
   const annualNPS = (npsItem?.monthlySIP ?? 0) * 12;
 
-  let pf = pfCurrentValue, nps = npsCurrentValue;
-  if (epfItem || npsItem) {
-    for (let y = 0; y < yrs; y++) {
-      const g = Math.pow(1 + salG, y);
-      pf  = (pf  + annualEPF * g) * (1 + pfRate);
-      nps = (nps + annualNPS * g) * (1 + npsRate);
+  let pf = pfCurrentValue;
+  if (epfItem) {
+    for (let y = 0; y < pfYrs; y++) {
+      pf = (pf + annualEPF * Math.pow(1 + pfSalG, y)) * (1 + pfRate);
     }
   }
+
+  let nps = npsCurrentValue;
+  if (npsItem) {
+    for (let y = 0; y < npsYrs; y++) {
+      nps = (nps + annualNPS * Math.pow(1 + npsSalG, y)) * (1 + npsRate);
+    }
+  }
+
   return { pfCorpus: pf, npsCorpus: nps, pfCurrentValue, npsCurrentValue };
 }
 
@@ -93,9 +102,15 @@ export function computeRetirementCorpora(holdings, _winner, sipItems = []) {
 // (growing annuity PV formula — maps directly to SWP with step-up)
 // monthlyIncome is in today's ₹; we first inflate it to retirement start date
 // so the corpus reflects the actual nominal withdrawals needed at that point.
-function requiredRetirementCorpus(goal) {
+function requiredRetirementCorpus(goal, now = new Date()) {
   const annualInfl = (goal.inflationRate || 6) / 100;
-  const yrsToRet   = goal.yearsToRetirement || 25;
+  let yrsToRet;
+  if (goal.retirementDate) {
+    const [y, m] = goal.retirementDate.split("-").map(Number);
+    yrsToRet = Math.max(1 / 12, (y * 12 + m - now.getFullYear() * 12 - now.getMonth()) / 12);
+  } else {
+    yrsToRet = goal.yearsToRetirement || 25;
+  }
   // Inflate today's income to the nominal first withdrawal at retirement
   const W = (goal.monthlyIncome || 0) * Math.pow(1 + annualInfl, yrsToRet);
   const r = (goal.returnRate    || 10) / 100 / 12;
@@ -154,20 +169,29 @@ function monthlyToClose(shortfall, years, returnRate) {
 }
 
 // Main goal-progress function — exported so dashboard can display summaries
-export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue) {
+export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = []) {
+  const now = new Date();
+  const nowM = now.getFullYear() * 12 + now.getMonth();
+
+  // Compute remaining time from absolute target/retirement date with fallback to old fields
+  const goalMonths = goal.type === "retirement"
+    ? (goal.retirementDate
+        ? Math.max(1, (() => { const [y, m] = goal.retirementDate.split("-").map(Number); return y * 12 + m - nowM; })())
+        : (goal.yearsToRetirement || 25) * 12)
+    : (goal.targetDate
+        ? Math.max(1, (() => { const [y, m] = goal.targetDate.split("-").map(Number); return y * 12 + m - nowM; })())
+        : (goal.targetYears || 10) * 12);
+  const goalYears = goalMonths / 12;   // fractional — used in growth/SIP calculations
+
   const targetAmount = goal.type === "retirement"
-    ? requiredRetirementCorpus(goal)
+    ? requiredRetirementCorpus(goal, now)
     : (goal.targetAmount || 0);
-  const goalYears = goal.type === "retirement"
-    ? (goal.yearsToRetirement || 25)
-    : (goal.targetYears || 10);
 
   // ── Pass 1: pre-compute each allocated stock's raw gain and LTCG/STCG type ──
   // The ₹1.25L LTCG exemption is an annual aggregate across all equity gains,
   // so we must pool all LTCG gains first and distribute the exemption proportionally.
   const stockAllocData = {};  // keyed by alloc index in goal.allocations
   let totalLTCGGain = 0;
-  const now = new Date();
   for (let i = 0; i < (goal.allocations || []).length; i++) {
     const alloc = goal.allocations[i];
     if (alloc.sourceType !== "stock" || !(alloc.shares > 0)) continue;
@@ -185,8 +209,8 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       const costBasis = alloc.shares * st.avgCostINR;
       gain = Math.max(0, rawGross - costBasis);
       const [py, pm] = st.purchaseDate.split("-").map(Number);
-      const goalMonths = (now.getFullYear() * 12 + now.getMonth() + 1) + Math.round(goalYears * 12);
-      isLTCG = (goalMonths - (py * 12 + pm)) >= 12;
+      const cgGoalAbsMonth = nowM + 1 + Math.round(goalYears * 12);
+      isLTCG = (cgGoalAbsMonth - (py * 12 + pm)) >= 12;
     }
     stockAllocData[i] = { st, rawGross, gain, isLTCG, hasCGTData, allocVal, label: st.name || st.symbol };
     if (hasCGTData && isLTCG) totalLTCGGain += gain;
@@ -216,9 +240,13 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
     if (alloc.sourceType === "sip") {
       const idx = sipItems.findIndex(s => String(s.id) === String(alloc.sourceId));
       if (idx >= 0) {
-        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItems[idx], goalYears);
-        currentGross = sipResults?.[idx]?.rows?.[0]?.startValue ?? 0;
-        label = sipItems[idx].name;
+        const sipItem = sipItems[idx];
+        const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
+        const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+        const elapsedYr = Math.floor(elapsed / 12);
+        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, elapsedYr + goalYears);
+        currentGross = sipCurrentValues[idx] ?? 0;
+        label = sipItem.name;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
       }
     } else if (alloc.sourceType === "holding") {
@@ -266,7 +294,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
   const currentPct   = targetAmount > 0 ? Math.min(100, (currentCovered / targetAmount) * 100) : 0;
   const shortfall    = Math.max(0, targetAmount - totalCovered);
   const suggestedSIP = monthlyToClose(shortfall, goalYears, goal.returnRate ?? 10);
-  return { targetAmount, goalYears, totalCovered, currentCovered, percent, currentPct, shortfall, breakdown, suggestedSIP };
+  return { targetAmount, goalYears, goalMonths, totalCovered, currentCovered, percent, currentPct, shortfall, breakdown, suggestedSIP };
 }
 
 // ── Inline pills (avoid importing from dashboard which doesn't export them) ──
@@ -477,7 +505,10 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
 
 // ── Goal summary card (dashboard tile) ───────────────────────────────────────
 function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
-  const { targetAmount, goalYears, totalCovered, currentCovered, percent, currentPct, shortfall, suggestedSIP } = progress;
+  const { targetAmount, goalYears, goalMonths, totalCovered, currentCovered, percent, currentPct, shortfall, suggestedSIP } = progress;
+  const remYrs = Math.floor(goalMonths / 12);
+  const remMos = goalMonths % 12;
+  const timeLabel = remMos > 0 ? `${remYrs}yr ${remMos}mo` : `${remYrs}yr`;
 
   if (!isMobile) {
     // Desktop: horizontal list-row layout
@@ -491,7 +522,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
           <div style={{ flex: "0 0 170px", minWidth: 0 }}>
             <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
             <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 3 }}>
-              {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${goalYears}Y`}
+              {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${timeLabel}`}
             </span>
             {goal.type === "retirement" && (
               <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>{cur(goal.monthlyIncome)}/mo · {goal.retirementYears}y ret.</div>
@@ -561,7 +592,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
           <div style={{ minWidth: 0 }}>
             <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</div>
             <span style={{ background: goalColor + "22", color: goalColor, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 2 }}>
-              {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${goalYears}Y`}
+              {goal.type === "retirement" ? "RETIREMENT" : `TARGET · ${timeLabel}`}
             </span>
           </div>
         </div>
@@ -623,10 +654,39 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
 }
 
 // ── Goal form modal (add / edit) ──────────────────────────────────────────────
-function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, onSave, onClose }) {
-  const [goal, setGoal] = useState(() => initialGoal ? { ...initialGoal } : { ...DEFAULT_GOAL, id: Date.now() });
+const GOAL_DATE_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const formatGoalDate = d => {
+  if (!d) return "—";
+  const [y, m] = d.split("-").map(Number);
+  return `${GOAL_DATE_MONTHS[m] ?? ""} ${y}`;
+};
+
+function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], onSave, onClose }) {
+  const [goal, setGoal] = useState(() => {
+    if (initialGoal) return { ...initialGoal };
+    const n = new Date();
+    const addYM = (yrs, mos = 0) => {
+      const d = new Date(n.getFullYear(), n.getMonth() + yrs * 12 + mos);
+      return `${d.getFullYear()}-${d.getMonth()}`;
+    };
+    return { ...DEFAULT_GOAL, id: Date.now(), targetDate: addYM(10), retirementDate: addYM(25) };
+  });
   const upd = k => v => setGoal(p => ({ ...p, [k]: v }));
   const MODAL_ACC = "#10b981";
+
+  // ── Date ↔ duration helpers ──────────────────────────────────────────────
+  const modalNow = new Date();
+  const modalNowM = modalNow.getFullYear() * 12 + modalNow.getMonth();
+  const remOf = dateStr => {
+    if (!dateStr) return 12;
+    const [y, m] = dateStr.split("-").map(Number);
+    return Math.max(1, y * 12 + m - modalNowM);
+  };
+  const setDuration = (field, years, months) => {
+    const total = Math.max(1, years * 12 + months);
+    const d = new Date(modalNow.getFullYear(), modalNow.getMonth() + total);
+    upd(field)(`${d.getFullYear()}-${d.getMonth()}`);
+  };
 
   // Build source list for allocation UI
   const sources = [
@@ -701,7 +761,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     });
   };
 
-  const progress       = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
+  const progress       = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues);
 
   return (
     <div
@@ -743,24 +803,53 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
         {goal.type === "target" ? (
           <>
             <Input label="Target Amount (₹)" value={goal.targetAmount} onChange={upd("targetAmount")} accent={MODAL_ACC} />
-            <Slider label="Years to Goal" value={goal.targetYears} onChange={upd("targetYears")} min={1} max={40} step={1} suffix=" yrs" accent={MODAL_ACC} />
+            {(() => {
+              const rem = remOf(goal.targetDate);
+              const tYrs = Math.floor(rem / 12), tMos = rem % 12;
+              return (
+                <>
+                  <Slider label="Years to Goal" value={tYrs} onChange={v => setDuration("targetDate", v, tMos)} min={0} max={40} step={1} suffix=" yr" accent={MODAL_ACC} />
+                  <Slider label="Additional Months" value={tMos} onChange={v => setDuration("targetDate", tYrs, v)} min={0} max={11} step={1} suffix=" mo" accent={MODAL_ACC} />
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12, marginTop: -4 }}>
+                    Target date: <span style={{ color: MODAL_ACC, fontWeight: 700 }}>{formatGoalDate(goal.targetDate)}</span>
+                  </div>
+                </>
+              );
+            })()}
             <Slider label="Assumed Return (for shortfall SIP estimate)" value={goal.returnRate} onChange={upd("returnRate")} min={1} max={20} step={0.5} suffix="%" accent={MODAL_ACC} />
           </>
         ) : (
           <>
             <Input label="Monthly Income Needed (₹ in today's ₹)" value={goal.monthlyIncome} onChange={upd("monthlyIncome")} accent={MODAL_ACC} />
-            <Slider label="Years to Retirement (investment horizon)" value={goal.yearsToRetirement} onChange={upd("yearsToRetirement")} min={1} max={40} step={1} suffix=" yrs" accent={MODAL_ACC} />
+            {(() => {
+              const rem = remOf(goal.retirementDate);
+              const rYrs = Math.floor(rem / 12), rMos = rem % 12;
+              return (
+                <>
+                  <Slider label="Years to Retirement" value={rYrs} onChange={v => setDuration("retirementDate", v, rMos)} min={0} max={40} step={1} suffix=" yr" accent={MODAL_ACC} />
+                  <Slider label="Additional Months" value={rMos} onChange={v => setDuration("retirementDate", rYrs, v)} min={0} max={11} step={1} suffix=" mo" accent={MODAL_ACC} />
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12, marginTop: -4 }}>
+                    Retirement date: <span style={{ color: MODAL_ACC, fontWeight: 700 }}>{formatGoalDate(goal.retirementDate)}</span>
+                  </div>
+                </>
+              );
+            })()}
             <Slider label="Years in Retirement (withdrawal phase)" value={goal.retirementYears} onChange={upd("retirementYears")} min={5} max={50} step={1} suffix=" yrs" accent={MODAL_ACC} />
             <Slider label="Expected Return During Retirement" value={goal.returnRate} onChange={upd("returnRate")} min={1} max={20} step={0.5} suffix="%" accent={MODAL_ACC} />
             <Slider label="Withdrawal Step-up / Inflation % per Year" value={goal.inflationRate} onChange={upd("inflationRate")} min={1} max={15} step={0.5} suffix="%" accent={MODAL_ACC} />
             <div style={{ background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.2)", borderRadius: "var(--radius-md)", padding: "10px 13px", marginBottom: 8 }}>
               <span style={{ color: "var(--text-muted)", fontSize: 12 }}>Required corpus: </span>
               <b style={{ color: MODAL_ACC, fontSize: 13 }}>{lakh(requiredRetirementCorpus(goal))}</b>
-              <span style={{ color: "var(--text-muted)", fontSize: 11, marginLeft: 6 }}>
-                to sustain {cur((goal.monthlyIncome||0) * Math.pow(1+(goal.inflationRate||6)/100, goal.yearsToRetirement||25))}/mo at retirement
-                &nbsp;(today's {cur(goal.monthlyIncome)}/mo inflated {goal.yearsToRetirement||25} yrs @ {goal.inflationRate||6}%)
-                &nbsp;for {goal.retirementYears} yrs
-              </span>
+              {(() => {
+                const yrsToRet = remOf(goal.retirementDate) / 12;
+                return (
+                  <span style={{ color: "var(--text-muted)", fontSize: 11, marginLeft: 6 }}>
+                    to sustain {cur((goal.monthlyIncome||0) * Math.pow(1+(goal.inflationRate||6)/100, yrsToRet))}/mo at retirement
+                    &nbsp;(today's {cur(goal.monthlyIncome)}/mo inflated {Math.round(yrsToRet)} yrs @ {goal.inflationRate||6}%)
+                    &nbsp;for {goal.retirementYears} yrs
+                  </span>
+                );
+              })()}
             </div>
           </>
         )}
@@ -904,7 +993,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
 }
 
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
-export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue }) {
+export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [] }) {
   const isMobile = useIsMobile();
   const [editingGoal, setEditingGoal] = useState(null);
   const [showModal,   setShowModal]   = useState(false);
@@ -934,6 +1023,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
           npsCorpus={npsCorpus}
           pfCurrentValue={pfCurrentValue}
           npsCurrentValue={npsCurrentValue}
+          sipCurrentValues={sipCurrentValues}
           onSave={saveGoal}
           onClose={() => setShowModal(false)}
         />
@@ -953,7 +1043,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
       {/* Goal list + Add button */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {goals.map((goal, i) => {
-          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue);
+          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues);
           return (
             <GoalCard
               key={goal.id}
