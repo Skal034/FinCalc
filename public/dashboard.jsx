@@ -23,6 +23,7 @@ import {
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 import HealthScoreCard, { AchievementToast, ProgressTab } from "./health-score-card.jsx";
+import AIInsightsCard from "./ai-insights.jsx";
 import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck } from "lucide-react";
@@ -3919,6 +3920,28 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   xp={xp}
                   streakDays={streakDays}
                   achievements={achievements}
+                />
+                <AIInsightsCard
+                  newR={newR}
+                  oldR={oldR}
+                  sipItems={sipItems}
+                  swpItems={swpItems}
+                  loanItems={loanItems}
+                  expenseItems={expenseItems}
+                  yearlyExpenses={yearlyExpenses}
+                  epfMonthly={epfMonthly}
+                  holdings={holdings}
+                  otherIncomes={otherIncomes}
+                  yearlyOtherIncomes={yearlyOtherIncomes}
+                  goals={goals}
+                  bankBalance={bankBalance}
+                  healthScore={healthScore}
+                  goalFundingPcts={hsGoalFunding}
+                  onInsightGenerated={() => setDashboardState(prev => ({
+                    ...prev,
+                    aiInsightCount: (prev.aiInsightCount || 0) + 1,
+                    xp: (prev.xp || 0) + XP.AI_INSIGHTS,
+                  }))}
                 />
               </>
             )}

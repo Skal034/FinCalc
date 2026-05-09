@@ -16,7 +16,8 @@ import { logger } from "./logger";
 const apiLog = logger.child("api");
 
 // ── Retry / timeout config ────────────────────────────────────────────────────
-const TIMEOUT_MS    = 15_000;
+const TIMEOUT_MS        = 15_000;
+const STREAM_TIMEOUT_MS = 90_000; // AI streaming responses can take 30–60 s
 // Delays between successive attempts (not counting the first try).
 // Two retries: 400 ms then 1.6 s.  Only applied to network-level failures.
 const RETRY_DELAYS  = [400, 1600];
@@ -101,7 +102,7 @@ export async function apiFetchStream(path, body, onChunk) {
   const headers = await authHeaders();
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
 
   let response;
   try {

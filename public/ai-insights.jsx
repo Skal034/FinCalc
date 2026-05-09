@@ -8,9 +8,9 @@
 import { useState, useEffect, useRef } from "react";
 import { Card } from "./shared-ui";
 import { apiFetchStream } from "./api";
-import { AlertTriangle } from "lucide-react"
+import { AlertTriangle, Sparkles } from "lucide-react"
 
-const DASH_GRAD = "linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #06b6d4 100%)";
+const DASH_GRAD = "linear-gradient(135deg, #4285F4 0%, #9334E6 25%, #EA4335 50%, #FBBC04 75%, #34A853 100%)";
 const C_RED     = "#ef4444";
 
 // ── Simple markdown renderer ──────────────────────────────────────────────────
@@ -122,6 +122,10 @@ export default function AIInsightsCard({
   epfMonthly = 0,
   holdings = { items: [] },
   otherIncomes = [], yearlyOtherIncomes = [],
+  goals = [],
+  bankBalance = 0,
+  healthScore = null,
+  goalFundingPcts = [],
   onInsightGenerated,
 }) {
   const [insights,     setInsights]     = useState("");
@@ -181,6 +185,7 @@ export default function AIInsightsCard({
         newR, oldR, sipItems, swpItems, loanItems,
         expenseItems, yearlyExpenses, epfMonthly,
         holdings, otherIncomes, yearlyOtherIncomes,
+        goals, bankBalance, healthScore, goalFundingPcts,
       }, (chunk) => {
         text += chunk;
         setInsights(text);
@@ -217,8 +222,10 @@ export default function AIInsightsCard({
           <div style={{
             width: 32, height: 32, borderRadius: "var(--radius-md)", background: DASH_GRAD,
             display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 16, flexShrink: 0,
-          }}>&#x2728;</div>
+            flexShrink: 0,
+          }}>
+            <Sparkles size={16} color="#fff" />
+          </div>
           <div>
             <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>AI Financial Insights</div>
             <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>

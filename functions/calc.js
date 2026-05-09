@@ -848,10 +848,10 @@ function getRemainingBalance(loanItem) {
 
 // ── AI PROMPT BUILDER ─────────────────────────────────────────────────────────
 
-function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes }) {
-  // newR / oldR are pre-computed results from the dashboard batch API (or null if regime not configured)
-  const fmt  = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes, goals, bankBalance, healthScore, goalFundingPcts }) {
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
+  // ── Income & cash-flow computations ──────────────────────────────────────────
   const salary = (newR && oldR)
     ? Math.max(newR.monthly.finalInHand, oldR.monthly.finalInHand)
     : (newR?.monthly.finalInHand ?? oldR?.monthly.finalInHand ?? 0);
@@ -860,42 +860,112 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
     ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? "New Regime" : "Old Regime")
     : (newR ? "New Regime" : "Old Regime");
 
-  // Net annual bonus from the winner regime (matches dashboard yearly inflow formula)
   const winnerNetBonus = (newR && oldR)
     ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR).netBonus || 0
     : (newR?.netBonus ?? oldR?.netBonus ?? 0);
 
-  const swpMonthly = swpItems.reduce((s, i) => s + i.monthlyWithdrawal, 0);
-  const mEmi       = loanItems.reduce((s, i) => s + calcEMI(i).emi, 0);
-  // FD items don't use monthlySIP (they use lumpsum); exclude them from monthly outflow
-  const mSip       = sipItems.reduce((s, i) => s + ((i.mode ?? "sip") === "fd" ? 0 : i.monthlySIP), 0);
-  const mInvest    = expenseItems.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
-  const mNonInvest = expenseItems.reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
-  const yInvest    = yearlyExpenses.reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
-  const yNonInvest = yearlyExpenses.reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
-  const mOtherIncome = otherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
-  const yOtherIncome = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0);
+  const swpMonthly   = (swpItems  || []).reduce((s, i) => s + (i.monthlyWithdrawal || 0), 0);
+  const mEmi         = (loanItems || []).reduce((s, i) => s + calcEMI(i).emi, 0);
+  const mSip         = (sipItems  || []).reduce((s, i) => s + ((i.mode ?? "sip") === "fd" ? 0 : (i.monthlySIP || 0)), 0);
+  const mInvest      = (expenseItems || []).reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
+  const mNonInvest   = (expenseItems || []).reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
+  const yInvest      = (yearlyExpenses || []).reduce((s, e) => s + (e.isInvestment  ? (e.amount || 0) : 0), 0);
+  const yNonInvest   = (yearlyExpenses || []).reduce((s, e) => s + (!e.isInvestment ? (e.amount || 0) : 0), 0);
+  const mOtherIncome = (otherIncomes || []).reduce((s, e) => s + (e.amount || 0), 0);
+  const yOtherIncome = (yearlyOtherIncomes || []).reduce((s, e) => s + (e.amount || 0), 0);
   const totalInflow  = salary + swpMonthly + epfMonthly + mOtherIncome;
   const totalOutflow = mEmi + mSip + epfMonthly + mInvest + mNonInvest;
   const surplus      = totalInflow - totalOutflow;
+  const yearlyInflow  = totalInflow * 12 + yOtherIncome + winnerNetBonus;
+  const yearlyOutflow = totalOutflow * 12 + yInvest + yNonInvest;
+  const yearlySurplus = yearlyInflow - yearlyOutflow;
 
-  // Yearly inflow includes net annual bonus — identical to dashboard's yearly formula
-  const yearlyInflow   = totalInflow * 12 + yOtherIncome + winnerNetBonus;
-  const yearlyOutflow  = totalOutflow * 12 + yInvest + yNonInvest;
-  const yearlySurplus  = yearlyInflow - yearlyOutflow;
-
-  // Ratios based on yearly view (includes one-off income, investments & expenses)
   const savingsRate  = yearlyInflow > 0 ? (yearlySurplus / yearlyInflow) * 100 : 0;
   const dti          = yearlyInflow > 0 ? ((mEmi * 12) / yearlyInflow) * 100 : 0;
   const yInvestTotal = (mSip + epfMonthly + mInvest) * 12 + yInvest;
   const investRate   = yearlyInflow > 0 ? (yInvestTotal / yearlyInflow) * 100 : 0;
 
-  const sipLines = sipItems.map(i => {
+  // Emergency fund months (prefer healthScore's pre-computed value, fall back to own calc)
+  const emergencyMonths = healthScore?.dimensions?.emergency?.months
+    ?? (mNonInvest > 0 ? Math.round(((bankBalance || 0) / mNonInvest) * 10) / 10 : 0);
+
+  // ── Health Score block ────────────────────────────────────────────────────────
+  let healthScoreBlock = "  Not yet computed";
+  if (healthScore) {
+    const { total, dimensions: d } = healthScore;
+    const label = total >= 70 ? "Good" : total >= 40 ? "Fair" : "Needs Work";
+    const goalAvg = (goalFundingPcts?.length > 0)
+      ? Math.round(goalFundingPcts.reduce((s, f) => s + Math.min(f, 1), 0) / goalFundingPcts.length * 100)
+      : null;
+    healthScoreBlock = [
+      `  Overall: ${total}/100 (${label})`,
+      `  - Savings Rate:    ${d.savings.pts}/${d.savings.max}  (savings rate ${d.savings.valuePct != null ? d.savings.valuePct + "%" : "unknown — no salary data"} — target ≥30%)`,
+      `  - Debt Load:       ${d.debt.pts}/${d.debt.max}  (EMI/income ${d.debt.valuePct != null ? d.debt.valuePct + "%" : "unknown"} — ideal <20%)`,
+      `  - Emergency Fund:  ${d.emergency.pts}/${d.emergency.max}  (${d.emergency.months} months of expenses covered — target 6)`,
+      `  - Goal Coverage:   ${d.goals.pts}/${d.goals.max}  (${d.goals.count} goal${d.goals.count !== 1 ? "s" : ""}${goalAvg != null ? `, avg ${goalAvg}% funded` : ""})`,
+      `  - Diversification: ${d.diversification.pts}/${d.diversification.max}  (${d.diversification.classes} asset class${d.diversification.classes !== 1 ? "es" : ""} — target 4+)`,
+      `  - Insurance:       ${d.insurance.pts}/${d.insurance.max}  (Health ${d.insurance.hasHealth ? "✓" : "✗"}, Life/Term ${d.insurance.hasLife ? "✓" : "✗"}, Vehicle ${d.insurance.hasVehicle ? "✓" : "✗"})`,
+    ].join("\n");
+  }
+
+  // ── Goals block ───────────────────────────────────────────────────────────────
+  const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  let goalsBlock = "  None configured yet";
+  if (goals && goals.length > 0) {
+    const todayMs = Date.now();
+    goalsBlock = goals.map((g, i) => {
+      const pct = goalFundingPcts?.[i] != null ? Math.round(goalFundingPcts[i] * 100) : null;
+      const rawDate = g.targetDate || g.retirementDate;
+      let dateStr = "";
+      if (rawDate) {
+        const parts = rawDate.split("-");
+        const yr = parseInt(parts[0], 10);
+        const mo = parseInt(parts[1], 10);
+        const targetMs = new Date(yr, mo, 1).getTime();
+        const yearsAway = Math.round(((targetMs - todayMs) / (365.25 * 24 * 3600 * 1000)) * 10) / 10;
+        dateStr = ` by ${MNA[mo] || "?"} ${yr} (${yearsAway > 0 ? `${yearsAway} yrs away` : "past due"})`;
+      }
+      const fundingStr = pct != null ? ` — ${pct}% funded` : "";
+      const targetStr  = g.targetAmount ? ` Target ${fmt(g.targetAmount)}` : "";
+      const typeTag    = g.type === "retirement" ? " [Retirement]" : "";
+      return `  - ${g.name}${typeTag}:${targetStr}${dateStr}${fundingStr}`;
+    }).join("\n");
+  }
+
+  // ── Insurance block ───────────────────────────────────────────────────────────
+  const allExp    = [...(expenseItems || []), ...(yearlyExpenses || [])];
+  const yearlySet = new Set(yearlyExpenses || []);
+  const insByType = {};
+  allExp.filter(e => e.insuranceType).forEach(e => {
+    if (!insByType[e.insuranceType]) insByType[e.insuranceType] = { amount: 0, isYearly: yearlySet.has(e) };
+    insByType[e.insuranceType].amount += (e.amount || 0);
+  });
+  const insOrder = [
+    { key: "health",  label: "Health"    },
+    { key: "life",    label: "Life/Term" },
+    { key: "vehicle", label: "Vehicle"   },
+    { key: "home",    label: "Home"      },
+    { key: "other",   label: "Other"     },
+  ];
+  const insuranceBlock = insOrder.map(t => {
+    const entry = insByType[t.key];
+    if (entry) {
+      const amtStr = entry.isYearly ? `${fmt(entry.amount)}/yr` : `${fmt(entry.amount)}/mo`;
+      return `  ${t.label}: ✓ (${amtStr} tagged)`;
+    }
+    if (t.key === "health" || t.key === "life" || t.key === "vehicle") {
+      return `  ${t.label}: ✗ (not tagged — verify if you have this cover)`;
+    }
+    return null;
+  }).filter(Boolean).join("\n") || "  No insurance expenses tagged yet";
+
+  // ── Investment lines ──────────────────────────────────────────────────────────
+  const sipLines = (sipItems || []).map(i => {
     const r    = calcSIP(i);
     const mode = i.mode ?? "sip";
     if (mode === "fd") {
       const comp = i.compounding ?? "quarterly";
-      return `  - ${i.name} [Fixed Deposit]: ${fmt(i.lumpsum)} principal → ${fmt(r.finalValue)} maturity in ${i.years} yrs @ ${i.returnRate}% p.a. (${comp} compounding)`;
+      return `  - ${i.name} [Fixed Deposit]: ${fmt(i.lumpsum)} principal → ${fmt(r.finalValue)} maturity in ${i.years} yrs @ ${i.returnRate}% p.a. (${comp})`;
     }
     if (mode === "rd") {
       return `  - ${i.name} [Recurring Deposit]: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} maturity in ${i.years} yrs @ ${i.returnRate}% p.a.`;
@@ -905,15 +975,15 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
     return `  - ${i.name}${tag}: ${fmt(i.monthlySIP)}/mo → ${fmt(r.finalValue)} corpus in ${i.years} yrs @ ${i.returnRate}% p.a.`;
   }).join("\n") || "  None";
 
-  const loanLines = loanItems.map(i => {
+  const loanLines = (loanItems || []).map(i => {
     const r = calcEMI(i);
     return `  - ${i.name}: EMI ${fmt(r.emi)}/mo | Principal ${fmt(i.loanAmount)} @ ${i.annualRate}% p.a. over ${i.years} yrs`;
   }).join("\n") || "  None";
 
-  const investExpLines  = expenseItems.filter(e => e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/mo`).join("\n");
-  const regularExpLines = expenseItems.filter(e => !e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/mo`).join("\n");
-  const yInvestLines    = yearlyExpenses.filter(e => e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n");
-  const yNonInvestLines = yearlyExpenses.filter(e => !e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n");
+  const investExpLines  = (expenseItems || []).filter(e => e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/mo`).join("\n");
+  const regularExpLines = (expenseItems || []).filter(e => !e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/mo`).join("\n");
+  const yInvestLines    = (yearlyExpenses || []).filter(e => e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n");
+  const yNonInvestLines = (yearlyExpenses || []).filter(e => !e.isInvestment).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n");
 
   const taxBlock = [
     newR ? `  New Regime: ${fmt(newR.monthly.finalInHand)}/mo in-hand | CTC ${fmt(newR.base)}/yr | Tax ${fmt(newR.totalTax)}/yr` : "",
@@ -923,17 +993,29 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
       : `  Using: ${winnerLabel}`,
   ].filter(Boolean).join("\n");
 
-  const nwSipCap           = sipItems.reduce((s, i) => s + (i.lumpsum || 0), 0);
-  const nwOtherItems       = holdings?.items || [];
-  const nwTotalLiabilities = loanItems.reduce((s, i) => s + getRemainingBalance(i), 0);
-  const nwTotalAssets      = nwSipCap + nwOtherItems.reduce((s, it) => s + (it.amount || 0), 0);
-  const nwAssetLines       = [
-    nwSipCap > 0 && `  - SIP / FD / RD / EPF / NPS Invested Capital: ${fmt(nwSipCap)}`,
-    ...nwOtherItems.map(it => `  - ${it.label}: ${fmt(it.amount)}`),
+  // ── Improved Net Worth ────────────────────────────────────────────────────────
+  const nwSipCap     = (sipItems  || []).reduce((s, i) => s + (i.lumpsum || 0), 0);
+  const nwHoldings   = holdings?.items  || [];
+  const nwStocks     = holdings?.stocks || [];
+  const nwTotalLiabilities = (loanItems || []).reduce((s, i) => s + getRemainingBalance(i), 0);
+  const nwStockTotal = nwStocks
+    .filter(s => s.units && s.avgCostINR)
+    .reduce((s, st) => s + st.units * st.avgCostINR, 0);
+  const nwTotalAssets = nwSipCap
+    + nwHoldings.reduce((s, it) => s + (it.amount || 0), 0)
+    + nwStockTotal
+    + (bankBalance || 0);
+
+  const nwAssetLines = [
+    nwSipCap > 0 && `  - Investment capital (SIP/FD/RD/EPF/NPS): ${fmt(nwSipCap)}`,
+    ...nwStocks.filter(s => s.units && s.avgCostINR).map(s =>
+      `  - ${s.symbol} — ${s.name}: ${s.units} units × ${fmt(s.avgCostINR)} avg = ${fmt(s.units * s.avgCostINR)} book value`),
+    ...nwHoldings.map(it => `  - ${it.label} [${it.category || "other"}]: ${fmt(it.amount)}`),
+    (bankBalance > 0) && `  - Bank/liquid savings: ${fmt(bankBalance)} (${emergencyMonths} months of expenses)`,
   ].filter(Boolean).join("\n") || "  No assets recorded yet";
 
-  const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const sipSchedLines = sipItems
+  // ── Scheduled transactions ────────────────────────────────────────────────────
+  const sipSchedLines = (sipItems || [])
     .filter(i => (i.extraInvestments?.length || 0) + (i.extraWithdrawals?.length || 0) > 0)
     .flatMap(i => [
       `  [SIP: ${i.name}]`,
@@ -946,7 +1028,7 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
           ? `    − ${fmt(e.amount)} withdrawal in ${MNA[e.month - 1]} of Year ${e.year}`
           : `    − ${fmt(e.amount)}/yr withdrawal every ${MNA[e.recMonth - 1]}, Yr ${e.fromYear}–${e.toYear}`),
     ]);
-  const loanSchedLines = loanItems
+  const loanSchedLines = (loanItems || [])
     .filter(i => (i.extraPayments?.length || 0) > 0)
     .flatMap(i => [
       `  [Loan: ${i.name}]`,
@@ -957,7 +1039,10 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
     ]);
   const schedBlock = [...sipSchedLines, ...loanSchedLines].join("\n") || "  None";
 
-  return `You are a certified financial planner (CFP) specializing in Indian personal finance. Analyze this person's financial dashboard data and provide structured, actionable insights.
+  return `You are a certified financial planner (CFP) specializing in Indian personal finance. Analyze this person's complete financial dashboard and provide structured, actionable insights. The health score is computed algorithmically — your role is to explain WHY each dimension is what it is and give specific guidance to improve it.
+
+=== FINANCIAL HEALTH SCORE ===
+${healthScoreBlock}
 
 === TAX & INCOME ===
 ${taxBlock || "  No salary data provided yet"}
@@ -967,12 +1052,12 @@ Inflows:
   - Salary (${winnerLabel}): ${fmt(salary)}/mo
 ${epfMonthly > 0 ? `  - EPF (employer + employee, counted as investment): ${fmt(epfMonthly)}/mo` : ""}
 ${swpMonthly > 0 ? `  - SWP portfolio withdrawals: ${fmt(swpMonthly)}/mo` : ""}
-${mOtherIncome > 0 ? otherIncomes.map(e => `  - ${e.label}: ${fmt(e.amount)}/mo`).join("\n") : ""}
+${mOtherIncome > 0 ? (otherIncomes || []).map(e => `  - ${e.label}: ${fmt(e.amount)}/mo`).join("\n") : ""}
   Total Monthly Inflow: ${fmt(totalInflow)}/mo
 
 Outflows:
-${mEmi > 0    ? `  - EMIs (${loanItems.length} loan${loanItems.length !== 1 ? "s" : ""}): ${fmt(mEmi)}/mo` : ""}
-${mSip > 0    ? `  - SIP investments (${sipItems.length} fund${sipItems.length !== 1 ? "s" : ""}): ${fmt(mSip)}/mo` : ""}
+${mEmi > 0    ? `  - EMIs (${(loanItems||[]).length} loan${(loanItems||[]).length !== 1 ? "s" : ""}): ${fmt(mEmi)}/mo` : ""}
+${mSip > 0    ? `  - SIP investments (${(sipItems||[]).length} instrument${(sipItems||[]).length !== 1 ? "s" : ""}): ${fmt(mSip)}/mo` : ""}
 ${epfMonthly > 0 ? `  - EPF investment: ${fmt(epfMonthly)}/mo` : ""}
 ${mInvest > 0 ? `  - Other tagged investments: ${fmt(mInvest)}/mo\n${investExpLines}` : ""}
 ${mNonInvest > 0 ? `  - Living expenses: ${fmt(mNonInvest)}/mo\n${regularExpLines}` : ""}
@@ -982,18 +1067,25 @@ ${mNonInvest > 0 ? `  - Living expenses: ${fmt(mNonInvest)}/mo\n${regularExpLine
 === YEARLY PROJECTION ===
   Annual Inflow: ${fmt(yearlyInflow)}/yr
 ${winnerNetBonus > 0 ? `  - Net Annual Bonus (after tax): ${fmt(winnerNetBonus)}/yr` : ""}
-${yOtherIncome > 0 ? `  One-time income: ${fmt(yOtherIncome)}/yr\n${yearlyOtherIncomes.map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n")}` : ""}
+${yOtherIncome > 0 ? `  One-time income: ${fmt(yOtherIncome)}/yr\n${(yearlyOtherIncomes||[]).map(e => `    • ${e.label}: ${fmt(e.amount)}/yr`).join("\n")}` : ""}
 ${yInvest > 0 ? `  One-time investments: ${fmt(yInvest)}/yr\n${yInvestLines}` : ""}
 ${yNonInvest > 0 ? `  One-time expenses: ${fmt(yNonInvest)}/yr\n${yNonInvestLines}` : ""}
   Net Annual Surplus/Deficit: ${fmt(yearlySurplus)}/yr
 
-=== KEY RATIOS (annualised — includes one-off yearly items) ===
-  Savings Rate:    ${savingsRate.toFixed(1)}%  (Benchmark: ≥20% healthy, ≥30% excellent)
-  Debt-to-Income:  ${dti.toFixed(1)}%  (Benchmark: ≤30% safe, ≤40% caution, >40% high risk)
-  Investment Rate: ${investRate.toFixed(1)}%  (incl. SIP + EPF + tagged investments; Benchmark: ≥15%)
+=== KEY RATIOS (annualised) ===
+  Savings Rate:          ${savingsRate.toFixed(1)}%  (Benchmark: ≥20% healthy, ≥30% excellent)
+  Debt-to-Income:        ${dti.toFixed(1)}%  (Benchmark: ≤30% safe, ≤40% caution, >40% high risk)
+  Investment Rate:       ${investRate.toFixed(1)}%  (incl. SIP + EPF + tagged; Benchmark: ≥15%)
+  Emergency Fund Cover:  ${emergencyMonths} months  (Benchmark: ≥6 months)
 
-=== INVESTMENTS (SIP / FD / RD) ===
+=== INVESTMENTS (SIP / FD / RD / EPF / NPS) ===
 ${sipLines}
+
+=== FINANCIAL GOALS ===
+${goalsBlock}
+
+=== INSURANCE COVERAGE ===
+${insuranceBlock}
 
 === ACTIVE LOANS ===
 ${loanLines}
@@ -1001,30 +1093,33 @@ ${loanLines}
 === SCHEDULED TRANSACTIONS ===
 ${schedBlock}
 
-=== NET WORTH SNAPSHOT (as of today) ===
+=== NET WORTH SNAPSHOT ===
 Assets:
 ${nwAssetLines}
   Total Assets: ${fmt(nwTotalAssets)}
 Liabilities:
-${nwTotalLiabilities > 0 ? `  Outstanding loan principal: −${fmt(nwTotalLiabilities)}` : "  None"}
+${nwTotalLiabilities > 0 ? `  Outstanding loan balances: −${fmt(nwTotalLiabilities)}` : "  None"}
   Estimated Net Worth: ${fmt(nwTotalAssets - nwTotalLiabilities)}
 
 ---
-Please respond with exactly these four sections (use ## for each header):
+Please respond with exactly these five sections (use ## for each header):
 
-## Overall Financial Health
-Give a score out of 10 and a concise 4–5 sentence verdict.
+## Health Score Analysis
+Interpret ALL 6 dimensions from the score above. For each dimension scoring below 80% of its max points, explain concisely WHY it is low and what ONE specific action would move it up. Do not restate the numbers — add interpretation and guidance beyond what the scores already show.
 
-## Top 4 Recommendations
-Number them 1, 2, 3, 4. Be specific and reference actual numbers from the data above. Include at least one tax-optimization tip if relevant.
+## Goal Roadmap
+For each goal listed, state whether the current investment rate and timeline realistically support reaching the target. Flag any goal that appears underfunded or at risk. If no goals are set, strongly encourage creating at least one with a suggested target based on the income data.
+
+## Top 5 Action Items
+Number them 1–5. Be specific — reference actual rupee amounts from the data above. Include at least one tax-optimization tip if salary data is present.
 
 ## Risks & Blind Spots
-List any concerns briefly. If there are none, say so in one line.
+List concrete risks: missing insurance types, emergency fund shortfall, high loan burden, asset concentration, single-income dependency, etc. If none, say so in one line.
 
 ## What's Working Well
-List 2 - 3 genuine positives.
+List 2–3 genuine positives, referencing actual figures.
 
-Keep the total response under 600 words. Use Indian financial context (80C, NPS, ELSS, HRA, etc.) where relevant. Do not use ** for bullet points — use plain dashes or numbers.`;
+Keep total response under 750 words. Use Indian financial context (80C, NPS, ELSS, HRA, LTCG, etc.) where relevant. Do not use ** for bullets — use plain dashes or numbers.`;
 }
 
 module.exports = {
