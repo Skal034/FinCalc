@@ -23,8 +23,8 @@ import {
 import { HELP } from "./help-content";
 import { X, Pencil, TextCursorInput } from "lucide-react";
 
-const GRAD   = "var(--color-slate)";
-const ACCENT = "var(--color-slate)";
+const GRAD   = "var(--accent-primary)";
+const ACCENT = "var(--accent-primary)";
 const STEPS  = ["Salary & HRA", "Section 80 Deductions", "Other Deductions", "Results"];
 
 const ICON_CALC = (

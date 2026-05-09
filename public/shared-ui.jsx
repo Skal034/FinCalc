@@ -43,6 +43,15 @@ export function fmtINR(str) {
 }
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
+
+// Typography scale — single source of truth. Spread into inline style objects.
+export const SECTION_LABEL = { fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-muted)" };
+export const CARD_LABEL    = { fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 };
+export const BODY_SM       = { fontSize: 11, fontWeight: 400 };
+export const BODY          = { fontSize: 13, fontWeight: 400 };
+export const VALUE_SM      = { fontSize: 12, fontWeight: 800 };
+export const VALUE         = { fontSize: 14, fontWeight: 800 };
+
 /** Pie/donut fill colours — index-matched across all calculators. */
 export const PIE_COLORS = ["var(--color-green)", "var(--color-red)", "var(--color-orange)", "var(--color-blue)", "var(--color-slate-muted)"];
 
@@ -311,7 +320,7 @@ export function EPFDropdown({ value, onChange, accent="var(--accent-primary)" })
           style={{ ...inputBase, padding:"11px 40px 11px 14px", appearance:"none", WebkitAppearance:"none", cursor:"pointer" }}>
           {Array.from({length:13},(_,i)=>i).map(v=>(<option key={v} value={v} style={{ background:"var(--tooltip-bg)", color:"var(--text-primary)" }}>{v}%{v===12?" (Standard)":v===0?" (No EPF)":""}</option>))}
         </select>
-        <span style={{ position:"absolute", right:14, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
+        <span style={{ position:"absolute", right:14, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}><ChevronDown size={12} /></span>
       </div>
     </div>
   );
@@ -327,7 +336,7 @@ export function Select({ label, value, onChange, options, accent="var(--accent-p
           style={{ ...inputBase, padding:"11px 38px 11px 13px", appearance:"none", WebkitAppearance:"none", cursor:"pointer" }}>
           {options.map(([v,l])=>(<option key={v} value={v} style={{ background:"var(--tooltip-bg)", color:"var(--text-primary)" }}>{l}</option>))}
         </select>
-        <span style={{ position:"absolute", right:12, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
+        <span style={{ position:"absolute", right:12, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}><ChevronDown size={12} /></span>
       </div>
     </div>
   );
@@ -350,7 +359,7 @@ export function FlexBar({ used, total, grad, accent="var(--accent-primary)" }) {
     <div style={{ background:hr(accent,0.07), border:`1px solid ${hr(accent,0.2)}`, borderRadius:"var(--radius-md)", padding:"12px 14px", marginTop:4 }}>
       <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
         <span style={{ color:"var(--text-secondary)", fontSize:11, fontWeight:700 }}>FLEX UTILISATION</span>
-        <span style={{ color:rem<0?"var(--accent-danger)":"var(--accent-primary)", fontSize:11, fontWeight:700 }}>{rem<0?`⚠ Over by ${cur(Math.abs(rem))}`:` ${cur(rem)} remaining`}</span>
+        <span style={{ color:rem<0?"var(--accent-danger)":"var(--accent-primary)", fontSize:11, fontWeight:700, display:"flex", alignItems:"center", gap:4 }}>{rem<0?<><AlertTriangle size={13} />Over by {cur(Math.abs(rem))}</>:`${cur(rem)} remaining`}</span>
       </div>
       <div style={{ background:"var(--chip-bg)", borderRadius:"var(--radius-full)", height:6, overflow:"hidden" }}>
         <div style={{ width:`${p}%`, height:"100%", background:p>=100?"var(--accent-danger)":(grad||accent), borderRadius:"var(--radius-full)", transition:"width 0.3s" }} />
@@ -396,7 +405,7 @@ export function MonthYearPicker({ label, value, onChange, accent="var(--accent-p
               style={{ ...inputBase, padding:"11px 36px 11px 13px", appearance:"none", WebkitAppearance:"none", cursor:"pointer", width:"100%" }}>
               {opts.map(([v,l])=><option key={v} value={v} style={{ background:"var(--tooltip-bg)" }}>{l}</option>)}
             </select>
-            <span style={{ position:"absolute", right:11, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}>▾</span>
+            <span style={{ position:"absolute", right:11, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", color:"var(--text-muted)" }}><ChevronDown size={12} /></span>
           </div>
         ))}
       </div>
@@ -516,7 +525,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
           style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", padding: statsOpen ? "8px 24px 0 16px" : "8px 24px 8px 16px", background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)" }}
         >
           <span style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase" }}>Summary</span>
-          <span style={{ fontSize:10, fontWeight:700 }}>{statsOpen ? "▲ hide" : "▼ show"}</span>
+          <span style={{ fontSize:10, fontWeight:700, display:"flex", alignItems:"center", gap:3 }}>{statsOpen ? <><ChevronUp size={12} /> hide</> : <><ChevronDown size={12} /> show</>}</span>
         </button>
 
         {/* Stats row */}
@@ -1064,7 +1073,7 @@ export function CollapsibleSection({ title, count = 0, accent = "var(--accent-pr
               padding: "2px 8px", borderRadius: "var(--radius-md)" }}>{count}</span>
           )}
         </span>
-        <span style={{ color: accent, fontSize: 11, fontWeight: 700 }}>{open ? "▲ hide" : "▼ show"}</span>
+        <span style={{ color: accent, fontSize: 11, fontWeight: 700, display:"flex", alignItems:"center", gap:3 }}>{open ? <><ChevronUp size={12} /> hide</> : <><ChevronDown size={12} /> show</>}</span>
       </div>
       {open && <div style={{ padding: 14 }}>{children}</div>}
     </div>

@@ -25,8 +25,8 @@ import {
 import { HELP } from "./help-content";
 import { X, Pencil, TextCursorInput, ChevronRight, ChevronLeft } from "lucide-react";
 
-const GRAD   = "var(--color-green)";
-const ACCENT = "var(--color-green)";
+const GRAD   = "var(--accent-primary)";
+const ACCENT = "var(--accent-primary)";
 const C_ORG  = "var(--accent-danger)";
 const C_AMB  = "var(--color-orange)";
 const C_GRN  = "var(--color-green)";

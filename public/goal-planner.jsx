@@ -129,9 +129,10 @@ function sipNetValueAtYear(sipResult, sipItem, evalYear) {
   const sipYears = sipResult.rows.length;
 
   let gross, totalInvested;
-  if (evalYear <= sipYears) {
+  const evalYearInt = Math.floor(evalYear);
+  if (evalYearInt <= sipYears) {
     // Goal year falls within the SIP's run — use the simulation row directly
-    const row  = sipResult.rows[evalYear - 1];
+    const row  = sipResult.rows[Math.max(0, evalYearInt - 1)];
     gross         = row.endValue;
     totalInvested = row.totalInvested;
   } else {
@@ -322,12 +323,12 @@ const RemovePill = ({ onClick }) => {
     >Sure?</button>
   ) : (
     <button onClick={startConfirm}
-      style={{ background: "rgba(244,63,94,0.12)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "#f43f5e", fontWeight: 700, fontSize: 11, lineHeight: 1 }}
-    ><X size={18} /></button>
+      style={{ background: "transparent", border: "none", padding: "5px 6px", cursor: "pointer", color: "var(--accent-danger)", lineHeight: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+    ><X size={14} /></button>
   );
 };
 const EditPill = ({ onClick, grad }) => (
-  <button onClick={onClick} style={{ border: "none", borderRadius: "var(--radius-sm)", padding: "4px 8px", cursor: "pointer", color: "var(--button-text)", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "#10b981" }}><Pencil size={18} /></button>
+  <button onClick={onClick} style={{ border: "none", borderRadius: "var(--radius-sm)", padding: "5px 8px", cursor: "pointer", color: "var(--button-text)", fontWeight: 700, fontSize: 12, lineHeight: 1, background: grad ?? "var(--accent-primary)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Pencil size={14} /></button>
 );
 
 // ── Allocation Map — SVG connecting lines ─────────────────────────────────────

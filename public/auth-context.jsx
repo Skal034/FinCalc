@@ -149,8 +149,8 @@ function normalizeState(saved) {
         const vpfBal = parseFloat(merged.holdings?.vpfBalance) || 0;
         const gpfBal = parseFloat(merged.holdings?.gpfBalance) || 0;
         const npsBal = parseFloat(merged.holdings?.npsBalance) || 0;
-        if (epfBal > 0) sipSeeds.push({ id: "__epf_auto__", name: "Salary EPF", mode: "rd", instrumentType: "epf", lumpsum: epfBal, monthlySIP: 0, returnRate: 8.25, compounding: "yearly", startDate: `3-${yr}`, years: merged.holdings?.retirementYears ?? 30, inflationRate: 5, savedAt: Date.now() });
-        if (npsBal > 0) sipSeeds.push({ id: "__nps_auto__", name: "Salary NPS", mode: "rd", instrumentType: "nps", lumpsum: npsBal, monthlySIP: 0, returnRate: 10, compounding: "yearly", startDate: `3-${yr}`, years: merged.holdings?.retirementYears ?? 30, inflationRate: 5, savedAt: Date.now() });
+        if (epfBal > 0) sipSeeds.push({ id: "__epf_auto__", name: "Salary EPF", mode: "rd", instrumentType: "epf", lumpsum: epfBal, monthlySIP: 0, returnRate: 8.25, compounding: "yearly", startDate: `3-${yr}`, years: merged.holdings?.retirementYears ?? 30, inflationRate: 5, stepUp: 5, taxSlab: 0, savedAt: Date.now() });
+        if (npsBal > 0) sipSeeds.push({ id: "__nps_auto__", name: "Salary NPS", mode: "rd", instrumentType: "nps", lumpsum: npsBal, monthlySIP: 0, returnRate: 10, compounding: "yearly", startDate: `3-${yr}`, years: merged.holdings?.retirementYears ?? 30, inflationRate: 5, stepUp: 5, taxSlab: 0, savedAt: Date.now() });
         if (vpfBal > 0) sipSeeds.push({ id: mkId(), name: "VPF", mode: "rd", lumpsum: vpfBal, monthlySIP: 0, returnRate: 8.25, compounding: "yearly", startDate: `3-${yr}`, years: 30, inflationRate: 5, savedAt: Date.now() });
         if (gpfBal > 0) sipSeeds.push({ id: mkId(), name: "GPF", mode: "rd", lumpsum: gpfBal, monthlySIP: 0, returnRate: 8.0,  compounding: "yearly", startDate: `3-${yr}`, years: 30, inflationRate: 5, savedAt: Date.now() });
         merged.sip = sipSeeds;

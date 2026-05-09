@@ -25,8 +25,8 @@ import {
 import { HELP } from "./help-content";
 import { X, Pencil, TextCursorInput } from "lucide-react";
 
-const GRAD   = "var(--color-green)";
-const ACCENT = "var(--color-green)";
+const GRAD   = "var(--accent-primary)";
+const ACCENT = "var(--accent-primary)";
 const C_GRN  = "var(--color-green)";
 const C_BLUE = "var(--color-slate-muted)";
 const C_PUR  = "var(--color-green)";
@@ -91,7 +91,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
     <div>
       {/* Kind toggle */}
       <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
-        {[["withdrawal", "➖ Withdrawal"], ["investment", "➕ Investment"]].map(([v, l]) => (
+        {[["withdrawal", "Withdrawal"], ["investment", "Investment"]].map(([v, l]) => (
           <button key={v} onClick={() => setKind(v)} style={{
             flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
             background: kind === v ? (v === "withdrawal" ? C_RED : C_GRN) : "transparent",
@@ -311,7 +311,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 border: `1px solid ${corpusDelta >= 0 ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
                 borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
                 <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
-                  {corpusDelta >= 0 ? "➕" : "➖"} Extra transactions impact
+                  {corpusDelta >= 0 ? "+" : "−"} Extra transactions impact
                 </div>
                 {extraWdrTotal > 0 && (
                   <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>

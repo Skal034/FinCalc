@@ -25,11 +25,11 @@ import {
 import { HELP } from "./help-content";
 import { X, Pencil, TextCursorInput } from "lucide-react";
 
-const GRAD   = "var(--color-green)";
-const ACCENT = "var(--color-green)";
-const G2     = "var(--color-green)";
+const GRAD   = "var(--accent-primary)";
+const ACCENT = "var(--accent-primary)";
+const G2     = "var(--accent-primary)";
 const BLUE   = "var(--color-slate-muted)";
-const PURPLE = "var(--color-green)";
+const PURPLE = "var(--accent-primary)";
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 // ── Fund category definitions (exported for dashboard & AI insights) ────────
@@ -138,7 +138,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
     <div>
       {/* Kind toggle */}
       <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
-        {[["investment", "➕ Investment"], ["withdrawal", "➖ Withdrawal"]].map(([v, l]) => (
+        {[["investment", "Investment"], ["withdrawal", "Withdrawal"]].map(([v, l]) => (
           <button key={v} onClick={() => setKind(v)} style={{
             flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
             background: kind === v ? (v === "investment" ? ACCENT : "var(--accent-danger)") : "transparent",
@@ -358,11 +358,11 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const mode       = s.mode ?? "sip";
   const isRD       = mode === "rd";
   const isFD       = mode === "fd";
-  const isBankMode = isRD || isFD;
   const isEPF      = s.instrumentType === "epf";
   const isNPS      = s.instrumentType === "nps";
   const isPPF      = s.instrumentType === "ppf";
   const isAutoInstrument = isEPF || isNPS; // managed by salary — most inputs read-only
+  const isBankMode = (isRD || isFD) && !isAutoInstrument;
 
   // ── Live NAV for linked mutual fund scheme ──────────────────────────────
   const [currentNAV,   setCurrentNAV]   = useState(null);
@@ -405,12 +405,13 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
     }, 400);
   };
 
-  const { result, loading, error }   = useCalcResult("/api/calc/sip", s, DEFAULT_SIP_RESULT);
-  const { result: baseline } = useCalcResult("/api/calc/sip", { ...s, extraInvestments: [] }, DEFAULT_SIP_RESULT);
+  const apiState = isAutoInstrument ? { ...s, mode: "sip", compounding: s.compounding ?? "yearly" } : s;
+  const { result, loading, error }   = useCalcResult("/api/calc/sip", apiState, DEFAULT_SIP_RESULT);
+  const { result: baseline } = useCalcResult("/api/calc/sip", { ...apiState, extraInvestments: [] }, DEFAULT_SIP_RESULT);
   const { rows, totalInvested, finalValue, finalInflAdj, totalGain, absoluteReturn, extraInvTotal, extraWdrTotal, totalCGTax, totalLTCGGain, totalSTCGGain, cgIsDebt, totalBankInterest, totalBankInterestTax } = result;
 
   const corpusBoost   = finalValue - baseline.finalValue;
-  const hasExtras     = !isBankMode && (investments.length > 0 || withdrawals.length > 0);
+  const hasExtras     = !isBankMode && !isAutoInstrument && (investments.length > 0 || withdrawals.length > 0);
   const extrasCount   = investments.length + withdrawals.length;
   const investedKey   = isFD ? "Principal" : isRD ? "Total Deposited" : "Amount Invested";
 
@@ -467,7 +468,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* ── Mode selector: SIP · RD · FD · PPF (hidden for auto EPF/NPS) ── */}
             {isAutoInstrument ? (
               <div style={{ marginBottom: 14, padding: "10px 14px", background: "rgba(var(--accent-primary-rgb),0.07)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)" }}>
-                <div style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12, marginBottom: 3 }}>
+                <div style={{ color: "var(--accent-primary)", fontWeight: 700, fontSize: 12, marginBottom: 3 }}>
                   {isEPF ? "Salary EPF — Auto Instrument" : "Salary NPS — Auto Instrument"}
                 </div>
                 <div style={{ color: "var(--text-muted)", fontSize: 11 }}>
@@ -509,7 +510,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             )}
 
             {/* Fund category selector — SIP only */}
-            {!isBankMode && (
+            {!isBankMode && !isAutoInstrument && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Fund Category</div>
               <select
@@ -559,7 +560,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 />
                 {isPPF && (
                   <div style={{ marginTop: -8, marginBottom: 10, padding: "7px 12px", background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)" }}>
-                    <span style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 11 }}>§80C: </span>
+                    <span style={{ color: "var(--accent-primary)", fontWeight: 700, fontSize: 11 }}>§80C: </span>
                     <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
                       ₹{Math.min((s.monthlySIP || 0) * 12, 150000).toLocaleString("en-IN")} / yr eligible · Annual limit ₹1,50,000 · EEE — fully tax-exempt
                     </span>
@@ -576,7 +577,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             }} accent={ACCENT} tip={isFD ? "The one-time lump-sum amount you deposit in the Fixed Deposit." : "The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. Enter 0 to model a fresh start."} />}
 
             {/* ── Units + Scheme link (SIP / mutual fund mode only) ─────────── */}
-            {!isBankMode && (
+            {!isBankMode && !isAutoInstrument && (
               <>
                 <Input
                   label="Units Held (optional)"
@@ -605,7 +606,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                           {currentNAV?.schemeName || `Code: ${s.schemeCode}`}
                         </div>
                         {currentNAV && (
-                          <div style={{ color: "var(--color-green)", fontSize: 11, marginTop: 3, fontWeight: 600 }}>
+                          <div style={{ color: "var(--accent-primary)", fontSize: 11, marginTop: 3, fontWeight: 600 }}>
                             NAV ₹{currentNAV.nav.toFixed(4)} · {currentNAV.date}
                           </div>
                         )}
@@ -622,7 +623,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <div style={{ marginBottom: 14 }}>
                     <button
                       onClick={() => setSchemeSearch({ query: "", results: [], loading: false })}
-                      style={{ background: "none", border: "1px solid rgba(var(--accent-primary-rgb),0.35)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--color-green)", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+                      style={{ background: "none", border: "1px solid rgba(var(--accent-primary-rgb),0.35)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--accent-primary)", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
                       🔗 Link to mutual fund scheme (optional)
                     </button>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
@@ -774,7 +775,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                     <div style={{ flex: 1 }}>
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Years</div>
                       <select value={yrs} onChange={e => set("years")(+e.target.value)} style={selStyle}>
-                        {Array.from({ length: isBankMode ? 21 : 51 }, (_, i) => (
+                        {Array.from({ length: isAutoInstrument ? 41 : isBankMode ? 41 : 51 }, (_, i) => (
                           <option key={i} value={i} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{i} {i === 1 ? "year" : "years"}</option>
                         ))}
                       </select>
@@ -819,7 +820,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             )}
 
             {/* ── Extra Transactions — SIP only ── */}
-            {!isBankMode && (
+            {!isBankMode && !isAutoInstrument && (
             <CollapsibleSection title="Extra Transactions" count={extrasCount} accent={ACCENT}>
               <ExtraTransactionsPanel
                 investments={investments} setInvestments={setInvestments}
@@ -836,7 +837,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 border: `1px solid ${corpusBoost >= 0 ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
                 borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
                 <div style={{ color: corpusBoost >= 0 ? ACCENT : "var(--accent-danger)", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
-                  {corpusBoost >= 0 ? "➕" : "➖"} Extra transactions impact
+                  {corpusBoost >= 0 ? "+" : "−"} Extra transactions impact
                 </div>
                 {extraInvTotal > 0 && (
                   <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>

@@ -20,8 +20,8 @@ import {
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
-const GRAD   = "var(--color-teal)";
-const ACCENT = "var(--color-teal)";
+const GRAD   = "var(--accent-primary)";
+const ACCENT = "var(--accent-primary)";
 const C_PUR  = "var(--color-green)";
 const C_GRN  = "var(--color-green)";
 const C_RED  = "var(--accent-danger)";

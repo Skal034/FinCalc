@@ -28,6 +28,9 @@ function syncAutoInstruments(dashState) {
     lumpsum: 0,
     startDate: `3-${new Date().getFullYear()}`,
     years: 30,
+    stepUp: 5,
+    inflationRate: 5,
+    taxSlab: 0,
     ...existingEPF,
     id: "__epf_auto__",
     name: "Salary EPF",
@@ -61,6 +64,9 @@ function syncAutoInstruments(dashState) {
     startDate: `3-${new Date().getFullYear()}`,
     years: 30,
     returnRate: 10,
+    stepUp: 5,
+    inflationRate: 5,
+    taxSlab: 0,
     ...existingNPS,
     id: "__nps_auto__",
     name: "Salary NPS",
@@ -602,7 +608,7 @@ function Sidebar({ open, onClose, lightMode, setLightMode }) {
                 </div>
                 {isAdmin && (
                   <div style={{ fontSize:10, fontWeight:800, color: "var(--accent-primary)",
-                    letterSpacing:0.5, marginTop:1 }}>◆ Admin</div>
+                    letterSpacing:0.5, marginTop:1, display:"flex", alignItems:"center", gap:3 }}><ShieldUser size={11} /> Admin</div>
                 )}
               </div>
               {isAdmin && (

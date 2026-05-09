@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { HELP, LEARN_TABS } from "./help-content";
-import { ChevronLeft, ChevronRight, Wallet, TrendingUp, Banknote, Goal} from "lucide-react"
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Wallet, TrendingUp, Banknote, Goal} from "lucide-react"
 
 // ── SVG tab icons ────────────────────────────────────────────────────────────
 function TabIcon({ id, color = "currentColor" }) {
@@ -26,7 +26,7 @@ function Section({ heading, body, accent, defaultOpen = false }) {
           userSelect:"none" }}
       >
         <span style={{ color:"var(--text-primary)", fontWeight:600, fontSize:13, flex:1, paddingRight:8 }}>{heading}</span>
-        <span style={{ color:"var(--text-muted)", fontSize:10, fontWeight:600, flexShrink:0 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color:"var(--text-muted)", flexShrink:0 }}>{open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}</span>
       </div>
       {open && (
         <div style={{ padding:"14px 16px", color:"var(--text-primary)", fontSize:14, lineHeight:1.8,

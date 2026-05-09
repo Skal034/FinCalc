@@ -19,11 +19,12 @@ import {
   Card, SectionTitle,
   CalcHeader, CalcStatusBar, ChartTooltip,
   FloatingCalculator,
+  SECTION_LABEL,
 } from "./shared-ui";
 import AIInsightsCard from "./ai-insights";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check  } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info  } from "lucide-react";
 
 const dashLog = logger.child("dashboard");
 
@@ -35,12 +36,12 @@ if (typeof document !== "undefined" && !document.getElementById("_dash_kf")) {
 }
 
 // ── Theme ────────────────────────────────────────────────────────────────────
-const DASH_GRAD = "var(--color-green)";
-const ACCENT    = "var(--color-green)";
-const NEW_GRAD  = "var(--color-blue)";
-const NEW_ACC   = "var(--color-blue)";
-const OLD_GRAD  = "var(--color-slate)";
-const OLD_ACC   = "var(--color-slate)";
+const DASH_GRAD = "var(--accent-primary)";
+const ACCENT    = "var(--accent-primary)";
+const NEW_GRAD  = "var(--accent-primary)";
+const NEW_ACC   = "var(--accent-primary)";
+const OLD_GRAD  = "var(--accent-primary)";
+const OLD_ACC   = "var(--accent-primary)";
 const C_GRN     = "var(--color-green)";
 const C_RED     = "var(--accent-danger)";
 const C_AMB     = "var(--color-orange)";
@@ -271,10 +272,11 @@ function RemovePill({ onClick }) {
     }}>Sure?</button>
   ) : (
     <button onClick={startConfirm} style={{
-      background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)",
-      borderRadius: "var(--radius-sm)", padding: "4px 9px", cursor: "pointer",
-      color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, flexShrink: 0, lineHeight: 1,
-    }}><X size={18} /></button>
+      background: "transparent", border: "none",
+      borderRadius: "var(--radius-sm)", padding: "5px 6px", cursor: "pointer",
+      color: "var(--accent-danger)", flexShrink: 0, lineHeight: 1,
+      display: "inline-flex", alignItems: "center", justifyContent: "center",
+    }}><X size={14} /></button>
   );
 }
 
@@ -283,11 +285,11 @@ function RenamePill({ onClick }) {
   return (
     <button onClick={e => { e.stopPropagation(); onClick(); }} title="Rename" style={{
       display: "inline-flex", alignItems: "center", justifyContent: "center",
-      background: "rgba(var(--color-slate-muted-rgb),0.12)", border: "1px solid rgba(var(--color-slate-muted-rgb),0.25)",
-      borderRadius: "var(--radius-sm)", padding: "4px 7px", cursor: "pointer",
-      color: "var(--text-muted)", fontSize: 13, flexShrink: 0, lineHeight: 1,
+      background: "transparent", border: "none",
+      borderRadius: "var(--radius-sm)", padding: "5px 6px", cursor: "pointer",
+      color: "var(--text-muted)", flexShrink: 0, lineHeight: 1,
     }}>
-      <TextCursorInput size={13} />
+      <TextCursorInput size={14} />
     </button>
   );
 }
@@ -409,15 +411,19 @@ export function DashboardHeroCard({ onNavigate, newTaxState, oldTaxState }) {
 // REGIME CARD — one column in the side-by-side tax comparison
 // ══════════════════════════════════════════════════════════════════════════════
 function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
+  const isLoser = wins === false;
   return (
-    <Card style={{ position: "relative", overflow: "hidden" }}>
+    <Card style={{
+      position: "relative", overflow: "hidden",
+      ...(isLoser ? { opacity: 0.75 } : {}),
+    }}>
       {/* Card header */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
         <div style={{
-          width: 30, height: 30, borderRadius: "var(--radius-md)", background: grad,
+          width: 30, height: 30, borderRadius: "var(--radius-md)", background: "var(--chip-bg)",
           display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
         }}>
-          <Wallet size={14} color={acc} />
+          <Wallet size={14} color="var(--text-muted)" />
         </div>
         <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 14, flex: 1 }}>{label}</span>
         <div style={{ display: "flex", gap: 6 }}>
@@ -494,20 +500,20 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
       <Card style={{ height: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-md)", flexShrink: 0, background: "linear-gradient(135deg,var(--color-green),var(--color-green-dark))", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-md)", flexShrink: 0, background: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <TrendingUp size={13} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</div>
               {cat && <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 2 }}>{cat.label}</span>}
-              {isFD  && <span style={{ background: "rgb(59,130,246,0.13)", color: "var(--color-blue)", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 2 }}>Fixed Deposit</span>}
-              {isRD  && <span style={{ background: "rgb(56,189,248,0.13)", color: "var(--color-cyan)", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 2 }}>Recurring Deposit</span>}
+              {isFD  && <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 2 }}>Fixed Deposit</span>}
+              {isRD  && <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: "var(--radius-md)", display: "inline-block", marginTop: 2 }}>Recurring Deposit</span>}
             </div>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             {onRename && <RenamePill onClick={onRename} />}
-            {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,var(--color-green),var(--color-green-dark))" />}
-            <RemovePill onClick={onRemove} />
+            {onView && <EditPill onClick={onView} grad="var(--accent-primary)" />}
+            {onRemove && <RemovePill onClick={onRemove} />}
           </div>
         </div>
         <div style={{ marginBottom: 12 }}>
@@ -535,14 +541,14 @@ function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView, onRename
       <Card style={{ height: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-md)", flexShrink: 0, background: "linear-gradient(135deg,var(--color-orange),var(--color-orange-alt))", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-md)", flexShrink: 0, background: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <TrendingUp size={13} />
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             {onRename && <RenamePill onClick={onRename} />}
-            {onView && <EditPill onClick={onView} grad="linear-gradient(135deg,var(--color-orange),var(--color-orange-alt))" />}
+            {onView && <EditPill onClick={onView} grad="var(--accent-primary)" />}
             <RemovePill onClick={onRemove} />
           </div>
         </div>
@@ -570,14 +576,14 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView, onRenam
       <Card style={{ height: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-sm)", flexShrink: 0, background: "var(--accent-danger)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-sm)", flexShrink: 0, background: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Banknote size={13}/>
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             {onRename && <RenamePill onClick={onRename} />}
-            {onView && <EditPill onClick={onView} grad="var(--accent-danger)" />}
+            {onView && <EditPill onClick={onView} grad="var(--accent-primary)" />}
             <RemovePill onClick={onRemove} />
           </div>
         </div>
@@ -620,7 +626,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 
   const [sipOpen,  setSipOpen]  = useState(false);
   const [loanOpen, setLoanOpen] = useState(false);
-  const SCHED_GRAD = "var(--color-orange)";
+  const SCHED_GRAD = "var(--accent-primary)";
 
   const Chip = ({ label, col }) => {
     const bg = typeof col === "string" && col.startsWith("var(")
@@ -865,7 +871,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: secOpen[key] ? 8 : 4, cursor: "pointer", userSelect: "none" }}>
       <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</span>
       {total != null && total > 0 && (
-        <span style={{ marginLeft: "auto", color: totalCol || "var(--text-primary)", fontWeight: 800, fontSize: 12 }}>{lakh(total)}</span>
+        <span style={{ marginLeft: "auto", color: "var(--text-primary)", fontWeight: 800, fontSize: 12 }}>{lakh(total)}</span>
       )}
       <span style={{ marginLeft: total != null && total > 0 ? 4 : "auto", color: "var(--text-muted)", fontSize: 14 }}>{secOpen[key] ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
     </div>
@@ -896,12 +902,12 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const currentVal   = sipCurrentValue(item, navMap, now);
             const [sM, sY]     = (item.startDate || "0-2026").split("-").map(Number);
             const startLabel   = `${MN[sM]} ${sY}`;
-            const accentCol    = mode === "fd" ? "var(--color-blue)" : mode === "rd" ? "var(--color-cyan)" : isLinked ? "var(--color-green)" : "var(--color-slate-muted)";
+            const accentCol    = isLinked ? "var(--accent-primary)" : "var(--color-slate-muted)";
             const badgeLabel   = mode === "fd" ? "FD" : mode === "rd" ? "RD"
               : (isLinked ? "LIVE NAV" : isLoadingNav ? "LOADING" : "UNLINKED");
-            const badgeColor   = mode === "fd" ? "var(--color-blue)" : mode === "rd" ? "var(--color-cyan)" : isLinked ? "var(--color-green)" : isLoadingNav ? "var(--color-orange)" : "var(--color-slate-muted)";
+            const badgeColor   = isBankMode || isLinked ? "var(--accent-primary)" : isLoadingNav ? "var(--color-orange)" : "var(--color-slate-muted)";
             return (
-              <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: "var(--radius-md)", padding: "9px 12px 8px" }}>
+              <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
                 {/* Name + badge + value */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -918,7 +924,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     </div>
                   </div>
                   <div style={{ flexShrink: 0, textAlign: "right" }}>
-                    <div style={{ color: accentCol, fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
+                    <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
                     {isBankMode && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>est. today</div>}
                     {isLinked  && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
                   </div>
@@ -938,7 +944,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                             <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>NAV ₹{entry.nav.toFixed(4)}</span>
                             {navDelta != null && (
                               <span style={{ color: navDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
-                                {navDelta >= 0 ? "▲ +" : "▼ −"}₹{Math.abs(navDelta).toFixed(4)}
+                                {navDelta >= 0 ? "+" : "−"}₹{Math.abs(navDelta).toFixed(4)}
                                 {valDelta != null && <span style={{ color: "var(--text-muted)", fontWeight: 600 }}> ({valDelta >= 0 ? "+" : "−"}{lakh(Math.abs(valDelta))} total)</span>}
                               </span>
                             )}
@@ -973,19 +979,19 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const compLabel   = { monthly: "monthly", quarterly: "quarterly", semiannual: "semi-annual", annual: "annual" }[item.compounding ?? "quarterly"] ?? "quarterly";
             const interest    = currentVal - (item.lumpsum || 0);
             return (
-              <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--color-blue)", borderRadius: "var(--radius-md)", padding: "9px 12px 8px" }}>
+              <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--accent-primary)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{item.name}</span>
-                      <span style={{ background: "rgb(59,130,246,0.13)", color: "var(--color-blue)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>FD</span>
+                      <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>FD</span>
                     </div>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
                       {lakh(item.lumpsum || 0)} principal · {item.returnRate || 0}% p.a. · {compLabel} compounding · started {startLabel}
                     </div>
                     {matureLabel && (
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>
-                        Matures {matureLabel} · maturity value <span style={{ color: "var(--color-blue)", fontWeight: 700 }}>{lakh(maturityVal)}</span>
+                        Matures {matureLabel} · maturity value <span style={{ color: "var(--text-primary)", fontWeight: 700 }}>{lakh(maturityVal)}</span>
                       </div>
                     )}
                     {interest > 0 && (
@@ -995,14 +1001,14 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     )}
                   </div>
                   <div style={{ flexShrink: 0, textAlign: "right" }}>
-                    <div style={{ color: "var(--color-blue)", fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
+                    <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
                     <div style={{ color: "var(--text-muted)", fontSize: 10 }}>est. today</div>
                   </div>
                 </div>
               </div>
             );
           })}
-          {fdItems.length > 1 && <KVRow label="Total FD Holdings" value={lakh(fdTotal)} col="var(--color-blue)" />}
+          {fdItems.length > 1 && <KVRow label="Total FD Holdings" value={lakh(fdTotal)} col="var(--text-primary)" />}
         </div>
       ) : (
         <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No FDs saved yet — add a Fixed Deposit from the Instruments tab.</div>
@@ -1024,13 +1030,13 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const pnl = (currentVal != null && costVal != null) ? currentVal - costVal : null;
             const pnlPct = (pnl != null && costVal > 0) ? (pnl / costVal) * 100 : null;
             return (
-              <div key={st.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--color-orange-alt)", borderRadius: "var(--radius-md)", padding: "9px 12px 8px" }}>
+              <div key={st.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--accent-primary)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{st.name}</span>
-                      <span style={{ background: "rgb(249,115,22,0.13)", color: "var(--color-orange-alt)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{st.symbol}</span>
-                      {st.exchange && <span style={{ background: "rgb(249,115,22,0.13)", color: "var(--color-orange-alt)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{st.exchange}</span>}
+                      <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{st.symbol}</span>
+                      {st.exchange && <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{st.exchange}</span>}
                     </div>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
                       {(st.units || 0).toLocaleString("en-IN")} shares
@@ -1060,7 +1066,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     })()}
                   </div>
                   <div style={{ flexShrink: 0, textAlign: "right" }}>
-                    <div style={{ color: "var(--color-orange-alt)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
+                    <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
                     {d && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
                   </div>
                   <RemovePill onClick={() => upd(p => ({ ...p, stocks: (p.stocks || []).filter(s => s.id !== st.id) }))} />
@@ -1080,7 +1086,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                             <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>₹{entry.priceINR.toFixed(2)}/sh</span>
                             {priceDelta != null && (
                               <span style={{ color: priceDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
-                                {priceDelta >= 0 ? "▲ +" : "▼ −"}₹{Math.abs(priceDelta).toFixed(2)}
+                                {priceDelta >= 0 ? "+" : "−"}₹{Math.abs(priceDelta).toFixed(2)}
                                 {valDelta != null && <span style={{ color: "var(--text-muted)", fontWeight: 600 }}> ({valDelta >= 0 ? "+" : "−"}{lakh(Math.abs(valDelta))} total)</span>}
                               </span>
                             )}
@@ -1115,7 +1121,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                             setStockGrowthRawMap(p => ({ ...p, [st.id]: finalVal != null ? String(finalVal) : undefined }));
                             upd(p => ({ ...p, stocks: (p.stocks || []).map(s => s.id === st.id ? { ...s, growthRate: finalVal } : s) }));
                           }}
-                          style={{ width: 56, background: "var(--input-bg)", border: `1px solid ${isCustom ? "rgb(249,115,22,0.53)" : "var(--input-border)"}`, borderRadius: "var(--radius-sm)", color: isCustom ? "var(--color-orange-alt)" : "var(--text-secondary)", fontSize: 11, fontWeight: 700, padding: "2px 6px", outline: "none", textAlign: "right" }}
+                          style={{ width: 56, background: "var(--input-bg)", border: `1px solid ${isCustom ? "rgba(var(--accent-primary-rgb),0.5)" : "var(--input-border)"}`, borderRadius: "var(--radius-sm)", color: isCustom ? "var(--accent-primary)" : "var(--text-secondary)", fontSize: 11, fontWeight: 700, padding: "2px 6px", outline: "none", textAlign: "right" }}
                         />
                         <span style={{ color: "var(--text-muted)", fontSize: 11 }}>%</span>
                       </div>
@@ -1138,7 +1144,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               </div>
             );
           })}
-          {(h.stocks || []).length > 1 && <KVRow label="Total Stock Value" value={lakh(stocksTotal)} col="var(--color-orange-alt)" />}
+          {(h.stocks || []).length > 1 && <KVRow label="Total Stock Value" value={lakh(stocksTotal)} col="var(--text-primary)" />}
           {(() => {
             let totalLTCG = 0, totalSTCG = 0, count = 0;
             for (const st of (h.stocks || [])) {
@@ -1179,7 +1185,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       {/* Add stock: search → pick → enter units + optional avg cost */}
       {!pendingStock && !stockSearch && (
         <button onClick={() => setStockSearch({ query: "", results: [], loading: false })}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--color-orange-rgb),0.08)", border: "1.5px dashed var(--color-orange)", borderRadius: "var(--radius-md)", color: "var(--color-orange)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+          style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
           + Add Stock / ETF
         </button>
       )}
@@ -1208,9 +1214,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         </div>
       )}
       {pendingStock && (
-        <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--color-orange)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
+        <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
           <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
-            {pendingStock.name} <span style={{ color: "var(--color-orange-alt)", fontSize: 11 }}>({pendingStock.symbol}{pendingStock.exchange ? ` · ${pendingStock.exchange}` : ""})</span>
+            {pendingStock.name} <span style={{ color: "var(--text-muted)", fontSize: 11 }}>({pendingStock.symbol}{pendingStock.exchange ? ` · ${pendingStock.exchange}` : ""})</span>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <div style={{ flex: "1 1 100px" }}>
@@ -1232,7 +1238,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button onClick={addStock}
-              style={{ background: "var(--color-orange-alt)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
+              style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
               Add to Portfolio
             </button>
             <button onClick={() => { setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockPurchaseDate(""); setStockSearch(null); }}
@@ -1271,10 +1277,10 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               const [sM, sY]    = (item.startDate || "0-2026").split("-").map(Number);
               const startLabel  = `${MN[sM]} ${sY}`;
               const isEPF       = item.id === "__epf_auto__";
-              const accentCol   = isEPF ? "var(--color-green)" : C_AMB;
+              const accentCol   = "var(--accent-primary)";
               const badgeLabel  = isEPF ? "EPF" : "NPS";
               return (
-                <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: "var(--radius-md)", padding: "9px 12px 8px" }}>
+                <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -1309,7 +1315,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const effectiveGr = it.growthRate ?? defaultGr;
             const isCustom   = it.growthRate != null;
             return (
-              <div key={it.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "7px 10px", borderLeft: `3px solid ${cat.col}` }}>
+              <div key={it.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "10px 12px", borderLeft: `3px solid ${cat.col}` }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.label}>{it.label}</span>
                   <span style={{ color: cat.col, fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{cat.label}</span>
@@ -1395,7 +1401,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             <span style={{ color: "var(--text-secondary)", fontWeight: 700, fontSize: 13 }}>Estimated Net Worth</span>
             {hasNwDelta && (
               <div style={{ fontSize: 11, fontWeight: 700, color: nwDelta >= 0 ? C_GRN : C_RED, marginTop: 2 }}>
-                {nwDelta >= 0 ? "▲ +" : "▼ −"}{lakh(Math.abs(nwDelta))} since last update
+                {nwDelta >= 0 ? "+" : "−"}{lakh(Math.abs(nwDelta))} since last update
               </div>
             )}
           </div>
@@ -1616,9 +1622,9 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
 
   const fmtAmt  = v => "₹" + Math.round(v).toLocaleString("en-IN");
   const fmtUnit = v => v == null ? "corpus +" : `+${v.toFixed(4)} units`;
-  const C_ACCENT = "var(--color-green)";
+  const C_ACCENT = "var(--accent-primary)";
   const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, padding: "6px 0", borderBottom: "1px solid var(--row-border)", fontSize: 13 };
-  const sectionHead = { fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6, color: "var(--text-muted)", marginTop: 14, marginBottom: 4 };
+  const sectionHead = { ...SECTION_LABEL, marginTop: 14, marginBottom: 4 };
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
@@ -1772,7 +1778,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
           <button onClick={onDismiss} style={{ padding: "9px 18px", borderRadius: "var(--radius-md)", border: "1px solid var(--row-border)", background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
             Remind me later
           </button>
-          <button onClick={handleConfirm} style={{ padding: "9px 20px", borderRadius: "var(--radius-md)", border: "none", background: "var(--color-green)", color: "var(--button-text)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+          <button onClick={handleConfirm} style={{ padding: "9px 20px", borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-primary)", color: "var(--button-text)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
             Complete Rollover
           </button>
         </div>
@@ -2561,7 +2567,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             const first = () => { if (firstDone) return false; firstDone = true; return true; };
             return (
               <div style={{ marginBottom: 16, background: "rgba(var(--accent-primary-rgb),0.04)", border: "1px solid rgba(var(--accent-primary-rgb),0.15)", borderRadius: "var(--radius-md)", padding: "10px 14px" }}>
-                <div style={{ color: "var(--color-green)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Income</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Income</div>
                 {histSalary    && <KVRow first={first()} label={histSalary.label}                    value={cur(histSalary.amount)} col={C_GRN} />}
                 {histSwp.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (SWP)`}    value={cur(s.amount)}          col={C_GRN} />)}
                 {histEpf > 0   && <KVRow first={first()} label="EPF (Emp + Employer)"               value={cur(histEpf)}           col="var(--color-teal)" />}
@@ -2585,7 +2591,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             const first = () => { if (firstDone) return false; firstDone = true; return true; };
             return (
               <div style={{ marginBottom: 16, background: "rgba(var(--color-orange-rgb),0.04)", border: "1px solid rgba(var(--color-orange-rgb),0.15)", borderRadius: "var(--radius-md)", padding: "10px 14px" }}>
-                <div style={{ color: "var(--color-orange)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Expenses</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Expenses</div>
                 {histSips.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (SIP)`}  value={cur(s.amount)} col="var(--color-green)" />)}
                 {histEmis.map(s  => <KVRow key={s.name} first={first()} label={`${s.name} (EMI)`}  value={cur(s.emi)}    col={C_RED}   />)}
                 {histEpf > 0     && <KVRow first={first()} label="EPF Investment"                   value={cur(histEpf)}  col="var(--color-teal)" />}
@@ -2598,7 +2604,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
           {/* ── Editable extra income ─────────────────────────────────────── */}
           <div style={{ marginBottom: 16 }}>
-            <div style={{ color: "var(--color-green)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Income</div>
+            <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Income</div>
             {(selectedRecord?.extraIncomes || []).map(e => (
               <div key={e.id} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 3 : 8, background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "6px 10px", marginBottom: 4 }}>
                 <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
@@ -2611,13 +2617,13 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
               <input value={exIncLabelInput} onChange={e => setExIncLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="Income label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
               <input value={exIncRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExIncRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
-              <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "linear-gradient(135deg,var(--color-green),var(--color-green-dark))", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
+              <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
             </div>
           </div>
 
           {/* ── Editable extra expenses ───────────────────────────────────── */}
           <div>
-            <div style={{ color: "var(--color-orange)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Expense</div>
+            <div style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Add Extra Expense</div>
             {(selectedRecord?.extraExpenses || []).map(e => (
               <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--color-orange-rgb),0.06)", border: "1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "6px 10px", marginBottom: 4 }}>
                 <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
@@ -2628,7 +2634,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
               <input value={pastExpLabel} onChange={e => setPastExpLabel(e.target.value)} onKeyDown={e => { if (e.key !== "Enter") return; const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} placeholder="Expense label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--color-orange-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
               <input value={pastExpRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setPastExpRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => { if (e.key !== "Enter") return; const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--color-orange-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
-              <button onClick={() => { const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} style={{ flexShrink: 0, background: "linear-gradient(135deg,var(--color-orange),var(--color-orange-dark))", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Expense</button>
+              <button onClick={() => { const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Expense</button>
             </div>
           </div>
         </div>
@@ -2666,7 +2672,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             const obStr = lakh(Math.round(monthOpeningBalance));
             const cbStr = lakh(Math.round(monthClosingBalance));
             const maxLen = Math.max(obStr.length, cbStr.length);
-            const balFontSize = maxLen > 10 ? 18 : maxLen > 8 ? 21 : 26;
+            const balFontSize = maxLen > 10 ? 15 : maxLen > 8 ? 18 : 20;
             return (
           <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 10 : 16, flex: "1 1 280px", flexWrap: "nowrap" }}>
             <div style={{ flexShrink: 1, minWidth: 0 }}>
@@ -2676,10 +2682,6 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, flexShrink: 0, textAlign: "center" }}>
               <div style={{ color: hasSurplus ? C_GRN : C_RED, fontWeight: 800, fontSize: 12, lineHeight: 1 }}>
                 {hasSurplus ? "+" : "−"}{lakh(Math.abs(netSurplus))}
-              </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 18, lineHeight: 1 }}>→</div>
-              <div style={{ color: "var(--text-faint)", fontSize: 9, whiteSpace: "nowrap" }}>
-                In {lakh(totalInflow)} · Out {lakh(totalOutflow)}
               </div>
             </div>
             <div style={{ textAlign: "right", flexShrink: 1, minWidth: 0 }}>
@@ -2802,11 +2804,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {!isYearly ? (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
           <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 12 : 4 }}>
-            <span style={{ color: "var(--accent-primary)", textTransform: "uppercase", fontSize: 13, fontWeight: 600, flex: 1 }}>
+            <span style={{ color: "var(--text-secondary)", textTransform: "uppercase", fontSize: 11, fontWeight: 700, letterSpacing: 0.5, flex: 1 }}>
               Expenses · {monthLabel(selectedMonthId)}
               {selectedRecord?.expenses == null && expenseItems.length > 0 && <span style={{ color: "var(--text-faint)", fontWeight: 400, marginLeft: 6 }}>(from template)</span>}
             </span>
-            <span style={{ color: "var(--accent-primary)", fontSize: 14 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
           </div>
           {expOpen && <>
           {effectiveExpenses.length > 0 && (
@@ -2822,7 +2824,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                       <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(effectiveExpenses); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
                       <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(effectiveExpenses); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
-                      <button onClick={() => saveEditExp(effectiveExpenses)} style={{ flexShrink: 0, background: "var(--color-green)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
+                      <button onClick={() => saveEditExp(effectiveExpenses)} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
                       <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><X size={18} /></button>
                     </div>
                   </React.Fragment>
@@ -2831,14 +2833,14 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     {(() => {
                       const needsTwoRows = isMobile;
                       const tagEl = e._autoExtra ? (
-                        <span style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(var(--accent-primary-rgb),0.35)" : "rgba(var(--color-orange-alt-rgb),0.35)"}`, borderRadius: "var(--radius-sm)", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(var(--accent-primary-rgb),0.12)" : "rgba(var(--color-orange-alt-rgb),0.12)", color: e.isInvestment ? "var(--color-green)" : "var(--color-orange-alt)", lineHeight: 1 }}>{e.isInvestment ? "↑ Invest" : "↓ Loan"}</span>
+                        <span style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(var(--accent-primary-rgb),0.35)" : "var(--card-border)"}`, borderRadius: "var(--radius-sm)", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(var(--accent-primary-rgb),0.12)" : "transparent", color: e.isInvestment ? "var(--accent-primary)" : "var(--text-muted)", lineHeight: 1 }}>{e.isInvestment ? "Invest" : "Loan"}</span>
                       ) : (
-                        <button onClick={() => cycleExpType(e.id, "month", e, effectiveExpenses)} title={e.isInvestment ? "Investment — click for Loan Repayment" : e.isLoanRepayment ? "Loan Repayment — click to clear" : "Mark as Investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(var(--accent-primary-rgb),0.35)" : e.isLoanRepayment ? "rgba(var(--color-orange-alt-rgb),0.35)" : "var(--row-border)"}`, borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(var(--accent-primary-rgb),0.12)" : e.isLoanRepayment ? "rgba(var(--color-orange-alt-rgb),0.12)" : "transparent", color: e.isInvestment ? "var(--color-green)" : e.isLoanRepayment ? "var(--color-orange-alt)" : "var(--text-muted)", lineHeight: 1 }}>{e.isInvestment ? "Invest" : e.isLoanRepayment ? "Loan" : "○"}</button>
+                        <button onClick={() => cycleExpType(e.id, "month", e, effectiveExpenses)} title={e.isInvestment ? "Investment — click for Loan Repayment" : e.isLoanRepayment ? "Loan Repayment — click to clear" : "Mark as Investment"} style={{ flexShrink: 0, padding: "3px 8px", border: `1px solid ${e.isInvestment ? "rgba(var(--accent-primary-rgb),0.35)" : e.isLoanRepayment ? "var(--card-border)" : "var(--row-border)"}`, borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: 10, fontWeight: 700, background: e.isInvestment ? "rgba(var(--accent-primary-rgb),0.12)" : "transparent", color: e.isInvestment ? "var(--color-green)" : e.isLoanRepayment ? "var(--text-secondary)" : "var(--text-muted)", lineHeight: 1 }}>{e.isInvestment ? "Invest" : e.isLoanRepayment ? "Loan" : <Circle size={14} />}</button>
                       );
                       const linkEl = e._autoExtra ? (
                         <span style={{ display: "flex", alignItems: "center", gap: 3, background: e.isInvestment ? "rgba(var(--color-green-rgb),0.08)" : "rgba(var(--color-orange-rgb),0.08)", border: `1px solid ${e.isInvestment ? "rgba(var(--color-green-rgb),0.25)" : "rgba(var(--color-orange-rgb),0.25)"}`, borderRadius: "var(--radius-sm)", padding: "3px 7px", fontSize: 10, fontWeight: 700, color: e.isInvestment ? "var(--color-green)" : "var(--color-orange)", flexShrink: 0 }}>
                           {e._autoExtra.sipName || e._autoExtra.loanName}
-                          <button onClick={() => removeAutoExtra(e._autoExtra)} title="Remove extra entry" style={{ background: "none", border: "none", cursor: "pointer", color: e.isInvestment ? "var(--color-green)" : "var(--color-orange-alt)", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}><X size={18} /></button>
+                          <button onClick={() => removeAutoExtra(e._autoExtra)} title="Remove extra entry" style={{ background: "none", border: "none", cursor: "pointer", color: e.isInvestment ? "var(--color-green)" : "var(--text-muted)", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}><X size={18} /></button>
                         </span>
                       ) : (
                         <>
@@ -2851,12 +2853,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                             <button onClick={() => { setLinkingExpId(e.id); setLinkingExpList("month"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(var(--color-green-rgb),0.3)", borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(var(--color-green-rgb),0.07)", color: "var(--color-green)", lineHeight: 1 }}>Link SIP</button>
                           ))}
                           {e.isLoanRepayment && (linkedLoan ? (
-                            <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(var(--color-orange-alt-rgb),0.1)", border: "1px solid rgba(var(--color-orange-alt-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "var(--color-orange-alt)", flexShrink: 0 }}>
+                            <span style={{ display: "flex", alignItems: "center", gap: 3, background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-sm)", padding: "3px 7px", fontSize: 10, fontWeight: 700, color: "var(--text-secondary)", flexShrink: 0 }}>
                             {linkedLoan.name}
-                              <button onClick={() => unlinkLoan(e.id, "month", effectiveExpenses)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-orange-alt)", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}><X size={18} /></button>
+                              <button onClick={() => unlinkLoan(e.id, "month", effectiveExpenses)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 10, padding: 0, fontWeight: 900, marginLeft: 2, lineHeight: 1 }}><X size={18} /></button>
                             </span>
                           ) : (
-                            <button onClick={() => { setLinkingLoanExpId(e.id); setLinkingLoanExpList("month"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid rgba(var(--color-orange-alt-rgb),0.3)", borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: 10, fontWeight: 700, background: "rgba(var(--color-orange-alt-rgb),0.07)", color: "var(--color-orange-alt)", lineHeight: 1 }}>Link Loan</button>
+                            <button onClick={() => { setLinkingLoanExpId(e.id); setLinkingLoanExpList("month"); }} style={{ flexShrink: 0, padding: "3px 7px", border: "1px solid var(--card-border)", borderRadius: "var(--radius-sm)", cursor: "pointer", fontSize: 10, fontWeight: 700, background: "transparent", color: "var(--text-muted)", lineHeight: 1 }}>Link Loan</button>
                           ))}
                         </>
                       );
@@ -2866,7 +2868,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                             <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
                             {!needsTwoRows && tagEl}
                             {!needsTwoRows && linkEl}
-                            <span style={{ color: e.isInvestment ? "var(--color-green)" : e.isLoanRepayment ? "var(--color-orange-alt)" : C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                            <span style={{ color: e.isInvestment ? "var(--accent-primary)" : "var(--text-primary)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                             <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month", ...(e._autoExtra ? { _autoExtra: e._autoExtra } : {}) })} />
                             <RemovePill onClick={() => e._autoExtra ? removeAutoExtra(e._autoExtra) : removeMonthExpense(e.id, e)} />
                           </div>
@@ -2893,8 +2895,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       </div>
                     )}
                     {isLinkingLoan && (
-                      <div style={{ background: "rgba(var(--color-orange-alt-rgb),0.06)", border: "1px solid rgba(var(--color-orange-alt-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                        <span style={{ color: "var(--color-orange-alt)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to loan</span>
+                      <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                        <span style={{ color: "var(--text-secondary)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Link to loan</span>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                           <select defaultValue="" onChange={ev => ev.target.value && linkToExistingLoan(e.id, "month", ev.target.value, effectiveExpenses)} style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none", cursor: "pointer", flex: 1, minWidth: 120 }}>
                             <option value="" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Select loan…</option>
@@ -2913,16 +2915,16 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addMonthExpense()} placeholder="e.g. Rent, Groceries" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
             <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addMonthExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
-            <button onClick={() => { setAddAsInvest(p => !p); setAddAsLoanRepay(false); }} title={addAsInvest ? "Will be added as investment" : "Mark as investment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsInvest ? "rgba(var(--accent-primary-rgb),0.35)" : "var(--input-border)"}`, borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsInvest ? "rgba(var(--accent-primary-rgb),0.12)" : "var(--input-bg)", color: addAsInvest ? "var(--color-green)" : "var(--text-muted)" }}>↑ Invest</button>
-            <button onClick={() => { setAddAsLoanRepay(p => !p); setAddAsInvest(false); }} title={addAsLoanRepay ? "Will be added as loan repayment" : "Mark as loan repayment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsLoanRepay ? "rgba(var(--color-orange-alt-rgb),0.35)" : "var(--input-border)"}`, borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsLoanRepay ? "rgba(var(--color-orange-alt-rgb),0.12)" : "var(--input-bg)", color: addAsLoanRepay ? "var(--color-orange-alt)" : "var(--text-muted)" }}>↓ Loan</button>
+            <button onClick={() => { setAddAsInvest(p => !p); setAddAsLoanRepay(false); }} title={addAsInvest ? "Will be added as investment" : "Mark as investment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsInvest ? "rgba(var(--accent-primary-rgb),0.35)" : "var(--input-border)"}`, borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsInvest ? "rgba(var(--accent-primary-rgb),0.12)" : "var(--input-bg)", color: addAsInvest ? "var(--color-green)" : "var(--text-muted)" }}>Invest</button>
+            <button onClick={() => { setAddAsLoanRepay(p => !p); setAddAsInvest(false); }} title={addAsLoanRepay ? "Will be added as loan repayment" : "Mark as loan repayment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsLoanRepay ? "var(--card-border)" : "var(--input-border)"}`, borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 700, fontSize: 11, background: "var(--input-bg)", color: addAsLoanRepay ? "var(--text-secondary)" : "var(--text-muted)" }}>Loan</button>
             <button onClick={addMonthExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
           </div>
           </>}
           {/* ── Buy Stocks (current month only) ─────────────────────────── */}
           {isCurrentMonth && <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 14, marginTop: 14 }}>
             <div onClick={() => setStocksOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: stocksOpen ? 12 : 0 }}>
-              <span style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Buy Stocks / ETFs This Month</span>
-              <span style={{ color: "var(--accent-primary)", fontSize: 14 }}>{stocksOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+              <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Buy Stocks / ETFs This Month</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{stocksOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
             {stocksOpen && (
               <>
@@ -2930,9 +2932,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 {(selectedRecord?.stockPurchases || []).length > 0 && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
                     {(selectedRecord.stockPurchases).map(p => (
-                      <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--color-orange-alt-rgb),0.06)", border: "1px solid rgba(var(--color-orange-alt-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
+                      <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{p.label}</span>
-                        <span style={{ color: "var(--color-orange-alt)", fontSize: 12, fontWeight: 700 }}>−{cur(p.amount)}</span>
+                        <span style={{ color: C_RED, fontSize: 12, fontWeight: 700 }}>−{cur(p.amount)}</span>
                         <RemovePill onClick={() => removeStockPurchase(p.id)} />
                       </div>
                     ))}
@@ -2941,7 +2943,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 {/* Add stock UI */}
                 {!bsPendingStock && !bsStockSearch && (
                   <button onClick={() => setBsStockSearch({ query: "", results: [], loading: false })}
-                    style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--color-orange-alt)11", border: "1.5px dashed var(--color-orange-alt)", borderRadius: "var(--radius-md)", color: "var(--color-orange-alt)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+                    style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
                     + Add Stock / ETF
                   </button>
                 )}
@@ -2966,9 +2968,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                   </div>
                 )}
                 {bsPendingStock && (
-                  <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--color-orange-alt)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
+                  <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
                     <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
-                      {bsPendingStock.name} <span style={{ color: "var(--color-orange-alt)", fontSize: 11 }}>({bsPendingStock.symbol}{bsPendingStock.exchange ? ` · ${bsPendingStock.exchange}` : ""})</span>
+                      {bsPendingStock.name} <span style={{ color: "var(--text-muted)", fontSize: 11 }}>({bsPendingStock.symbol}{bsPendingStock.exchange ? ` · ${bsPendingStock.exchange}` : ""})</span>
                     </div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <div style={{ flex: "1 1 100px" }}>
@@ -2984,12 +2986,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     </div>
                     {bsStockUnits && bsStockAvgCost && +bsStockUnits > 0 && +bsStockAvgCost > 0 && (
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 6 }}>
-                        Total outflow: <strong style={{ color: "var(--color-orange-alt)" }}>{cur(+bsStockUnits * +bsStockAvgCost)}</strong>
+                        Total outflow: <strong style={{ color: "var(--text-primary)" }}>{cur(+bsStockUnits * +bsStockAvgCost)}</strong>
                       </div>
                     )}
                     <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                       <button onClick={addBsStock}
-                        style={{ background: "var(--color-orange-alt)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
+                        style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
                         Add to Portfolio
                       </button>
                       <button onClick={() => { setBsPendingStock(null); setBsStockUnits(""); setBsStockAvgCost(""); setBsStockSearch(null); }}
@@ -3008,8 +3010,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {/* One-time Yearly Expenses */}
           <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
             <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
-              <span style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>One-time Yearly Expenses</span>
-              <span style={{ color: "var(--accent-primary)", fontSize: 13 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+              <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>One-time Yearly Expenses</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
             {expOpen && <>
             <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>Non-recurring annual costs: insurance premiums, vacations, car service, etc.</div>
@@ -3026,7 +3028,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
                         <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
-                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "var(--color-green)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
+                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
                         <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><X size={18} /></button>
                       </div>
                     </React.Fragment>
@@ -3053,8 +3055,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {/* Monthly Recurring Template — used as default for all months */}
           <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
             <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
-              <span style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Monthly Recurring (Template)</span>
-              <span style={{ color: "var(--accent-primary)", fontSize: 14 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+              <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Monthly Recurring (Template)</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
             {expOpen && <>
             <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>Default recurring expenses for new months. Each month can be customized independently.</div>
@@ -3071,7 +3073,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
                         <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
-                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "var(--color-green)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
+                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
                         <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><X size={18} /></button>
                       </div>
                     </React.Fragment>
@@ -3079,7 +3081,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     <React.Fragment key={e.id}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                        <span style={{ color: C_AMB, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                        <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                         <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "template" })} />
                         <RemovePill onClick={() => { cleanExpenseLinks(e); onExpensesChange(expenseItems.filter(x => x.id !== e.id)); }} />
                       </div>
@@ -3103,8 +3105,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {isYearly && (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
           <div onClick={() => setIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
-            <span style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Yearly Income</span>
-            <span style={{ color: "var(--accent-primary)", fontSize: 14 }}>{incOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+            <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Yearly Income</span>
+            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{incOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
           </div>
           {incOpen && <>
           <div style={{ color: "var(--text-secondary)", fontSize: 11, marginBottom: 12, lineHeight: 1.5 }}>
@@ -3113,9 +3115,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {yearlyOtherIncomes.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
               {yearlyOtherIncomes.map(e => (
-                <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--color-cyan-rgb),0.06)", border: "1px solid rgba(var(--color-cyan-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
+                <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--accent-primary-rgb),0.04)", border: "1px solid rgba(var(--accent-primary-rgb),0.15)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                   <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
-                  <span style={{ color: "var(--color-teal)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
+                  <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                   <RemovePill onClick={() => onYearlyOtherIncomesChange(yearlyOtherIncomes.filter(x => x.id !== e.id))} />
                 </div>
               ))}
@@ -3127,7 +3129,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
               onChange={e => setYIncLabelInput(e.target.value)}
               onKeyDown={e => e.key === "Enter" && addYearlyOtherIncome()}
               placeholder="e.g. Bonus, Dividends, Maturity"
-              style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--color-cyan-rgb),0.35)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
+              style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
             />
             <input
               value={yIncRawAmt}
@@ -3135,11 +3137,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
               onKeyDown={e => e.key === "Enter" && addYearlyOtherIncome()}
               placeholder="₹ Amount"
               inputMode="numeric"
-              style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--color-cyan-rgb),0.35)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
+              style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
             />
             <button
               onClick={addYearlyOtherIncome}
-              style={{ flexShrink: 0, background: "linear-gradient(135deg,var(--color-cyan),var(--color-cyan-dark))", border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+              style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >+ Add</button>
           </div>
           </>}
@@ -3151,10 +3153,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
         <>
           {/* Yearly Events This Month */}
           {(yearlyExpenses.length > 0 || yearlyOtherIncomes.length > 0 || salaryBonuses.length > 0) && (
-            <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 20 }}>
+            <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
               <div onClick={() => setEventsOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 10 : 0 }}>
-                <span style={{ color: "var(--accent-primary)", fontSize: 13, textTransform: "uppercase", fontWeight: 600, flex: 1 }}>Yearly Events This Month</span>
-                <span style={{ color: "var(--accent-primary)", fontSize: 13 }}>{eventsOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+                <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Yearly Events This Month</span>
+                <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{eventsOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
               </div>
                 {eventsOpen && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
@@ -3181,17 +3183,17 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     {yearlyOtherIncomes.map(e => {
                       const checked = (selectedRecord?.yearlyIncomesApplied || []).includes(e.id);
                       return (
-                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, true)} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 4 : 10, background: checked ? "rgba(var(--color-cyan-rgb),0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(var(--color-cyan-rgb),0.3)" : "var(--row-border)"}`, borderRadius: "var(--radius-md)", padding: "7px 10px", cursor: "pointer" }}>
+                        <div key={e.id} onClick={() => toggleYearlyExpense(e.id, true)} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 4 : 10, background: checked ? "rgba(var(--accent-primary-rgb),0.06)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(var(--accent-primary-rgb),0.25)" : "var(--row-border)"}`, borderRadius: "var(--radius-md)", padding: "7px 10px", cursor: "pointer" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
-                            <div style={{ width: 16, height: 16, borderRadius: "var(--radius-sm)", border: `2px solid ${checked ? "var(--color-teal)" : "var(--row-border)"}`, background: checked ? "var(--color-teal)" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            <div style={{ width: 16, height: 16, borderRadius: "var(--radius-sm)", border: `2px solid ${checked ? "var(--accent-primary)" : "var(--row-border)"}`, background: checked ? "var(--accent-primary)" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
                               {checked && <span style={{ color: "var(--button-text)", fontSize: 9, fontWeight: 900 }}><Check size={13} /></span>}
                             </div>
                             <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                            {!isMobile && <><span style={{ color: "var(--color-teal)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span></>}
+                            {!isMobile && <><span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span></>}
                           </div>
                           {isMobile && (
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-                              <span style={{ color: "var(--color-teal)", fontSize: 12, fontWeight: 700 }}>{cur(e.amount)}</span>
+                              <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>{cur(e.amount)}</span>
                               <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span>
                             </div>
                           )}
@@ -3225,17 +3227,17 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             )}
 
           {/* Extra incomes for this month */}
-          <div style={{ marginTop: 20, marginBottom: 0 }}>
+          <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
             <div onClick={() => setExtraIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: extraIncOpen ? 10 : 0 }}>
-              <span style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Extra Income This Month</span>
-              <span style={{ color: "var(--accent-primary)", fontSize: 13 }}>{extraIncOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
+              <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Extra Income This Month</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{extraIncOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
               {extraIncOpen && (
                 <>
                   {/* FD maturities — auto-derived, read-only */}
                   {derivedFdMaturities.map(e => (
-                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--color-blue-rgb),0.05)", border: "1px dashed rgba(var(--color-blue-rgb),0.25)", borderRadius: "var(--radius-md)", padding: "6px 10px", marginBottom: 4 }}>
-                      <span style={{ background: "rgba(var(--color-blue-rgb),0.12)", color: "var(--color-blue)", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: "var(--radius-md)", flexShrink: 0 }}>FD</span>
+                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--accent-primary-rgb),0.04)", border: "1px dashed rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "6px 10px", marginBottom: 4 }}>
+                      <span style={{ background: "rgba(var(--accent-primary-rgb),0.1)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: "var(--radius-md)", flexShrink: 0 }}>FD</span>
                       <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
                       <span style={{ color: "var(--text-muted)", fontSize: 10, flexShrink: 0 }}>{e._fdMaturity.taxPct}% tax · gross {cur(e._fdMaturity.gross)}</span>
                       <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>+{cur(e.amount)}</span>
@@ -3243,8 +3245,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                   ))}
                   {/* Fund redemptions — auto-derived from extraWithdrawals, read-only */}
                   {derivedMonthWithdrawals.map(e => (
-                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--color-cyan-rgb),0.05)", border: "1px dashed rgba(var(--color-cyan-rgb),0.25)", borderRadius: "var(--radius-md)", padding: "6px 10px", marginBottom: 4 }}>
-                      <span style={{ background: "rgba(var(--color-cyan-rgb),0.12)", color: "var(--color-cyan)", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: "var(--radius-md)", flexShrink: 0 }}>{e.applied ? "REDEEMED" : "REDEEM"}</span>
+                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(var(--accent-primary-rgb),0.04)", border: "1px dashed rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "6px 10px", marginBottom: 4 }}>
+                      <span style={{ background: "rgba(var(--accent-primary-rgb),0.1)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: "var(--radius-md)", flexShrink: 0 }}>{e.applied ? "REDEEMED" : "REDEEM"}</span>
                       <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
                       {e._autoWithdrawal.units > 0 && e._autoWithdrawal.nav && (
                         <span style={{ color: "var(--text-muted)", fontSize: 10, flexShrink: 0 }}>{e._autoWithdrawal.units.toFixed(3)} units @ {cur(e._autoWithdrawal.nav)}</span>
@@ -3269,7 +3271,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <input value={exIncLabelInput} onChange={e => setExIncLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="Extra income label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
                     <input value={exIncRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExIncRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
-                    <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "linear-gradient(135deg,var(--color-green),var(--color-green-dark))", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
+                    <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
                   </div>
                 </>
               )}
@@ -3773,7 +3775,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     title={sipItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
                       cursor: sipItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: sipItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "linear-gradient(135deg,var(--color-green),var(--color-green-dark))",
+                      background: sipItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
                       color: sipItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
                       border: sipItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
                       opacity: sipItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
@@ -3783,7 +3785,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 {sipItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                     {sipItems.map((item, i) => (
-                      <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT} onRemove={() => removeSip(item.id)} onView={onViewSip ? () => onViewSip(item) : undefined} onRename={() => setRenameTarget({ type: "sip", id: item.id, currentName: item.name })} />
+                      <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT}
+                        onRemove={item.id === "__epf_auto__" || item.id === "__nps_auto__" ? undefined : () => removeSip(item.id)}
+                        onView={onViewSip ? () => onViewSip(item) : undefined}
+                        onRename={item.id === "__epf_auto__" || item.id === "__nps_auto__" ? undefined : () => setRenameTarget({ type: "sip", id: item.id, currentName: item.name })} />
                     ))}
                   </div>
                 ) : (
@@ -3799,7 +3804,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     title={swpItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
                       cursor: swpItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: swpItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "linear-gradient(135deg,var(--color-orange),var(--color-orange-alt))",
+                      background: swpItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
                       color: swpItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
                       border: swpItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
                       opacity: swpItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
@@ -3825,7 +3830,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     title={loanItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
                       cursor: loanItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: loanItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-danger)",
+                      background: loanItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
                       color: loanItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
                       border: loanItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
                       opacity: loanItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
