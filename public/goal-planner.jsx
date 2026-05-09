@@ -9,10 +9,10 @@
 //   GoalSection               — full dashboard section (map + tiles + modal)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
-import { cur, lakh, Card, Input, Slider } from "./shared-ui";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
+import { cur, lakh, Card, Input, Slider, SmartTip } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
-import { ChevronRight, ChevronDown, Pencil, X } from "lucide-react";
+import { ChevronRight, ChevronDown, Pencil, X, CheckCircle2 } from "lucide-react";
 
 // ── Color palette (one per goal, cycles) ─────────────────────────────────────
 const GOAL_COLORS = [
@@ -167,6 +167,97 @@ function monthlyToClose(shortfall, years, returnRate) {
   const n = years * 12;
   if (r === 0) return shortfall / n;
   return shortfall / ((Math.pow(1 + r, n) - 1) / r);
+}
+
+// ── Auto-Fill: suggest optimal allocations for a goal ────────────────────────
+// Returns an array of { type, id, label, pct } suggestions, prioritised by:
+//   retirement goals → EPF / NPS first, then equity SIPs
+//   other goals      → risk-aligned by yearsAway (debt near, equity far)
+function computeAutoFill({ goal, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, allGoals, sipCurrentValues = [] }) {
+  const now  = new Date();
+  const nowM = now.getFullYear() * 12 + now.getMonth();
+  const isRetirement = goal.type === "retirement";
+
+  const yearsAway = (() => {
+    const dateStr = isRetirement ? goal.retirementDate : goal.targetDate;
+    if (!dateStr) return 10;
+    const [y, m] = dateStr.split("-").map(Number);
+    return Math.max(0.1, (y * 12 + m - nowM) / 12);
+  })();
+
+  const targetAmount = isRetirement
+    ? requiredRetirementCorpus(goal, now)
+    : (goal.targetAmount || 0);
+
+  if (targetAmount <= 0 || yearsAway <= 0) return [];
+
+  let needed = targetAmount;
+  const suggestions = [];
+
+  // % already committed to other goals for this source
+  const usedElsePct = (type, id) => {
+    const sid = id ?? type;
+    return allGoals.filter(g => g.id !== goal.id).reduce((s, g) => {
+      const f = (g.allocations || []).find(a =>
+        a.sourceType === type && String(a.sourceId ?? a.sourceType) === String(sid)
+      );
+      return s + (f?.percent || 0);
+    }, 0);
+  };
+
+  const tryPush = (type, id, label, value) => {
+    if (needed <= 0 || value <= 0) return;
+    const avail = Math.max(0, 100 - usedElsePct(type, id));
+    if (avail === 0) return;
+    const pct = Math.min(avail, Math.max(1, Math.ceil(Math.min(needed / value, 1) * 100)));
+    suggestions.push({ type, id, label, pct });
+    needed -= value * (pct / 100);
+  };
+
+  // 1. Retirement goals: EPF and NPS SIP items first (Salary EPF / Salary NPS)
+  if (isRetirement) {
+    const npsItem = sipItems.find(i => i.instrumentType === "nps");
+    const epfItem = sipItems.find(i => i.instrumentType === "epf");
+    if (npsItem) {
+      const npsIdx = sipItems.indexOf(npsItem);
+      tryPush("sip", npsItem.id, npsItem.name, sipNetValueAtYear(sipResults?.[npsIdx], npsItem, yearsAway));
+    }
+    if (epfItem) {
+      const epfIdx = sipItems.indexOf(epfItem);
+      tryPush("sip", epfItem.id, epfItem.name, sipNetValueAtYear(sipResults?.[epfIdx], epfItem, yearsAway));
+    }
+  }
+
+  // 2. SIPs — risk-aligned tier (lower = preferred for this timeline)
+  const sipTier = item => {
+    const it  = item.instrumentType;
+    const cat = item.category ?? "index";
+    const m   = item.mode ?? "sip";
+    if (it === "epf" || it === "nps") return isRetirement ? -1 : 99; // -1 = already handled above; 99 = skip for non-retirement
+    if (m === "fd" || m === "rd" || cat === "debt") return yearsAway < 2 ? 0 : 4;
+    if (cat === "hybrid" || cat === "multi_cap")    return yearsAway < 2 ? 3 : yearsAway < 5 ? 0 : 1;
+    if (cat === "large_cap" || cat === "index" || cat === "elss" || cat === "general")
+                                                    return yearsAway >= 5 ? 0 : yearsAway >= 2 ? 1 : 3;
+    if (cat === "mid_cap")                          return yearsAway >= 5 ? 0 : 2;
+    if (cat === "small_cap")                        return yearsAway >= 7 ? 0 : 3;
+    return 2;
+  };
+
+  sipItems
+    .map((item, idx) => ({
+      item, tier: sipTier(item),
+      projValue: sipNetValueAtYear(sipResults?.[idx], item, yearsAway),
+    }))
+    .filter(c => c.tier !== 99 && c.tier !== -1)
+    .sort((a, b) => a.tier !== b.tier ? a.tier - b.tier : b.projValue - a.projValue)
+    .forEach(({ item, projValue }) => tryPush("sip", item.id, item.name, projValue));
+
+  // 3. Holdings — largest first (projected at goal year)
+  [...holdingItems]
+    .sort((a, b) => (b.amount || 0) - (a.amount || 0))
+    .forEach(h => tryPush("holding", h.id, h.label, holdingProjectedValue(h, yearsAway)));
+
+  return suggestions;
 }
 
 // Main goal-progress function — exported so dashboard can display summaries
@@ -567,8 +658,9 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
                 {suggestedSIP > 0 && <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>~{cur(suggestedSIP)}/mo SIP</div>}
               </div>
             ) : (
-              <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
-                <div style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 700 }}>Fully funded</div>
+              <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)", padding: "7px 10px", display: "flex", alignItems: "center", gap: 6 }}>
+                <CheckCircle2 size={13} color="var(--color-green)" style={{ flexShrink: 0 }} />
+                <div style={{ color: "var(--color-green)", fontSize: 11, fontWeight: 700 }}>Fully on track</div>
               </div>
             )}
           </div>
@@ -646,8 +738,9 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
           )}
         </div>
       ) : (
-        <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)", padding: "8px 10px" }}>
-          <div style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 700 }}>Goal fully funded</div>
+        <div style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: "var(--radius-md)", padding: "8px 10px", display: "flex", alignItems: "center", gap: 6 }}>
+          <CheckCircle2 size={13} color="var(--color-green)" style={{ flexShrink: 0 }} />
+          <div style={{ color: "var(--color-green)", fontSize: 11, fontWeight: 700 }}>Fully on track</div>
         </div>
       )}
     </Card>
@@ -690,10 +783,9 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
   };
 
   // Build source list for allocation UI
+  // EPF and NPS are represented exclusively via their SIP items (__epf_auto__ / __nps_auto__)
   const sources = [
     ...sipItems.map(s => ({ key: `sip_${s.id}`,     type: "sip",     id: s.id, label: s.name,   icon: "📈" })),
-    ...((pfCorpus  || 0) > 0 ? [{ key: "epf", type: "epf", id: null, label: "EPF / PF", icon: "🏛" }] : []),
-    ...((npsCorpus || 0) > 0 ? [{ key: "nps", type: "nps", id: null, label: "NPS",      icon: "🏦" }] : []),
     ...holdingItems.map(h  => ({ key: `holding_${h.id}`, type: "holding", id: h.id, label: h.label, icon: "💼" })),
     ...(stockItems || []).map(st => ({ key: `stock_${st.id}`, type: "stock", id: st.id, label: st.name || st.symbol, icon: "", purchaseDate: st.purchaseDate || null })),
   ];
@@ -762,7 +854,34 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     });
   };
 
-  const progress       = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues);
+  const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues);
+
+  // ── Auto-Fill state ──────────────────────────────────────────────────────
+  const [autoFillPreview, setAutoFillPreview] = useState(null); // null | suggestion[]
+
+  const runAutoFill = () => {
+    const suggestions = computeAutoFill({
+      goal, sipItems, sipResults: sipResults || [], holdingItems,
+      pfCorpus, npsCorpus, allGoals, sipCurrentValues,
+    });
+    setAutoFillPreview(suggestions.length > 0 ? suggestions : []);
+  };
+
+  const applyAutoFill = () => {
+    if (!autoFillPreview) return;
+    // Clear existing allocations for sources that will be re-assigned
+    const assignedKeys = new Set(autoFillPreview.map(s => `${s.type}_${s.id ?? s.type}`));
+    setGoal(p => {
+      const kept = (p.allocations || []).filter(a =>
+        !assignedKeys.has(`${a.sourceType}_${a.sourceId ?? a.sourceType}`)
+      );
+      const added = autoFillPreview.map(s => ({
+        sourceType: s.type, sourceId: s.id, percent: s.pct,
+      }));
+      return { ...p, allocations: [...kept, ...added] };
+    });
+    setAutoFillPreview(null);
+  };
 
   return (
     <div
@@ -859,10 +978,49 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
         <div style={{ borderTop: "1px solid var(--row-border)", marginTop: 16, paddingTop: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
             <div style={{ color: "var(--text-secondary)", fontSize: 13, fontWeight: 700 }}>Link Sources</div>
+            {sources.length > 0 && (
+              <button onClick={runAutoFill}
+                style={{ background: MODAL_ACC, border: "none", borderRadius: "var(--radius-md)", padding: "5px 12px", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
+                Auto-Fill
+              </button>
+            )}
           </div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
             Set what % of each source is directed toward this goal. Stocks are allocated by number of shares.
           </div>
+
+          {/* Auto-Fill preview panel */}
+          {autoFillPreview !== null && (
+            <div style={{ background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.28)", borderRadius: "var(--radius-md)", padding: "12px 14px", marginBottom: 14 }}>
+              <div style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12, marginBottom: 8 }}>
+                Auto-Fill suggestion — review before applying:
+              </div>
+              {autoFillPreview.length === 0 ? (
+                <div style={{ color: "var(--text-muted)", fontSize: 12 }}>No sources available to allocate — add SIPs or holdings first.</div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
+                  {autoFillPreview.map((s, i) => (
+                    <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-secondary)" }}>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "70%" }}>{s.label}</span>
+                      <span style={{ fontWeight: 700, color: "var(--color-green)", flexShrink: 0 }}>{s.pct}%</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 8 }}>
+                {autoFillPreview.length > 0 && (
+                  <button onClick={applyAutoFill}
+                    style={{ background: MODAL_ACC, border: "none", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                    Apply
+                  </button>
+                )}
+                <button onClick={() => setAutoFillPreview(null)}
+                  style={{ background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--text-secondary)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           {sources.length === 0 ? (
             <div style={{ color: "var(--text-muted)", fontSize: 12, padding: "8px 0" }}>
@@ -1040,6 +1198,22 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
         npsCorpus={npsCorpus}
         onEditGoal={openEdit}
       />
+
+      {/* Underfunded goals warning */}
+      {goals.length > 0 && (() => {
+        const progresses = goals.map(g =>
+          computeGoalProgress(g, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues)
+        );
+        const underfunded = progresses.filter(p => p.percent < 30).length;
+        if (underfunded > goals.length / 2) {
+          return (
+            <SmartTip type="warning" style={{ marginBottom: 4 }}>
+              {underfunded} of {goals.length} goal{goals.length > 1 ? "s" : ""} are projected below 30% — use Auto-Fill in each goal to optimise allocations.
+            </SmartTip>
+          );
+        }
+        return null;
+      })()}
 
       {/* Goal list + Add button */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

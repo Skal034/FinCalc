@@ -20,20 +20,21 @@ import {
   CalcHeader, CalcStatusBar, ChartTooltip,
   FloatingCalculator,
   SECTION_LABEL,
+  SmartTip,
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 import HealthScoreCard, { AchievementToast, ProgressTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
 import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight } from "lucide-react";
 
 const dashLog = logger.child("dashboard");
 
 if (typeof document !== "undefined" && !document.getElementById("_dash_kf")) {
   const s = document.createElement("style");
   s.id = "_dash_kf";
-  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}@keyframes fadeSlideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes flyOut{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-28px)}}`;
+  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}@keyframes fadeSlideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes flyOut{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-28px)}}@keyframes celebSlide{from{transform:translateY(110%);opacity:0}to{transform:translateY(0);opacity:1}}@keyframes celebOut{0%{transform:translateY(0);opacity:1}100%{transform:translateY(110%);opacity:0}}@keyframes sparkPop{0%{transform:scale(0);opacity:0}55%{transform:scale(1.4);opacity:1}100%{transform:scale(1);opacity:0}}@keyframes wiz-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}`;
   document.head.appendChild(s);
 }
 
@@ -60,21 +61,264 @@ const HOLDING_CATEGORIES = [
   { value: "other",     label: "Other Asset",            col: "var(--color-normal)", growth: 7   },
 ];
 
-// ── FlyoutChip — animated reward shown when an expense is linked ──────────────
-function FlyoutChip({ message, onDone }) {
+// ── Impact computation helpers (client-side estimates for celebration panel) ───
+function estimateSipLinkImpact(sip, amount) {
+  const r = (sip.rate || 12) / 12 / 100;
+  const years = sip.years || 10;
+  const futureValue = Math.round(amount * Math.pow(1 + r, years * 12));
+  return { type: "sip", amount, name: sip.name, futureValue, gain: futureValue - amount, years, rate: sip.rate || 12 };
+}
+
+function estimateLoanLinkImpact(loan, prepayment) {
+  const principal = loan.loanAmount || 0;
+  const r = (loan.annualRate || loan.rate || 9) / 12 / 100;
+  const n = (loan.years || 20) * 12;
+  const fallback = { type: "loan", amount: prepayment, name: loan.name, monthsSaved: 0, interestSaved: 0 };
+  if (principal <= 0 || r <= 0 || prepayment <= 0) return fallback;
+  const emi = principal * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+  const today = new Date();
+  let elapsed = 0;
+  if (loan.startDate) {
+    const [sm, sy] = loan.startDate.split("-").map(Number);
+    elapsed = Math.max(0, Math.min((today.getFullYear() - sy) * 12 + (today.getMonth() - sm + 1), n - 1));
+  }
+  const remainingBal = Math.max(0, principal * Math.pow(1 + r, elapsed) - emi * (Math.pow(1 + r, elapsed) - 1) / r);
+  if (remainingBal <= 0) return fallback;
+  const effectivePrepay = Math.min(prepayment, remainingBal);
+  const newBal = remainingBal - effectivePrepay;
+  const oldMonths = n - elapsed;
+  const newMonths = newBal <= 0 ? 0 : Math.ceil(Math.log(emi / (emi - newBal * r)) / Math.log(1 + r));
+  const monthsSaved = Math.max(0, oldMonths - newMonths);
+  const interestSaved = Math.max(0, Math.round(monthsSaved * emi - effectivePrepay));
+  return { type: "loan", amount: prepayment, name: loan.name, monthsSaved, interestSaved };
+}
+
+// ── OnboardingWizard — floating setup guide for new users ─────────────────────
+function OnboardingWizard({ steps, open, onToggle, onDismiss, setActiveTab }) {
+  const done    = steps.filter(s => s.done).length;
+  const total   = steps.length;
+  const allDone = done === total;
+
   useEffect(() => {
-    const t = setTimeout(onDone, 1600);
+    if (!allDone) return;
+    const t = setTimeout(onDismiss, 4000);
     return () => clearTimeout(t);
-  }, [onDone]);
+  }, [allDone, onDismiss]);
+
+  if (!open) {
+    return (
+      <div style={{ position: "fixed", bottom: 80, right: 16, zIndex: 9985, animation: "wiz-in 0.3s ease" }}>
+        <button
+          onClick={onToggle}
+          style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px",
+            background: "var(--accent-primary)", color: "var(--button-text)",
+            border: "none", borderRadius: "var(--radius-full)", cursor: "pointer",
+            fontSize: 12, fontWeight: 800, boxShadow: "0 4px 16px rgba(0,0,0,0.25)" }}
+        >
+          <ChevronUp size={12} />
+          <span>Get started</span>
+          <span style={{ background: "rgba(255,255,255,0.25)", borderRadius: "var(--radius-full)", padding: "1px 7px", fontSize: 11, fontWeight: 900 }}>{done}/{total}</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div style={{
-      position: "fixed", bottom: 80, right: 24, zIndex: 9998,
-      background: "var(--accent-primary)", color: "var(--button-text)",
-      borderRadius: "var(--radius-full)", padding: "7px 14px",
-      fontSize: 12, fontWeight: 800,
-      animation: "flyOut 1.5s ease forwards",
-      pointerEvents: "none",
-    }}>{message}</div>
+    <div style={{ position: "fixed", bottom: 80, right: 16, width: 272, zIndex: 9985, animation: "wiz-in 0.3s ease",
+      background: "var(--card-bg)", border: "1.5px solid var(--accent-primary)",
+      borderRadius: "var(--radius-lg)", boxShadow: "0 8px 32px rgba(0,0,0,0.28)", overflow: "hidden" }}>
+
+      {/* Gradient top strip */}
+      <div style={{ height: 3, background: "linear-gradient(90deg, var(--accent-primary), var(--color-green))" }} />
+
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px 10px" }}>
+        {allDone
+          ? <CheckCircle2 size={16} color="var(--color-green)" style={{ flexShrink: 0 }} />
+          : <span style={{ color: "var(--accent-primary)", fontSize: 12, fontWeight: 800 }}>Get Started</span>
+        }
+        {allDone
+          ? <span style={{ color: "var(--text-primary)", fontSize: 13, fontWeight: 800, flex: 1 }}>You're all set!</span>
+          : (
+            <>
+              <span style={{ flex: 1 }} />
+              {/* Progress dots */}
+              <div style={{ display: "flex", gap: 4 }}>
+                {steps.map((s, i) => (
+                  <div key={i} style={{ width: 7, height: 7, borderRadius: "50%",
+                    background: s.done ? "var(--accent-primary)" : "transparent",
+                    border: `1.5px solid ${s.done ? "var(--accent-primary)" : "var(--text-muted)"}`,
+                    transition: "background 0.3s" }} />
+                ))}
+              </div>
+              <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, marginLeft: 6 }}>{done}/{total}</span>
+            </>
+          )
+        }
+        <button onClick={onDismiss} style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 2, display: "flex", marginLeft: allDone ? "auto" : 0 }}>
+          <X size={14} />
+        </button>
+      </div>
+
+      {/* All-done sub-text */}
+      {allDone && (
+        <div style={{ color: "var(--text-secondary)", fontSize: 12, padding: "0 14px 14px" }}>
+          Your dashboard is fully live.
+        </div>
+      )}
+
+      {/* Steps list */}
+      {!allDone && (
+        <div style={{ padding: "2px 0 12px" }}>
+          {steps.map(step => (
+            <div key={step.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px",
+              background: step === steps.find(s => !s.done) ? "rgba(var(--accent-primary-rgb),0.05)" : "transparent" }}>
+              {step.done
+                ? <CheckCircle2 size={14} color="var(--color-green)" style={{ flexShrink: 0 }} />
+                : <Circle size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+              }
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12, fontWeight: step.done ? 600 : 700,
+                  color: step.done ? "var(--text-muted)" : "var(--text-primary)",
+                  textDecoration: step.done ? "line-through" : "none" }}>
+                  {step.label}
+                </div>
+                {!step.done && (
+                  <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 1 }}>{step.desc}</div>
+                )}
+              </div>
+              {!step.done && (
+                <button
+                  onClick={() => { setActiveTab(step.tabId); onToggle(); }}
+                  style={{ display: "flex", alignItems: "center", gap: 3, padding: "4px 8px",
+                    background: "var(--accent-primary)", color: "var(--button-text)",
+                    border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer",
+                    fontSize: 10, fontWeight: 800, flexShrink: 0 }}
+                >
+                  Go <ArrowRight size={10} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ImpactCelebration — rich bottom-sheet shown when an expense is linked ──────
+const CELEB_SPARKS = [
+  { top: "20%", left: "7%",  delay: 0.05, size: 7,  col: "var(--accent-primary)" },
+  { top: "30%", left: "88%", delay: 0.20, size: 5,  col: "var(--color-green)" },
+  { top: "55%", left: "3%",  delay: 0.10, size: 6,  col: "#f59e0b" },
+  { top: "60%", left: "93%", delay: 0.30, size: 8,  col: "var(--accent-primary)" },
+  { top: "78%", left: "18%", delay: 0.15, size: 5,  col: "var(--color-green)" },
+  { top: "75%", left: "78%", delay: 0.25, size: 6,  col: "#f59e0b" },
+  { top: "12%", left: "55%", delay: 0.35, size: 4,  col: "var(--color-green)" },
+  { top: "45%", left: "96%", delay: 0.08, size: 5,  col: "var(--accent-primary)" },
+];
+
+function ImpactCelebration({ data, xpGain, onDone }) {
+  const [exiting, setExiting] = useState(false);
+  const dismiss = useCallback(() => {
+    if (exiting) return;
+    setExiting(true);
+    setTimeout(onDone, 420);
+  }, [exiting, onDone]);
+  useEffect(() => {
+    const t = setTimeout(dismiss, 5200);
+    return () => clearTimeout(t);
+  }, [dismiss]);
+
+  const isSip = data.type === "sip";
+  return (
+    <div
+      onClick={dismiss}
+      style={{
+        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 9999,
+        padding: "0 12px 12px",
+        animation: `${exiting ? "celebOut" : "celebSlide"} 0.42s cubic-bezier(0.34,1.48,0.64,1) forwards`,
+        cursor: "pointer",
+      }}
+    >
+      <div style={{
+        background: "var(--card-bg)", borderRadius: "var(--radius-lg)",
+        border: "1.5px solid var(--accent-primary)",
+        padding: "16px 18px 14px", position: "relative", overflow: "hidden",
+        boxShadow: "0 -6px 36px rgba(0,0,0,0.28)",
+      }}>
+        {/* Gradient top strip */}
+        <div style={{
+          position: "absolute", top: 0, left: 0, right: 0, height: 3,
+          background: "linear-gradient(90deg, var(--accent-primary), var(--color-green), #f59e0b, var(--accent-primary))",
+          backgroundSize: "200% 100%",
+        }} />
+        {/* Sparkle dots */}
+        {CELEB_SPARKS.map((s, i) => (
+          <div key={i} style={{
+            position: "absolute", top: s.top, left: s.left,
+            width: s.size, height: s.size, borderRadius: "50%",
+            background: s.col, pointerEvents: "none",
+            animation: `sparkPop 1.4s ease ${s.delay}s both`,
+          }} />
+        ))}
+        {/* XP badge */}
+        {xpGain > 0 && (
+          <div style={{
+            position: "absolute", top: 12, right: 14,
+            background: "var(--accent-primary)", color: "var(--button-text)",
+            borderRadius: "var(--radius-full)", padding: "3px 9px",
+            fontSize: 11, fontWeight: 800, letterSpacing: 0.3,
+          }}>+{xpGain} XP</div>
+        )}
+        {/* Header */}
+        <div style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 4 }}>
+          {isSip ? "Investment linked — long-term impact" : "Prepayment booked — here's what it saves"}
+        </div>
+        <div style={{ color: "var(--text-secondary)", fontSize: 12, marginBottom: 12 }}>
+          Linked to <span style={{ color: "var(--text-primary)", fontWeight: 700 }}>{data.name}</span>
+        </div>
+        {/* Numbers */}
+        {isSip ? (
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>You invested</div>
+              <div style={{ color: "var(--text-primary)", fontSize: 22, fontWeight: 900, lineHeight: 1 }}>{cur(data.amount)}</div>
+            </div>
+            <div style={{ color: "var(--text-muted)", fontSize: 20, fontWeight: 300, paddingBottom: 2 }}>→</div>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Worth in {data.years} yr</div>
+              <div style={{ color: C_GRN, fontSize: 22, fontWeight: 900, lineHeight: 1 }}>{lakh(data.futureValue)}</div>
+            </div>
+            <div>
+              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Gain</div>
+              <div style={{ color: C_GRN, fontSize: 22, fontWeight: 900, lineHeight: 1 }}>+{lakh(data.gain)}</div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-end" }}>
+            {data.monthsSaved > 0 ? (
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Loan shorter by</div>
+                <div style={{ color: "var(--accent-primary)", fontSize: 22, fontWeight: 900, lineHeight: 1 }}>~{data.monthsSaved} mo</div>
+              </div>
+            ) : null}
+            {data.interestSaved > 0 ? (
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Interest saved</div>
+                <div style={{ color: C_GRN, fontSize: 22, fontWeight: 900, lineHeight: 1 }}>~{lakh(data.interestSaved)}</div>
+              </div>
+            ) : null}
+            {data.monthsSaved <= 0 && data.interestSaved <= 0 && (
+              <div style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+                Every prepayment directly reduces your principal and total interest.
+              </div>
+            )}
+          </div>
+        )}
+        <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 10, textAlign: "right" }}>Tap to dismiss</div>
+      </div>
+    </div>
   );
 }
 
@@ -105,6 +349,20 @@ function InsuranceChips({ value, onChange }) {
       })}
     </div>
   );
+}
+
+// ── usePersistentToggle — boolean section-open state persisted to localStorage ─
+function usePersistentToggle(key, defaultValue = false) {
+  const [val, setVal] = useState(() => {
+    try { const s = localStorage.getItem(key); return s !== null ? JSON.parse(s) : defaultValue; }
+    catch { return defaultValue; }
+  });
+  const toggle = useCallback(() => setVal(p => {
+    const next = !p;
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
+    return next;
+  }), [key]);
+  return [val, toggle];
 }
 
 // ── NAV live-data hook — 12 h localStorage cache per scheme code ─────────────
@@ -577,6 +835,20 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
         <KVRow label={gainLabel}      value={lakh(gainValue)} col={C_GRN} />
         <KVRow label={rateLabel}      value={`${item.returnRate}% p.a.`} />
 
+        {/* +₹500/mo boost delta — MF/SIP only */}
+        {!isBankMode && r.finalValue > 0 && item.years > 0 && (() => {
+          const rm = (item.returnRate || 10) / 100 / 12;
+          const n  = ((item.years || 0) * 12) + (item.extraMonths || 0);
+          const deltaFV = rm > 0
+            ? 500 * ((Math.pow(1 + rm, n) - 1) / rm) * (1 + rm)
+            : 500 * n;
+          return (
+            <div style={{ marginTop: 10, background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", marginBottom: 2 }}>If you boost by +₹500/mo</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-primary)" }}>+{lakh(deltaFV)} more at maturity</div>
+            </div>
+          );
+        })()}
       </Card>
     </div>
   );
@@ -613,6 +885,11 @@ function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView, onRename
         {item.startDate && (() => { const [sm, sy] = item.startDate.split("-").map(Number); return <KVRow label="Start Date" value={`${MN[sm]} ${sy}`} />; })()}
         <KVRow       label="Total Withdrawn"    value={lakh(r.totalWithdrawn)} col={C_AMB} />
         <KVRow       label="Return Rate"        value={`${item.returnRate}% p.a.`} />
+        {r.depletionYear && (
+          <SmartTip type="danger" style={{ marginTop: 10 }}>
+            Corpus depletes in Year {r.depletionYear} — {Math.max(0, item.years - r.depletionYear)} yr{item.years - r.depletionYear !== 1 ? "s" : ""} short. Reduce withdrawals or raise starting corpus.
+          </SmartTip>
+        )}
       </Card>
     </div>
   );
@@ -645,6 +922,16 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView, onRenam
         <KVRow       label="Total Interest" value={r.totalInterest > 0 ? lakh(r.totalInterest) : "—"} col={C_AMB} />
         <KVRow       label="Total Paid"     value={r.totalPaid > 0 ? lakh(r.totalPaid) : "—"} />
         <KVRow       label="Paid Off By"    value={r.paidOffMonth || "—"} col={C_GRN} />
+        {r.interestSaved > 0 && r.monthsSaved > 0 ? (
+          <div style={{ marginTop: 10, background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.22)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
+            <div style={{ fontSize: 10, color: "var(--text-muted)", marginBottom: 2 }}>Extra payments saving</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: C_GRN }}>{lakh(r.interestSaved)} interest · {r.monthsSaved} mo shorter</div>
+          </div>
+        ) : (
+          <SmartTip type="tip" style={{ marginTop: 10 }}>
+            Add extra payments in the loan calculator to close this loan early and save on interest.
+          </SmartTip>
+        )}
       </Card>
     </div>
   );
@@ -914,9 +1201,17 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       <span style={{ background: bCol + "18", color: bCol, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>{badge}</span>
     </div>
   );
-  const [secOpen, setSecOpen] = useState({ holdings: false, fds: false, stocks: false, loans: false, retirals: true, other: false });
+  const SNAP_SEC_DEFAULTS = { holdings: false, fds: false, stocks: false, loans: false, retirals: false, other: false };
+  const [secOpen, setSecOpen] = useState(() => {
+    try { const s = localStorage.getItem("fc_snap_sec"); return s ? { ...SNAP_SEC_DEFAULTS, ...JSON.parse(s) } : SNAP_SEC_DEFAULTS; }
+    catch { return SNAP_SEC_DEFAULTS; }
+  });
   const secToggle = (key, title, _badge, _bCol, total, totalCol) => (
-    <div onClick={() => setSecOpen(p => ({ ...p, [key]: !p[key] }))}
+    <div onClick={() => setSecOpen(p => {
+      const next = { ...p, [key]: !p[key] };
+      try { localStorage.setItem("fc_snap_sec", JSON.stringify(next)); } catch {}
+      return next;
+    })}
       style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: secOpen[key] ? 8 : 4, cursor: "pointer", userSelect: "none" }}>
       <span style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</span>
       {total != null && total > 0 && (
@@ -1323,8 +1618,6 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
             {retiralsItems.map(item => {
               const currentVal  = sipCurrentValue(item, navMap, now);
-              const [sM, sY]    = (item.startDate || "0-2026").split("-").map(Number);
-              const startLabel  = `${MN[sM]} ${sY}`;
               const isEPF       = item.id === "__epf_auto__";
               const accentCol   = "var(--accent-primary)";
               const badgeLabel  = isEPF ? "EPF" : "NPS";
@@ -1337,7 +1630,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                         <span style={{ background: accentCol + "22", color: accentCol, fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{badgeLabel}</span>
                       </div>
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
-                        {cur(item.monthlySIP || 0)}/mo · started {startLabel} · {item.years ?? 30}yr horizon
+                        {cur(item.monthlySIP || 0)}/mo · {item.years ?? 30}yr horizon
                       </div>
                     </div>
                     <div style={{ flexShrink: 0, textAlign: "right" }}>
@@ -1881,11 +2174,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [incRawAmt,      setIncRawAmt]      = useState("");
   const [yIncLabelInput, setYIncLabelInput] = useState("");
   const [yIncRawAmt,     setYIncRawAmt]     = useState("");
-  const [expOpen, setExpOpen] = useState(false);
-  const [incOpen, setIncOpen] = useState(false);
+  const [expOpen,      toggleExpOpen]      = usePersistentToggle("fc_bs_exp",    false);
+  const [incOpen,      toggleIncOpen]      = usePersistentToggle("fc_bs_inc",    false);
   const [selectedMonthId, setSelectedMonthId] = useState(() => currentMonthId());
-  const [eventsOpen, setEventsOpen]           = useState(false);
-  const [extraIncOpen, setExtraIncOpen]       = useState(false);
+  const [eventsOpen,   toggleEventsOpen]   = usePersistentToggle("fc_bs_events", false);
+  const [extraIncOpen, toggleExtraIncOpen] = usePersistentToggle("fc_bs_xinc",   false);
   const [exIncLabelInput, setExIncLabelInput] = useState("");
   const [exIncRawAmt, setExIncRawAmt]         = useState("");
   const [pastExpLabel,  setPastExpLabel]       = useState("");
@@ -1897,7 +2190,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [linkingExpList, setLinkingExpList]   = useState(null);
   const [linkingLoanExpId, setLinkingLoanExpId]   = useState(null);
   const [linkingLoanExpList, setLinkingLoanExpList] = useState(null);
-  const [stocksOpen, setStocksOpen]               = useState(false);
+  const [stocksOpen, toggleStocksOpen]             = usePersistentToggle("fc_bs_stocks", false);
   const [bsStockSearch, setBsStockSearch]         = useState(null);
   const [bsPendingStock, setBsPendingStock]       = useState(null);
   const [bsStockUnits, setBsStockUnits]           = useState("");
@@ -2248,7 +2541,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     else if (expList === "yearly") onYearlyExpensesChange(yearlyExpenses.map(updater));
     else onExpensesChange(expenseItems.map(updater));
     setLinkingExpId(null); setLinkingExpList(null);
-    onLinkExpense?.();
+    onLinkExpense?.(estimateSipLinkImpact(linked, expItem.amount));
   }, [expenseItems, yearlyExpenses, sipItems, navMap, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense]);
 
   const unlinkSip = useCallback((expId, expList, effectiveExpensesArg) => {
@@ -2351,7 +2644,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     else if (expList === "yearly") onYearlyExpensesChange(yearlyExpenses.map(updater));
     else onExpensesChange(expenseItems.map(updater));
     setLinkingLoanExpId(null); setLinkingLoanExpList(null);
-  }, [expenseItems, yearlyExpenses, loanItems, onLoanItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord]);
+    onLinkExpense?.(estimateLoanLinkImpact(loan, expItem.amount));
+  }, [expenseItems, yearlyExpenses, loanItems, onLoanItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense]);
 
   const unlinkLoan = useCallback((expId, expList, effectiveExpensesArg) => {
     const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
@@ -2855,7 +3149,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {/* Expenses section — per-month in monthly view, one-time + template in yearly view */}
       {!isYearly ? (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
-          <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 12 : 4 }}>
+          <div onClick={() => toggleExpOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 12 : 4 }}>
             <span style={{ color: "var(--text-secondary)", textTransform: "uppercase", fontSize: 11, fontWeight: 700, letterSpacing: 0.5, flex: 1 }}>
               Expenses · {monthLabel(selectedMonthId)}
               {selectedRecord?.expenses == null && expenseItems.length > 0 && <span style={{ color: "var(--text-faint)", fontWeight: 400, marginLeft: 6 }}>(from template)</span>}
@@ -2974,7 +3268,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           </>}
           {/* ── Buy Stocks (current month only) ─────────────────────────── */}
           {isCurrentMonth && <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 14, marginTop: 14 }}>
-            <div onClick={() => setStocksOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: stocksOpen ? 12 : 0 }}>
+            <div onClick={() => toggleStocksOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: stocksOpen ? 12 : 0 }}>
               <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Buy Stocks / ETFs This Month</span>
               <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{stocksOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
@@ -3061,7 +3355,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
         <>
           {/* One-time Yearly Expenses */}
           <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16 }}>
-            <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
+            <div onClick={() => toggleExpOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
               <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>One-time Yearly Expenses</span>
               <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
@@ -3108,7 +3402,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           </div>
           {/* Monthly Recurring Template — used as default for all months */}
           <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
-            <div onClick={() => setExpOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
+            <div onClick={() => toggleExpOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: expOpen ? 6 : 4 }}>
               <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Monthly Recurring (Template)</span>
               <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{expOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
@@ -3159,7 +3453,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {/* Other Income section — Yearly one-time (monthly recurring managed in Yearly tab) */}
       {isYearly && (
         <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
-          <div onClick={() => setIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
+          <div onClick={() => toggleIncOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: incOpen ? 6 : 4 }}>
             <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Other Yearly Income</span>
             <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{incOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
           </div>
@@ -3209,7 +3503,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {/* Yearly Events This Month */}
           {(yearlyExpenses.length > 0 || yearlyOtherIncomes.length > 0 || salaryBonuses.length > 0) && (
             <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
-              <div onClick={() => setEventsOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 10 : 0 }}>
+              <div onClick={() => toggleEventsOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 10 : 0 }}>
                 <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Yearly Events This Month</span>
                 <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{eventsOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
               </div>
@@ -3283,7 +3577,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
           {/* Extra incomes for this month */}
           <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
-            <div onClick={() => setExtraIncOpen(p => !p)} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: extraIncOpen ? 10 : 0 }}>
+            <div onClick={() => toggleExtraIncOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: extraIncOpen ? 10 : 0 }}>
               <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Extra Income This Month</span>
               <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{extraIncOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
@@ -3363,8 +3657,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, xp = 0, achievements = [], streakDays = 0, lastCheckIn = null, healthScoreHistory = [], aiInsightCount = 0 } = dashboardState;
 
   // ── Progression state ──────────────────────────────────────────────────────
-  const [toastQueue, setToastQueue] = useState([]);
-  const [flyoutMsg,  setFlyoutMsg]  = useState(null);
+  const [toastQueue,      setToastQueue]      = useState([]);
+  const [celebrationData, setCelebrationData] = useState(null);
+  const [onboardingOpen,  setOnboardingOpen]  = useState(true);
 
   const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
@@ -3519,8 +3814,14 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   }, [navMap, authLoaded, user, sipItems]);
 
   const hasTax     = !!(newTax || oldTax);
-  const isEmpty    = !hasTax && !sipItems.length && !swpItems.length && !loanItems.length && !expenseItems.length;
   const totalCount = (newTax ? 1 : 0) + (oldTax ? 1 : 0) + sipItems.length + swpItems.length + loanItems.length;
+
+  const onboardingSteps = useMemo(() => [
+    { id: "salary",      label: "Add your salary",             desc: "Track take-home pay and taxes",         tabId: "tax",         done: hasTax },
+    { id: "instruments", label: "Add investments or loans",    desc: "SIPs, FDs, RDs, SWP or loan EMIs",      tabId: "instruments", done: sipItems.length + swpItems.length + loanItems.length > 0 },
+    { id: "holdings",    label: "Record your holdings",        desc: "Real estate, gold, emergency fund",     tabId: "networth",    done: (holdings.items || []).length > 0 },
+    { id: "expenses",    label: "Track your expenses",         desc: "Monthly budget breakdown",              tabId: "overview",    done: expenseItems.length > 0 },
+  ], [hasTax, sipItems, swpItems, loanItems, holdings, expenseItems]);
 
   // Batch calculations via backend API
   const dashBatchInput = { newTax, oldTax, sipItems, swpItems: swpItems, loanItems };
@@ -3609,6 +3910,35 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     expenseItems,
     yearlyExpenses,
   }), [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, goals, hsGoalFunding, sipItems, holdings, expenseItems, yearlyExpenses]);
+
+  // ── Smart contextual alerts — surfaced inline in the Overview tab ──────────
+  const smartAlerts = useMemo(() => {
+    const alerts = [];
+
+    // High debt load (EMI > 40% of income)
+    if (hsIncome > 0 && hsMonthlyEMI / hsIncome > 0.40) {
+      alerts.push({ id: "high_debt", type: "danger",
+        msg: `Your EMI load is ${Math.round(hsMonthlyEMI / hsIncome * 100)}% of income — above the 40% danger zone. Consider prepaying your highest-interest loan first.` });
+    }
+
+    // High combined expense + EMI ratio (> 75% of income)
+    if (hsIncome > 0 && (hsMonthlyExpenses + hsMonthlyEMI) / hsIncome > 0.75
+        && !(hsMonthlyEMI / hsIncome > 0.40)) { // avoid double-alerting when debt alert already fires
+      alerts.push({ id: "high_expenses", type: "warning",
+        msg: `Expenses + EMIs consume ${Math.round((hsMonthlyExpenses + hsMonthlyEMI) / hsIncome * 100)}% of income, leaving little room to save. Review recurring expenses for cuts.` });
+    }
+
+    // Idle money (bank balance > 6 months of expenses)
+    if (hsMonthlyExpenses > 0) {
+      const idleMonths = (bankBalance || 0) / hsMonthlyExpenses;
+      if (idleMonths > 6) {
+        alerts.push({ id: "idle_money", type: "tip",
+          msg: `You have ${idleMonths.toFixed(1)} months of expenses in the bank — beyond the recommended 6-month emergency fund. Consider putting the surplus to work in an investment.` });
+      }
+    }
+
+    return alerts;
+  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance]);
 
   const healthScoreTrend = useMemo(() => {
     if (!healthScoreHistory.length) return 0;
@@ -3794,8 +4124,25 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         <AchievementToast items={toastQueue} onDismiss={() => setToastQueue([])} />
       )}
 
-      {/* ── Link reward flyout ────────────────────────────────────────────── */}
-      {flyoutMsg && <FlyoutChip message={flyoutMsg} onDone={() => setFlyoutMsg(null)} />}
+      {/* ── Link impact celebration ──────────────────────────────────────── */}
+      {celebrationData && (
+        <ImpactCelebration
+          data={celebrationData}
+          xpGain={XP.LINK_EXPENSE}
+          onDone={() => setCelebrationData(null)}
+        />
+      )}
+
+      {/* ── Onboarding wizard ────────────────────────────────────────────── */}
+      {!dashboardState.onboardingDismissed && (
+        <OnboardingWizard
+          steps={onboardingSteps}
+          open={onboardingOpen}
+          onToggle={() => setOnboardingOpen(p => !p)}
+          onDismiss={() => setDashboardState(p => ({ ...p, onboardingDismissed: true }))}
+          setActiveTab={setActiveTab}
+        />
+      )}
 
       <CalcStatusBar loading={dashLoading} error={dashError} />
       {(navError || stockError) && !dashError && (
@@ -3807,32 +4154,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: isMobile ? "16px 16px 60px" : "22px 24px 68px", flex: 1, width: "100%" }}>
 
-        {isEmpty ? (
-          /* ────────── EMPTY STATE ────────── */
-          <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div style={{ marginBottom: 20, display: "flex", justifyContent: "center" }}>
-            <BarChart3 size={48} color="var(--accent-primary)" />
-            </div>
-            <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 22, marginBottom: 10 }}>Your dashboard is empty</div>
-            <div style={{ color: "var(--text-secondary)", fontSize: 15, lineHeight: 1.6, maxWidth: 460, margin: "0 auto 28px" }}>
-              Open any calculator, configure your scenario, then click <strong style={{ color: "var(--text-primary)" }}>Add to Dashboard</strong> to save it here.
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
-              {[
-                ["new-tax", "Salary — New Regime",     "var(--color-blue)"],
-                ["old-tax", "Salary — Old Regime",     "var(--color-slate)"],
-                ["sip",     "Investment (SIP/FD/RD)",  "var(--color-green)"],
-                ["swp",     "SWP Withdrawal",          "var(--color-orange)"],
-                ["loan",    "Loan & EMI",               "var(--accent-danger)"],
-              ].map(([id, label, col]) => (
-                <button key={id} onClick={() => navigate(`/${id}`)} style={{ padding: "9px 20px", borderRadius: "var(--radius-md)", border: "none", background: col, color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <>
+        <>
             {/* ── Tab bar ─────────────────────────────────────────────── */}
             <div className="fc-tabs" style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto", alignItems: "flex-end" }}>
               {DASH_TABS.map(tab => {
@@ -3909,11 +4231,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     setMockCurrentMonth(monthId);
                     setDismissedRollover(false);
                   }}
-                  onLinkExpense={() => {
+                  onLinkExpense={impactData => {
                     setDashboardState(p => ({ ...p, xp: (p.xp || 0) + XP.LINK_EXPENSE }));
-                    setFlyoutMsg(`+${XP.LINK_EXPENSE} XP · Expense linked!`);
+                    setCelebrationData(impactData ?? null);
                   }}
                 />
+                {smartAlerts.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 8 }}>
+                    {smartAlerts.map(a => <SmartTip key={a.id} type={a.type}>{a.msg}</SmartTip>)}
+                  </div>
+                )}
                 <HealthScoreCard
                   scoreData={healthScore}
                   trend={healthScoreTrend}
@@ -4142,8 +4469,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 achievements={achievements}
               />
             )}
-          </>
-        )}
+        </>
       </div>
 
       <FloatingCalculator grad={DASH_GRAD} primary={ACCENT} shadow="rgba(var(--accent-primary-rgb),0.3)" />

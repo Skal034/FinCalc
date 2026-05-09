@@ -497,7 +497,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                       }} style={{
                         padding: "8px 4px", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer",
                         background: isActive ? ACCENT : "transparent",
-                        color: isActive ? "var(--text-muted)" : "var(--text-secondary)",
+                        color: isActive ? "var(--button-text)" : "var(--text-secondary)",
                         fontWeight: 700, fontSize: 11, lineHeight: 1.3, transition: "all 0.15s",
                       }}>
                         <div>{opt.label}</div>

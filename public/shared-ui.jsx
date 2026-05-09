@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, Pen} from "lucide-react";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb } from "lucide-react";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -1038,10 +1038,10 @@ export function FloatingAddToDashboard({ onPin, grad = "var(--accent-primary)", 
     >
       <span style={{ width: 18, height: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {pinned
-          ? <Check size={18} />
+          ? <Check size={18} color="var(--button-text)" />
           : isEditing
-          ? <Pencil size={18} />
-          : <Plus size={18} />
+          ? <Pencil size={18} color="var(--button-text)" />
+          : <Plus size={18} color="var(--button-text)" />
         }
       </span>
       <span style={{
@@ -1057,6 +1057,30 @@ export function FloatingAddToDashboard({ onPin, grad = "var(--accent-primary)", 
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
+// SMART TIP — inline contextual alert chip (danger / warning / success / tip)
+// ══════════════════════════════════════════════════════════════════════════════
+const SMART_TIP_STYLES = {
+  danger:  { bg: "rgba(239,68,68,0.07)",   border: "rgba(239,68,68,0.28)",   text: "#ef4444",              Icon: AlertOctagon  },
+  warning: { bg: "rgba(245,158,11,0.07)",  border: "rgba(245,158,11,0.28)",  text: "#d97706",              Icon: AlertTriangle },
+  success: { bg: "rgba(34,197,94,0.07)",   border: "rgba(34,197,94,0.28)",   text: "var(--color-green)",   Icon: CheckCircle2  },
+  tip:     { bg: "rgba(99,102,241,0.07)",  border: "rgba(99,102,241,0.28)",  text: "var(--accent-primary)", Icon: Lightbulb    },
+};
+
+export function SmartTip({ type = "tip", children, style }) {
+  const { bg, border, text, Icon } = SMART_TIP_STYLES[type] ?? SMART_TIP_STYLES.tip;
+  return (
+    <div style={{
+      display: "flex", alignItems: "flex-start", gap: 10,
+      background: bg, border: `1px solid ${border}`,
+      borderRadius: "var(--radius-md)", padding: "9px 13px", ...style,
+    }}>
+      <Icon size={14} color={text} style={{ flexShrink: 0, marginTop: 1 }} />
+      <span style={{ fontSize: 12, color: text, lineHeight: 1.6 }}>{children}</span>
+    </div>
+  );
+}
+
 // COLLAPSIBLE SECTION — used by all calculators for extra-entry panels
 // ══════════════════════════════════════════════════════════════════════════════
 export function CollapsibleSection({ title, count = 0, accent = "var(--accent-primary)", children, defaultOpen = false }) {
