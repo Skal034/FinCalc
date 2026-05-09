@@ -87,9 +87,9 @@ export default function HealthScoreCard({ scoreData, trend, xp, streakDays, achi
   const dbtTip = d.debt.valuePct != null
     ? `EMI/income ratio: ${d.debt.valuePct}% (ideal <20%)`
     : "Add salary data to score this dimension";
-  const emgTip = `${d.emergency.months} months of expenses covered by bank balance (target: 6)`;
+  const emgTip = `${d.emergency.months} months of expenses covered (bank balance + emergency-tagged holdings, target: 6)`;
   const glsTip = d.goals.count > 0 ? `Average funding across ${d.goals.count} goal(s)` : "Create goals to score this dimension";
-  const divTip = `${d.diversification.classes} unique asset class(es) detected (target: 4+)`;
+  const divTip = `${d.diversification.classes} distinct asset sub-class(es) detected (target: 5+; equity sub-categories counted separately — large, mid, small, index, etc.)`;
   const insTip = [
     d.insurance.hasHealth  ? "Health ✓" : "Health missing",
     d.insurance.hasLife    ? "Life ✓"   : "Life missing",

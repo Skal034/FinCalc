@@ -99,7 +99,12 @@ export function computeHealthScore({
   const debtPts   = income > 0 ? Math.round(20 * Math.max(0, 1 - debtRatio / 0.50)) : 10;
 
   // ── 3. Emergency Fund (0–15) ───────────────────────────────────────────────
-  const monthsCovered = monthlyExpenses > 0 ? bankBalance / monthlyExpenses : 0;
+  // Include holdings categorised as "emergency" or whose label contains "emergency"
+  const EMRG_RE = /emergency/i;
+  const holdingsEmergency = (holdings?.items || []).reduce((sum, h) =>
+    (h.category === "emergency" || EMRG_RE.test(h.label || "")) ? sum + (h.amount || 0) : sum, 0);
+  const effectiveLiquid = (bankBalance || 0) + holdingsEmergency;
+  const monthsCovered = monthlyExpenses > 0 ? effectiveLiquid / monthlyExpenses : 0;
   const emergencyPts  = Math.round(15 * Math.min(monthsCovered / 6, 1));
 
   // ── 4. Goal Coverage (0–15) ────────────────────────────────────────────────
@@ -110,22 +115,47 @@ export function computeHealthScore({
   }
 
   // ── 5. Diversification (0–15) ─────────────────────────────────────────────
+  // Equity MF sub-categories are counted individually so that concentrating
+  // all SIPs in one segment (e.g. all small-cap) doesn't look like diversification.
+  // Target: 5 distinct asset sub-classes = full 15 pts.
+  const GOLD_RE = /\b(gold|silver|sgb|sovereign.gold)\b/i;
   const classes = new Set();
+
   (sipItems || []).forEach(item => {
-    const m  = item.mode ?? "sip";
-    const it = item.instrumentType;
-    if (it === "epf" || it === "nps") classes.add("retirement");
-    else if (m === "fd" || m === "rd") classes.add("debt");
-    else                               classes.add("equity");
+    const m   = item.mode ?? "sip";
+    const it  = item.instrumentType;
+    const cat = item.category;
+    if (it === "epf" || it === "nps") {
+      classes.add("retirement");
+    } else if (m === "fd" || m === "rd") {
+      classes.add("debt");
+    } else {
+      switch (cat) {
+        case "debt":          classes.add("debt");          break;
+        case "gold":          classes.add("gold");          break;
+        case "international": classes.add("equity_intl");   break;
+        case "hybrid":        classes.add("equity_hybrid"); break;
+        case "multi_cap":     classes.add("equity_multi");  break;
+        case "small_cap":     classes.add("equity_small");  break;
+        case "mid_cap":       classes.add("equity_mid");    break;
+        case "index":         classes.add("equity_index");  break;
+        default:              classes.add("equity_large");  break; // large_cap, elss, general, unknown
+      }
+    }
   });
+
   (holdings?.items || []).forEach(h => {
-    if      (h.category === "property")                                        classes.add("realestate");
+    if      (h.category === "property")                          classes.add("realestate");
     else if (h.category === "fd" || h.category === "savings"
-          || h.category === "emergency")                                        classes.add("debt");
-    else if (h.category === "stocks" || h.category === "crypto")               classes.add("equity");
+          || h.category === "emergency")                         classes.add("debt");
+    else if (h.category === "stocks")                            classes.add("equity_direct");
+    else if (h.category === "crypto")                            classes.add("crypto");
+    if (GOLD_RE.test(h.label || ""))                             classes.add("gold");
   });
-  if ((holdings?.stocks || []).length > 0) classes.add("equity");
-  const diversifyPts = Math.round(15 * Math.min(classes.size / 4, 1));
+
+  if ((holdings?.stocks || []).length > 0) classes.add("equity_direct");
+
+  const diversifyPts = Math.round(15 * Math.min(classes.size / 5, 1));
 
   // ── 6. Insurance Coverage (0–15) ──────────────────────────────────────────
   const allExp     = [...(expenseItems || []), ...(yearlyExpenses || [])];

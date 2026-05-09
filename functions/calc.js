@@ -886,8 +886,12 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
   const investRate   = yearlyInflow > 0 ? (yInvestTotal / yearlyInflow) * 100 : 0;
 
   // Emergency fund months (prefer healthScore's pre-computed value, fall back to own calc)
+  // Fallback also scans holdings for emergency-categorised / emergency-labelled items
+  const _emrgHoldings = (holdings?.items || [])
+    .filter(h => h.category === "emergency" || /emergency/i.test(h.label || ""))
+    .reduce((s, h) => s + (h.amount || 0), 0);
   const emergencyMonths = healthScore?.dimensions?.emergency?.months
-    ?? (mNonInvest > 0 ? Math.round(((bankBalance || 0) / mNonInvest) * 10) / 10 : 0);
+    ?? (mNonInvest > 0 ? Math.round(((bankBalance || 0) + _emrgHoldings) / mNonInvest * 10) / 10 : 0);
 
   // ── Health Score block ────────────────────────────────────────────────────────
   let healthScoreBlock = "  Not yet computed";
@@ -903,7 +907,7 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
       `  - Debt Load:       ${d.debt.pts}/${d.debt.max}  (EMI/income ${d.debt.valuePct != null ? d.debt.valuePct + "%" : "unknown"} — ideal <20%)`,
       `  - Emergency Fund:  ${d.emergency.pts}/${d.emergency.max}  (${d.emergency.months} months of expenses covered — target 6)`,
       `  - Goal Coverage:   ${d.goals.pts}/${d.goals.max}  (${d.goals.count} goal${d.goals.count !== 1 ? "s" : ""}${goalAvg != null ? `, avg ${goalAvg}% funded` : ""})`,
-      `  - Diversification: ${d.diversification.pts}/${d.diversification.max}  (${d.diversification.classes} asset class${d.diversification.classes !== 1 ? "es" : ""} — target 4+)`,
+      `  - Diversification: ${d.diversification.pts}/${d.diversification.max}  (${d.diversification.classes} distinct asset sub-class${d.diversification.classes !== 1 ? "es" : ""} — target 5+; equity sub-categories counted individually)`,
       `  - Insurance:       ${d.insurance.pts}/${d.insurance.max}  (Health ${d.insurance.hasHealth ? "✓" : "✗"}, Life/Term ${d.insurance.hasLife ? "✓" : "✗"}, Vehicle ${d.insurance.hasVehicle ? "✓" : "✗"})`,
     ].join("\n");
   }
