@@ -122,6 +122,7 @@ export default function AIInsightsCard({
   epfMonthly = 0,
   holdings = { items: [] },
   otherIncomes = [], yearlyOtherIncomes = [],
+  onInsightGenerated,
 }) {
   const [insights,     setInsights]     = useState("");
   const [loading,      setLoading]      = useState(false);
@@ -189,6 +190,7 @@ export default function AIInsightsCard({
       cacheSave(text);
       setCachedAt(Date.now());
       setAgeStr("just now");
+      onInsightGenerated?.();
     } catch (e) {
       setError(e?.message || "Unknown error");
     } finally {

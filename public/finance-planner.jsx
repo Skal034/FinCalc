@@ -94,6 +94,7 @@ import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
+import { XP }                        from "./progression.js";
 import { Wallet, TrendingUp, Banknote, Percent, Menu, ReceiptIndianRupee, ShieldUser, UserLock, X, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
 const THEME_STYLE = `
@@ -1066,6 +1067,7 @@ function AppInner({ states, setters }) {
       return {
         ...prev,
         [type]: [...prev[type], { name: itemName, id: genId(), ...calcState, savedAt: Date.now() }],
+        xp: (prev.xp || 0) + XP.ADD_INSTRUMENT,
       };
     });
     // Reset the calculator back to its defaults after pinning

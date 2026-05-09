@@ -21,17 +21,18 @@ import {
   FloatingCalculator,
   SECTION_LABEL,
 } from "./shared-ui";
-import AIInsightsCard from "./ai-insights";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
+import HealthScoreCard, { AchievementToast, ProgressTab } from "./health-score-card.jsx";
+import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info  } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck } from "lucide-react";
 
 const dashLog = logger.child("dashboard");
 
 if (typeof document !== "undefined" && !document.getElementById("_dash_kf")) {
   const s = document.createElement("style");
   s.id = "_dash_kf";
-  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}`;
+  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}@keyframes fadeSlideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes flyOut{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-28px)}}`;
   document.head.appendChild(s);
 }
 
@@ -57,6 +58,53 @@ const HOLDING_CATEGORIES = [
   { value: "crypto",    label: "Crypto / Alternative",   col: "var(--color-normal)", growth: 15  },
   { value: "other",     label: "Other Asset",            col: "var(--color-normal)", growth: 7   },
 ];
+
+// ── FlyoutChip — animated reward shown when an expense is linked ──────────────
+function FlyoutChip({ message, onDone }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 1600);
+    return () => clearTimeout(t);
+  }, [onDone]);
+  return (
+    <div style={{
+      position: "fixed", bottom: 80, right: 24, zIndex: 9998,
+      background: "var(--accent-primary)", color: "var(--button-text)",
+      borderRadius: "var(--radius-full)", padding: "7px 14px",
+      fontSize: 12, fontWeight: 800,
+      animation: "flyOut 1.5s ease forwards",
+      pointerEvents: "none",
+    }}>{message}</div>
+  );
+}
+
+// ── Insurance type options (for expense tagging + health score) ───────────────
+const INSURANCE_TYPES = [
+  { value: "health",  label: "Health"     },
+  { value: "life",    label: "Life/Term"  },
+  { value: "vehicle", label: "Vehicle"    },
+  { value: "home",    label: "Home"       },
+  { value: "other",   label: "Other"      },
+];
+
+// ── InsuranceChips — inline tag selector for expense add rows ─────────────────
+function InsuranceChips({ value, onChange }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 6 }}>
+      <ShieldCheck size={11} color="var(--text-muted)" />
+      <span style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 600 }}>Insurance:</span>
+      {INSURANCE_TYPES.map(t => {
+        const active = value === t.value;
+        return (
+          <button
+            key={t.value}
+            onClick={() => onChange(active ? null : t.value)}
+            style={{ fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: "var(--radius-full)", border: `1px solid ${active ? "var(--accent-primary)" : "var(--card-border)"}`, background: active ? "rgba(var(--accent-primary-rgb),0.12)" : "transparent", color: active ? "var(--accent-primary)" : "var(--text-muted)", cursor: "pointer" }}
+          >{t.label}</button>
+        );
+      })}
+    </div>
+  );
+}
 
 // ── NAV live-data hook — 12 h localStorage cache per scheme code ─────────────
 const NAV_TTL = 12 * 60 * 60 * 1000;
@@ -881,7 +929,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     <Card style={{ marginBottom: 8 }}>
       {/* ── Header ── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
-        <span style={{ width: 3, height: 20, background: SNAP_GRAD, borderRadius: "var(--radius-sm)", display: "inline-block", flexShrink: 0 }} />
+        <span style={{ width: 3, height: 20, background: "var(--accent-primary)", borderRadius: "var(--radius-sm)", display: "inline-block", flexShrink: 0 }} />
         <div>
           <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>Financial Snapshot</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Estimated net worth · assets minus liabilities</div>
@@ -1815,7 +1863,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo, onLinkExpense }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -1824,8 +1872,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [yRawAmt,    setYRawAmt]      = useState("");
   const [addAsInvest,  setAddAsInvest]  = useState(false);
   const [addAsLoanRepay, setAddAsLoanRepay] = useState(false);
+  const [addInsType,  setAddInsType]   = useState(null);
   const [yAddAsInvest, setYAddAsInvest] = useState(false);
   const [yAddAsLoanRepay, setYAddAsLoanRepay] = useState(false);
+  const [yAddInsType, setYAddInsType]  = useState(null);
   const [incLabelInput,  setIncLabelInput]  = useState("");
   const [incRawAmt,      setIncRawAmt]      = useState("");
   const [yIncLabelInput, setYIncLabelInput] = useState("");
@@ -2056,15 +2106,15 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     const amt = parseFloat(rawAmt.replace(/,/g, ""));
     if (!labelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    onExpensesChange([...expenseItems, { id, label: labelInput.trim(), amount: amt, isInvestment: addAsInvest, isLoanRepayment: addAsLoanRepay }]);
-    setLabelInput(""); setRawAmt(""); setAddAsInvest(false); setAddAsLoanRepay(false);
+    onExpensesChange([...expenseItems, { id, label: labelInput.trim(), amount: amt, isInvestment: addAsInvest, isLoanRepayment: addAsLoanRepay, ...(addInsType ? { insuranceType: addInsType } : {}) }]);
+    setLabelInput(""); setRawAmt(""); setAddAsInvest(false); setAddAsLoanRepay(false); setAddInsType(null);
   };
   const addYearlyExpense = () => {
     const amt = parseFloat(yRawAmt.replace(/,/g, ""));
     if (!yLabelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    onYearlyExpensesChange([...yearlyExpenses, { id, label: yLabelInput.trim(), amount: amt, isInvestment: yAddAsInvest, isLoanRepayment: yAddAsLoanRepay }]);
-    setYLabelInput(""); setYRawAmt(""); setYAddAsInvest(false); setYAddAsLoanRepay(false);
+    onYearlyExpensesChange([...yearlyExpenses, { id, label: yLabelInput.trim(), amount: amt, isInvestment: yAddAsInvest, isLoanRepayment: yAddAsLoanRepay, ...(yAddInsType ? { insuranceType: yAddInsType } : {}) }]);
+    setYLabelInput(""); setYRawAmt(""); setYAddAsInvest(false); setYAddAsLoanRepay(false); setYAddInsType(null);
   };
   const addOtherIncome = () => {
     const amt = parseFloat(incRawAmt.replace(/,/g, ""));
@@ -2197,7 +2247,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     else if (expList === "yearly") onYearlyExpensesChange(yearlyExpenses.map(updater));
     else onExpensesChange(expenseItems.map(updater));
     setLinkingExpId(null); setLinkingExpList(null);
-  }, [expenseItems, yearlyExpenses, sipItems, navMap, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord]);
+    onLinkExpense?.();
+  }, [expenseItems, yearlyExpenses, sipItems, navMap, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense]);
 
   const unlinkSip = useCallback((expId, expList, effectiveExpensesArg) => {
     const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
@@ -3036,6 +3087,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     <React.Fragment key={e.id}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.label}</span>
+                        {e.insuranceType && <span title={INSURANCE_TYPES.find(t => t.value === e.insuranceType)?.label} style={{ display: "flex", alignItems: "center", flexShrink: 0 }}><ShieldCheck size={12} color="var(--accent-primary)" /></span>}
                         <span style={{ color: "var(--accent-danger)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
                         <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "yearly" })} />
                         <RemovePill onClick={() => { cleanExpenseLinks(e); onYearlyExpensesChange(yearlyExpenses.filter(x => x.id !== e.id)); }} />
@@ -3050,6 +3102,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
               <input value={yRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
               <button onClick={addYearlyExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
             </div>
+            <InsuranceChips value={yAddInsType} onChange={setYAddInsType} />
             </>}
           </div>
           {/* Monthly Recurring Template — used as default for all months */}
@@ -3095,6 +3148,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
               <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
               <button onClick={addExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
             </div>
+            <InsuranceChips value={addInsType} onChange={setAddInsType} />
             </>}
           </div>
 
@@ -3292,6 +3346,7 @@ const DASH_TABS = [
   { id: "goals",        label: "Goals"         },
   { id: "instruments",  label: "Instruments"   },
   { id: "tax",          label: "Tax & Salary"  },
+  { id: "progress",     label: "Progress"      },
 ];
 
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
@@ -3304,7 +3359,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} } } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, xp = 0, achievements = [], streakDays = 0, lastCheckIn = null, healthScoreHistory = [], aiInsightCount = 0 } = dashboardState;
+
+  // ── Progression state ──────────────────────────────────────────────────────
+  const [toastQueue, setToastQueue] = useState([]);
+  const [flyoutMsg,  setFlyoutMsg]  = useState(null);
 
   const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
@@ -3487,6 +3546,119 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     return sipItems.map(item => sipCurrentValue(item, navMap, d));
   }, [sipItems, navMap, effectiveNow]);
 
+  // ── Health Score inputs ────────────────────────────────────────────────────
+  const hsIncome = useMemo(() => {
+    const salary = Math.max(newR?.monthly?.finalInHand ?? 0, oldR?.monthly?.finalInHand ?? 0);
+    return salary + otherIncomes.reduce((s, e) => s + (e.amount || 0), 0)
+                  + yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0) / 12;
+  }, [newR, oldR, otherIncomes, yearlyOtherIncomes]);
+
+  const hsMonthlyExpenses = useMemo(() =>
+    expenseItems.reduce((s, e) => s + (e.amount || 0), 0)
+    + yearlyExpenses.reduce((s, e) => s + (e.amount || 0), 0) / 12,
+  [expenseItems, yearlyExpenses]);
+
+  const hsMonthlyEMI = useMemo(() =>
+    loanResults.reduce((s, r) => s + (r?.emi ?? 0), 0),
+  [loanResults]);
+
+  // Goal funding: rough estimate using sipCurrentValues vs goal target
+  const hsGoalFunding = useMemo(() => {
+    if (!goals.length) return [];
+    return goals.map(g => {
+      if (!g.targetAmount || g.targetAmount <= 0) return 0;
+      const allocated = (g.allocations || []).reduce((s, a) => {
+        if (a.sourceType === "sip") {
+          const idx = sipItems.findIndex(i => String(i.id) === String(a.sourceId));
+          if (idx >= 0) return s + (sipCurrentValues[idx] || 0) * ((a.pct || 0) / 100);
+        }
+        return s;
+      }, 0);
+      return Math.min(1, allocated / g.targetAmount);
+    });
+  }, [goals, sipItems, sipCurrentValues]);
+
+  // Net worth (duplicated from HoldingsCard for health score use)
+  const hsNetWorth = useMemo(() => {
+    const sipTotal   = sipCurrentValues.reduce((s, v) => s + v, 0);
+    const stockTotal = (holdings.stocks || []).reduce((s, st) => {
+      const d = stockPriceMap[st.symbol];
+      return s + (d ? (st.units || 0) * d.priceINR : 0);
+    }, 0);
+    const otherAssets = (holdings.items || []).reduce((s, it) => s + (it.amount || 0), 0);
+    const totalAssets = sipTotal + stockTotal + otherAssets;
+    const totalLiab   = loanResults.reduce((s, r, i) => {
+      const rows = r?.rows;
+      if (!rows?.length) return s + (loanItems[i]?.loanAmount || 0);
+      const last = rows[rows.length - 1];
+      return s + (last.balance ?? 0);
+    }, 0);
+    return totalAssets - totalLiab;
+  }, [sipCurrentValues, holdings, stockPriceMap, loanResults, loanItems]);
+
+  const healthScore = useMemo(() => computeHealthScore({
+    income:          hsIncome,
+    monthlyExpenses: hsMonthlyExpenses,
+    monthlyEMI:      hsMonthlyEMI,
+    bankBalance:     bankBalance || 0,
+    goals,
+    goalFundingPcts: hsGoalFunding,
+    sipItems,
+    holdings,
+    expenseItems,
+    yearlyExpenses,
+  }), [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, goals, hsGoalFunding, sipItems, holdings, expenseItems, yearlyExpenses]);
+
+  const healthScoreTrend = useMemo(() => {
+    if (!healthScoreHistory.length) return 0;
+    const prev = healthScoreHistory[healthScoreHistory.length - 1]?.score ?? 0;
+    return healthScore.total - prev;
+  }, [healthScore, healthScoreHistory]);
+
+  // ── Progression effect — runs once per day / on score change ───────────────
+  useEffect(() => {
+    if (!authLoaded || !user) return;
+    const streakResult  = updateStreak(lastCheckIn, streakDays);
+    const newAchievements = checkNewAchievements({
+      state: { ...dashboardState, streakDays: streakResult.streakDays },
+      scoreData:       healthScore,
+      netWorth:        hsNetWorth,
+      goalFundingPcts: hsGoalFunding,
+    });
+
+    let xpDelta = 0;
+    if (streakResult.isNewDay) xpDelta += XP.DAILY_CHECKIN;
+    newAchievements.forEach(id => {
+      const def = ACHIEVEMENTS.find(a => a.id === id);
+      if (def) xpDelta += def.xp;
+    });
+
+    // Score-improvement bonus (once per day)
+    const scoreImproved = streakResult.isNewDay && healthScoreTrend >= 5;
+    if (scoreImproved) xpDelta += XP.HEALTH_SCORE_UP;
+
+    const hasChanges = streakResult.isNewDay || newAchievements.length > 0;
+    if (!hasChanges) return;
+
+    setDashboardState(p => {
+      const today = streakResult.today;
+      const hist  = [...(p.healthScoreHistory || []), { date: today, score: healthScore.total }].slice(-90);
+      return {
+        ...p,
+        xp:                   (p.xp || 0) + xpDelta,
+        streakDays:           streakResult.streakDays,
+        lastCheckIn:          today,
+        achievements:         [...(p.achievements || []), ...newAchievements],
+        healthScoreHistory:   hist,
+      };
+    });
+
+    if (newAchievements.length > 0) {
+      setToastQueue(newAchievements);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoaded, user, healthScore.total, sipItems.length, goals.length, loanResults.length]);
+
   const bothTax     = !!(newR && oldR);
   const newWins     = bothTax ? newR.monthly.finalInHand >= oldR.monthly.finalInHand : null;
   const monthlyDiff = bothTax ? Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand) : 0;
@@ -3593,6 +3765,36 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         subtitle=""
         grad={DASH_GRAD}
       />
+
+      {/* ── Level badge strip ──────────────────────────────────────────────── */}
+      {user && (() => {
+        const ld = computeLevel(xp);
+        return (
+          <div style={{ background: "var(--header-bg)", borderBottom: "1px solid var(--chip-bg)", padding: "5px 20px", display: "flex", alignItems: "center", gap: 10 }}>
+            <Star size={11} color="var(--accent-primary)" />
+            <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-primary)" }}>Lv {ld.level} · {ld.levelName}</span>
+            <div style={{ width: 80, height: 3, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden" }}>
+              <div style={{ width: `${ld.pct * 100}%`, height: "100%", background: "var(--accent-primary)", borderRadius: 2 }} />
+            </div>
+            <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{xp} XP</span>
+            {streakDays > 1 && (
+              <>
+                <span style={{ color: "var(--chip-bg)", fontSize: 10 }}>·</span>
+                <Flame size={11} color={streakDays >= 7 ? "var(--color-orange)" : "var(--text-muted)"} />
+                <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{streakDays} day streak</span>
+              </>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* ── Achievement toast ─────────────────────────────────────────────── */}
+      {toastQueue.length > 0 && (
+        <AchievementToast items={toastQueue} onDismiss={() => setToastQueue([])} />
+      )}
+
+      {/* ── Link reward flyout ────────────────────────────────────────────── */}
+      {flyoutMsg && <FlyoutChip message={flyoutMsg} onDone={() => setFlyoutMsg(null)} />}
 
       <CalcStatusBar loading={dashLoading} error={dashError} />
       {(navError || stockError) && !dashError && (
@@ -3706,19 +3908,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     setMockCurrentMonth(monthId);
                     setDismissedRollover(false);
                   }}
+                  onLinkExpense={() => {
+                    setDashboardState(p => ({ ...p, xp: (p.xp || 0) + XP.LINK_EXPENSE }));
+                    setFlyoutMsg(`+${XP.LINK_EXPENSE} XP · Expense linked!`);
+                  }}
                 />
-                <AIInsightsCard
-                  newR={newR}
-                  oldR={oldR}
-                  sipItems={sipItems}
-                  swpItems={swpItems}
-                  loanItems={loanItems}
-                  expenseItems={expenseItems}
-                  yearlyExpenses={yearlyExpenses}
-                  epfMonthly={epfMonthly}
-                  holdings={holdings}
-                  otherIncomes={otherIncomes}
-                  yearlyOtherIncomes={yearlyOtherIncomes}
+                <HealthScoreCard
+                  scoreData={healthScore}
+                  trend={healthScoreTrend}
+                  xp={xp}
+                  streakDays={streakDays}
+                  achievements={achievements}
                 />
               </>
             )}
@@ -3750,7 +3950,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 <BlockLabel>Financial Goals ({goals.length}/8)</BlockLabel>
                 <GoalSection
                   goals={goals}
-                  onGoalsChange={newGoals => setDashboardState(p => ({ ...p, goals: newGoals }))}
+                  onGoalsChange={newGoals => setDashboardState(p => ({
+                    ...p,
+                    goals: newGoals,
+                    ...(newGoals.length > (p.goals || []).length ? { xp: (p.xp || 0) + XP.CREATE_GOAL } : {}),
+                  }))}
                   sipItems={sipItems}
                   sipResults={sipResults}
                   holdingItems={holdings.items || []}
@@ -3905,6 +4109,15 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   </div>
                 )}
               </>
+            )}
+
+            {/* ── Progress tab ─────────────────────────────────────────────── */}
+            {activeTab === "progress" && (
+              <ProgressTab
+                xp={xp}
+                streakDays={streakDays}
+                achievements={achievements}
+              />
             )}
           </>
         )}
