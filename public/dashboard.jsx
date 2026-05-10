@@ -1121,7 +1121,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, navMap = {}, stockPriceMap = {}, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
   const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
   const h   = holdings ?? { items: [] };
   const upd = fn => onHoldingsChange(fn(h));
@@ -1414,7 +1414,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
                     {d && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
                   </div>
-                  <RemovePill onClick={() => upd(p => ({ ...p, stocks: (p.stocks || []).filter(s => s.id !== st.id) }))} />
+                  <RemovePill onClick={() => onRemoveStock ? onRemoveStock(st.id) : upd(p => ({ ...p, stocks: (p.stocks || []).filter(s => s.id !== st.id) }))} />
                 </div>
                 {d && (() => {
                   const hist = (priceHistory.stocks || {})[st.symbol] || [];
@@ -2158,7 +2158,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, effectiveNow, isAdmin, onRolloverTo, onLinkExpense }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, isAdmin, onRolloverTo, onLinkExpense }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -2196,7 +2196,23 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const [bsPendingStock, setBsPendingStock]       = useState(null);
   const [bsStockUnits, setBsStockUnits]           = useState("");
   const [bsStockAvgCost, setBsStockAvgCost]       = useState("");
+  const [bsPriceLoading, setBsPriceLoading]       = useState(false);
   const bsStockSearchTimer                        = useRef(null);
+
+  useEffect(() => {
+    if (!bsPendingStock?.symbol) return;
+    const sym = bsPendingStock.symbol;
+    if (stockPriceMap?.[sym]?.priceINR) {
+      setBsStockAvgCost(String(Math.round(stockPriceMap[sym].priceINR * 100) / 100));
+      return;
+    }
+    setBsPriceLoading(true);
+    fetch(`/api/stock/price?symbol=${encodeURIComponent(sym)}`)
+      .then(r => r.json())
+      .then(entry => { if (entry?.priceINR) setBsStockAvgCost(String(Math.round(entry.priceINR * 100) / 100)); })
+      .catch(() => {})
+      .finally(() => setBsPriceLoading(false));
+  }, [bsPendingStock?.symbol]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastSyncedBalanceRef                      = useRef(null);
 
   const isYearly = view === "yearly";
@@ -3326,8 +3342,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                           style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none", width: "100%", boxSizing: "border-box" }} />
                       </div>
                       <div style={{ flex: "1 1 130px" }}>
-                        <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Avg cost/share ₹ *</div>
-                        <input type="number" min="0" placeholder="purchase price" value={bsStockAvgCost} onChange={e => setBsStockAvgCost(e.target.value)}
+                        <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                          Avg cost/share ₹ *
+                          {bsPriceLoading && <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 10 }}>Fetching price…</span>}
+                          {!bsPriceLoading && bsStockAvgCost && <span style={{ color: "var(--color-green)", fontWeight: 400, fontSize: 10 }}>Live · edit if needed</span>}
+                        </div>
+                        <input type="number" min="0" placeholder={bsPriceLoading ? "Fetching…" : "purchase price"} value={bsStockAvgCost} onChange={e => setBsStockAvgCost(e.target.value)}
                           style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none", width: "100%", boxSizing: "border-box" }} />
                       </div>
                     </div>
@@ -3752,6 +3772,20 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
   const { navMap, navError }             = useNavData(linkedCodes);
   const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
+
+  function handleRemoveStock(stockId) {
+    setDashboardState(p => ({
+      ...p,
+      holdings: {
+        ...(p.holdings ?? {}),
+        stocks: ((p.holdings ?? {}).stocks || []).filter(s => s.id !== stockId),
+      },
+      monthlyRecords: (p.monthlyRecords || []).map(rec => {
+        if (!rec.stockPurchases?.some(sp => sp.id === stockId)) return rec;
+        return { ...rec, stockPurchases: rec.stockPurchases.filter(sp => sp.id !== stockId) };
+      }),
+    }));
+  }
 
   // Record price history (max 2 entries per code/symbol, keyed by published date).
   // Runs whenever navMap or stockPriceMap updates with a new date — loop-safe because
@@ -4308,6 +4342,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   onHoldingsChange={fn => setDashboardState(p => ({ ...p, holdings: fn(p.holdings ?? {}) }))}
                   effectiveNow={effectiveNow}
                   isAdmin={isAdmin}
+                  stockPriceMap={stockPriceMap}
                   onRolloverTo={monthId => {
                     setRolloverSnapshot(JSON.parse(JSON.stringify(dashboardState)));
                     setMockCurrentMonth(monthId);
@@ -4368,6 +4403,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   holdings={holdings}
                   onHoldingsChange={newH => setDashboardState(p => ({ ...p, holdings: newH }))}
                   onSipItemChange={(id, patch) => setDashboardState(p => ({ ...p, sip: p.sip.map(i => i.id === id ? { ...i, ...patch } : i) }))}
+                  onRemoveStock={handleRemoveStock}
                   navMap={navMap}
                   stockPriceMap={stockPriceMap}
                   effectiveNow={effectiveNow}

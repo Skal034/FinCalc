@@ -10,7 +10,7 @@ import { Card } from "./shared-ui";
 import { apiFetchStream } from "./api";
 import { AlertTriangle, Sparkles } from "lucide-react"
 
-const DASH_GRAD = "linear-gradient(135deg, #4285F4 0%, #9334E6 25%, #EA4335 50%, #FBBC04 75%, #34A853 100%)";
+const DASH_GRAD = "linear-gradient(135deg, #34A853 0%, #4285F4 10%, #EA4335 80%, #FBBC04 100%)";
 const C_RED     = "#ef4444";
 
 // ── Simple markdown renderer ──────────────────────────────────────────────────
