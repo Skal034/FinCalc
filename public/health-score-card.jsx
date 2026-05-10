@@ -62,10 +62,11 @@ function DimRow({ icon: Icon, label, pts, max, tooltip }) {
 }
 
 // ── HealthScoreCard ───────────────────────────────────────────────────────────
-export default function HealthScoreCard({ scoreData, trend, xp, streakDays, achievements }) {
+export default function HealthScoreCard({ scoreData, trend, xp, prevDayXp, streakDays, achievements }) {
   const [dimOpen, setDimOpen] = useState(true);
 
-  const levelData = useMemo(() => computeLevel(xp ?? 0), [xp]);
+  const levelData     = useMemo(() => computeLevel(xp ?? 0), [xp]);
+  const prevLevelData = useMemo(() => computeLevel(prevDayXp ?? xp ?? 0), [prevDayXp, xp]);
 
   if (!scoreData) return null;
 
@@ -122,6 +123,12 @@ export default function HealthScoreCard({ scoreData, trend, xp, streakDays, achi
               <span style={{ fontSize: 10, color: "var(--text-muted)" }}>· {xp ?? 0} XP</span>
               {levelData.xpForNext && (
                 <span style={{ fontSize: 10, color: "var(--text-muted)" }}>· {levelData.xpForNext - (xp ?? 0)} to next</span>
+              )}
+              {prevLevelData.level > levelData.level && (
+                <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 10, fontWeight: 700, color: "var(--color-orange)" }}>
+                  <ArrowDown size={10} color="var(--color-orange)" />
+                  Level decreased
+                </span>
               )}
             </div>
             <div style={{ height: 4, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden", maxWidth: 240 }}>

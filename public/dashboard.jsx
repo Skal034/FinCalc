@@ -25,7 +25,7 @@ import {
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 import HealthScoreCard, { AchievementToast, ProgressTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
-import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP } from "./progression.js";
+import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP, XP_REMOVE, XP_CAPS, getNetworthPercentile } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
@@ -1752,8 +1752,27 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             {netWorth < 0 ? "−" : ""}{lakh(Math.abs(netWorth))}
           </span>
         </div>
+        {(() => {
+          const { label, msg } = getNetworthPercentile(netWorth);
+          return (
+            <div style={{ marginTop: 10, padding: "9px 12px", background: "var(--chip-bg)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: 3 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <TrendingUp size={11} color="var(--accent-primary)" />
+                {label && (
+                  <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-primary)" }}>
+                    {label} in India
+                  </span>
+                )}
+              </div>
+              <span style={{ fontSize: 11, color: "var(--text-secondary)", lineHeight: 1.5 }}>{msg}</span>
+              <span style={{ fontSize: 9, color: "var(--text-muted)", opacity: 0.8 }}>
+                Based on approximate Indian wealth distribution estimates
+              </span>
+            </div>
+          );
+        })()}
         <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 6, lineHeight: 1.5 }}>
-          ✱ Loan balances estimated from loan start date. FD/RD values auto-calculated to today. Linked mutual funds use live NAV × units. Stocks use live price × shares. Unlinked SIPs show starting corpus. Future SIP projections are not included.
+          Loan balances estimated from loan start date. FD/RD values auto-calculated to today. Linked mutual funds use live NAV × units. Stocks use live price × shares. Unlinked SIPs show starting corpus. Future SIP projections are not included.
         </div>
       </div>
         );
@@ -3748,10 +3767,25 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     const next = { ...p, oldTax: null };
     return onSyncAuto ? { ...next, sip: onSyncAuto(next) } : next;
   });
+  // Awards XP with a daily cap per action type to prevent add/remove cycling abuse.
+  function awardXP(type) {
+    const amount = XP[type] ?? 0;
+    const cap    = XP_CAPS[type] ?? amount;
+    setDashboardState(p => {
+      const today   = new Date().toISOString().slice(0, 10);
+      const log     = p.xpLog?.date === today ? p.xpLog : { date: today, byType: {} };
+      const already = log.byType[type] ?? 0;
+      if (already >= cap) return p;
+      const grant = Math.min(amount, cap - already);
+      return { ...p, xp: (p.xp || 0) + grant, xpLog: { date: today, byType: { ...log.byType, [type]: already + grant } } };
+    });
+  }
+
   const removeSip    = id => {
     if (id === "__epf_auto__" || id === "__nps_auto__") return; // lives with salary
     setDashboardState(p => ({
       ...p,
+      xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT),
       sip: p.sip.filter(i => i.id !== id),
       goals: (p.goals || []).map(g => ({
         ...g,
@@ -3761,8 +3795,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       })),
     }));
   };
-  const removeSwp    = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
-  const removeLoan   = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
+  const removeSwp  = id => setDashboardState(p => ({ ...p, xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT), swp:  p.swp.filter(i => i.id !== id) }));
+  const removeLoan = id => setDashboardState(p => ({ ...p, xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT), loan: p.loan.filter(i => i.id !== id) }));
   const renameSip    = (id, name) => setDashboardState(p => ({ ...p, sip:  p.sip.map(i => i.id === id ? { ...i, name } : i) }));
   const renameSwp    = (id, name) => setDashboardState(p => ({ ...p, swp:  p.swp.map(i => i.id === id ? { ...i, name } : i) }));
   const renameLoan   = (id, name) => setDashboardState(p => ({ ...p, loan: p.loan.map(i => i.id === id ? { ...i, name } : i) }));
@@ -3931,6 +3965,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     win.document.write(html);
     win.document.close();
     setExportModalOpen(false);
+    setDashboardState(p => ({ ...p, hasGeneratedReport: true }));
   }
 
   // ── Health Score inputs ────────────────────────────────────────────────────
@@ -3999,31 +4034,89 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // ── Smart contextual alerts — surfaced inline in the Overview tab ──────────
   const smartAlerts = useMemo(() => {
     const alerts = [];
+    const positives = [];
 
-    // High debt load (EMI > 40% of income)
-    if (hsIncome > 0 && hsMonthlyEMI / hsIncome > 0.40) {
+    // ── Warnings ────────────────────────────────────────────────────────────
+    const highDebt    = hsIncome > 0 && hsMonthlyEMI / hsIncome > 0.40;
+    const highExpense = hsIncome > 0 && (hsMonthlyExpenses + hsMonthlyEMI) / hsIncome > 0.75 && !highDebt;
+    let   idleMoneyFired = false;
+
+    if (highDebt) {
       alerts.push({ id: "high_debt", type: "danger",
         msg: `Your EMI load is ${Math.round(hsMonthlyEMI / hsIncome * 100)}% of income — above the 40% danger zone. Consider prepaying your highest-interest loan first.` });
     }
 
-    // High combined expense + EMI ratio (> 75% of income)
-    if (hsIncome > 0 && (hsMonthlyExpenses + hsMonthlyEMI) / hsIncome > 0.75
-        && !(hsMonthlyEMI / hsIncome > 0.40)) { // avoid double-alerting when debt alert already fires
+    if (highExpense) {
       alerts.push({ id: "high_expenses", type: "warning",
         msg: `Expenses + EMIs consume ${Math.round((hsMonthlyExpenses + hsMonthlyEMI) / hsIncome * 100)}% of income, leaving little room to save. Review recurring expenses for cuts.` });
     }
 
-    // Idle money (bank balance > 6 months of expenses)
     if (hsMonthlyExpenses > 0) {
       const idleMonths = (bankBalance || 0) / hsMonthlyExpenses;
       if (idleMonths > 6) {
         alerts.push({ id: "idle_money", type: "tip",
           msg: `You have ${idleMonths.toFixed(1)} months of expenses in the bank — beyond the recommended 6-month emergency fund. Consider putting the surplus to work in an investment.` });
+        idleMoneyFired = true;
       }
     }
 
+    // ── Encouraging messages (skipped if a warning already covers the same dimension) ──
+    // Savings rate
+    if (!highDebt && !highExpense && hsIncome > 0) {
+      const savingsPct = Math.round(Math.max(0, hsIncome - hsMonthlyExpenses - hsMonthlyEMI) / hsIncome * 100);
+      if (savingsPct >= 30) {
+        positives.push({ id: "great_savings", type: "success",
+          msg: `Saving ${savingsPct}% of income is exceptional discipline. Keep investing the surplus.` });
+      } else if (savingsPct >= 20) {
+        positives.push({ id: "good_savings", type: "success",
+          msg: `You are saving ${savingsPct}% of income — a strong foundation to build on.` });
+      }
+    }
+
+    // No active loans
+    if (loanItems.length === 0 && hsIncome > 0) {
+      positives.push({ id: "no_loans", type: "success",
+        msg: "Zero loan EMIs — your full income is available to build wealth." });
+    }
+
+    // Emergency fund 3–6 months (only if idle money tip did not already fire)
+    if (!idleMoneyFired && hsMonthlyExpenses > 0) {
+      const emgMonths = (bankBalance || 0) / hsMonthlyExpenses;
+      if (emgMonths >= 3 && emgMonths <= 6) {
+        positives.push({ id: "good_emergency", type: "success",
+          msg: `${emgMonths.toFixed(1)} months of expenses covered — you are well protected against short-term shocks.` });
+      }
+    }
+
+    // Health score > 65
+    if (healthScore.total >= 65) {
+      positives.push({ id: "good_score", type: "success",
+        msg: `Your financial health score is ${healthScore.total}/100 — you are in a strong position.` });
+    }
+
+    // All goals on track
+    if (goals.length > 0 && hsGoalFunding.length > 0 && hsGoalFunding.every(f => f >= 0.8)) {
+      positives.push({ id: "goals_on_track", type: "success",
+        msg: "All goals are at least 80% funded — the plan is working." });
+    }
+
+    // Add at most 2 positive messages
+    positives.slice(0, 2).forEach(p => alerts.push(p));
+
+    // Baseline floor: if no alerts at all but the user has entered data, show a gentle affirmation
+    if (alerts.length === 0 && hsIncome > 0) {
+      alerts.push({ id: "baseline_ok", type: "tip",
+        msg: "No red flags this month — stay the course." });
+    }
+
+    // Worst-case floor: if only warnings, add one grounding message
+    if (alerts.length > 0 && positives.length === 0 && hsIncome > 0) {
+      alerts.push({ id: "encouragement_floor", type: "tip",
+        msg: "Tracking your finances actively is the hardest step. You are doing it." });
+    }
+
     return alerts;
-  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance]);
+  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, loanItems.length, healthScore.total, goals.length, hsGoalFunding]);
 
   const healthScoreTrend = useMemo(() => {
     if (!healthScoreHistory.length) return 0;
@@ -4034,12 +4127,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // ── Progression effect — runs once per day / on score change ───────────────
   useEffect(() => {
     if (!authLoaded || !user) return;
-    const streakResult  = updateStreak(lastCheckIn, streakDays);
+    const streakResult    = updateStreak(lastCheckIn, streakDays);
+    const taxOptimised    = !!(newTax && oldTax);
+    const hasGeneratedReport = dashboardState.hasGeneratedReport ?? false;
     const newAchievements = checkNewAchievements({
-      state: { ...dashboardState, streakDays: streakResult.streakDays },
-      scoreData:       healthScore,
-      netWorth:        hsNetWorth,
-      goalFundingPcts: hsGoalFunding,
+      state:            { ...dashboardState, streakDays: streakResult.streakDays },
+      scoreData:        healthScore,
+      netWorth:         hsNetWorth,
+      goalFundingPcts:  hsGoalFunding,
+      taxOptimised,
+      hasGeneratedReport,
     });
 
     let xpDelta = 0;
@@ -4053,6 +4150,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     const scoreImproved = streakResult.isNewDay && healthScoreTrend >= 5;
     if (scoreImproved) xpDelta += XP.HEALTH_SCORE_UP;
 
+    // Score-drop penalty (once per day): deduct XP if score fell 5+ pts
+    const scoreDropped = streakResult.isNewDay && healthScoreTrend <= -5;
+    if (scoreDropped) xpDelta -= XP_REMOVE.HEALTH_SCORE_DOWN;
+
     const hasChanges = streakResult.isNewDay || newAchievements.length > 0;
     if (!hasChanges) return;
 
@@ -4061,11 +4162,12 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       const hist  = [...(p.healthScoreHistory || []), { date: today, score: healthScore.total }].slice(-90);
       return {
         ...p,
-        xp:                   (p.xp || 0) + xpDelta,
-        streakDays:           streakResult.streakDays,
-        lastCheckIn:          today,
-        achievements:         [...(p.achievements || []), ...newAchievements],
-        healthScoreHistory:   hist,
+        prevDayXp:          p.xp || 0,
+        xp:                 Math.max(0, (p.xp || 0) + xpDelta),
+        streakDays:         streakResult.streakDays,
+        lastCheckIn:        today,
+        achievements:       [...(p.achievements || []), ...newAchievements],
+        healthScoreHistory: hist,
       };
     });
 
@@ -4349,7 +4451,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     setDismissedRollover(false);
                   }}
                   onLinkExpense={impactData => {
-                    setDashboardState(p => ({ ...p, xp: (p.xp || 0) + XP.LINK_EXPENSE }));
+                    awardXP("LINK_EXPENSE");
                     setCelebrationData(impactData ?? null);
                   }}
                 />
@@ -4362,6 +4464,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   scoreData={healthScore}
                   trend={healthScoreTrend}
                   xp={xp}
+                  prevDayXp={dashboardState.prevDayXp ?? 0}
                   streakDays={streakDays}
                   achievements={achievements}
                 />
@@ -4381,11 +4484,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   bankBalance={bankBalance}
                   healthScore={healthScore}
                   goalFundingPcts={hsGoalFunding}
-                  onInsightGenerated={() => setDashboardState(prev => ({
-                    ...prev,
-                    aiInsightCount: (prev.aiInsightCount || 0) + 1,
-                    xp: (prev.xp || 0) + XP.AI_INSIGHTS,
-                  }))}
+                  onInsightGenerated={() => {
+                    setDashboardState(prev => ({ ...prev, aiInsightCount: (prev.aiInsightCount || 0) + 1 }));
+                    awardXP("AI_INSIGHTS");
+                  }}
                 />
               </>
             )}
@@ -4418,11 +4520,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 <BlockLabel>Financial Goals ({goals.length}/8)</BlockLabel>
                 <GoalSection
                   goals={goals}
-                  onGoalsChange={newGoals => setDashboardState(p => ({
-                    ...p,
-                    goals: newGoals,
-                    ...(newGoals.length > (p.goals || []).length ? { xp: (p.xp || 0) + XP.CREATE_GOAL } : {}),
-                  }))}
+                  onGoalsChange={newGoals => {
+                    const prev = goals;
+                    setDashboardState(p => ({
+                      ...p,
+                      goals: newGoals,
+                      ...(newGoals.length < prev.length
+                        ? { xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_GOAL) }
+                        : {}),
+                    }));
+                    if (newGoals.length > prev.length) awardXP("CREATE_GOAL");
+                  }}
                   sipItems={sipItems}
                   sipResults={sipResults}
                   holdingItems={holdings.items || []}

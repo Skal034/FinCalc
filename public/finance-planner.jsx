@@ -94,7 +94,7 @@ import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
-import { XP }                        from "./progression.js";
+import { XP, XP_REMOVE, XP_CAPS }    from "./progression.js";
 import { Wallet, TrendingUp, Banknote, Percent, Menu, ReceiptIndianRupee, ShieldUser, UserLock, X, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
 const THEME_STYLE = `
@@ -1064,10 +1064,16 @@ function AppInner({ states, setters }) {
         const n = prev[type].length + 1;
         return `${labels[type]} #${n}`;
       })();
+      const _today = new Date().toISOString().slice(0, 10);
+      const _log   = prev.xpLog?.date === _today ? prev.xpLog : { date: _today, byType: {} };
+      const _cap   = XP_CAPS.ADD_INSTRUMENT;
+      const _already = _log.byType["ADD_INSTRUMENT"] ?? 0;
+      const _grant   = _already >= _cap ? 0 : Math.min(XP.ADD_INSTRUMENT, _cap - _already);
       return {
         ...prev,
         [type]: [...prev[type], { name: itemName, id: genId(), ...calcState, savedAt: Date.now() }],
-        xp: (prev.xp || 0) + XP.ADD_INSTRUMENT,
+        xp:    (prev.xp || 0) + _grant,
+        xpLog: { date: _today, byType: { ..._log.byType, ADD_INSTRUMENT: _already + _grant } },
       };
     });
     // Reset the calculator back to its defaults after pinning
