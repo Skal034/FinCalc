@@ -10,7 +10,7 @@ import { Card } from "./shared-ui";
 import { apiFetchStream } from "./api";
 import { AlertTriangle, Sparkles } from "lucide-react"
 
-const DASH_GRAD = "linear-gradient(135deg, #34A853 0%, #4285F4 40%, #EA4335 85%, #FBBC04 100%)";
+const DASH_GRAD = "linear-gradient(135deg, #34A853 0%, #427ae4 30%, #231bb3 70%, #EA4335 90%, #FBBC04 100%)";
 const C_RED     = "#ef4444";
 
 // ── Simple markdown renderer ──────────────────────────────────────────────────
@@ -244,7 +244,7 @@ export default function AIInsightsCard({
           style={{
             background: btnDisabled ? "var(--chip-bg)" : DASH_GRAD,
             border: "none", borderRadius: "var(--radius-md)", padding: "9px 18px",
-            color: btnDisabled ? "var(--text-muted)" : "var(--button-text)",
+            color: btnDisabled ? "var(--text-muted)" : "var(--normal-text)",
             fontSize: 13, fontWeight: 700,
             cursor: btnDisabled ? "not-allowed" : "pointer",
             transition: "all 0.2s", flexShrink: 0, minWidth: 120, textAlign: "center",

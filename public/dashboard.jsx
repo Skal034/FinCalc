@@ -1663,7 +1663,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                   <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.label}>{it.label}</span>
                   <span style={{ color: cat.col, fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{cat.label}</span>
                   <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{lakh(it.amount)}</span>
-                  <RemovePill onClick={() => upd(p => ({ ...p, items: (p.items || []).filter(i => i.id !== it.id) }))} />
+                  {it.id !== "__liquid_cash__" && <RemovePill onClick={() => upd(p => ({ ...p, items: (p.items || []).filter(i => i.id !== it.id) }))} />}
                 </div>
                 {/* Growth rate row */}
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
