@@ -95,7 +95,8 @@ import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
 import { XP, XP_REMOVE, XP_CAPS }    from "./progression.js";
-import { Wallet, TrendingUp, Banknote, Percent, Menu, ReceiptIndianRupee, ShieldUser, UserLock, X, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
+import { UnifiedMenuPanel }           from "./shared-ui";
+import { Wallet, TrendingUp, Banknote, Percent, UserLock } from "lucide-react";
 
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
@@ -518,328 +519,24 @@ const LP_ICONS = {
 
 // ══════════════════════════════════════════════════════════════════════════════
 // ── Privacy policy content ───────────────────────────────────────────────────
-const PRIVACY_ITEMS = [
-  {
-    q: "What data is stored?",
-    a: "Your financial figures (SIPs, loans, goals, tax inputs, holdings) are stored in Firebase Firestore under your Google account. All of this is encrypted on your device before it ever leaves your browser — the server only ever sees ciphertext.",
-  },
-  {
-    q: "Who can read my data?",
-    a: "Nobody but you. Data is encrypted with AES-256-GCM using a key derived from your passphrase (PBKDF2, 250,000 iterations). Your passphrase never leaves your browser. Without it, the ciphertext on the server is meaningless — not even FinCalc or Google can decrypt it.",
-  },
-  {
-    q: "What does the AI see?",
-    a: "When you click \"Get Insights\", a summary of your numbers (totals, rates, and types — no names or personal identifiers) is sent to Google Gemini via a secured Cloud Function. This summary is used only to generate the analysis and is not stored or used for training.",
-  },
-  {
-    q: "Is my data sold or shared?",
-    a: "No. Your data is never sold, rented, or shared with any third party for marketing or advertising. Firebase/Google infrastructure is used solely for storage and authentication as described in Google's Privacy Policy.",
-  },
-  {
-    q: "Authentication",
-    a: "Sign-in is handled entirely by Google Firebase Authentication (OAuth 2.0). FinCalc only receives your Google display name and a unique user ID — never your Google password.",
-  },
-  {
-    q: "How do I delete my data?",
-    a: "Use the \"Forgot passphrase\" option on the unlock screen to permanently wipe all stored data from the server. Deleting your Google account will also remove all associated data.",
-  },
-];
-
-// SIDEBAR — collapsible panel that slides in from the left
-// ══════════════════════════════════════════════════════════════════════════════
-function Sidebar({ open, onClose, lightMode, setLightMode }) {
-  const navigate = useNavigate();
-  const { user, isAdmin } = useAuth();
-  const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [expandedQ,   setExpandedQ]   = useState(null);
-  return (
-    <>
-      {/* Backdrop */}
-      {open && (
-        <div
-          onClick={onClose}
-          style={{
-            position: "fixed", inset: 0, zIndex: 400,
-            background: "rgba(0,0,0,0.75)",
-            backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
-          }}
-        />
-      )}
-
-      {/* Panel */}
-      <div style={{
-        position: "fixed", top: 0, left: 0, bottom: 0,
-        width: 272, zIndex: 500,
-        background: "var(--tooltip-bg)",
-        borderRight: "1px solid var(--card-border)",
-        boxShadow: open ? "8px 0 40px rgba(0,0,0,0.45)" : "none",
-        transform: open ? "translateX(0)" : "translateX(-100%)",
-        transition: "transform 0.28s cubic-bezier(.4,0,.2,1)",
-        display: "flex", flexDirection: "column",
-      }}>
-
-        {/* Header row */}
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          padding: "18px 18px 16px",
-          borderBottom: "1px solid var(--row-border)",
-        }}>
-          <img src="FINCALC_dark.png" alt="FinCalc" style={{ height: 32, width: "auto" }} />
-          <button
-            onClick={onClose}
-            style={{
-              background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-              borderRadius: "var(--radius-md)", width: 32, height: 32, cursor: "pointer",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "var(--text-secondary)", fontSize: 18, lineHeight: 1,
-            }}
-          ><X size={20} /></button>
-        </div>
-
-        {/* Body */}
-        <div style={{ padding: "20px 18px", display: "flex", flexDirection: "column", gap: 24, flex: 1 }}>
-
-          {/* Signed-in user chip */}
-          {user && (
-            <div style={{ display:"flex", alignItems:"center", gap:10,
-              background:"var(--chip-bg)", border:"1px solid var(--card-border)",
-              borderRadius: "var(--radius-md)", padding:"10px 14px" }}>
-              <img src={user.photoURL} referrerPolicy="no-referrer" alt=""
-                style={{ width:28, height:28, borderRadius:"50%", flexShrink:0 }} />
-              <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:13, fontWeight:700, color:"var(--text-primary)",
-                  overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                  {user.displayName}
-                </div>
-                {isAdmin && (
-                  <div style={{ fontSize:10, fontWeight:800, color: "var(--accent-primary)",
-                    letterSpacing:0.5, marginTop:1, display:"flex", alignItems:"center", gap:3 }}><ShieldUser size={11} /> Admin</div>
-                )}
-              </div>
-              {isAdmin && (
-                <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.4,
-                  color: "var(--accent-primary)", background:"rgba(16,185,129,0.12)",
-                  border: "1px solid rgba(var(--accent-primary-rgb),0.35)",
-                  borderRadius: "var(--radius-md)", padding:"2px 6px", flexShrink:0 }}>ADMIN</span>
-              )}
-            </div>
-          )}
-
-          {/* Resources section */}
-          <div>
-            <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:10 }}>Resources</div>
-            <button
-              onClick={() => { navigate("/learn"); onClose(); }}
-              style={{ width:"100%", display:"flex", alignItems:"center", gap:10,
-                background:"var(--chip-bg)", border:"1px solid var(--card-border)",
-                borderRadius: "var(--radius-md)", padding:"11px 14px", cursor:"pointer",
-                fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
-            >
-              <ReceiptIndianRupee size={18} />
-              Finance Concepts
-              <span style={{ marginLeft:"auto", fontSize:11, color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
-            </button>
-          </div>
-
-          {/* Privacy & Data section */}
-          <div>
-            <button
-              onClick={() => setPrivacyOpen(o => !o)}
-              style={{ width:"100%", display:"flex", alignItems:"center", gap:10,
-                background:"var(--chip-bg)", border:"1px solid var(--card-border)",
-                borderRadius: "var(--radius-md)", padding:"11px 14px", cursor:"pointer",
-                fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}
-            >
-              <ShieldUser size={18} />
-              Privacy &amp; Data
-              <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)",
-                transform: privacyOpen ? "rotate(90deg)" : "rotate(0deg)",
-                transition: "transform 0.2s", display:"inline-block" }}><ChevronRight size={18} /></span>
-            </button>
-
-            {privacyOpen && (
-              <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
-                <p style={{ margin:"0 0 6px", fontSize:11, color:"var(--text-muted)", lineHeight:1.6, padding:"0 4px" }}>
-                  FinCalc encrypts all your data on your device before storing it. Here's exactly how it works:
-                </p>
-                {PRIVACY_ITEMS.map((item, i) => (
-                  <div key={i} style={{ borderRadius: "var(--radius-md)", border:"1px solid var(--card-border)", overflow:"hidden" }}>
-                    <button
-                      onClick={() => setExpandedQ(expandedQ === i ? null : i)}
-                      style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-                        background:"var(--chip-bg)", border:"none",
-                        padding:"9px 12px", cursor:"pointer",
-                        fontSize:12, fontWeight:700, color:"var(--text-primary)", textAlign:"left", gap:8 }}
-                    >
-                      <span>{item.q}</span>
-                      <span style={{ fontSize:14, color:"var(--text-muted)", flexShrink:0,
-                        transform: expandedQ === i ? "rotate(180deg)" : "rotate(0deg)",
-                        transition:"transform 0.18s", display:"inline-block" }}><ChevronDown size={18} /></span>
-                    </button>
-                    {expandedQ === i && (
-                      <div style={{ padding:"8px 12px 10px", fontSize:11, color:"var(--text-secondary)", lineHeight:1.65,
-                        borderTop:"1px solid var(--row-border)", background:"var(--card-bg-subtle)" }}>
-                        {item.a}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Appearance section */}
-          <div>
-            <div style={{
-              fontSize: 10, fontWeight: 700, letterSpacing: 0.8,
-              textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 10,
-            }}>Appearance</div>
-
-            <div style={{
-              background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-              borderRadius: "var(--radius-md)", padding: "4px",
-              display: "grid", gridTemplateColumns: "1fr 1fr",
-            }}>
-              {[
-                { label: "Dark",  value: false },
-                { label: "Light", value: true  },
-              ].map(({ label, value }) => (
-                <button
-                  key={label}
-                  onClick={() => setLightMode(value)}
-                  style={{
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    gap: 6, padding: "10px 0", borderRadius: "var(--radius-sm)", border: "none",
-                    cursor: "pointer", fontSize: 12, fontWeight: 600,
-                    transition: "all 0.18s",
-                    background: lightMode === value ? "var(--accent-primary)" : "transparent",
-                    color: lightMode === value ? "var(--button-text)" : "var(--text-muted)",
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div style={{
-          padding: "14px 18px",
-          borderTop: "1px solid var(--row-border)",
-          color: "var(--text-disabled)", fontSize: 11, textAlign: "center",
-        }}>
-          FinCalc · Personal Finance Planner<br/>For informational use only · Not financial advice
-        </div>
-      </div>
-    </>
-  );
-}
-
 // ══════════════════════════════════════════════════════════════════════════════
 // LANDING PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxState }) {
-  const [hovered,       setHovered]       = useState(null);
-  const [sidebarOpen,   setSidebarOpen]   = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [hovered, setHovered] = useState(null);
 
-  const { user, authLoaded, login: handleLogin, logout: handleLogout, isAdmin } = useAuth();
+  const { user, authLoaded, isAdmin } = useAuth();
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--app-bg)", padding: "0 0 60px" }}>
 
-      {/* Logout confirmation modal */}
-      {confirmLogout && (
-        <>
-          <div
-            onClick={() => setConfirmLogout(false)}
-            style={{
-              position: "fixed", inset: 0,
-              background: "rgba(0,0,0,0.75)",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
-              zIndex: 999,
-            }}
-          />
-          <div style={{
-            position: "fixed", top: "50%", left: "50%",
-            transform: "translate(-50%, -50%)",
-            zIndex: 1000,
-            background: "var(--card-bg)",
-            border: "1.5px solid var(--card-border)",
-            borderRadius: "var(--radius-lg)", padding: "32px",
-            maxWidth: 360, width: "calc(100% - 48px)",
-            boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
-          }}>
-            <h2 style={{ margin: "0 0 8px", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700 }}>Sign out?</h2>
-            <p style={{ margin: "0 0 24px", color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5 }}>
-              Are you sure you want to sign out?
-            </p>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={() => setConfirmLogout(false)}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "1.5px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-              >No, stay</button>
-              <button
-                onClick={() => { setConfirmLogout(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-danger)", color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-              >Yes, sign out</button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Sidebar */}
-      <Sidebar
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        lightMode={lightMode}
-        setLightMode={setLightMode}
-      />
-
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
       <div style={{ textAlign: "center", padding: "40px 24px 40px", position: "relative" }}>
 
-        {/* Hamburger — top-left, scrolls with the page, not sticky */}
-        <button
-          onClick={() => setSidebarOpen(true)}
-          title="Open menu"
-          style={{
-            position: "absolute", top: 8, left: 8,
-            background: "var(--card-bg)", border: "1px solid var(--card-border)",
-            borderRadius: "var(--radius-md)", width: 40, height: 30, cursor: "pointer",
-            display: "flex", flexDirection: "column",
-            alignItems: "center", justifyContent: "center", gap: 4,
-            backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-            boxShadow: "0 2px 12px rgba(0,0,0,0.2)",
-          }}
-        >
-          <Menu size={18} color="var(--text-secondary)" />
-        </button>
-
-        {/* Auth pill — top right, scrolls with the page */}
-        {authLoaded && (
-          <div style={{ position: "absolute", top: 8, right: 8, height: 30 }}>
-            {user === null ? (
-              <button
-                onClick={handleLogin}
-                style={{ height: 30, display:"flex", alignItems:"center", gap:7, background:"var(--card-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"7px 14px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", backdropFilter:"blur(12px)", WebkitBackdropFilter:"blur(12px)", boxShadow:"0 2px 12px rgba(0,0,0,0.2)" }}
-              >
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={13} height={13} alt="" />
-                Sign in
-              </button>
-            ) : (
-              <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"4px 10px 4px 5px", flexShrink:0 }}>
-                <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
-                <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>
-                  {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
-                </span>
-                <button onClick={() => setConfirmLogout(true)} style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}><X size={18} /></button>
-              </div>
-            )}
-          </div>
-        )}
+        {/* Unified menu — top right */}
+        <div style={{ position: "absolute", top: 8, right: 8 }}>
+          <UnifiedMenuPanel lightMode={lightMode} setLightMode={setLightMode} />
+        </div>
 
         <div style={{ boxShadow: lightMode === true ? "0 2px 12px var(--box-shadow)" : "0 2px 12px var(--box-shadow)", display: "inline-flex", alignItems: "center", gap: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-full)", padding: "6px 18px 8px", marginBottom: 24, marginTop: 24 }}>
           <img
@@ -1201,6 +898,8 @@ function AppInner({ states, setters }) {
                   setters.setLoanState(CALC_DEFAULTS.loan);
                   navigate("/loan");
                 }}
+                lightMode={lightMode}
+                setLightMode={setLightMode}
               />
             : <LoginRequired />
         } />
@@ -1216,6 +915,8 @@ function AppInner({ states, setters }) {
                 setters.setNewTaxState(CALC_DEFAULTS.newTax);
                 navigate("/dashboard");
               }}
+              lightMode={lightMode}
+              setLightMode={setLightMode}
             />
           );
         })()} />
@@ -1231,6 +932,8 @@ function AppInner({ states, setters }) {
                 setters.setOldTaxState(CALC_DEFAULTS.oldTax);
                 navigate("/dashboard");
               }}
+              lightMode={lightMode}
+              setLightMode={setLightMode}
             />
           );
         })()} />
@@ -1246,6 +949,8 @@ function AppInner({ states, setters }) {
                 setters.setSipState(CALC_DEFAULTS.sip);
                 navigate("/dashboard");
               }}
+              lightMode={lightMode}
+              setLightMode={setLightMode}
             />
           );
         })()} />
@@ -1261,6 +966,8 @@ function AppInner({ states, setters }) {
                 setters.setSwpState(CALC_DEFAULTS.swp);
                 navigate("/dashboard");
               }}
+              lightMode={lightMode}
+              setLightMode={setLightMode}
             />
           );
         })()} />
@@ -1276,6 +983,8 @@ function AppInner({ states, setters }) {
                 setters.setLoanState(CALC_DEFAULTS.loan);
                 navigate("/dashboard");
               }}
+              lightMode={lightMode}
+              setLightMode={setLightMode}
             />
           );
         })()}  />
@@ -1283,6 +992,8 @@ function AppInner({ states, setters }) {
           <ReturnsCalculator
             state={states.returnsState}
             setState={setters.setReturnsState}
+            lightMode={lightMode}
+            setLightMode={setLightMode}
           />
         } />
         <Route path="/learn" element={<LearnPage />} />

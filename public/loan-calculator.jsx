@@ -330,7 +330,7 @@ function ExtraPaymentsPanel({ extras, setExtras, loanStartDate, loanYears, accen
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font }) {
+function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font, lightMode, setLightMode }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setExtras = fn => setState(p => ({ ...p, extraPayments: fn(p.extraPayments || []) }));
@@ -365,6 +365,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
         subtitle=""
         grad={GRAD}
         helpContent={HELP.loan} accent={ACCENT}
+        lightMode={lightMode} setLightMode={setLightMode}
         stats={[
           ["Monthly EMI",    cur(emi),            ACCENT],
           ["Total Paid",     lakh(totalPaid),      C_AMB],

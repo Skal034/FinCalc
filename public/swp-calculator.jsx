@@ -211,7 +211,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font }) {
+function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font, lightMode, setLightMode }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
@@ -247,6 +247,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         subtitle="SWP"
         grad={GRAD}
         helpContent={HELP.swp} accent={ACCENT}
+        lightMode={lightMode} setLightMode={setLightMode}
         stats={[
           ["Starting Corpus",    lakh(s.lumpsum),           ACCENT],
           ["Total Withdrawn",    lakh(totalWithdrawn),       C_GRN],

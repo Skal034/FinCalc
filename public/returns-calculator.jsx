@@ -41,7 +41,7 @@ const DEFAULT_RETURNS_RESULT = {
   xirr: null, calculatedMaturityDate: { month: 0, year: new Date().getFullYear() },
 };
 
-function ReturnsCalculator({ state, setState, onBack, font }) {
+function ReturnsCalculator({ state, setState, onBack, font, lightMode, setLightMode }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const isMobile = useIsMobile();
@@ -88,6 +88,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
         subtitle="XIRR"
         grad={GRAD}
         helpContent={HELP.returns} accent={ACCENT}
+        lightMode={lightMode} setLightMode={setLightMode}
         stats={[
           ["XIRR",            xirr!==null?`${xirr.toFixed(2)}%`:"—", xirrColor],
           ["Total Invested",  lakh(totalInvested),                    ACCENT],

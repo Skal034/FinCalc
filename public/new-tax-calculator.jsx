@@ -280,7 +280,7 @@ function calcNewTax(s) {
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font }) {
+function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font, lightMode, setLightMode }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
@@ -312,6 +312,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
         subtitle="New Tax Regime"
         grad={GRAD}
         helpContent={HELP.newTax} accent={ACCENT}
+        lightMode={lightMode} setLightMode={setLightMode}
         stats={[
           [r.mode==="basic"?"Annual Gross":"Total CTC", lakh(r.base), "var(--color-cyan)"],
           ["Monthly In-Hand", lakh(r.monthly.finalInHand), "var(--color-green)"],

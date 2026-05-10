@@ -3724,7 +3724,7 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
   );
 }
 
-export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
+export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { isAdmin, user, authLoaded } = useAuth();
@@ -4290,6 +4290,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         title="Dashboard"
         subtitle=""
         grad={DASH_GRAD}
+        lightMode={lightMode}
+        setLightMode={setLightMode}
       />
 
       {/* ── Level badge strip ──────────────────────────────────────────────── */}

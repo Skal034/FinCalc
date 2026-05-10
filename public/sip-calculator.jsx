@@ -346,7 +346,7 @@ const selStyle = {
 };
 
 // ── Main component ──────────────────────────────────────────────────────────
-function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font }) {
+function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, onBack, font, lightMode, setLightMode }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setInvestments = fn => setState(p => ({ ...p, extraInvestments: fn(p.extraInvestments || []) }));
@@ -444,6 +444,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         subtitle={isFD ? "Fixed Deposit" : isRD ? "Recurring Deposit" : "SIP"}
         grad={GRAD}
         helpContent={HELP.sip} accent={ACCENT}
+        lightMode={lightMode} setLightMode={setLightMode}
         stats={isBankMode ? [
           ["Maturity Value",  lakh(finalValue),   ACCENT],
           [isFD ? "Principal" : "Deposited", lakh(totalInvested), BLUE],

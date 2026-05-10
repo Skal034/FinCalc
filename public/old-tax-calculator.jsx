@@ -312,7 +312,7 @@ function calcOldTax(s) {
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
-function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font }) {
+function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing = false, font, lightMode, setLightMode }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setStep = v => setState(p => ({ ...p, step: v }));
@@ -345,6 +345,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
         subtitle="Old Tax Regime"
         grad={GRAD}
         helpContent={HELP.oldTax} accent={ACCENT}
+        lightMode={lightMode} setLightMode={setLightMode}
         stats={[
           [r.mode==="basic"?"Annual Gross":"Total CTC", lakh(r.base), "var(--color-slate)"],
           ["Monthly In-Hand", lakh(r.monthly.finalInHand), "var(--color-green)"],

@@ -99,10 +99,10 @@ export default function LearnPage() {
               style={{ display:"flex", alignItems:"center", gap:7,
                 padding:"11px 16px", border:"none", background:"none", cursor:"pointer",
                 fontSize:13, fontWeight:isActive ? 700 : 500,
-                color:isActive ? "#10b981" : "var(--text-secondary)",
-                borderBottom:isActive ? "2px solid #10b981" : "2px solid transparent",
+                color:isActive ? "var(--accent-primary)" : "var(--text-secondary)",
+                borderBottom:isActive ? "2px solid var(--accent-primary)" : "2px solid transparent",
                 whiteSpace:"nowrap", transition:"all 0.15s", flexShrink:0 }}>
-              <TabIcon id={t.id} color={isActive ? "#10b981" : "var(--text-secondary)"} />
+              <TabIcon id={t.id} color={isActive ? "var(--accent-primary)" : "var(--text-secondary)"} />
               {t.label}
             </button>
           );

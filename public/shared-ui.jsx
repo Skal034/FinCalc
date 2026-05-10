@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb } from "lucide-react";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, ShieldUser } from "lucide-react";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -449,20 +449,10 @@ export const ChartTooltip = ({ active, payload, label, labelPrefix="Year" }) => 
 // ══════════════════════════════════════════════════════════════════════════════
 
 /** Sticky header + collapsible stats banner below it. */
-export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, accent = "var(--color-cyan)" }) {
+export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, accent = "var(--color-cyan)", lightMode, setLightMode }) {
   const navigate = useNavigate();
-  const [user,        setUser]        = useState(undefined);
-  const [statsOpen,   setStatsOpen]   = useState(true);
-  const [helpOpen,    setHelpOpen]    = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
-    return unsub;
-  }, []);
-
-  const handleLogin  = () => signInWithPopup(auth, googleProvider);
-  const handleLogout = () => signOut(auth);
+  const [statsOpen, setStatsOpen] = useState(true);
+  const [helpOpen,  setHelpOpen]  = useState(false);
 
   return (
     <>
@@ -484,7 +474,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
           <div style={{ fontSize:11, fontWeight:500, color:"var(--text-secondary)" }}>{subtitle}</div>
         </div>
 
-        {/* Right side: help button + auth pill */}
+        {/* Right side: help button + unified menu */}
         <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:10 }}>
           {helpContent && (
             <button
@@ -493,26 +483,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
               style={{ display:"flex", alignItems:"center", justifyContent:"center", width:32, height:32, borderRadius:"50%", background:helpOpen?accent:hr(accent,0.15), border:`1.5px solid ${hr(accent,0.3)}`, cursor:"pointer", color:helpOpen?"var(--button-text)":accent, fontSize:14, fontWeight:800, flexShrink:0, transition:"all 0.18s" }}
             >?</button>
           )}
-          {user === undefined ? null : user === null ? (
-            <button
-              onClick={handleLogin}
-              style={{ display:"flex", alignItems:"center", gap:7, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"6px 13px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", whiteSpace:"nowrap", flexShrink:0 }}
-            >
-              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={13} height={13} alt="" />
-              Sign in
-            </button>
-          ) : (
-            <div style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"4px 10px 4px 5px", flexShrink:0 }}>
-              <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
-              <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>
-                {(() => { const i = user.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || ""; return i.length <= 2 ? i : i[0] + i[i.length - 1]; })()}
-              </span>
-              <button
-                onClick={() => setConfirmOpen(true)}
-                style={{ background:"none", border:"none", cursor:"pointer", fontSize:11, color:"var(--text-muted)", padding:"1px 3px", fontWeight:600, lineHeight:1 }}
-              ><X size={18} /></button>
-            </div>
-          )}
+          <UnifiedMenuPanel lightMode={lightMode} setLightMode={setLightMode} />
         </div>
       </div>
 
@@ -542,45 +513,6 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
       </div>}
       {helpOpen && helpContent && (
         <HelpPanel content={helpContent} onClose={() => setHelpOpen(false)} grad={grad} accent={accent} />
-      )}
-      {confirmOpen && (
-        <>
-          <div
-            onClick={() => setConfirmOpen(false)}
-            style={{
-              position: "fixed", inset: 0,
-              background: "rgba(0,0,0,0.75)",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
-              zIndex: 999,
-            }}
-          />
-          <div style={{
-            position: "fixed", top: "50%", left: "50%",
-            transform: "translate(-50%, -50%)",
-            zIndex: 1000,
-            background: "var(--card-bg)",
-            border: "1.5px solid var(--card-border)",
-            borderRadius: "var(--radius-lg)", padding: "32px",
-            maxWidth: 360, width: "calc(100% - 48px)",
-            boxShadow: "0 24px 80px rgba(0,0,0,0.7)",
-          }}>
-            <h2 style={{ margin: "0 0 8px", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 700 }}>Sign out?</h2>
-            <p style={{ margin: "0 0 24px", color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5 }}>
-              Are you sure you want to sign out?
-            </p>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={() => setConfirmOpen(false)}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "1.5px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-              >No, stay</button>
-              <button
-                onClick={() => { setConfirmOpen(false); handleLogout(); }}
-                style={{ flex: 1, padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-danger)", color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-              >Yes, sign out</button>
-            </div>
-          </div>
-        </>
       )}
     </>
   );
@@ -1053,6 +985,187 @@ export function FloatingAddToDashboard({ onPin, grad = "var(--accent-primary)", 
         {pinned ? (isEditing ? "Updated!" : "Saved!") : isEditing ? "Update" : "Dashboard"}
       </span>
     </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// UNIFIED MENU PANEL — auth pill + slide-in navigation panel (all pages)
+// ══════════════════════════════════════════════════════════════════════════════
+const MENU_PRIVACY_ITEMS = [
+  { q: "What data is stored?",    a: "Your financial figures (SIPs, loans, goals, tax inputs, holdings) are stored in Firebase Firestore under your Google account. All of this is encrypted on your device before it ever leaves your browser — the server only ever sees ciphertext." },
+  { q: "Who can read my data?",   a: "Nobody but you. Data is encrypted with AES-256-GCM using a key derived from your passphrase (PBKDF2, 250,000 iterations). Your passphrase never leaves your browser. Without it, the ciphertext on the server is meaningless — not even FinCalc or Google can decrypt it." },
+  { q: "What does the AI see?",   a: "When you click \"Get Insights\", a summary of your numbers (totals, rates, and types — no names or personal identifiers) is sent to Google Gemini via a secured Cloud Function. This summary is used only to generate the analysis and is not stored or used for training." },
+  { q: "Is my data sold or shared?", a: "No. Your data is never sold, rented, or shared with any third party for marketing or advertising. Firebase/Google infrastructure is used solely for storage and authentication as described in Google's Privacy Policy." },
+  { q: "Authentication",          a: "Sign-in is handled entirely by Google Firebase Authentication (OAuth 2.0). FinCalc only receives your Google display name and a unique user ID — never your Google password." },
+  { q: "How do I delete my data?", a: "Use the \"Forgot passphrase\" option on the unlock screen to permanently wipe all stored data from the server. Deleting your Google account will also remove all associated data." },
+];
+
+export function UnifiedMenuPanel({ lightMode, setLightMode }) {
+  const [open,         setOpen]         = useState(false);
+  const [privacyOpen,  setPrivacyOpen]  = useState(false);
+  const [expandedQ,    setExpandedQ]    = useState(null);
+  const [confirmOut,   setConfirmOut]   = useState(false);
+  const [user,         setUser]         = useState(undefined);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
+    return unsub;
+  }, []);
+
+  const handleLogin  = () => signInWithPopup(auth, googleProvider);
+  const handleLogout = () => { signOut(auth); setOpen(false); setConfirmOut(false); };
+
+  const close = () => { setOpen(false); setConfirmOut(false); };
+
+  const initials = (() => {
+    const i = user?.displayName?.split(" ").map(w => w[0]).join("").toUpperCase() || "";
+    return i.length <= 2 ? i : i[0] + i[i.length - 1];
+  })();
+
+  return (
+    <>
+      {/* ── Trigger pill ─────────────────────────────────────────────────── */}
+      {user === undefined ? null : user === null ? (
+        <div onClick={() => setOpen(true)} title="Open menu"
+          style={{ display:"flex", alignItems:"center", gap:7, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"5px 12px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-secondary)", userSelect:"none" }}>
+          <Menu size={13} />
+          Menu
+        </div>
+      ) : (
+        <div onClick={() => setOpen(true)} title="Open menu"
+          style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"4px 10px 4px 5px", cursor:"pointer", userSelect:"none" }}>
+          <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
+          <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{initials}</span>
+        </div>
+      )}
+
+      {/* ── Backdrop ─────────────────────────────────────────────────────── */}
+      {open && (
+        <div onClick={close}
+          style={{ position:"fixed", inset:0, zIndex:400, background:"rgba(0,0,0,0.75)", backdropFilter:"blur(16px)", WebkitBackdropFilter:"blur(16px)" }} />
+      )}
+
+      {/* ── Panel ────────────────────────────────────────────────────────── */}
+      <div style={{
+        position:"fixed", top:0, right:0, bottom:0, width:272, zIndex:500,
+        background:"var(--tooltip-bg)", borderLeft:"1px solid var(--card-border)",
+        boxShadow: open ? "-8px 0 40px rgba(0,0,0,0.45)" : "none",
+        transform: open ? "translateX(0)" : "translateX(100%)",
+        transition:"transform 0.28s cubic-bezier(.4,0,.2,1)",
+        display:"flex", flexDirection:"column",
+      }}>
+        {/* Header */}
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 18px 16px", borderBottom:"1px solid var(--row-border)" }}>
+          <img src="FINCALC_dark.png" alt="FinCalc" style={{ height:32, width:"auto" }} />
+          <button onClick={close}
+            style={{ background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", width:32, height:32, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", color:"var(--text-secondary)" }}>
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding:"20px 18px", display:"flex", flexDirection:"column", gap:20, flex:1, overflowY:"auto" }}>
+
+          {/* Auth section */}
+          {user === null && (
+            <button onClick={handleLogin}
+              style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"11px 14px", borderRadius:"var(--radius-md)", border:"1px solid var(--card-border)", background:"var(--chip-bg)", cursor:"pointer", fontSize:13, fontWeight:700, color:"var(--text-secondary)", textAlign:"left" }}>
+              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={16} height={16} alt="" />
+              Sign in with Google
+            </button>
+          )}
+          {user && (
+            <div style={{ display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"10px 14px" }}>
+              <img src={user.photoURL} referrerPolicy="no-referrer" alt="" style={{ width:28, height:28, borderRadius:"50%", flexShrink:0 }} />
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontSize:13, fontWeight:700, color:"var(--text-primary)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.displayName}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Resources */}
+          <div>
+            <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:10 }}>Resources</div>
+            <button onClick={() => { navigate("/learn"); close(); }}
+              style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
+              <ReceiptIndianRupee size={18} />
+              Finance Concepts
+              <span style={{ marginLeft:"auto", color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
+            </button>
+          </div>
+
+          {/* Privacy & Data */}
+          <div>
+            <button onClick={() => setPrivacyOpen(o => !o)}
+              style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
+              <ShieldUser size={18} />
+              Privacy &amp; Data
+              <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)", transform:privacyOpen?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.2s", display:"inline-block" }}><ChevronRight size={18} /></span>
+            </button>
+            {privacyOpen && (
+              <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
+                <p style={{ margin:"0 0 6px", fontSize:11, color:"var(--text-muted)", lineHeight:1.6, padding:"0 4px" }}>
+                  FinCalc encrypts all your data on your device before storing it. Here's exactly how it works:
+                </p>
+                {MENU_PRIVACY_ITEMS.map((item, i) => (
+                  <div key={i} style={{ borderRadius:"var(--radius-md)", border:"1px solid var(--card-border)", overflow:"hidden" }}>
+                    <button onClick={() => setExpandedQ(expandedQ === i ? null : i)}
+                      style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", background:"var(--chip-bg)", border:"none", padding:"9px 12px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-primary)", textAlign:"left", gap:8 }}>
+                      <span>{item.q}</span>
+                      <span style={{ flexShrink:0, transform:expandedQ===i?"rotate(180deg)":"rotate(0deg)", transition:"transform 0.18s", display:"inline-block", color:"var(--text-muted)" }}><ChevronDown size={16} /></span>
+                    </button>
+                    {expandedQ === i && (
+                      <div style={{ padding:"8px 12px 10px", fontSize:11, color:"var(--text-secondary)", lineHeight:1.65, borderTop:"1px solid var(--row-border)", background:"var(--card-bg-subtle)" }}>
+                        {item.a}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Appearance */}
+          <div>
+            <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:10 }}>Appearance</div>
+            <div style={{ background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"4px", display:"grid", gridTemplateColumns:"1fr 1fr" }}>
+              {[{ label:"Dark", value:false }, { label:"Light", value:true }].map(({ label, value }) => (
+                <button key={label} onClick={() => setLightMode?.(value)}
+                  style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:6, padding:"10px 0", borderRadius:"var(--radius-sm)", border:"none", cursor:"pointer", fontSize:12, fontWeight:600, transition:"all 0.18s", background:lightMode===value?"var(--accent-primary)":"transparent", color:lightMode===value?"var(--button-text)":"var(--text-muted)" }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Sign Out */}
+          {user && (
+            <div>
+              {!confirmOut ? (
+                <button onClick={() => setConfirmOut(true)}
+                  style={{ width:"100%", padding:"11px 14px", borderRadius:"var(--radius-md)", border:"1px solid rgba(244,63,94,0.3)", background:"rgba(244,63,94,0.08)", color:"#f43f5e", fontWeight:700, fontSize:13, cursor:"pointer" }}>
+                  Sign Out
+                </button>
+              ) : (
+                <div style={{ background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:14 }}>
+                  <p style={{ margin:"0 0 12px", fontSize:13, color:"var(--text-secondary)", fontWeight:600 }}>Are you sure you want to sign out?</p>
+                  <div style={{ display:"flex", gap:8 }}>
+                    <button onClick={() => setConfirmOut(false)} style={{ flex:1, padding:"9px 0", borderRadius:"var(--radius-md)", border:"1px solid var(--card-border)", background:"transparent", color:"var(--text-secondary)", fontWeight:700, fontSize:12, cursor:"pointer" }}>Cancel</button>
+                    <button onClick={handleLogout} style={{ flex:1, padding:"9px 0", borderRadius:"var(--radius-md)", border:"none", background:"var(--accent-danger)", color:"var(--button-text)", fontWeight:700, fontSize:12, cursor:"pointer" }}>Yes, sign out</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding:"14px 18px", borderTop:"1px solid var(--row-border)", color:"var(--text-disabled)", fontSize:11, textAlign:"center" }}>
+          FinCalc · Personal Finance Planner<br/>For informational use only · Not financial advice
+        </div>
+      </div>
+    </>
   );
 }
 
