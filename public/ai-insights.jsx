@@ -244,7 +244,7 @@ export default function AIInsightsCard({
           style={{
             background: btnDisabled ? "var(--chip-bg)" : DASH_GRAD,
             border: "none", borderRadius: "var(--radius-md)", padding: "9px 18px",
-            color: btnDisabled ? "var(--text-muted)" : "var(--normal-text)",
+            color: btnDisabled ? "var(--text-muted)" : "#ffffff",
             fontSize: 13, fontWeight: 700,
             cursor: btnDisabled ? "not-allowed" : "pointer",
             transition: "all 0.2s", flexShrink: 0, minWidth: 120, textAlign: "center",

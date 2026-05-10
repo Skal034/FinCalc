@@ -130,6 +130,8 @@ const THEME_STYLE = `
     /* ── Semantic colors & button/input defaults ────────────────────── */
     --accent-primary:    #9add79;
     --accent-primary-rgb: 154, 221, 121;
+    --accent-secondary:  #41bee0;
+    --accent-secondary-rgb: 65, 190, 224;
     --accent-danger:     #f43f5e;
     --accent-danger-rgb: 244, 63, 94;
     --accent-warning:    #f59e0b;
@@ -198,6 +200,8 @@ const THEME_STYLE = `
     /* ── Semantic colors & button/input for light theme ────────────── */
     --accent-primary:    #478b25;
     --accent-primary-rgb: 71, 139, 37;
+    --accent-secondary:  #114c70;
+    --accent-secondary-rgb: 17, 76, 112;
     --accent-danger:     #f43f5e;
     --accent-danger-rgb: 244, 63, 94;
     --accent-warning:    #f59e0b;

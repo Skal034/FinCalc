@@ -809,7 +809,7 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <div style={{ width: 26, height: 26, borderRadius: "var(--radius-md)", flexShrink: 0, background: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <TrendingUp size={13} />
+              <TrendingUp size={13} color="var(--button-text)" />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</div>
@@ -864,7 +864,7 @@ function SWPCard({ item, result = DEFAULT_SWP_RESULT, onRemove, onView, onRename
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <div style={{ width: 26, height: 26, borderRadius: "var(--radius-md)", flexShrink: 0, background: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <TrendingUp size={13} />
+              <TrendingUp size={13} color="var(--button-text)" />
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
@@ -904,7 +904,7 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView, onRenam
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <div style={{ width: 26, height: 26, borderRadius: "var(--radius-sm)", flexShrink: 0, background: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Banknote size={13}/>
+              <Banknote size={13} color="var(--button-text)" />
             </div>
             <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
           </div>
@@ -1792,6 +1792,14 @@ function instrumentStartEpoch(startDate) {
   const [m0, y] = (startDate || "0-2026").split("-").map(Number);
   return y * 12 + (m0 + 1); // 1-based absolute month epoch
 }
+function steppedUpAmount(base, stepUpPct, startDate, viewMonthId) {
+  if (!stepUpPct || stepUpPct <= 0) return base;
+  const [viewY, viewM] = viewMonthId.split("-").map(Number);
+  const viewEpoch      = viewY * 12 + viewM;
+  const startEpoch     = instrumentStartEpoch(startDate);
+  const completedYears = Math.floor(Math.max(0, viewEpoch - startEpoch) / 12);
+  return base * Math.pow(1 + stepUpPct / 100, completedYears);
+}
 function isActiveInMonth(item, monthId) {
   const [viewY, viewM] = monthId.split("-").map(Number);
   const viewEpoch  = viewY * 12 + viewM;
@@ -2363,11 +2371,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
   // ── Time-filtered instrument totals (monthly view only) ───────────────────
   const activeSwpItems  = swpItems.filter(item => isYearly || isActiveInMonth(item, selectedMonthId));
-  const swpMonthly      = activeSwpItems.reduce((s, item) => s + item.monthlyWithdrawal, 0);
+  const swpMonthly      = activeSwpItems.reduce((s, item) => s + steppedUpAmount(item.monthlyWithdrawal, item.stepUp, item.startDate, selectedMonthId), 0);
   const activeLoansForMonth = loanResults.filter((_, i) => isYearly || (loanItems[i] && isActiveInMonth(loanItems[i], selectedMonthId)));
   const mEmi            = activeLoansForMonth.reduce((s, r) => s + r.emi, 0);
   const activeSipItems  = sipItems.filter(item => item.mode !== "fd" && item.id !== "__epf_auto__" && item.id !== "__nps_auto__" && (item.monthlySIP || 0) > 0 && (isYearly || isActiveInMonth(item, selectedMonthId)));
-  const mSip            = activeSipItems.reduce((s, item) => s + item.monthlySIP, 0);
+  const mSip            = activeSipItems.reduce((s, item) => s + steppedUpAmount(item.monthlySIP, item.stepUp, item.startDate, selectedMonthId), 0);
   const mInvest         = effectiveExpenses.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const mLoanRepay      = effectiveExpenses.reduce((s, e) => s + (e.isLoanRepayment ? (e.amount || 0) : 0), 0);
   const mLiving         = effectiveExpenses.reduce((s, e) => s + (e.amount || 0), 0);
@@ -2825,7 +2833,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
   // ── Auto-cascade closing balance forward whenever a future month is viewed ──
   useEffect(() => {
-    if (!onMonthlyRecordChange || !isFuture || monthClosingBalance === null) return;
+    if (!onMonthlyRecordChange || (!isFuture && !isCurrentMonth) || monthClosingBalance === null) return;
     let updatedRecords = [...monthlyRecords];
     let prevClosing = monthClosingBalance;
     let mid = nextMonthId(selectedMonthId);
