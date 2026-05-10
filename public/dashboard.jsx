@@ -4274,7 +4274,23 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   yearlyExpenses={yearlyExpenses}
                   epfMonthly={epfMonthly}
                   npsMonthly={npsMonthly}
-                  onExpensesChange={newExpenses => setDashboardState(p => ({ ...p, expenses: newExpenses }))}
+                  onExpensesChange={newExpenses => setDashboardState(p => {
+                    const oldExpenses = p.expenses || [];
+                    const addedItems  = newExpenses.filter(e => !oldExpenses.some(o => o.id === e.id));
+                    const removedIds  = new Set(oldExpenses.filter(o => !newExpenses.some(e => e.id === o.id)).map(o => o.id));
+                    const curMonth    = currentMonthId();
+                    const updatedRecords = (p.monthlyRecords || []).map(rec => {
+                      if (rec.id < curMonth || !rec.expenses) return rec;
+                      let exps = rec.expenses;
+                      if (removedIds.size > 0) exps = exps.filter(e => !removedIds.has(e.id));
+                      if (addedItems.length > 0) {
+                        const have = new Set(exps.map(e => e.id));
+                        exps = [...exps, ...addedItems.filter(e => !have.has(e.id))];
+                      }
+                      return exps === rec.expenses ? rec : { ...rec, expenses: exps };
+                    });
+                    return { ...p, expenses: newExpenses, monthlyRecords: updatedRecords };
+                  })}
                   onYearlyExpensesChange={newYearly => setDashboardState(p => ({ ...p, yearlyExpenses: newYearly }))}
                   otherIncomes={otherIncomes}
                   yearlyOtherIncomes={yearlyOtherIncomes}
