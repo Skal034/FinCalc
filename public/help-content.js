@@ -177,7 +177,11 @@ export const HELP = {
       },
       {
         heading: "Prepayment — Shorten vs Reduce EMI",
-        body: "When you make a one-time prepayment (lump sum paid against outstanding principal), you choose:\n\nShorten Tenure: EMI stays the same, loan closes earlier. Maximum interest saving. Best if your monthly budget is fixed.\n\nReduce EMI: Tenure stays the same, EMI is recalculated lower. Better monthly cash flow at the cost of slightly less total interest saved.\n\nFor most home loans, Shorten Tenure saves significantly more money.",
+        body: "When you make a prepayment (lump sum paid against outstanding principal), you choose:\n\nShorten Tenure: EMI stays the same, loan closes earlier. Maximum interest saving. Best if your monthly budget is fixed.\n\nReduce EMI: Tenure stays the same, EMI is recalculated lower. Better monthly cash flow at the cost of slightly less total interest saved.\n\nFor most home loans, Shorten Tenure saves significantly more money.",
+      },
+      {
+        heading: "Extra Payments — One-off and Recurring",
+        body: "Click 'Add Extra Payment' to model additional payments beyond your regular EMI. Two types are supported:\n\nOne-off: A lump sum paid in a specific month and year — for example, deploying an annual bonus against the loan.\n\nRecurring: A fixed extra amount paid every month of a particular calendar month (e.g. every January) from a start year to an end year. This models systematic annual prepayments such as bonus-linked top-ups.\n\nEach extra payment has its own Shorten / Reduce EMI choice. You can add multiple payments, mix types, and delete any entry. The amortisation table and interest-saved figures update live as you add payments.",
       },
       {
         heading: "The True Cost of a Home Loan",
@@ -219,23 +223,51 @@ export const HELP = {
       {
         heading: "What is the Dashboard?",
         defaultOpen: true,
-        body: "The Dashboard is your personal finance command centre. It aggregates all your calculators in one place — tax comparison, all SIPs, all loans, net worth, goal tracking, and AI-generated insights.\n\nAll data is end-to-end encrypted using AES-256-GCM. Your passphrase never leaves your browser. Not even our servers can read your numbers.",
+        body: "The Dashboard is your personal finance command centre. It brings together everything in one place: monthly and yearly budget tracking, all pinned SIPs, loans, and SWPs, net worth with live stock prices, goal planning, a financial health score, and AI-generated insights — all secured with end-to-end encryption.\n\nAll data is encrypted with AES-256-GCM before it leaves your browser. Your passphrase is never transmitted; even the server cannot read your numbers.",
       },
       {
-        heading: "Pinning Calculators to Dashboard",
-        body: "Any calculator result can be saved to the Dashboard by clicking 'Add to Dashboard'. Capacity:\n• 1 tax calculation (new + old regime compared live)\n• Up to 10 SIPs\n• Up to 10 SWPs\n• Up to 10 Loans\n• Up to 8 Goals\n\nTo update a pinned item: navigate to that calculator via Dashboard — it shows 'Editing'. Make changes, then click 'Update'.",
+        heading: "First-Time Setup",
+        body: "On your first visit you will be guided through a short onboarding wizard. It collects a few key numbers — monthly income, major expense categories, bank balance, and whether you have any investments or loans already set up.\n\nThe wizard pre-populates the budget template so you start with a realistic baseline rather than a blank dashboard. You can edit or delete any item at any time after setup.\n\nIf you close the wizard early, you can re-run it at any time via the settings menu.",
       },
       {
-        heading: "Financial Snapshot & Net Worth",
-        body: "The Financial Snapshot section estimates your current net worth:\n\nAssets: SIP corpus balances, EPF, VPF, GPF, NPS projections, manual holdings (property, gold, FDs, stocks, crypto, etc.).\n\nLiabilities: Outstanding loan balances (auto-estimated from your loan start date and current month).\n\nNet Worth = Total Assets − Total Liabilities\n\nEach holding type has a default annual growth rate you can override per item.",
+        heading: "Monthly and Yearly Budget View",
+        body: "The Budget Summary Card has two modes, toggled with the Month / Year switch:\n\nMonthly View: Shows income and expenses for the currently selected month. Each month has its own record — you can track actuals that differ from the template (e.g. an unusually high electricity bill in summer). Use the left and right arrows to move between months.\n\nYearly View: Shows the expense template — the repeating baseline that applies to every future month where no override has been entered. Changes to the yearly template automatically cascade to all future months (from the current month onwards) that still use the template. Past months are never altered.",
+      },
+      {
+        heading: "Expense Template and Dynamic Linking",
+        body: "The yearly budget view holds a recurring expense template. When you add a new expense category to the template, it is automatically added to all future months that have not been individually edited. When you remove a category from the template, it is removed from those same future months.\n\nThis means you only need to maintain the template to keep all future months in sync. Per-month edits (e.g. changing an amount for a specific month) are preserved independently and are never overwritten by template changes — only additions and removals cascade, not amount edits.\n\nSections you collapse in the Budget Summary Card remember their state across sessions using local storage, so your preferred layout is restored when you return.",
+      },
+      {
+        heading: "Stock Purchases and Holdings Sync",
+        body: "In the monthly view, use 'Buy Stocks / ETFs this month' to record share purchases. Search for any stock or ETF by name or ticker — results are drawn from Indian (NSE/BSE) and international exchanges.\n\nAuto-price fill: Once you select a stock from the search results, the average cost per share field is automatically populated with today's live price in INR. You only need to enter how many shares you bought. You can always overwrite the auto-filled price if your actual purchase price was different.\n\nHoldings sync: Each stock purchase you record here is automatically reflected in the Holdings section of the Net Worth tab as a new entry. Removing the stock from either location removes it from both — the monthly purchase record and the holdings entry stay in sync in both directions.",
+      },
+      {
+        heading: "Net Worth and Holdings",
+        body: "The Net Worth tab holds all your asset and liability entries:\n\nManual Holdings: Property, gold, fixed deposits, stocks, ETFs, crypto, and other assets. Each entry has a name, current value, and an optional annual growth rate used for goal projections.\n\nSIP Corpus: Auto-computed from your pinned SIPs using current NAV data where available.\n\nRetirals: EPF, VPF, GPF, and NPS balances (entered manually or projected from your salary inputs).\n\nLoan Liabilities: Outstanding balances estimated from your loan start date and the current month, updated automatically as time passes.\n\nNet Worth = sum of all assets minus sum of all outstanding liabilities. The figure updates live as you adjust any input.",
+      },
+      {
+        heading: "Financial Snapshot",
+        body: "The Financial Snapshot panel at the top of the Dashboard provides a quick high-level summary:\n\n- Total net worth broken down into investment assets, physical assets, and liabilities.\n- Monthly surplus (income minus total expenses for the current month).\n- Year-to-date savings rate.\n- Projected annual investment growth based on your current SIP and EPF contributions.\n\nThese figures use the same underlying data as the full calculators — no separate input is needed.",
+      },
+      {
+        heading: "Financial Health Score",
+        body: "The Health Score card gives your overall financial health a numeric rating from 0 to 100, broken into four dimensions:\n\nSavings Rate: What percentage of income goes toward investments rather than spending.\nDebt Load: Loan EMIs as a fraction of income — lower is better.\nGoal Coverage: How well funded your defined goals are relative to their targets.\nEmergency Buffer: Bank balance relative to monthly expenses.\n\nEach dimension is colour-coded (green, amber, red) and shows a brief explanation of what is dragging the score down and what would improve it. The score is purely for your own reference and is not stored or transmitted.",
       },
       {
         heading: "Goal Planner",
-        body: "Define financial goals — house down payment, retirement income, child's education — and allocate funding sources (specific SIPs, EPF, NPS, manual holdings) to each goal.\n\nThe calculator projects each source to the goal's target year, applies LTCG/STCG tax where applicable, and shows how much you are covered. If you are short, it suggests the minimum monthly SIP top-up needed.",
+        body: "Define financial goals — retirement corpus, house down payment, child's education, wedding fund — and assign a target amount and target year to each.\n\nFor each goal you can allocate funding sources: specific SIPs, your EPF or NPS balance, or any manual holding. The goal planner projects each source to the target year (applying applicable LTCG / STCG tax for equity funds), sums the projected values, and shows your coverage percentage.\n\nIf you are short, the planner calculates the minimum additional SIP amount needed to close the gap. EPF and NPS can be assigned to multiple goals simultaneously — the planner distributes them proportionally based on priority order.",
       },
       {
-        heading: "AI Insights (Gemini 2.5 Flash)",
-        body: "Click 'Get Insights' to receive a personalised, plain-language summary of your full financial picture — tax efficiency, SIP growth trajectory, loan burden, net worth trend, and goal coverage.\n\nThe AI sees all your current calculator data in aggregate. It cannot access other users' data. Rate-limited to 10 requests per hour to ensure responsible usage.",
+        heading: "AI Insights",
+        body: "Click 'Get Insights' to receive a personalised plain-language summary of your complete financial picture from Gemini 2.5 Flash.\n\nThe AI analyses: tax efficiency (new vs old regime comparison), SIP growth trajectory, loan burden, net worth composition, goal coverage gaps, and savings rate trends. It then surfaces the two or three most impactful actions you could take to improve your situation.\n\nThe AI sees only your current session data. It has no access to other users' data and no persistent memory between sessions. Requests are rate-limited to 10 per hour.",
+      },
+      {
+        heading: "Financial Report Export",
+        body: "Click the download icon at the top of the Dashboard to open the export panel. You can choose to include or exclude your goal projections from the report.\n\nClicking 'Generate Report' opens a formatted financial document in a new browser tab. The document includes:\n- Income and tax comparison (new vs old regime)\n- All investment projections (SIPs, FDs, RDs, SWP)\n- Retiral projections (EPF and NPS)\n- Loan summary and amortisation overview\n- Holdings and net worth breakdown\n- Goal coverage (if included)\n\nUse your browser's built-in Print function (Ctrl+P / Cmd+P) and choose 'Save as PDF' to produce a portable document. The report is generated entirely in your browser — no data is uploaded to any server.",
+      },
+      {
+        heading: "Pinning Calculators",
+        body: "Any calculator result can be saved to the Dashboard by clicking 'Add to Dashboard'. Supported items and their limits:\n- 1 tax calculation (new and old regime are always compared together)\n- Up to 10 SIPs\n- Up to 10 SWPs\n- Up to 10 Loans\n- Up to 8 Goals\n\nTo edit a pinned item, navigate to that calculator via the Dashboard link — the calculator opens in editing mode showing your saved inputs. Make changes and click 'Update Dashboard' to save.",
       },
     ],
   },
@@ -305,9 +337,9 @@ export const LEARN_TABS = [
     id: "loans",
     label: "Loans & EMI",
     accent: "#ef4444",
-    intro: "Understand how EMI is structured, the real cost of interest, and how prepayment can save lakhs over the life of your loan.",
+    intro: "Understand how EMI is structured, the real cost of interest, and how one-off or recurring extra payments can save lakhs over the life of your loan.",
     groups: [
-      { title: "EMI & Prepayment", key: "loan" },
+      { title: "EMI, Prepayment & Extra Payments", key: "loan" },
       {
         title: "Loan Strategies",
         sections: [
@@ -331,9 +363,9 @@ export const LEARN_TABS = [
     id: "goals",
     label: "Goals & Net Worth",
     accent: "#a855f7",
-    intro: "Track your financial progress, map SIPs and PF to life goals, and understand what your net worth picture looks like today.",
+    intro: "Track your financial progress, map SIPs and PF to life goals, understand your net worth, and export a professional summary of your entire financial picture.",
     groups: [
-      { title: "Dashboard & Goals", key: "dashboard" },
+      { title: "Dashboard, Goals, and Export", key: "dashboard" },
       {
         title: "Retirement Planning",
         sections: [
@@ -348,6 +380,23 @@ export const LEARN_TABS = [
           {
             heading: "NPS — Tax-Efficient Retirement",
             body: "NPS (Tier I) is a market-linked pension scheme with significant tax advantages:\n• §80CCD(1): Up to 10% of basic — within ₹1.5L §80C (old regime)\n• §80CCD(1B): Additional ₹50,000 — exclusively outside §80C (old regime)\n• §80CCD(2): Employer's contribution — tax-free in both regimes\n• At maturity: 60% lump sum tax-free; 40% must be used to buy an annuity (taxable when received)\n\nFor salaried individuals, employer NPS contribution under §80CCD(2) is the best available deduction in the new regime.",
+          },
+          {
+            heading: "Allocating EPF and NPS to Goals",
+            body: "In the Dashboard Goal Planner, you can assign your EPF and NPS projected balance as a funding source for any goal — for example, allocating EPF toward a retirement corpus goal.\n\nWhen EPF or NPS is assigned to multiple goals, the planner distributes the projected balance by priority: the highest-priority goal receives its allocation first, and subsequent goals draw from whatever remains.\n\nBecause EPF and NPS are locked-in instruments, the planner treats their projected maturity values as illiquid until the goal target year. Avoid assigning them to short-term goals where you will need liquidity before retirement age.",
+          },
+        ],
+      },
+      {
+        title: "Budget and Cash Flow",
+        sections: [
+          {
+            heading: "The Savings Rate That Matters",
+            body: "Savings rate = (Income − Expenses) / Income. Small differences compound significantly over long periods.\n\nAt 20% savings rate on a ₹1 lakh income, you invest ₹20,000/month. At 30%, you invest ₹30,000/month — 50% more capital doing the same 12% CAGR. Over 20 years the difference is the gap between roughly ₹2 crore and ₹3 crore.\n\nThe Dashboard Budget Summary Card calculates your savings rate automatically each month. Use the monthly view to catch months where spending spiked, and the yearly template to keep recurring commitments under control.",
+          },
+          {
+            heading: "Emergency Fund Sizing",
+            body: "A standard emergency fund covers 3–6 months of total expenses (not income) in a liquid instrument — savings account or liquid mutual fund.\n\n3 months: Minimum. Suitable if you have a stable government job and no dependents.\n6 months: Appropriate for most private sector employees.\n9–12 months: If you are self-employed, a business owner, or have a single income with dependents.\n\nThe Dashboard Bank Balance field and monthly expense total give you the ratio directly. Avoid investing your emergency fund in equity or locking it in FDs without premature withdrawal options.",
           },
         ],
       },
