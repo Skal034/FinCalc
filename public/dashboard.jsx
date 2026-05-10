@@ -27,7 +27,8 @@ import HealthScoreCard, { AchievementToast, ProgressTab } from "./health-score-c
 import AIInsightsCard from "./ai-insights.jsx";
 import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown } from "lucide-react";
+import { generateFinancialReport } from "./report-generator.js";
 
 const dashLog = logger.child("dashboard");
 
@@ -3644,6 +3645,38 @@ const DASH_TABS = [
   { id: "progress",     label: "Progress"      },
 ];
 
+function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, onGenerate }) {
+  if (!open) return null;
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 9990, display: "flex", alignItems: "center", justifyContent: "center" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div style={{ background: "var(--card-bg)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-lg)", padding: "24px 28px", width: 360, maxWidth: "90vw", boxShadow: "0 8px 32px rgba(0,0,0,0.18)" }}>
+        <div style={{ fontWeight: 800, fontSize: 15, color: "var(--text-primary)", marginBottom: 6 }}>Export Financial Report</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.6, marginBottom: 20 }}>
+          Opens a print-ready report in a new tab. Use the browser's Print dialog to save as PDF.
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", marginBottom: 24 }}>
+          <input type="checkbox" checked={includeGoals} onChange={onToggleGoals}
+            style={{ width: 15, height: 15, accentColor: "var(--accent-primary)", cursor: "pointer" }} />
+          <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 600 }}>
+            Include Goals ({goalsCount} goal{goalsCount !== 1 ? "s" : ""})
+          </span>
+        </label>
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <button onClick={onClose}
+            style={{ padding: "8px 16px", fontSize: 12, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "1px solid var(--row-border)", background: "var(--card-bg-subtle)", color: "var(--text-secondary)", cursor: "pointer" }}>
+            Cancel
+          </button>
+          <button onClick={onGenerate}
+            style={{ padding: "8px 16px", fontSize: 12, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "none", background: "var(--accent-primary)", color: "var(--button-text)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+            <FileDown size={14} /> Generate Report
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -3660,6 +3693,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [toastQueue,      setToastQueue]      = useState([]);
   const [celebrationData, setCelebrationData] = useState(null);
   const [onboardingOpen,  setOnboardingOpen]  = useState(true);
+  const [exportModalOpen,    setExportModalOpen]    = useState(false);
+  const [exportIncludeGoals, setExportIncludeGoals] = useState(true);
 
   const effectiveNow = mockCurrentMonth ?? currentMonthId();
 
@@ -3847,6 +3882,22 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     const d = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
     return sipItems.map(item => sipCurrentValue(item, navMap, d));
   }, [sipItems, navMap, effectiveNow]);
+
+  function openReport() {
+    const html = generateFinancialReport({
+      sipItems, loanItems, swpItems, holdings, bankBalance, goals,
+      newTax, oldTax, newR, oldR,
+      sipResults, loanResults, swpResults,
+      navMap, stockPriceMap,
+      sipCurrentValues,
+      generatedAt: new Date(),
+    }, { includeGoals: exportIncludeGoals });
+    const win = window.open("", "_blank");
+    if (!win) { alert("Pop-up blocked. Please allow pop-ups for this site and try again."); return; }
+    win.document.write(html);
+    win.document.close();
+    setExportModalOpen(false);
+  }
 
   // ── Health Score inputs ────────────────────────────────────────────────────
   const hsIncome = useMemo(() => {
@@ -4133,6 +4184,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         />
       )}
 
+      {/* ── Export modal ─────────────────────────────────────────────────── */}
+      <ExportModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        includeGoals={exportIncludeGoals}
+        onToggleGoals={() => setExportIncludeGoals(p => !p)}
+        goalsCount={goals.length}
+        onGenerate={openReport}
+      />
+
       {/* ── Onboarding wizard ────────────────────────────────────────────── */}
       {!dashboardState.onboardingDismissed && (
         <OnboardingWizard
@@ -4179,6 +4240,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 );
               })}
               <div style={{ flex: 1 }} />
+              <button
+                onClick={() => setExportModalOpen(true)}
+                style={{ marginBottom: 6, padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 99, border: "1px solid var(--row-border)", background: "var(--card-bg-subtle)", color: "var(--text-muted)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}>
+                <FileDown size={12} /> Export
+              </button>
               {isAdmin && mockCurrentMonth && (
                 <button
                   onClick={() => {
