@@ -96,7 +96,7 @@ import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
 import { XP, XP_REMOVE, XP_CAPS }    from "./progression.js";
 import { UnifiedMenuPanel }           from "./shared-ui";
-import { Wallet, TrendingUp, Banknote, Percent, UserLock } from "lucide-react";
+import { Wallet, TrendingUp, Banknote, Percent, UserLock, Shield } from "lucide-react";
 
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
@@ -638,7 +638,7 @@ function LoginRequired() {
         boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
       }}>
         <div style={{ width: 52, height: 52, borderRadius: "var(--radius-md)", background: "rgba(var(--accent-primary-rgb),0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
-            <ShieldUser size={18} color="var(--accent-primary)" />
+            <Shield size={18} color="var(--accent-primary)" />
         </div>
         <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
           Sign in to view your Dashboard

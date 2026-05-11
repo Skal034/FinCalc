@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, ShieldUser } from "lucide-react";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield } from "lucide-react";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -1099,7 +1099,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
           <div>
             <button onClick={() => setPrivacyOpen(o => !o)}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
-              <ShieldUser size={18} />
+              <Shield size={18} />
               Privacy &amp; Data
               <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)", transform:privacyOpen?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.2s", display:"inline-block" }}><ChevronRight size={18} /></span>
             </button>
