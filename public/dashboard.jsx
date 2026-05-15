@@ -4003,15 +4003,33 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
   // ── Health Score inputs ────────────────────────────────────────────────────
   const hsIncome = useMemo(() => {
-    const salary = Math.max(newR?.monthly?.finalInHand ?? 0, oldR?.monthly?.finalInHand ?? 0);
-    return salary + otherIncomes.reduce((s, e) => s + (e.amount || 0), 0)
-                  + yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0) / 12;
+    const r = (newR && oldR)
+      ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
+      : (newR || oldR);
+    let annualSalary = 0;
+    if (r) {
+      annualSalary = r.incrementPeriods?.length > 0
+        ? r.incrementPeriods.reduce((s, p) => s + p.monthlyInHand * p.months, 0)
+        : (r.monthly?.finalInHand ?? 0) * 12;
+      annualSalary += r.netBonus ?? 0;
+    }
+    const annualOther = yearlyOtherIncomes.reduce((s, e) => s + (e.amount || 0), 0)
+                      + otherIncomes.reduce((s, e) => s + (e.amount || 0), 0) * 12;
+    return (annualSalary + annualOther) / 12;
   }, [newR, oldR, otherIncomes, yearlyOtherIncomes]);
 
+  // Living expenses only — excludes investment-tagged items (those are savings, not spending)
   const hsMonthlyExpenses = useMemo(() =>
-    expenseItems.reduce((s, e) => s + (e.amount || 0), 0)
-    + yearlyExpenses.reduce((s, e) => s + (e.amount || 0), 0) / 12,
+    expenseItems.filter(e => !e.isInvestment).reduce((s, e) => s + (e.amount || 0), 0)
+    + yearlyExpenses.filter(e => !e.isInvestment).reduce((s, e) => s + (e.amount || 0), 0) / 12,
   [expenseItems, yearlyExpenses]);
+
+  // Base monthly SIP total (no step-up) for savings rate computation
+  const hsMonthlySip = useMemo(() =>
+    sipItems
+      .filter(i => i.mode !== "fd" && i.id !== "__epf_auto__" && i.id !== "__nps_auto__" && (i.monthlySIP || 0) > 0)
+      .reduce((s, i) => s + (i.monthlySIP || 0), 0),
+  [sipItems]);
 
   const hsMonthlyEMI = useMemo(() =>
     loanResults.reduce((s, r) => s + (r?.emi ?? 0), 0),
@@ -4081,9 +4099,12 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     }
 
     // ── Encouraging messages (skipped if a warning already covers the same dimension) ──
-    // Savings rate
+    // Savings rate — narrow definition matching the ratio chip: surplus after all outflows
     if (!highDebt && !highExpense && hsIncome > 0) {
-      const savingsPct = Math.round(Math.max(0, hsIncome - hsMonthlyExpenses - hsMonthlyEMI) / hsIncome * 100);
+      const savingsPct = Math.round(
+        Math.max(0, hsIncome - hsMonthlyExpenses - hsMonthlyEMI - hsMonthlySip - epfMonthly - npsMonthly)
+        / hsIncome * 100
+      );
       if (savingsPct >= 30) {
         positives.push({ id: "great_savings", type: "success",
           msg: `Saving ${savingsPct}% of income is exceptional discipline. Keep investing the surplus.` });
@@ -4130,7 +4151,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     }
 
     return alerts;
-  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, loanItems.length, goals.length, hsGoalFunding]);
+  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, hsMonthlySip, epfMonthly, npsMonthly, bankBalance, loanItems.length, goals.length, hsGoalFunding]);
 
   // ── Progression effect — runs once per day ─────────────────────────────────
   useEffect(() => {
