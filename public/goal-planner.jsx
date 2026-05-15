@@ -423,7 +423,7 @@ const EditPill = ({ onClick, grad }) => (
 );
 
 // ── Allocation Map — SVG connecting lines ─────────────────────────────────────
-export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = [], pfCorpus, npsCorpus, onEditGoal }) {
+export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = [], onEditGoal }) {
   const containerRef = useRef(null);
   const sourceRefs   = useRef({});
   const goalRefs     = useRef({});
@@ -434,17 +434,15 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
   const seen    = new Set();
   sipItems.forEach(sip => {
     const k = `sip_${sip.id}`;
-    if (!seen.has(k)) { sources.push({ key: k, type: "sip",     id: sip.id, label: sip.name,  icon: "📈" }); seen.add(k); }
+    if (!seen.has(k)) { sources.push({ key: k, type: "sip", id: sip.id, label: sip.name }); seen.add(k); }
   });
-  if ((pfCorpus  || 0) > 0) sources.push({ key: "epf", type: "epf", id: null, label: "EPF / PF", icon: "🏛" });
-  if ((npsCorpus || 0) > 0) sources.push({ key: "nps", type: "nps", id: null, label: "NPS",      icon: "🏦" });
   holdingItems.forEach(h => {
     const k = `holding_${h.id}`;
-    if (!seen.has(k)) { sources.push({ key: k, type: "holding", id: h.id, label: h.label, icon: "💼" }); seen.add(k); }
+    if (!seen.has(k)) { sources.push({ key: k, type: "holding", id: h.id, label: h.label }); seen.add(k); }
   });
   (stockItems || []).forEach(st => {
     const k = `stock_${st.id}`;
-    if (!seen.has(k)) { sources.push({ key: k, type: "stock", id: st.id, label: st.name || st.symbol, icon: "" }); seen.add(k); }
+    if (!seen.has(k)) { sources.push({ key: k, type: "stock", id: st.id, label: st.name || st.symbol }); seen.add(k); }
   });
 
   // Measure DOM positions and compute bezier lines
@@ -459,8 +457,8 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
         // Skip empty allocations
         const isEmpty = alloc.sourceType === "stock" ? !(alloc.shares > 0) : !((alloc.percent || 0) > 0);
         if (isEmpty) return;
-        const srcKey = alloc.sourceType === "epf" ? "epf"
-                     : alloc.sourceType === "nps" ? "nps"
+        const srcKey = alloc.sourceType === "epf" ? "sip___epf_auto__"
+                     : alloc.sourceType === "nps" ? "sip___nps_auto__"
                      : `${alloc.sourceType}_${alloc.sourceId}`;
         const srcEl  = sourceRefs.current[srcKey];
         const goalEl = goalRefs.current[goal.id];
@@ -492,7 +490,7 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
   };
 
   // Re-run on data changes
-  useLayoutEffect(() => { recalcLines.current(); }, [goals, sipItems, holdingItems, stockItems, pfCorpus, npsCorpus]);
+  useLayoutEffect(() => { recalcLines.current(); }, [goals, sipItems, holdingItems, stockItems]);
 
   // Re-run on any resize of the container (covers window resize, sidebar collapse, etc.)
   useLayoutEffect(() => {
@@ -785,9 +783,9 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
   // Build source list for allocation UI
   // EPF and NPS are represented exclusively via their SIP items (__epf_auto__ / __nps_auto__)
   const sources = [
-    ...sipItems.map(s => ({ key: `sip_${s.id}`,     type: "sip",     id: s.id, label: s.name,   icon: "📈" })),
-    ...holdingItems.map(h  => ({ key: `holding_${h.id}`, type: "holding", id: h.id, label: h.label, icon: "💼" })),
-    ...(stockItems || []).map(st => ({ key: `stock_${st.id}`, type: "stock", id: st.id, label: st.name || st.symbol, icon: "", purchaseDate: st.purchaseDate || null })),
+    ...sipItems.map(s => ({ key: `sip_${s.id}`,     type: "sip",     id: s.id, label: s.name })),
+    ...holdingItems.map(h  => ({ key: `holding_${h.id}`, type: "holding", id: h.id, label: h.label })),
+    ...(stockItems || []).map(st => ({ key: `stock_${st.id}`, type: "stock", id: st.id, label: st.name || st.symbol, purchaseDate: st.purchaseDate || null })),
   ];
 
   // ── Percent-based helpers (SIP / holding / EPF / NPS) ────────────────────
@@ -1038,7 +1036,6 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
               return (
                 <div key={src.key}
                   style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: allocSh > 0 ? "#f9731612" : "var(--chip-bg)", borderRadius: "var(--radius-md)", border: `1px solid ${allocSh > 0 ? "#f9731640" : "var(--input-border)"}` }}>
-                  <span style={{ fontSize: 16, flexShrink: 0 }}>{src.icon}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
                     <div style={{ fontSize: 10, color: overCap ? "#f43f5e" : "var(--text-muted)", marginTop: 1 }}>
@@ -1071,7 +1068,6 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
             return (
               <div key={src.key}
                 style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: pct > 0 ? "rgba(16,185,129,0.08)" : "var(--chip-bg)", borderRadius: "var(--radius-md)", border: `1px solid ${pct > 0 ? "rgba(16,185,129,0.3)" : "var(--input-border)"}` }}>
-                <span style={{ fontSize: 16, flexShrink: 0 }}>{src.icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
                   {used > 0 && (
@@ -1194,8 +1190,6 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
         sipItems={sipItems}
         holdingItems={holdingItems}
         stockItems={stockItems}
-        pfCorpus={pfCorpus}
-        npsCorpus={npsCorpus}
         onEditGoal={openEdit}
       />
 
