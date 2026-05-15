@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// HEALTH SCORE CARD  •  Financial Health Score display with dimension breakdown
+// PROGRESSION CARD  •  XP · Levels · Achievements · Streaks
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useMemo } from "react";
 import {
-  TrendingUp, CreditCard, Shield, Target, PieChart, ShieldCheck,
-  ArrowUp, ArrowDown, Star, ChevronDown, ChevronUp,
+  TrendingUp, PieChart, ShieldCheck, Shield, Target,
+  Star, ChevronDown, ChevronUp,
   Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, Lock,
 } from "lucide-react";
 import { Card } from "./shared-ui";
@@ -19,162 +19,6 @@ const ICON_MAP = {
 function AchievementIcon({ name, size = 14, color }) {
   const Icon = ICON_MAP[name] ?? Star;
   return <Icon size={size} color={color} />;
-}
-
-// ── Score ring using CSS conic-gradient ───────────────────────────────────────
-function ScoreRing({ score, color }) {
-  const pct  = (score / 100) * 100;
-  const ring = {
-    width: 100, height: 100, borderRadius: "50%",
-    background: `conic-gradient(${color} 0% ${pct}%, var(--chip-bg) ${pct}% 100%)`,
-    display: "flex", alignItems: "center", justifyContent: "center",
-    flexShrink: 0,
-  };
-  const inner = {
-    width: 78, height: 78, borderRadius: "50%",
-    background: "var(--card-bg)",
-    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-  };
-  return (
-    <div style={ring}>
-      <div style={inner}>
-        <span style={{ fontSize: 26, fontWeight: 900, color, lineHeight: 1 }}>{score}</span>
-        <span style={{ fontSize: 9, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>/100</span>
-      </div>
-    </div>
-  );
-}
-
-// ── Dimension row ─────────────────────────────────────────────────────────────
-function DimRow({ icon: Icon, label, pts, max, tooltip }) {
-  const pct   = max > 0 ? (pts / max) * 100 : 0;
-  const color = pct >= 80 ? "var(--color-green)" : pct >= 40 ? "var(--color-orange)" : "var(--accent-danger)";
-  return (
-    <div title={tooltip} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 7 }}>
-      <Icon size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-      <span style={{ fontSize: 11, color: "var(--text-secondary)", width: 118, flexShrink: 0 }}>{label}</span>
-      <div style={{ flex: 1, height: 5, borderRadius: 3, background: "var(--chip-bg)", overflow: "hidden" }}>
-        <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 3, transition: "width 0.6s ease" }} />
-      </div>
-      <span style={{ fontSize: 10, fontWeight: 700, color, width: 34, textAlign: "right", flexShrink: 0 }}>{pts}/{max}</span>
-    </div>
-  );
-}
-
-// ── HealthScoreCard ───────────────────────────────────────────────────────────
-export default function HealthScoreCard({ scoreData, trend, xp, prevDayXp, streakDays, achievements }) {
-  const [dimOpen, setDimOpen] = useState(true);
-
-  const levelData     = useMemo(() => computeLevel(xp ?? 0), [xp]);
-  const prevLevelData = useMemo(() => computeLevel(prevDayXp ?? xp ?? 0), [prevDayXp, xp]);
-
-  if (!scoreData) return null;
-
-  const { total, dimensions: d } = scoreData;
-  const scoreColor = total >= 70 ? "var(--color-green)" : total >= 40 ? "var(--color-orange)" : "var(--accent-danger)";
-  const scoreLabel = total >= 70 ? "Good" : total >= 40 ? "Fair" : "Needs Work";
-
-  const trendAbs   = Math.abs(trend ?? 0);
-  const trendPos   = (trend ?? 0) > 0;
-  const trendNeg   = (trend ?? 0) < 0;
-  const trendColor = trendPos ? "var(--color-green)" : trendNeg ? "var(--accent-danger)" : "var(--text-muted)";
-
-  const unlockedCount = (achievements ?? []).length;
-
-  // Dimension tooltip helpers
-  const savTip = d.savings.valuePct != null
-    ? `Savings rate: ${d.savings.valuePct}% of income (target ≥30%)`
-    : "Add salary data to score this dimension";
-  const dbtTip = d.debt.valuePct != null
-    ? `EMI/income ratio: ${d.debt.valuePct}% (ideal <20%)`
-    : "Add salary data to score this dimension";
-  const emgTip = `${d.emergency.months} months of expenses covered (bank balance + emergency-tagged holdings, target: 6)`;
-  const glsTip = d.goals.count > 0 ? `Average funding across ${d.goals.count} goal(s)` : "Create goals to score this dimension";
-  const divTip = `${d.diversification.classes} distinct asset sub-class(es) detected (target: 5+; equity sub-categories counted separately — large, mid, small, index, etc.)`;
-  const insTip = [
-    d.insurance.hasHealth  ? "Health ✓" : "Health missing",
-    d.insurance.hasLife    ? "Life ✓"   : "Life missing",
-    d.insurance.hasVehicle ? "Vehicle ✓": "Vehicle missing",
-  ].join(" · ");
-
-  return (
-    <Card style={{ marginBottom: 18 }}>
-      {/* ── Header row: ring + score info + level badge ─────────────────────── */}
-      <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <ScoreRing score={total} color={scoreColor} />
-
-        <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>Financial Health</span>
-            <span style={{ fontSize: 11, fontWeight: 700, color: scoreColor, background: `${scoreColor}18`, border: `1px solid ${scoreColor}44`, borderRadius: 6, padding: "1px 7px" }}>{scoreLabel}</span>
-            {trendAbs > 0 && (
-              <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 10, fontWeight: 700, color: trendColor }}>
-                {trendPos ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
-                {trendAbs} pts vs yesterday
-              </span>
-            )}
-          </div>
-
-          {/* Level + XP bar */}
-          <div style={{ marginBottom: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 4 }}>
-              <Star size={11} color="var(--accent-primary)" />
-              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-primary)" }}>Lv {levelData.level} · {levelData.levelName}</span>
-              <span style={{ fontSize: 10, color: "var(--text-muted)" }}>· {xp ?? 0} XP</span>
-              {levelData.xpForNext && (
-                <span style={{ fontSize: 10, color: "var(--text-muted)" }}>· {levelData.xpForNext - (xp ?? 0)} to next</span>
-              )}
-              {prevLevelData.level > levelData.level && (
-                <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 10, fontWeight: 700, color: "var(--color-orange)" }}>
-                  <ArrowDown size={10} color="var(--color-orange)" />
-                  Level decreased
-                </span>
-              )}
-            </div>
-            <div style={{ height: 4, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden", maxWidth: 240 }}>
-              <div style={{ width: `${levelData.pct * 100}%`, height: "100%", background: "var(--accent-primary)", borderRadius: 2, transition: "width 0.5s ease" }} />
-            </div>
-          </div>
-
-          {/* Streak + achievements summary */}
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            {(streakDays ?? 0) > 0 && (
-              <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                <Flame size={12} color={(streakDays ?? 0) >= 7 ? "var(--color-orange)" : "var(--text-muted)"} />
-                {streakDays} day streak
-              </span>
-            )}
-            {unlockedCount > 0 && (
-              <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                <Trophy size={12} color="var(--accent-primary)" />
-                {unlockedCount} achievement{unlockedCount !== 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Dimension breakdown toggle ───────────────────────────────────────── */}
-      <button
-        onClick={() => setDimOpen(o => !o)}
-        style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", fontSize: 10, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", padding: "10px 0 0", marginTop: 6 }}
-      >
-        {dimOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-        Score Breakdown
-      </button>
-
-      {dimOpen && (
-        <div style={{ marginTop: 10 }}>
-          <DimRow icon={TrendingUp}  label="Savings Rate"    pts={d.savings.pts}         max={d.savings.max}         tooltip={savTip} />
-          <DimRow icon={CreditCard}  label="Debt Load"       pts={d.debt.pts}            max={d.debt.max}            tooltip={dbtTip} />
-          <DimRow icon={Shield}      label="Emergency Fund"  pts={d.emergency.pts}       max={d.emergency.max}       tooltip={emgTip} />
-          <DimRow icon={Target}      label="Goal Coverage"   pts={d.goals.pts}           max={d.goals.max}           tooltip={glsTip} />
-          <DimRow icon={PieChart}    label="Diversification" pts={d.diversification.pts} max={d.diversification.max} tooltip={divTip} />
-          <DimRow icon={ShieldCheck} label="Insurance"       pts={d.insurance.pts}       max={d.insurance.max}       tooltip={insTip} />
-        </div>
-      )}
-    </Card>
-  );
 }
 
 // ── AchievementToast ──────────────────────────────────────────────────────────

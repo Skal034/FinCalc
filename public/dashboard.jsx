@@ -23,9 +23,9 @@ import {
   SmartTip,
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
-import HealthScoreCard, { AchievementToast, ProgressTab } from "./health-score-card.jsx";
+import { AchievementToast, ProgressTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
-import { computeHealthScore, checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP, XP_REMOVE, XP_CAPS, getNetworthPercentile } from "./progression.js";
+import { checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP, XP_REMOVE, XP_CAPS, getNetworthPercentile } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
@@ -3734,7 +3734,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, xp = 0, achievements = [], streakDays = 0, lastCheckIn = null, healthScoreHistory = [], aiInsightCount = 0 } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, xp = 0, achievements = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0 } = dashboardState;
 
   // ── Progression state ──────────────────────────────────────────────────────
   const [toastQueue,      setToastQueue]      = useState([]);
@@ -4026,19 +4026,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     return totalAssets - totalLiab;
   }, [sipCurrentValues, holdings, stockPriceMap, loanResults, loanItems]);
 
-  const healthScore = useMemo(() => computeHealthScore({
-    income:          hsIncome,
-    monthlyExpenses: hsMonthlyExpenses,
-    monthlyEMI:      hsMonthlyEMI,
-    bankBalance:     bankBalance || 0,
-    goals,
-    goalFundingPcts: hsGoalFunding,
-    sipItems,
-    holdings,
-    expenseItems,
-    yearlyExpenses,
-  }), [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, goals, hsGoalFunding, sipItems, holdings, expenseItems, yearlyExpenses]);
-
   // ── Smart contextual alerts — surfaced inline in the Overview tab ──────────
   const smartAlerts = useMemo(() => {
     const alerts = [];
@@ -4096,12 +4083,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       }
     }
 
-    // Health score > 65
-    if (healthScore.total >= 65) {
-      positives.push({ id: "good_score", type: "success",
-        msg: `Your financial health score is ${healthScore.total}/100 — you are in a strong position.` });
-    }
-
     // All goals on track
     if (goals.length > 0 && hsGoalFunding.length > 0 && hsGoalFunding.every(f => f >= 0.8)) {
       positives.push({ id: "goals_on_track", type: "success",
@@ -4124,15 +4105,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     }
 
     return alerts;
-  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, loanItems.length, healthScore.total, goals.length, hsGoalFunding]);
+  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, bankBalance, loanItems.length, goals.length, hsGoalFunding]);
 
-  const healthScoreTrend = useMemo(() => {
-    if (!healthScoreHistory.length) return 0;
-    const prev = healthScoreHistory[healthScoreHistory.length - 1]?.score ?? 0;
-    return healthScore.total - prev;
-  }, [healthScore, healthScoreHistory]);
-
-  // ── Progression effect — runs once per day / on score change ───────────────
+  // ── Progression effect — runs once per day ─────────────────────────────────
   useEffect(() => {
     if (!authLoaded || !user) return;
     const streakResult    = updateStreak(lastCheckIn, streakDays);
@@ -4140,7 +4115,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     const hasGeneratedReport = dashboardState.hasGeneratedReport ?? false;
     const newAchievements = checkNewAchievements({
       state:            { ...dashboardState, streakDays: streakResult.streakDays },
-      scoreData:        healthScore,
       netWorth:         hsNetWorth,
       goalFundingPcts:  hsGoalFunding,
       taxOptimised,
@@ -4154,36 +4128,23 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       if (def) xpDelta += def.xp;
     });
 
-    // Score-improvement bonus (once per day)
-    const scoreImproved = streakResult.isNewDay && healthScoreTrend >= 5;
-    if (scoreImproved) xpDelta += XP.HEALTH_SCORE_UP;
-
-    // Score-drop penalty (once per day): deduct XP if score fell 5+ pts
-    const scoreDropped = streakResult.isNewDay && healthScoreTrend <= -5;
-    if (scoreDropped) xpDelta -= XP_REMOVE.HEALTH_SCORE_DOWN;
-
     const hasChanges = streakResult.isNewDay || newAchievements.length > 0;
     if (!hasChanges) return;
 
-    setDashboardState(p => {
-      const today = streakResult.today;
-      const hist  = [...(p.healthScoreHistory || []), { date: today, score: healthScore.total }].slice(-90);
-      return {
-        ...p,
-        prevDayXp:          p.xp || 0,
-        xp:                 Math.max(0, (p.xp || 0) + xpDelta),
-        streakDays:         streakResult.streakDays,
-        lastCheckIn:        today,
-        achievements:       [...(p.achievements || []), ...newAchievements],
-        healthScoreHistory: hist,
-      };
-    });
+    setDashboardState(p => ({
+      ...p,
+      prevDayXp:    p.xp || 0,
+      xp:           Math.max(0, (p.xp || 0) + xpDelta),
+      streakDays:   streakResult.streakDays,
+      lastCheckIn:  streakResult.today,
+      achievements: [...(p.achievements || []), ...newAchievements],
+    }));
 
     if (newAchievements.length > 0) {
       setToastQueue(newAchievements);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoaded, user, healthScore.total, sipItems.length, goals.length, loanResults.length]);
+  }, [authLoaded, user, sipItems.length, goals.length, loanResults.length]);
 
   const bothTax     = !!(newR && oldR);
   const newWins     = bothTax ? newR.monthly.finalInHand >= oldR.monthly.finalInHand : null;
@@ -4470,14 +4431,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     {smartAlerts.map(a => <SmartTip key={a.id} type={a.type}>{a.msg}</SmartTip>)}
                   </div>
                 )}
-                <HealthScoreCard
-                  scoreData={healthScore}
-                  trend={healthScoreTrend}
-                  xp={xp}
-                  prevDayXp={dashboardState.prevDayXp ?? 0}
-                  streakDays={streakDays}
-                  achievements={achievements}
-                />
                 <AIInsightsCard
                   newR={newR}
                   oldR={oldR}
@@ -4492,7 +4445,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   yearlyOtherIncomes={yearlyOtherIncomes}
                   goals={goals}
                   bankBalance={bankBalance}
-                  healthScore={healthScore}
                   goalFundingPcts={hsGoalFunding}
                   onInsightGenerated={() => {
                     setDashboardState(prev => ({ ...prev, aiInsightCount: (prev.aiInsightCount || 0) + 1 }));

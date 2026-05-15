@@ -124,7 +124,6 @@ export default function AIInsightsCard({
   otherIncomes = [], yearlyOtherIncomes = [],
   goals = [],
   bankBalance = 0,
-  healthScore = null,
   goalFundingPcts = [],
   onInsightGenerated,
 }) {
@@ -185,7 +184,7 @@ export default function AIInsightsCard({
         newR, oldR, sipItems, swpItems, loanItems,
         expenseItems, yearlyExpenses, epfMonthly,
         holdings, otherIncomes, yearlyOtherIncomes,
-        goals, bankBalance, healthScore, goalFundingPcts,
+        goals, bankBalance, goalFundingPcts,
       }, (chunk) => {
         text += chunk;
         setInsights(text);

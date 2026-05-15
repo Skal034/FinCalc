@@ -848,7 +848,7 @@ function getRemainingBalance(loanItem) {
 
 // ── AI PROMPT BUILDER ─────────────────────────────────────────────────────────
 
-function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes, goals, bankBalance, healthScore, goalFundingPcts }) {
+function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes, goals, bankBalance, goalFundingPcts }) {
   const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
   // ── Income & cash-flow computations ──────────────────────────────────────────
@@ -885,32 +885,12 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
   const yInvestTotal = (mSip + epfMonthly + mInvest) * 12 + yInvest;
   const investRate   = yearlyInflow > 0 ? (yInvestTotal / yearlyInflow) * 100 : 0;
 
-  // Emergency fund months (prefer healthScore's pre-computed value, fall back to own calc)
-  // Fallback also scans holdings for emergency-categorised / emergency-labelled items
   const _emrgHoldings = (holdings?.items || [])
     .filter(h => h.category === "emergency" || /emergency/i.test(h.label || ""))
     .reduce((s, h) => s + (h.amount || 0), 0);
-  const emergencyMonths = healthScore?.dimensions?.emergency?.months
-    ?? (mNonInvest > 0 ? Math.round(((bankBalance || 0) + _emrgHoldings) / mNonInvest * 10) / 10 : 0);
-
-  // ── Health Score block ────────────────────────────────────────────────────────
-  let healthScoreBlock = "  Not yet computed";
-  if (healthScore) {
-    const { total, dimensions: d } = healthScore;
-    const label = total >= 70 ? "Good" : total >= 40 ? "Fair" : "Needs Work";
-    const goalAvg = (goalFundingPcts?.length > 0)
-      ? Math.round(goalFundingPcts.reduce((s, f) => s + Math.min(f, 1), 0) / goalFundingPcts.length * 100)
-      : null;
-    healthScoreBlock = [
-      `  Overall: ${total}/100 (${label})`,
-      `  - Savings Rate:    ${d.savings.pts}/${d.savings.max}  (savings rate ${d.savings.valuePct != null ? d.savings.valuePct + "%" : "unknown — no salary data"} — target ≥30%)`,
-      `  - Debt Load:       ${d.debt.pts}/${d.debt.max}  (EMI/income ${d.debt.valuePct != null ? d.debt.valuePct + "%" : "unknown"} — ideal <20%)`,
-      `  - Emergency Fund:  ${d.emergency.pts}/${d.emergency.max}  (${d.emergency.months} months of expenses covered — target 6)`,
-      `  - Goal Coverage:   ${d.goals.pts}/${d.goals.max}  (${d.goals.count} goal${d.goals.count !== 1 ? "s" : ""}${goalAvg != null ? `, avg ${goalAvg}% funded` : ""})`,
-      `  - Diversification: ${d.diversification.pts}/${d.diversification.max}  (${d.diversification.classes} distinct asset sub-class${d.diversification.classes !== 1 ? "es" : ""} — target 5+; equity sub-categories counted individually)`,
-      `  - Insurance:       ${d.insurance.pts}/${d.insurance.max}  (Health ${d.insurance.hasHealth ? "✓" : "✗"}, Life/Term ${d.insurance.hasLife ? "✓" : "✗"}, Vehicle ${d.insurance.hasVehicle ? "✓" : "✗"})`,
-    ].join("\n");
-  }
+  const emergencyMonths = mNonInvest > 0
+    ? Math.round(((bankBalance || 0) + _emrgHoldings) / mNonInvest * 10) / 10
+    : 0;
 
   // ── Goals block ───────────────────────────────────────────────────────────────
   const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -1043,10 +1023,7 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
     ]);
   const schedBlock = [...sipSchedLines, ...loanSchedLines].join("\n") || "  None";
 
-  return `You are a certified financial planner (CFP) specializing in Indian personal finance. Analyze this person's complete financial dashboard and provide structured, actionable insights. The health score is computed algorithmically — your role is to explain WHY each dimension is what it is and give specific guidance to improve it.
-
-=== FINANCIAL HEALTH SCORE ===
-${healthScoreBlock}
+  return `You are a certified financial planner (CFP) specializing in Indian personal finance. Analyze this person's complete financial data and provide a comprehensive financial health assessment.
 
 === TAX & INCOME ===
 ${taxBlock || "  No salary data provided yet"}
@@ -1106,22 +1083,25 @@ ${nwTotalLiabilities > 0 ? `  Outstanding loan balances: −${fmt(nwTotalLiabili
   Estimated Net Worth: ${fmt(nwTotalAssets - nwTotalLiabilities)}
 
 ---
-Please respond with exactly these five sections (use ## for each header):
+Please respond with exactly these six sections (use ## for each header):
 
-## Health Score Analysis
-Interpret ALL 6 dimensions from the score above. For each dimension scoring below 80% of its max points, explain concisely WHY it is low and what ONE specific action would move it up. Do not restate the numbers — add interpretation and guidance beyond what the scores already show.
+## Financial Health Score
+First line must be "Score: XX/100" where XX is your holistic assessment (0 to 100) of this person's overall financial health. Then write 2-3 sentences justifying that number, considering savings rate, debt burden, emergency fund coverage, goal progress, portfolio diversification, and insurance coverage.
+
+## Key Dimensions
+Assess each of these six dimensions based on the data above: Savings Rate, Debt Load, Emergency Fund, Goal Coverage, Diversification, Insurance. For any dimension that is weak, explain WHY and give one specific action to improve it. Do not invent numbers not present in the data.
 
 ## Goal Roadmap
 For each goal listed, state whether the current investment rate and timeline realistically support reaching the target. Flag any goal that appears underfunded or at risk. If no goals are set, strongly encourage creating at least one with a suggested target based on the income data.
 
 ## Top 5 Action Items
-Number them 1–5. Be specific — reference actual rupee amounts from the data above. Include at least one tax-optimization tip if salary data is present.
+Number them 1-5. Be specific — reference actual rupee amounts from the data above. Include at least one tax-optimization tip if salary data is present.
 
 ## Risks & Blind Spots
 List concrete risks: missing insurance types, emergency fund shortfall, high loan burden, asset concentration, single-income dependency, etc. If none, say so in one line.
 
 ## What's Working Well
-List 2–3 genuine positives, referencing actual figures.
+List 2-3 genuine positives, referencing actual figures.
 
 Keep total response under 750 words. Use Indian financial context (80C, NPS, ELSS, HRA, LTCG, etc.) where relevant. Do not use ** for bullets — use plain dashes or numbers.`;
 }
