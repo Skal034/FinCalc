@@ -2164,8 +2164,14 @@ function getMonthNet({ record, expenseItems, yearlyExpenses, yearlyOtherIncomes,
   const yearlyInc = (record?.yearlyIncomesApplied || []).reduce((s, id) => {
     const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0);
   }, 0);
-  const bonusInc = (record?.bonusesApplied || []).reduce((s, id) => {
-    const b = (salaryBonuses || []).find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0);
+  const bonusInc = (salaryBonuses || []).reduce((s, b) => {
+    if (b.fiscalMonth != null) {
+      if (!record) return s;
+      const fm = record.month >= 4 ? record.month - 3 : record.month + 9;
+      return s + (fm === b.fiscalMonth ? (b.netAmount || 0) : 0);
+    }
+    const checked = (record?.bonusesApplied || []).includes(b.id);
+    return s + (checked ? (b.netAmount || 0) : 0);
   }, 0);
   const extraInc = (record?.extraIncomes || []).reduce((s, e) => s + (e.amount || 0), 0);
   const inflow = salary + mOtherInc + swpMonthly + yearlyInc + bonusInc + extraInc;
@@ -2256,21 +2262,33 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
   // ── Salary source ──────────────────────────────────────────────────────────
   const salarySource = useMemo(() => {
-    const get = (r, label) => ({
-      amount: r.monthly.finalInHand, label, netBonus: r.netBonus || 0,
-      bonuses: r.bonuses || [],
-      bonusTaxFactor: r.totalBonus > 0 ? (r.netBonus || 0) / r.totalBonus : 1,
-    });
+    const get = (r, label) => {
+      let amount = r.monthly.finalInHand;
+      if (r.incrementPeriods?.length > 0 && !isYearly) {
+        const [, m] = selectedMonthId.split("-").map(Number);
+        const fiscalMonth = m >= 4 ? m - 3 : m + 9;
+        const period = r.incrementPeriods.find(p => fiscalMonth >= p.start && fiscalMonth <= p.end);
+        if (period) amount = period.monthlyInHand;
+      }
+      return {
+        amount, label, netBonus: r.netBonus || 0,
+        bonuses: r.bonuses || [],
+        bonusTaxFactor: r.totalBonus > 0 ? (r.netBonus || 0) / r.totalBonus : 1,
+      };
+    };
     if (newR && oldR) return newR.monthly.finalInHand >= oldR.monthly.finalInHand ? get(newR, "Salary · New Regime") : get(oldR, "Salary · Old Regime");
     if (newR) return get(newR, "Salary · New Regime");
     if (oldR) return get(oldR, "Salary · Old Regime");
     return null;
-  }, [newR, oldR]);
+  }, [newR, oldR, selectedMonthId, isYearly]);
 
   const salaryBonuses = useMemo(() => {
     if (!salarySource?.bonuses?.length) return [];
     const factor = salarySource.bonusTaxFactor ?? 1;
-    return salarySource.bonuses.map(b => ({ ...b, netAmount: Math.round(b.amount * factor) }));
+    return salarySource.bonuses.map(b => ({
+      ...b,
+      netAmount: b.netAmount ?? Math.round((b.amount || 0) * factor),
+    }));
   }, [salarySource]);
 
   // ── Monthly base figures ──────────────────────────────────────────────────
@@ -2403,7 +2421,14 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const mStockPurchases = !isYearly ? (selectedRecord?.stockPurchases || []).reduce((s, e) => s + (e.amount || 0), 0) : 0;
   const mYearlyIncApplied = !isYearly ? (selectedRecord?.yearlyIncomesApplied || []).reduce((s, id) => { const inc = yearlyOtherIncomes.find(x => x.id === id); return s + (inc ? (inc.amount || 0) : 0); }, 0) : 0;
   const mYearlyExpApplied = !isYearly ? (selectedRecord?.yearlyExpensesApplied || []).reduce((s, id) => { const exp = yearlyExpenses.find(x => x.id === id); return s + (exp ? (exp.amount || 0) : 0); }, 0) : 0;
-  const mBonusApplied     = !isYearly ? (selectedRecord?.bonusesApplied || []).reduce((s, id) => { const b = salaryBonuses.find(x => x.id === id); return s + (b ? (b.netAmount || 0) : 0); }, 0) : 0;
+  const mBonusApplied     = !isYearly ? salaryBonuses.reduce((s, b) => {
+    if (b.fiscalMonth != null) {
+      const [, m] = selectedMonthId.split("-").map(Number);
+      const fm = m >= 4 ? m - 3 : m + 9;
+      return s + (fm === b.fiscalMonth ? (b.netAmount || 0) : 0);
+    }
+    return s + ((selectedRecord?.bonusesApplied || []).includes(b.id) ? (b.netAmount || 0) : 0);
+  }, 0) : 0;
   const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + npsMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity + mWithdrawal);
   const totalOutflow = (mEmi + mSip + epfMonthly + npsMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
   const netSurplus   = totalInflow - totalOutflow;
@@ -3549,7 +3574,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {!isYearly && (
         <>
           {/* Yearly Events This Month */}
-          {(yearlyExpenses.length > 0 || yearlyOtherIncomes.length > 0 || salaryBonuses.length > 0) && (
+          {(yearlyExpenses.length > 0 || yearlyOtherIncomes.length > 0 || salaryBonuses.some(b => b.fiscalMonth == null)) && (
             <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
               <div onClick={() => toggleEventsOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 10 : 0 }}>
                 <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Yearly Events This Month</span>
@@ -3597,22 +3622,22 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                         </div>
                       );
                     })}
-                    {salaryBonuses.map(b => {
+                    {salaryBonuses.filter(b => b.fiscalMonth == null).map(b => {
                       const checked = (selectedRecord?.bonusesApplied || []).includes(b.id);
                       return (
-                        <div key={b.id} onClick={() => toggleBonus(b.id)} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 4 : 10, background: checked ? "rgba(var(--accent-primary-rgb),0.07)" : "var(--card-bg-subtle)", border: `1px solid ${checked ? "rgba(var(--accent-primary-rgb),0.3)" : "var(--row-border)"}`, borderRadius: "var(--radius-md)", padding: "7px 10px", cursor: "pointer" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
-                            <div style={{ width: 16, height: 16, borderRadius: "var(--radius-sm)", border: `2px solid ${checked ? "var(--color-green)" : "var(--row-border)"}`, background: checked ? "var(--color-green)" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                              {checked && <span style={{ color: "var(--button-text)", fontSize: 9, fontWeight: 900 }}><Check size={13} /></span>}
+                        <div key={b.id} onClick={() => toggleBonus(b.id)} style={{ display:"flex", flexDirection:isMobile?"column":"row", alignItems:isMobile?"flex-start":"center", gap:isMobile?4:10, background:checked?"rgba(var(--accent-primary-rgb),0.07)":"var(--card-bg-subtle)", border:`1px solid ${checked?"rgba(var(--accent-primary-rgb),0.3)":"var(--row-border)"}`, borderRadius:"var(--radius-md)", padding:"7px 10px", cursor:"pointer" }}>
+                          <div style={{ display:"flex", alignItems:"center", gap:10, width:"100%" }}>
+                            <div style={{ width:16, height:16, borderRadius:"var(--radius-sm)", border:`2px solid ${checked?"var(--color-green)":"var(--row-border)"}`, background:checked?"var(--color-green)":"transparent", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                              {checked && <span style={{ color:"var(--button-text)", fontSize:9, fontWeight:900 }}><Check size={13} /></span>}
                             </div>
-                            <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{b.label}</span>
-                            {!isMobile && <><span style={{ color: "var(--text-faint)", fontSize: 10, marginRight: 4 }}>gross {cur(b.amount)}</span><span style={{ color: "var(--color-green)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(b.netAmount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Bonus</span></>}
+                            <span style={{ flex:1, color:"var(--text-primary)", fontSize:12, fontWeight:600 }}>{b.label}</span>
+                            {!isMobile && <><span style={{ color:"var(--text-faint)", fontSize:10, marginRight:4 }}>gross {cur(b.amount)}</span><span style={{ color:"var(--color-green)", fontSize:12, fontWeight:700, flexShrink:0 }}>{cur(b.netAmount)}</span><span style={{ color:"var(--text-faint)", fontSize:10 }}>↑ Bonus</span></>}
                           </div>
                           {isMobile && (
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
-                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>gross {cur(b.amount)}</span>
-                              <span style={{ color: "var(--color-green)", fontSize: 12, fontWeight: 700 }}>{cur(b.netAmount)}</span>
-                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Bonus</span>
+                            <div style={{ display:"flex", alignItems:"center", justifyContent:"flex-end", gap:8, width:"100%" }}>
+                              <span style={{ color:"var(--text-faint)", fontSize:10 }}>gross {cur(b.amount)}</span>
+                              <span style={{ color:"var(--color-green)", fontSize:12, fontWeight:700 }}>{cur(b.netAmount)}</span>
+                              <span style={{ color:"var(--text-faint)", fontSize:10 }}>↑ Bonus</span>
                             </div>
                           )}
                         </div>

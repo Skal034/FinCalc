@@ -73,34 +73,53 @@ function calculateTaxLiabilityNewRegime(taxableIncome) {
 
 function calcNewTax(s) {
   const mode = s.salaryMode ?? "ctc";
-  let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
-  if (mode === "basic") {
-    actualBase        = (s.monthlyBasic ?? 0) * 12;
-    daAmount          = actualBase * (s.daP ?? 55) / 100;
-    hra               = actualBase * (s.hraP ?? 24) / 100;
-    const annualTA    = (s.monthlyTA ?? 0) * 12;
-    const annualOther = (s.monthlyOther ?? 0) * 12;
-    flex              = annualTA + annualOther;
-    flexP             = 0;
-    empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
-    beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
-    base              = beforeTax;
-  } else {
-    daAmount   = 0;
-    flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
-    actualBase = s.ctc  * s.baseP / 100;
-    hra        = s.ctc  * s.hraP  / 100;
-    flex       = s.ctc  * flexP   / 100;
-    empEPF     = actualBase * s.empEPFp / 100;
-    beforeTax  = s.ctc - empEPF;
-    base       = s.ctc;
+  const INC_MONTHS = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+
+  // Compute gross + non-tax deductions for any salary level (CTC or basic)
+  function newTaxGross(ctcVal, basicVal) {
+    let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
+    if (mode === "basic") {
+      actualBase        = (basicVal ?? 0) * 12;
+      daAmount          = actualBase * (s.daP ?? 55) / 100;
+      hra               = actualBase * (s.hraP ?? 24) / 100;
+      const annualTA    = (s.monthlyTA ?? 0) * 12;
+      const annualOther = (s.monthlyOther ?? 0) * 12;
+      flex              = annualTA + annualOther;
+      flexP             = 0;
+      empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
+      beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
+      base              = beforeTax;
+    } else {
+      daAmount   = 0;
+      flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
+      actualBase = (ctcVal ?? 0) * s.baseP / 100;
+      hra        = (ctcVal ?? 0) * s.hraP  / 100;
+      flex       = (ctcVal ?? 0) * flexP   / 100;
+      empEPF     = actualBase * s.empEPFp / 100;
+      beforeTax  = (ctcVal ?? 0) - empEPF;
+      base       = ctcVal ?? 0;
+    }
+    const npsLimit        = actualBase * 0.14;
+    const nps             = Math.min(s.nps ?? 0, npsLimit);
+    const flexUsed        = (s.lta ?? 0) + (s.carEMI ?? 0) + (s.carIns ?? 0) + (s.fuel ?? 0) + (s.addDed ?? 0);
+    const totalExempt     = 75000 + nps + flexUsed + (s.profTax ?? 0);
+    const taxable         = Math.max(0, beforeTax - totalExempt);
+    const empPF           = actualBase * (s.empPFp ?? 0) / 100;
+    const vpf             = s.vpf ?? 0;
+    const empNPSSelf      = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
+    const empNPS1B        = Math.min(s.empNPS1B   ?? 0, 50000);
+    const otherPayrollDed = s.otherPayrollDed ?? 0;
+    const monthlyOtherDed = (empPF + nps + vpf + empNPSSelf + empNPS1B + (s.profTax ?? 0) + (s.otherCharges ?? 0) + otherPayrollDed) / 12;
+    return { actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount,
+             npsLimit, nps, flexUsed, totalExempt, taxable, empPF, vpf, empNPSSelf, empNPS1B, otherPayrollDed, monthlyOtherDed };
   }
-  const stdDed    = 75000;
-  const npsLimit  = actualBase * 0.14;
-  const nps       = Math.min(s.nps ?? 0, npsLimit);
-  const flexUsed  = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
-  const totalExempt = stdDed + nps + flexUsed + (s.profTax ?? 0);
-  const taxableIncome = Math.max(0, beforeTax - totalExempt);
+
+  // ── Base salary ──────────────────────────────────────────────────────────────
+  const g0 = newTaxGross(s.ctc, s.monthlyBasic);
+  const { actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount,
+          npsLimit, nps, flexUsed, totalExempt, empPF, vpf, empNPSSelf, empNPS1B, otherPayrollDed } = g0;
+  const taxableIncome = g0.taxable;
+  const stdDed = 75000;
 
   const slabs = [
     { min: 0,       max: 400000,   rate: 0,    label: "₹0–4L"     },
@@ -152,22 +171,74 @@ function calcNewTax(s) {
   const cess      = (finalTax + surcharge) * 0.04;
   const totalTax  = finalTax + surcharge + cess;
   const incomeAfterTax = beforeTax - totalTax;
-  const empPF     = actualBase * s.empPFp / 100;
-  const otherPayrollDed = s.otherPayrollDed ?? 0;
-  const vpf = s.vpf ?? 0;
-  const empNPSSelf = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
-  const empNPS1B   = Math.min(s.empNPS1B   ?? 0, 50000);
-  const finalInHand = incomeAfterTax - empPF - nps - vpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed;
+  const finalInHand = incomeAfterTax - empPF - nps - vpf - empNPSSelf - empNPS1B - (s.profTax ?? 0) - (s.otherCharges ?? 0) - otherPayrollDed;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
-  const bonuses    = s.bonuses || [];
-  const totalBonus = bonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  // ── Per-bonus sequential marginal TDS ────────────────────────────────────────
+  const rawBonuses  = (s.bonuses || []).slice().sort((a, b) => (a.fiscalMonth ?? 13) - (b.fiscalMonth ?? 13));
+  const totalBonus  = rawBonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  let cumulativeBonusTaxable = 0;
   let bonusTax = 0;
-  if (totalBonus > 0) {
-    const taxWithBonus = calculateTaxLiabilityNewRegime(taxableIncome + totalBonus);
-    bonusTax = taxWithBonus - totalTax;
-  }
+  const bonuses = rawBonuses.map(b => {
+    const taxBefore = calculateTaxLiabilityNewRegime(taxableIncome + cumulativeBonusTaxable);
+    const taxAfter  = calculateTaxLiabilityNewRegime(taxableIncome + cumulativeBonusTaxable + (b.amount || 0));
+    const bTds = Math.round(taxAfter - taxBefore);
+    const bNet = Math.round((b.amount || 0) - bTds);
+    cumulativeBonusTaxable += (b.amount || 0);
+    bonusTax += bTds;
+    return { ...b, tdsAmount: bTds, netAmount: bNet };
+  });
   const netBonus = totalBonus - bonusTax;
+
+  // ── Increment periods (Indian TDS recalculation method) ───────────────────────
+  const sortedIncs = (s.increments || [])
+    .filter(inc => inc.fiscalMonth >= 2 && inc.fiscalMonth <= 12)
+    .sort((a, b) => a.fiscalMonth - b.fiscalMonth)
+    .slice(0, 2);
+
+  let incrementPeriods = null;
+  if (sortedIncs.length > 0) {
+    const pStarts  = [1, ...sortedIncs.map(i => i.fiscalMonth)];
+    const pEnds    = [...sortedIncs.map(i => i.fiscalMonth - 1), 12];
+    const pSals    = [
+      { ctc: s.ctc, monthlyBasic: s.monthlyBasic },
+      ...sortedIncs.map(inc => ({
+        ctc:          mode === "ctc"   ? (inc.newCTC          ?? s.ctc)          : s.ctc,
+        monthlyBasic: mode === "basic" ? (inc.newMonthlyBasic ?? s.monthlyBasic) : s.monthlyBasic,
+      })),
+    ];
+    const pgData = pSals.map(sal => newTaxGross(sal.ctc, sal.monthlyBasic));
+
+    const tdsRates = [];
+    let tdsPaid = 0, mDone = 0;
+    for (let i = 0; i < pgData.length; i++) {
+      const pMonths         = pEnds[i] - pStarts[i] + 1;
+      const remainingMonths = 12 - mDone;
+      const alreadyEarned   = pgData.slice(0, i).reduce(
+        (sum, pg, j) => sum + pg.beforeTax / 12 * (pEnds[j] - pStarts[j] + 1), 0
+      );
+      const projectedAnnual  = alreadyEarned + pgData[i].beforeTax / 12 * remainingMonths;
+      const projectedTaxable = Math.max(0, projectedAnnual - pgData[i].totalExempt);
+      const projectedTax     = calculateTaxLiabilityNewRegime(projectedTaxable);
+      const tdsRate          = remainingMonths > 0 ? Math.max(0, projectedTax - tdsPaid) / remainingMonths : 0;
+      tdsRates.push(tdsRate);
+      tdsPaid += tdsRate * pMonths;
+      mDone   += pMonths;
+    }
+
+    incrementPeriods = pgData.map((pg, i) => {
+      const start = pStarts[i], end = pEnds[i], months = end - start + 1;
+      const label = start === end ? INC_MONTHS[start - 1] : `${INC_MONTHS[start - 1]} – ${INC_MONTHS[end - 1]}`;
+      return {
+        start, end, months, label,
+        monthlyGross:  Math.round(pg.beforeTax / 12),
+        monthlyTDS:    Math.round(tdsRates[i]),
+        monthlyInHand: Math.round(pg.beforeTax / 12 - tdsRates[i] - pg.monthlyOtherDed),
+      };
+    });
+  }
+
+  const lastPeriod = incrementPeriods?.[incrementPeriods.length - 1];
 
   return {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed,
@@ -176,7 +247,11 @@ function calcNewTax(s) {
     incomeAfterTax, empPF, otherPayrollDed, vpf, empNPSSelf, empNPS1B, finalInHand,
     slabBreakdown, effectiveTaxRate,
     bonuses, totalBonus, bonusTax, netBonus,
-    monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
+    incrementPeriods,
+    monthly: {
+      finalInHand: lastPeriod ? lastPeriod.monthlyInHand : finalInHand / 12,
+      totalTax:    lastPeriod ? lastPeriod.monthlyTDS     : totalTax / 12,
+    },
   };
 }
 
@@ -230,76 +305,91 @@ function calculateTaxLiabilityOldRegime(taxableIncome) {
 
 function calcOldTax(s) {
   const mode = s.salaryMode ?? "ctc";
-  let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
-  if (mode === "basic") {
-    actualBase        = (s.monthlyBasic ?? 0) * 12;
-    daAmount          = actualBase * (s.daP ?? 55) / 100;
-    hra               = actualBase * (s.hraP ?? 24) / 100;
-    const annualTA    = (s.monthlyTA ?? 0) * 12;
-    const annualOther = (s.monthlyOther ?? 0) * 12;
-    flex              = annualTA + annualOther;
-    flexP             = 0;
-    empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
-    beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
-    base              = beforeTax;
-  } else {
-    daAmount   = 0;
-    flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
-    actualBase = s.ctc  * s.baseP / 100;
-    hra        = s.ctc  * s.hraP  / 100;
-    flex       = s.ctc  * flexP   / 100;
-    empEPF     = actualBase * s.empEPFp / 100;
-    beforeTax  = s.ctc - empEPF;
-    base       = s.ctc;
+  const INC_MONTHS = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+
+  // Compute gross + non-tax deductions for any salary level (CTC or basic)
+  function oldTaxGross(ctcVal, basicVal) {
+    let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
+    if (mode === "basic") {
+      actualBase        = (basicVal ?? 0) * 12;
+      daAmount          = actualBase * (s.daP ?? 55) / 100;
+      hra               = actualBase * (s.hraP ?? 24) / 100;
+      const annualTA    = (s.monthlyTA ?? 0) * 12;
+      const annualOther = (s.monthlyOther ?? 0) * 12;
+      flex              = annualTA + annualOther;
+      flexP             = 0;
+      empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
+      beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
+      base              = beforeTax;
+    } else {
+      daAmount   = 0;
+      flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
+      actualBase = (ctcVal ?? 0) * s.baseP / 100;
+      hra        = (ctcVal ?? 0) * s.hraP  / 100;
+      flex       = (ctcVal ?? 0) * flexP   / 100;
+      empEPF     = actualBase * s.empEPFp / 100;
+      beforeTax  = (ctcVal ?? 0) - empEPF;
+      base       = ctcVal ?? 0;
+    }
+    const metroFactor    = mode === "basic" ? (s.hraP >= 24 ? 0.5 : 0.4) : (s.isMetro ? 0.5 : 0.4);
+    const hraExempt      = s.rentPaid > 0
+      ? Math.min(actualBase * metroFactor, hra, Math.max(0, s.rentPaid - actualBase * 0.1))
+      : 0;
+    const d80CCD2Limit   = (s.govtEmployee ? 0.14 : 0.10) * actualBase;
+    const c80CCD2        = Math.min(s.sec80CCD2 ?? 0, d80CCD2Limit);
+    const empNPSSelf     = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
+    const c80CCD         = Math.min(s.sec80CCD  ?? 0, 50000);
+    const empNPS1B       = c80CCD;
+    const vpf            = s.vpf ?? 0;
+    const gpf            = s.gpf ?? 0;
+    const c80C           = Math.min(s.sec80C ?? 0, 150000);
+    const c80CAggregate  = Math.min(c80C + vpf + gpf + empNPSSelf, 150000);
+    const c80DSelf       = Math.min(s.sec80DSelf  ?? 0, s.selfSenior  ? 50000 : 25000);
+    const c80DParent     = Math.min(s.sec80DParent ?? 0, s.parentAge === "none" ? 0 : s.parentAge === "senior" ? 50000 : 25000);
+    const c80DD          = Math.min(s.sec80DD  ?? 0, s.ddSevere  ? 125000 : 75000);
+    const c80DDB         = Math.min(s.sec80DDB ?? 0, s.ddbSenior ? 100000 : 40000);
+    const c80E           = s.sec80E  ?? 0;
+    const c80U           = Math.min(s.sec80U  ?? 0, s.uSevere ? 125000 : 75000);
+    const c80TTA         = Math.min(s.sec80TTA ?? 0, 10000);
+    const c80EEB         = Math.min(s.sec80EEB ?? 0, 150000);
+    const c80GGA         = s.sec80GGA ?? 0;
+    const c80GGC         = s.sec80GGC ?? 0;
+    const b24BLimit      = s.loanType === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
+    const c24B           = b24BLimit === Infinity ? (s.sec24B ?? 0) : Math.min(s.sec24B ?? 0, b24BLimit);
+    const c80EE          = Math.min(s.sec80EE  ?? 0, 50000);
+    const c80EEA         = Math.min(s.sec80EEA ?? 0, 150000);
+    const flexUsed       = (s.lta ?? 0) + (s.carEMI ?? 0) + (s.carIns ?? 0) + (s.fuel ?? 0) + (s.addDed ?? 0);
+    const stdDed         = 50000;
+    const totalExempt    = c80CAggregate + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
+                           c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
+                           flexUsed + stdDed + (s.profTax ?? 0) + hraExempt;
+    const taxable        = Math.max(0, beforeTax - totalExempt);
+    const empPF          = actualBase * (s.empPFp ?? 0) / 100;
+    const otherPayrollDed = s.otherPayrollDed ?? 0;
+    const monthlyOtherDed = (empPF + c80CCD2 + vpf + gpf + empNPSSelf + empNPS1B + (s.profTax ?? 0) + (s.otherCharges ?? 0) + otherPayrollDed) / 12;
+    return { actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount,
+             hraExempt, d80CCD2Limit, c80CCD2, empNPSSelf, empNPS1B, vpf, gpf,
+             c80C, c80CCD, c80CAggregate, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
+             c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
+             flexUsed, totalExempt, taxable, empPF, otherPayrollDed, monthlyOtherDed };
   }
-  const metroFactor = mode === "basic"
-    ? (s.hraP >= 24 ? 0.5 : 0.4)
-    : (s.isMetro ? 0.5 : 0.4);
-  const hraExempt = s.rentPaid > 0
-    ? Math.min(actualBase * metroFactor, hra, Math.max(0, s.rentPaid - actualBase * 0.1))
-    : 0;
 
-  const selfLimit    = s.selfSenior  ? 50000  : 25000;
-  const parentLimit  = s.parentAge === "none" ? 0 : (s.parentAge === "senior" ? 50000 : 25000);
-  const d80DDLimit   = s.ddSevere  ? 125000 : 75000;
-  const d80DDBLimit  = s.ddbSenior ? 100000 : 40000;
-  const d80ULimit    = s.uSevere   ? 125000 : 75000;
-  const d80CCD2Limit = (s.govtEmployee ? 0.14 : 0.10) * actualBase;
-  const b24BLimit    = s.loanType === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
+  // ── Base salary ──────────────────────────────────────────────────────────────
+  const g0 = oldTaxGross(s.ctc, s.monthlyBasic);
+  const { actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount,
+          hraExempt, d80CCD2Limit, c80CCD2, empNPSSelf, empNPS1B, vpf, gpf,
+          c80C, c80CCD, c80CAggregate, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
+          c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
+          flexUsed, totalExempt, empPF, otherPayrollDed } = g0;
+  const taxableIncome = g0.taxable;
+  const stdDed = 50000;
 
-  const c80C    = Math.min(s.sec80C,     150000);
-  const c80CCD  = Math.min(s.sec80CCD,   50000);  // §80CCD(1B) own NPS — also deducted in-hand
-  const c80CCD2 = Math.min(s.sec80CCD2,  d80CCD2Limit);
-  // Employee own NPS §80CCD(1) — capped at 10% of actualBase, counts within 80C aggregate
-  const empNPSSelf     = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
-  // §80CCD(1B) in-hand deduction = same as what was entered as sec80CCD (Step 1)
-  const empNPS1B       = c80CCD;
-  const vpf            = s.vpf ?? 0;
-  const gpf            = s.gpf ?? 0;
-  // VPF + GPF + Employee NPS §80CCD(1) all count within the ₹1.5L §80C ceiling
-  const c80CAggregate  = Math.min(c80C + vpf + gpf + empNPSSelf, 150000);
-  const c80DSelf   = Math.min(s.sec80DSelf,   selfLimit);
-  const c80DParent = Math.min(s.sec80DParent, parentLimit);
-  const c80DD  = Math.min(s.sec80DD,   d80DDLimit);
-  const c80DDB = Math.min(s.sec80DDB,  d80DDBLimit);
-  const c80E   = s.sec80E;
-  const c80U   = Math.min(s.sec80U,    d80ULimit);
-  const c80TTA = Math.min(s.sec80TTA, 10000);
-  const c80EEB = Math.min(s.sec80EEB, 150000);
-  const c80GGA = s.sec80GGA;
-  const c80GGC = s.sec80GGC;
-  const c24B   = b24BLimit === Infinity ? s.sec24B : Math.min(s.sec24B, b24BLimit);
-  const c80EE  = Math.min(s.sec80EE,  50000);
-  const c80EEA = Math.min(s.sec80EEA, 150000);
-
-  const flexUsed = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
-  const stdDed   = 50000;
-  const totalExempt =
-    c80CAggregate + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
-    c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
-    flexUsed + stdDed + s.profTax + hraExempt;
-
-  const taxableIncome = Math.max(0, beforeTax - totalExempt);
+  const selfLimit   = s.selfSenior  ? 50000  : 25000;
+  const parentLimit = s.parentAge === "none" ? 0 : (s.parentAge === "senior" ? 50000 : 25000);
+  const d80DDLimit  = s.ddSevere  ? 125000 : 75000;
+  const d80DDBLimit = s.ddbSenior ? 100000 : 40000;
+  const d80ULimit   = s.uSevere   ? 125000 : 75000;
+  const b24BLimit   = s.loanType === "letout" ? Infinity : s.loanType === "repair" ? 30000 : 200000;
 
   const slabs = [
     { min: 0,       max: 250000,   rate: 0,    label: "₹0–2.5L"  },
@@ -349,19 +439,74 @@ function calcOldTax(s) {
   const cess      = (finalTax + surcharge) * 0.04;
   const totalTax  = finalTax + surcharge + cess;
   const incomeAfterTax = beforeTax - totalTax;
-  const empPF     = actualBase * s.empPFp / 100;
-  const otherPayrollDed = s.otherPayrollDed ?? 0;
-  const finalInHand = incomeAfterTax - empPF - c80CCD2 - vpf - gpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed;
+  const finalInHand = incomeAfterTax - empPF - c80CCD2 - vpf - gpf - empNPSSelf - empNPS1B - (s.profTax ?? 0) - (s.otherCharges ?? 0) - otherPayrollDed;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax / beforeTax) * 100 : 0;
 
-  const bonuses    = s.bonuses || [];
-  const totalBonus = bonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  // ── Per-bonus sequential marginal TDS ────────────────────────────────────────
+  const rawBonuses  = (s.bonuses || []).slice().sort((a, b) => (a.fiscalMonth ?? 13) - (b.fiscalMonth ?? 13));
+  const totalBonus  = rawBonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
+  let cumulativeBonusTaxable = 0;
   let bonusTax = 0;
-  if (totalBonus > 0) {
-    const taxWithBonus = calculateTaxLiabilityOldRegime(taxableIncome + totalBonus);
-    bonusTax = taxWithBonus - totalTax;
-  }
+  const bonuses = rawBonuses.map(b => {
+    const taxBefore = calculateTaxLiabilityOldRegime(taxableIncome + cumulativeBonusTaxable);
+    const taxAfter  = calculateTaxLiabilityOldRegime(taxableIncome + cumulativeBonusTaxable + (b.amount || 0));
+    const bTds = Math.round(taxAfter - taxBefore);
+    const bNet = Math.round((b.amount || 0) - bTds);
+    cumulativeBonusTaxable += (b.amount || 0);
+    bonusTax += bTds;
+    return { ...b, tdsAmount: bTds, netAmount: bNet };
+  });
   const netBonus = totalBonus - bonusTax;
+
+  // ── Increment periods (Indian TDS recalculation method) ───────────────────────
+  const sortedIncs = (s.increments || [])
+    .filter(inc => inc.fiscalMonth >= 2 && inc.fiscalMonth <= 12)
+    .sort((a, b) => a.fiscalMonth - b.fiscalMonth)
+    .slice(0, 2);
+
+  let incrementPeriods = null;
+  if (sortedIncs.length > 0) {
+    const pStarts  = [1, ...sortedIncs.map(i => i.fiscalMonth)];
+    const pEnds    = [...sortedIncs.map(i => i.fiscalMonth - 1), 12];
+    const pSals    = [
+      { ctc: s.ctc, monthlyBasic: s.monthlyBasic },
+      ...sortedIncs.map(inc => ({
+        ctc:          mode === "ctc"   ? (inc.newCTC          ?? s.ctc)          : s.ctc,
+        monthlyBasic: mode === "basic" ? (inc.newMonthlyBasic ?? s.monthlyBasic) : s.monthlyBasic,
+      })),
+    ];
+    const pgData = pSals.map(sal => oldTaxGross(sal.ctc, sal.monthlyBasic));
+
+    const tdsRates = [];
+    let tdsPaid = 0, mDone = 0;
+    for (let i = 0; i < pgData.length; i++) {
+      const pMonths         = pEnds[i] - pStarts[i] + 1;
+      const remainingMonths = 12 - mDone;
+      const alreadyEarned   = pgData.slice(0, i).reduce(
+        (sum, pg, j) => sum + pg.beforeTax / 12 * (pEnds[j] - pStarts[j] + 1), 0
+      );
+      const projectedAnnual  = alreadyEarned + pgData[i].beforeTax / 12 * remainingMonths;
+      const projectedTaxable = Math.max(0, projectedAnnual - pgData[i].totalExempt);
+      const projectedTax     = calculateTaxLiabilityOldRegime(projectedTaxable);
+      const tdsRate          = remainingMonths > 0 ? Math.max(0, projectedTax - tdsPaid) / remainingMonths : 0;
+      tdsRates.push(tdsRate);
+      tdsPaid += tdsRate * pMonths;
+      mDone   += pMonths;
+    }
+
+    incrementPeriods = pgData.map((pg, i) => {
+      const start = pStarts[i], end = pEnds[i], months = end - start + 1;
+      const label = start === end ? INC_MONTHS[start - 1] : `${INC_MONTHS[start - 1]} – ${INC_MONTHS[end - 1]}`;
+      return {
+        start, end, months, label,
+        monthlyGross:  Math.round(pg.beforeTax / 12),
+        monthlyTDS:    Math.round(tdsRates[i]),
+        monthlyInHand: Math.round(pg.beforeTax / 12 - tdsRates[i] - pg.monthlyOtherDed),
+      };
+    });
+  }
+
+  const lastPeriod = incrementPeriods?.[incrementPeriods.length - 1];
 
   return {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
@@ -372,7 +517,11 @@ function calcOldTax(s) {
     c80C, c80CCD, c80CCD2, c80CAggregate, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
     c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
     bonuses, totalBonus, bonusTax, netBonus,
-    monthly: { finalInHand: finalInHand / 12, totalTax: totalTax / 12 },
+    incrementPeriods,
+    monthly: {
+      finalInHand: lastPeriod ? lastPeriod.monthlyInHand : finalInHand / 12,
+      totalTax:    lastPeriod ? lastPeriod.monthlyTDS     : totalTax / 12,
+    },
   };
 }
 
