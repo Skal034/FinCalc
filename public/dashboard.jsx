@@ -23,10 +23,10 @@ import {
   SmartTip,
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
-import { AchievementToast, ImpactCelebration } from "./shared-ui";
-import { ProgressTab } from "./health-score-card.jsx";
+import { MilestoneToast, ImpactCelebration, HabitToast } from "./shared-ui";
+import { JourneyTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
-import { checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP, XP_REMOVE, XP_CAPS, getNetworthPercentile } from "./progression.js";
+import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
@@ -3847,7 +3847,7 @@ const DASH_TABS = [
   { id: "goals",        label: "Goals"         },
   { id: "instruments",  label: "Instruments"   },
   { id: "tax",          label: "Tax & Salary"  },
-  { id: "progress",     label: "Progress"      },
+  { id: "progress",     label: "Journey"       },
 ];
 
 function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, onGenerate }) {
@@ -3885,14 +3885,16 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onViewPolicy, onAddSip, onAddSwp, onAddLoan, onAddPolicy, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { isAdmin, user, authLoaded } = useAuth();
+  const { isAdmin, user, authLoaded, dataLoading } = useAuth();
   const MAX_SLOTS = isAdmin ? 50 : 10;
   const [activeTab, setActiveTab] = useState("overview");
   const [dismissedRollover,  setDismissedRollover]  = useState(false);
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, xp = 0, achievements = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0 } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null } = dashboardState;
+  const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
+  const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, lastMonthId: null };
   const policyItems = dashboardState.policy ?? [];
   const [policyResults, setPolicyResults] = useState({});
   const handlePolicyResult = useCallback((polId, result) => {
@@ -3901,6 +3903,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
   // ── Progression state ──────────────────────────────────────────────────────
   const [toastQueue,      setToastQueue]      = useState([]);
+  const [habitToastQueue, setHabitToastQueue] = useState([]);
+  const prevHabitStateRef = useRef({ weekStart: null, checked: [] });
   const [celebrationData, setCelebrationData] = useState(null);
   const [onboardingOpen,  setOnboardingOpen]  = useState(true);
   const [exportModalOpen,    setExportModalOpen]    = useState(false);
@@ -3938,25 +3942,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     const next = { ...p, oldTax: null };
     return onSyncAuto ? { ...next, sip: onSyncAuto(next) } : next;
   });
-  // Awards XP with a daily cap per action type to prevent add/remove cycling abuse.
-  function awardXP(type) {
-    const amount = XP[type] ?? 0;
-    const cap    = XP_CAPS[type] ?? amount;
-    setDashboardState(p => {
-      const today   = new Date().toISOString().slice(0, 10);
-      const log     = p.xpLog?.date === today ? p.xpLog : { date: today, byType: {} };
-      const already = log.byType[type] ?? 0;
-      if (already >= cap) return p;
-      const grant = Math.min(amount, cap - already);
-      return { ...p, xp: (p.xp || 0) + grant, xpLog: { date: today, byType: { ...log.byType, [type]: already + grant } } };
-    });
-  }
-
   const removeSip    = id => {
     if (id === "__epf_auto__" || id === "__nps_auto__") return; // lives with salary
     setDashboardState(p => ({
       ...p,
-      xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT),
       sip: p.sip.filter(i => i.id !== id),
       goals: (p.goals || []).map(g => ({
         ...g,
@@ -3966,14 +3955,14 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       })),
     }));
   };
-  const removeSwp  = id => setDashboardState(p => ({ ...p, xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT), swp:  p.swp.filter(i => i.id !== id) }));
-  const removeLoan = id => setDashboardState(p => ({ ...p, xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT), loan: p.loan.filter(i => i.id !== id) }));
+  const removeSwp  = id => setDashboardState(p => ({ ...p, swp:  p.swp.filter(i => i.id !== id) }));
+  const removeLoan = id => setDashboardState(p => ({ ...p, loan: p.loan.filter(i => i.id !== id) }));
   const renameSip    = (id, name) => setDashboardState(p => ({ ...p, sip:  p.sip.map(i => i.id === id ? { ...i, name } : i) }));
   const renameSwp    = (id, name) => setDashboardState(p => ({ ...p, swp:  p.swp.map(i => i.id === id ? { ...i, name } : i) }));
   const renameLoan   = (id, name) => setDashboardState(p => ({ ...p, loan: p.loan.map(i => i.id === id ? { ...i, name } : i) }));
   const [renameTarget, setRenameTarget] = useState(null); // { type: "sip"|"swp"|"loan"|"policy", id, currentName }
   // Policy handlers
-  const removePolicy = id  => setDashboardState(p => ({ ...p, xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT), policy: (p.policy || []).filter(i => i.id !== id) }));
+  const removePolicy = id  => setDashboardState(p => ({ ...p, policy: (p.policy || []).filter(i => i.id !== id) }));
   const renamePolicy = (id, name) => setDashboardState(p => ({ ...p, policy: (p.policy || []).map(i => i.id === id ? { ...i, name } : i) }));
   // Collect unique codes/symbols for live price fetching
   const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
@@ -4294,44 +4283,183 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     return alerts;
   }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, hsMonthlySip, epfMonthly, npsMonthly, bankBalance, loanItems.length, goals.length, hsGoalFunding]);
 
-  // ── Progression effect — runs once per day ─────────────────────────────────
+  // ── Progression effect — runs on session load and state changes ───────────
   useEffect(() => {
-    if (!authLoaded || !user) return;
-    const streakResult    = updateStreak(lastCheckIn, streakDays);
-    const taxOptimised    = !!(newTax && oldTax);
+    // Guard: do not run until auth has resolved AND real data has been decrypted.
+    // dataLoading is true from auth-resolve until passphrase entry completes.
+    // Running while dataLoading would check against default (empty) state,
+    // re-firing every already-earned milestone on every login.
+    if (!authLoaded || !user || dataLoading) return;
+    // Wait for loan amortization results before running checks — otherwise net
+    // worth is missing liabilities and ratio milestones see wrong values.
+    if (loanItems.length > 0 && loanResults.length < loanItems.length) return;
+
+    // ── Login streak ──────────────────────────────────────────────────────────
+    const streakResult = updateStreak(lastCheckIn, streakDays);
+
+    // ── Habit board: week reset ───────────────────────────────────────────────
+    const today       = new Date().toISOString().slice(0, 10);
+    const thisMonday  = getISOWeekMonday(today);
+    const habitsState = dashboardState.habits ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
+    let newHabits = { ...habitsState };
+    if (habitsState.weekStart !== thisMonday) {
+      const wasAllDone = habitsState.checked.length >= HABITS.length;
+      newHabits = {
+        weekStart:        thisMonday,
+        checked:          [],
+        perfectWeekCount: wasAllDone ? (habitsState.perfectWeekCount ?? 0) + 1 : 0,
+      };
+    }
+
+    // ── Build milestone check context ─────────────────────────────────────────
+    const allExpenses  = [...(dashboardState.expenses ?? []), ...(dashboardState.yearlyExpenses ?? [])];
+    const insSet       = new Set(allExpenses.filter(e => e.insuranceType).map(e => e.insuranceType));
+    const nonAutoSips  = (dashboardState.sip ?? []).filter(i => i.mode !== "fd" && i.id !== "__epf_auto__" && i.id !== "__nps_auto__");
+    const fdSips       = (dashboardState.sip ?? []).filter(i => i.mode === "fd");
+    const holdItems    = (dashboardState.holdings?.items ?? []);
+    const holdStocks   = (dashboardState.holdings?.stocks ?? []);
+
+    // Holdings value by category
+    const holdingByCategory = {};
+    for (const it of holdItems) holdingByCategory[it.category] = (holdingByCategory[it.category] ?? 0) + (it.amount ?? 0);
+    // Add stocks total under "stocks"
+    holdingByCategory.stocks = (holdingByCategory.stocks ?? 0) +
+      holdStocks.reduce((s, st) => {
+        const d = stockPriceMap[st.symbol];
+        return s + (d ? (d.priceINR ?? 0) * (st.units ?? 0) : 0);
+      }, 0);
+
+    const allLoanItems = dashboardState.loan ?? [];
+    const totalInstruments = nonAutoSips.length + (dashboardState.swp ?? []).length + allLoanItems.length + fdSips.length + (dashboardState.policy ?? []).length;
+    const diversificationCount = Object.keys(holdingByCategory).filter(k => holdingByCategory[k] > 0).length;
+    const insuranceCount = insSet.size;
+    const totalSipMonthly = nonAutoSips.reduce((s, i) => s + (i.monthlySIP ?? 0), 0);
+    const taxOptimised = !!(newTax && oldTax);
     const hasGeneratedReport = dashboardState.hasGeneratedReport ?? false;
-    const newAchievements = checkNewAchievements({
-      state:            { ...dashboardState, streakDays: streakResult.streakDays },
+    const monthlyExpenses = (dashboardState.expenses ?? []).reduce((s, e) => s + (e.amount ?? 0), 0);
+    const emergencyVal = holdingByCategory.emergency ?? 0;
+    const emergencyMonths = monthlyExpenses > 0 ? emergencyVal / monthlyExpenses : 0;
+    const salaryAmt = (newTax?.monthly?.finalInHand ?? 0) || (oldTax?.monthly?.finalInHand ?? 0);
+    const savingsRate = salaryAmt > 0 ? Math.max(0, (salaryAmt - monthlyExpenses) / salaryAmt) : 0;
+    // Use 1.0 when income is 0 — prevents "debt_under_30" from firing on unloaded data (0 < 0.3 would be falsely true)
+    const emiToIncomeRatio = hsIncome > 0 ? hsMonthlyEMI / hsIncome : 1;
+
+    const ctx = {
+      state: {
+        ...dashboardState,
+        streakDays:   streakResult.streakDays,
+        habits:       newHabits,
+        milestones:   dashboardState.milestones ?? [],
+        consecutiveCounts: dashboardState.consecutiveCounts ?? {},
+      },
       netWorth:         hsNetWorth,
       goalFundingPcts:  hsGoalFunding,
-      taxOptimised,
       hasGeneratedReport,
-    });
+      aiInsightCount:   dashboardState.aiInsightCount ?? 0,
+      taxOptimised,
+      savingsRate,
+      emiToIncomeRatio,
+      insuranceTypes:   insSet,
+      totalSipMonthly,
+      holdingByCategory,
+      diversificationCount,
+      emergencyMonths,
+      totalInstruments,
+      insuranceCount,
+      hasSalary:           !!(newTax || oldTax),
+      hasBonus:            !!(dashboardState.newTax?.bonus > 0 || dashboardState.oldTax?.bonus > 0),
+      hasOtherIncome:      (dashboardState.otherIncomes ?? []).length > 0,
+      hasYearlyExpense:    (dashboardState.yearlyExpenses ?? []).length > 0,
+      hasEpf:              (dashboardState.newTax?.empPF ?? dashboardState.oldTax?.empPF ?? 0) > 0,
+      hasNps:              (dashboardState.newTax?.empNPS ?? dashboardState.oldTax?.empNPS ?? 0) > 0,
+      hasBothRetirals:     ((dashboardState.newTax?.empPF ?? dashboardState.oldTax?.empPF ?? 0) > 0) &&
+                           ((dashboardState.newTax?.empNPS ?? dashboardState.oldTax?.empNPS ?? 0) > 0),
+      loansEverExisted:    (dashboardState.loan ?? []).length > 0 || (dashboardState.loansEverExisted ?? false),
+      allLoansCleared:     (dashboardState.loan ?? []).length === 0 && (dashboardState.loansEverExisted ?? false),
+      hasLinkedExpense:    (dashboardState.expenses ?? []).some(e => e.isInvestment),
+      recoveredFromNegativeCashFlow: dashboardState.recoveredFromNegativeCashFlow ?? false,
+      recoveredSavingsRate:          dashboardState.recoveredSavingsRate ?? false,
+      streakRebuilt:                 dashboardState.streakRebuilt ?? false,
+      recoveredFromHighEmi:          dashboardState.recoveredFromHighEmi ?? false,
+      debtReduced10Pct:              dashboardState.debtReduced10Pct ?? false,
+    };
 
-    let xpDelta = 0;
-    if (streakResult.isNewDay) xpDelta += XP.DAILY_CHECKIN;
-    newAchievements.forEach(id => {
-      const def = ACHIEVEMENTS.find(a => a.id === id);
-      if (def) xpDelta += def.xp;
-    });
-
-    const hasChanges = streakResult.isNewDay || newAchievements.length > 0;
+    const newMilestones = checkNewMilestones(ctx);
+    const hasChanges    = streakResult.isNewDay || newMilestones.length > 0 || newHabits.weekStart !== habitsState.weekStart;
     if (!hasChanges) return;
 
     setDashboardState(p => ({
       ...p,
-      prevDayXp:    p.xp || 0,
-      xp:           Math.max(0, (p.xp || 0) + xpDelta),
-      streakDays:   streakResult.streakDays,
-      lastCheckIn:  streakResult.today,
-      achievements: [...(p.achievements || []), ...newAchievements],
+      streakDays:      streakResult.streakDays,
+      lastCheckIn:     streakResult.today,
+      habits:          newHabits,
+      milestones:      [...(p.milestones ?? []), ...newMilestones],
+      loansEverExisted: (p.loan ?? []).length > 0 || (p.loansEverExisted ?? false),
     }));
 
-    if (newAchievements.length > 0) {
-      setToastQueue(newAchievements);
+    if (newMilestones.length > 0) {
+      setToastQueue(newMilestones.map(m => m.id));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoaded, user, sipItems.length, goals.length, loanResults.length]);
+  }, [authLoaded, user, dataLoading, sipItems.length, swpItems.length, goals.length, loanItems.length, loanResults.length, policyItems.length, holdings.items?.length, holdings.stocks?.length, aiInsightCount, hsNetWorth]);
+
+  // ── Habit auto-ticking on tab change ──────────────────────────────────────
+  useEffect(() => {
+    if (!authLoaded || !user) return;
+    const autoMap = { networth: "check_networth", goals: "check_goals", overview: "review_budget" };
+    const habitId = autoMap[activeTab];
+    if (!habitId) return;
+    const today      = new Date().toISOString().slice(0, 10);
+    const thisMonday = getISOWeekMonday(today);
+    setDashboardState(p => {
+      const h = p.habits ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
+      if (h.weekStart !== thisMonday) return p; // week reset handled by progression effect
+      if (h.checked.includes(habitId)) return p;
+      return { ...p, habits: { ...h, checked: [...h.checked, habitId] } };
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, authLoaded, user]);
+
+  // ── Auto-tick log_expenses when ≥3 monthly expenses are logged ──────────
+  // Uses currentMonthId() + monthlyRecords from Dashboard scope; selectedRecord
+  // lives inside BudgetSummaryCard and is not accessible here.
+  useEffect(() => {
+    if (!authLoaded || !user) return;
+    const nowMonthId = currentMonthId();
+    const nowRecord  = (monthlyRecords ?? []).find(r => r.id === nowMonthId);
+    if ((nowRecord?.expenses ?? []).length < 3) return;
+    const today      = new Date().toISOString().slice(0, 10);
+    const thisMonday = getISOWeekMonday(today);
+    setDashboardState(p => {
+      const h = p.habits ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
+      if (h.weekStart !== thisMonday) return p;
+      if (h.checked.includes("log_expenses")) return p;
+      return { ...p, habits: { ...h, checked: [...h.checked, "log_expenses"] } };
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoaded, user, dashboardState.monthlyRecords]);
+
+  // ── Habit completion toast ───────────────────────────────────────────────
+  // Fires when a habit transitions from unchecked → checked in the current week.
+  // Guard against initial data load: resets ref when data is loading.
+  useEffect(() => {
+    if (dataLoading || !authLoaded || !user) {
+      prevHabitStateRef.current = { weekStart: null, checked: [] };
+      return;
+    }
+    const prev = prevHabitStateRef.current;
+    const curr = { weekStart: habits.weekStart, checked: habits.checked };
+    if (prev.weekStart !== curr.weekStart) {
+      prevHabitStateRef.current = curr;
+      return;
+    }
+    const newlyChecked = curr.checked.filter(id => !prev.checked.includes(id));
+    if (newlyChecked.length > 0) {
+      setHabitToastQueue(q => [...q, ...newlyChecked]);
+    }
+    prevHabitStateRef.current = curr;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [habits.weekStart, habits.checked, dataLoading, authLoaded, user]);
 
   const bothTax     = !!(newR && oldR);
   const newWins     = bothTax ? newR.monthly.finalInHand >= oldR.monthly.finalInHand : null;
@@ -4442,38 +4570,21 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         setLightMode={setLightMode}
       />
 
-      {/* ── Level badge strip ──────────────────────────────────────────────── */}
-      {user && (() => {
-        const ld = computeLevel(xp);
-        return (
-          <div style={{ background: "var(--header-bg)", borderBottom: "1px solid var(--chip-bg)", padding: "5px 20px", display: "flex", alignItems: "center", gap: 10 }}>
-            <Star size={11} color="var(--accent-primary)" />
-            <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-primary)" }}>Lv {ld.level} · {ld.levelName}</span>
-            <div style={{ width: 80, height: 3, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden" }}>
-              <div style={{ width: `${ld.pct * 100}%`, height: "100%", background: "var(--accent-primary)", borderRadius: 2 }} />
-            </div>
-            <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{xp} XP</span>
-            {streakDays > 1 && (
-              <>
-                <span style={{ color: "var(--chip-bg)", fontSize: 10 }}>·</span>
-                <Flame size={11} color={streakDays >= 7 ? "var(--color-orange)" : "var(--text-muted)"} />
-                <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{streakDays} day streak</span>
-              </>
-            )}
-          </div>
-        );
-      })()}
 
-      {/* ── Achievement toast ─────────────────────────────────────────────── */}
+      {/* ── Milestone toast ───────────────────────────────────────────────── */}
       {toastQueue.length > 0 && (
-        <AchievementToast items={toastQueue} onDismiss={() => setToastQueue([])} />
+        <MilestoneToast items={toastQueue} onDismiss={() => setToastQueue([])} />
+      )}
+
+      {/* ── Habit completion toast ────────────────────────────────────────── */}
+      {habitToastQueue.length > 0 && (
+        <HabitToast items={habitToastQueue} onDismiss={() => setHabitToastQueue([])} />
       )}
 
       {/* ── Link impact celebration ──────────────────────────────────────── */}
       {celebrationData && (
         <ImpactCelebration
           data={celebrationData}
-          xpGain={XP.LINK_EXPENSE}
           onDone={() => setCelebrationData(null)}
         />
       )}
@@ -4587,7 +4698,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                       }
                       return exps === rec.expenses ? rec : { ...rec, expenses: exps };
                     });
-                    return { ...p, expenses: newExpenses, monthlyRecords: updatedRecords };
+                    // Update expense streak when items are added
+                    const streakUpdate = addedItems.length > 0
+                      ? updateExpenseStreak(p.lastExpenseEntry, p.expenseStreakWeeks ?? 0)
+                      : null;
+                    return {
+                      ...p,
+                      expenses: newExpenses,
+                      monthlyRecords: updatedRecords,
+                      ...(streakUpdate ? { expenseStreakWeeks: streakUpdate.expenseStreakWeeks, lastExpenseEntry: new Date().toISOString().slice(0, 10) } : {}),
+                    };
                   })}
                   onYearlyExpensesChange={newYearly => setDashboardState(p => ({ ...p, yearlyExpenses: newYearly }))}
                   otherIncomes={otherIncomes}
@@ -4613,7 +4733,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     setDismissedRollover(false);
                   }}
                   onLinkExpense={impactData => {
-                    awardXP("LINK_EXPENSE");
                     setCelebrationData(impactData ?? null);
                   }}
                 />
@@ -4639,7 +4758,6 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   goalFundingPcts={hsGoalFunding}
                   onInsightGenerated={() => {
                     setDashboardState(prev => ({ ...prev, aiInsightCount: (prev.aiInsightCount || 0) + 1 }));
-                    awardXP("AI_INSIGHTS");
                   }}
                 />
               </>
@@ -4674,15 +4792,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 <GoalSection
                   goals={goals}
                   onGoalsChange={newGoals => {
-                    const prev = goals;
-                    setDashboardState(p => ({
-                      ...p,
-                      goals: newGoals,
-                      ...(newGoals.length < prev.length
-                        ? { xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_GOAL) }
-                        : {}),
-                    }));
-                    if (newGoals.length > prev.length) awardXP("CREATE_GOAL");
+                    setDashboardState(p => ({ ...p, goals: newGoals }));
                   }}
                   sipItems={sipItems}
                   sipResults={sipResults}
@@ -4870,12 +4980,38 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
               </>
             )}
 
-            {/* ── Progress tab ─────────────────────────────────────────────── */}
+            {/* ── Journey tab ──────────────────────────────────────────────── */}
             {activeTab === "progress" && (
-              <ProgressTab
-                xp={xp}
+              <JourneyTab
+                milestones={milestones}
                 streakDays={streakDays}
-                achievements={achievements}
+                expenseStreakWeeks={expenseStreakWeeks}
+                habits={habits}
+                onHabitTick={habitId => setDashboardState(p => {
+                  const h = p.habits ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
+                  const today = new Date().toISOString().slice(0, 10);
+                  const thisMonday = getISOWeekMonday(today);
+                  if (h.weekStart !== thisMonday) return p;
+                  if (h.checked.includes(habitId)) return p;
+                  return { ...p, habits: { ...h, checked: [...h.checked, habitId] } };
+                })}
+                netWorth={hsNetWorth}
+                goalFundingPcts={hsGoalFunding}
+                sipItems={sipItems}
+                swpItems={swpItems}
+                loanItems={loanItems}
+                policyItems={policyItems}
+                holdings={holdings}
+                stockPriceMap={stockPriceMap}
+                expenseItems={expenseItems}
+                yearlyExpenses={yearlyExpenses}
+                otherIncomes={otherIncomes}
+                goals={goals}
+                consecutiveCounts={consecutiveCounts}
+                salaryAmt={(newR?.monthly?.finalInHand ?? 0) || (oldR?.monthly?.finalInHand ?? 0)}
+                aiInsightCount={aiInsightCount}
+                taxOptimised={!!(newTax && oldTax)}
+                hasGeneratedReport={dashboardState.hasGeneratedReport ?? false}
               />
             )}
         </>

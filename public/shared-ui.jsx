@@ -8,8 +8,8 @@ import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target } from "lucide-react";
-import { ACHIEVEMENTS } from "./progression.js";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target, Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase, BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign, Calendar, Gift, HeartPulse, Car, BookOpen } from "lucide-react";
+import { MILESTONES, HABITS } from "./progression.js";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -1356,17 +1356,22 @@ export function HelpPanel({ content, onClose, accent = "var(--color-cyan)", grad
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// EVENT MODALS — AchievementToast · ImpactCelebration
+// EVENT MODALS — MilestoneToast · ImpactCelebration
 // Full-screen overlays with blurred backdrop. Dismissed only by the user (X).
 // ══════════════════════════════════════════════════════════════════════════════
 
-// ── Icon map for achievement icons ────────────────────────────────────────────
-const _ACH_ICON_MAP = {
-  Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle,
+// ── Icon map for milestone icons ──────────────────────────────────────────────
+const _MILESTONE_ICON_MAP = {
+  Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, CheckCircle2,
   TrendingUp, PieChart, ShieldCheck, Shield, Target, Star,
+  Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase,
+  BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign,
+  Calendar, Gift, HeartPulse, Car, BookOpen, Plus,
 };
-export function AchievementIcon({ name, size = 14, color }) {
-  const Icon = _ACH_ICON_MAP[name] ?? Star;
+const _MILESTONES_MAP = Object.fromEntries(MILESTONES.map(m => [m.id, m]));
+
+function MilestoneIconLocal({ name, size = 14, color }) {
+  const Icon = _MILESTONE_ICON_MAP[name] ?? Star;
   return <Icon size={size} color={color} />;
 }
 
@@ -1395,10 +1400,11 @@ const IMPACT_CONFETTI_ITEMS = Array.from({ length: 20 }, (_, i) => ({
   del:   ((i % 5) * 0.1).toFixed(2),
 }));
 
-// ── AchievementToast ──────────────────────────────────────────────────────────
-// items = array of achievement IDs. X button advances the queue; on the last
-// item X calls onDismiss. No auto-dismiss — user must act.
-export function AchievementToast({ items, onDismiss }) {
+// ── MilestoneToast ────────────────────────────────────────────────────────────
+// items = array of milestone IDs. X button advances the queue; on the last
+// item X calls onDismiss. Tone-aware: positive / difficult / resilience.
+// No auto-dismiss — user must act.
+export function MilestoneToast({ items, onDismiss }) {
   const [idx,     setIdx]     = useState(0);
   const [exiting, setExiting] = useState(false);
 
@@ -1413,16 +1419,38 @@ export function AchievementToast({ items, onDismiss }) {
   }, [exiting, idx, items.length, onDismiss]);
 
   if (!items?.length) return null;
-  const def = ACHIEVEMENTS.find(a => a.id === items[idx]) ?? { name: items[idx], iconName: "Trophy", description: "", xp: 0 };
+
+  const def  = _MILESTONES_MAP[items[idx]] ?? { name: items[idx], iconName: "Trophy", narrative: "", tone: "positive" };
+  const tone = def.tone ?? "positive";
+
+  // Tone-specific values
+  const isPositive   = tone === "positive" || tone === "neutral";
+  const isDifficult  = tone === "difficult";
+  const isResilience = tone === "resilience";
+  const showConfetti = isPositive || isResilience;
+
+  const backdropBg  = isDifficult ? "rgba(0,0,0,0.92)" : "rgba(0,0,0,0.80)";
+  const borderColor = isDifficult  ? "#64748b"
+                    : isResilience ? "#22c55e"
+                    : "var(--accent-primary)";
+  const iconBg      = isDifficult  ? "#475569"
+                    : isResilience ? "#16a34a"
+                    : "var(--accent-primary)";
+  const labelColor  = isDifficult  ? "#94a3b8"
+                    : isResilience ? "#22c55e"
+                    : "var(--accent-primary)";
+  const headerText  = isDifficult  ? "A moment worth noting."
+                    : isResilience ? "You came back."
+                    : "Milestone Unlocked";
+  const iconName    = isResilience ? "Sunrise" : (def.iconName ?? "Trophy");
 
   return (
     <>
       <style>{`
-        @keyframes _ach_bdin  { from{opacity:0}                        to{opacity:1} }
-        @keyframes _ach_bdout { from{opacity:1}                        to{opacity:0} }
-        @keyframes _ach_cin   { from{opacity:0;transform:scale(0.82)}  to{opacity:1;transform:scale(1)} }
-        @keyframes _ach_cout  { from{opacity:1;transform:scale(1)}     to{opacity:0;transform:scale(0.9)} }
-        @keyframes _ach_conf  {
+        @keyframes _ms_bdin  { from{opacity:0}                        to{opacity:1} }
+        @keyframes _ms_bdout { from{opacity:1}                        to{opacity:0} }
+        @keyframes _ms_cin   { from{opacity:0;transform:scale(0.82)}  to{opacity:1;transform:scale(1)} }
+        @keyframes _ms_conf  {
           0%   { transform:translateY(-10px) rotate(0deg); opacity:1; }
           100% { transform:translateY(110vh) translateX(var(--dx)) rotate(var(--rot)); opacity:0; }
         }
@@ -1431,34 +1459,35 @@ export function AchievementToast({ items, onDismiss }) {
       {/* Backdrop */}
       <div style={{
         position: "fixed", inset: 0, zIndex: 9999,
-        background: "rgba(0,0,0,0.80)", backdropFilter: "blur(8px)",
+        background: backdropBg, backdropFilter: "blur(8px)",
         display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
-        animation: `${exiting ? "_ach_bdout" : "_ach_bdin"} 0.3s ease forwards`,
+        animation: `${exiting ? "_ms_bdout" : "_ms_bdin"} 0.3s ease forwards`,
       }}>
 
-        {/* Confetti rain */}
-        {!exiting && CONFETTI_ITEMS.map((c, i) => (
+        {/* Confetti rain — only for positive and resilience */}
+        {showConfetti && !exiting && CONFETTI_ITEMS.map((c, i) => (
           <div key={i} style={{
             position: "fixed", top: 0, left: c.x,
             width: c.sz, height: c.sz,
             borderRadius: c.round ? "50%" : 2,
-            background: c.col, pointerEvents: "none",
+            background: isResilience ? "#22c55e" : c.col,
+            pointerEvents: "none",
             "--dx": c.dx, "--rot": c.rot,
-            animation: `_ach_conf ${c.dur}s ease ${c.del}s both`,
+            animation: `_ms_conf ${c.dur}s ease ${c.del}s both`,
           }} />
         ))}
 
-        {/* Card — key={idx} remounts on each achievement, replaying entry animation */}
+        {/* Card — key={idx} remounts on each milestone, replaying entry animation */}
         <div key={idx} style={{
           background: "var(--card-bg)",
           borderRadius: "var(--radius-lg)",
-          border: "1.5px solid var(--accent-primary)",
+          border: `1.5px solid ${borderColor}`,
           padding: "36px 28px 28px",
           maxWidth: 400, width: "100%",
           position: "relative",
           boxShadow: "0 8px 48px rgba(0,0,0,0.45)",
           textAlign: "center",
-          animation: "_ach_cin 0.38s cubic-bezier(0.34,1.48,0.64,1) forwards",
+          animation: "_ms_cin 0.38s cubic-bezier(0.34,1.48,0.64,1) forwards",
         }}>
           {/* X — advances queue or closes */}
           <button onClick={advance} style={{
@@ -1474,32 +1503,22 @@ export function AchievementToast({ items, onDismiss }) {
           {/* Icon circle */}
           <div style={{
             width: 64, height: 64, borderRadius: "var(--radius-lg)",
-            background: "var(--accent-primary)",
+            background: iconBg,
             display: "flex", alignItems: "center", justifyContent: "center",
             margin: "0 auto 16px",
           }}>
-            <AchievementIcon name={def.iconName} size={28} color="var(--button-text)" />
+            <MilestoneIconLocal name={iconName} size={28} color="#fff" />
           </div>
 
-          <div style={{ fontSize: 10, fontWeight: 800, color: "var(--accent-primary)", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>
-            Achievement Unlocked
+          <div style={{ fontSize: 10, fontWeight: 800, color: labelColor, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>
+            {headerText}
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: "var(--text-primary)", marginBottom: 8 }}>{def.name}</div>
-          <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: def.xp > 0 ? 16 : 8 }}>{def.description}</div>
-
-          {/* XP badge */}
-          {def.xp > 0 && (
-            <div style={{
-              display: "inline-block",
-              background: "var(--accent-primary)", color: "var(--button-text)",
-              borderRadius: "var(--radius-full)", padding: "4px 14px",
-              fontSize: 12, fontWeight: 800, letterSpacing: 0.3, marginBottom: 14,
-            }}>+{def.xp} XP</div>
-          )}
+          <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 8 }}>{def.narrative}</div>
 
           {/* Queue indicator */}
           {items.length > 1 && (
-            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
               {idx + 1} of {items.length}
               {idx < items.length - 1 && (
                 <span style={{ marginLeft: 6, opacity: 0.7 }}>— press X to see next</span>
@@ -1512,10 +1531,81 @@ export function AchievementToast({ items, onDismiss }) {
   );
 }
 
+// ── HabitToast ────────────────────────────────────────────────────────────────
+// Lightweight toast shown when a habit is newly ticked this week.
+// Auto-dismisses after 4 s; queue advances through multiple completions.
+export function HabitToast({ items, onDismiss }) {
+  const [idx,     setIdx]     = useState(0);
+  const [exiting, setExiting] = useState(false);
+
+  const advance = useCallback(() => {
+    if (exiting) return;
+    if (idx < items.length - 1) {
+      setExiting(true);
+      setTimeout(() => { setIdx(i => i + 1); setExiting(false); }, 220);
+    } else {
+      onDismiss?.();
+    }
+  }, [exiting, idx, items.length, onDismiss]);
+
+  useEffect(() => {
+    const t = setTimeout(advance, 4000);
+    return () => clearTimeout(t);
+  }, [idx, advance]);
+
+  if (!items?.length) return null;
+
+  const habit = HABITS.find(h => h.id === items[idx]) ?? { label: items[idx], description: "" };
+
+  return (
+    <div style={{
+      position:     "fixed",
+      bottom:       80,
+      right:        16,
+      zIndex:       1100,
+      background:   "var(--card-bg)",
+      border:       "1px solid var(--color-green)",
+      borderRadius: 12,
+      padding:      "14px 16px",
+      maxWidth:     300,
+      width:        "calc(100vw - 32px)",
+      boxShadow:    "0 8px 32px rgba(0,0,0,0.18)",
+      animation:    exiting ? "flyOut 220ms ease forwards" : "fadeSlideUp 280ms ease",
+      display:      "flex",
+      flexDirection:"column",
+      gap:          6,
+    }}>
+      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+        <div style={{
+          width:36, height:36, borderRadius:"50%",
+          background:"var(--color-green)",
+          display:"flex", alignItems:"center", justifyContent:"center",
+          flexShrink:0,
+        }}>
+          <Check size={18} color="#fff" />
+        </div>
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontSize:11, fontWeight:700, color:"var(--color-green)", textTransform:"uppercase", letterSpacing:"0.05em" }}>Habit Complete</div>
+          <div style={{ fontSize:14, fontWeight:600, color:"var(--text-primary)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{habit.label}</div>
+        </div>
+        <button onClick={advance} style={{ background:"none", border:"none", cursor:"pointer", color:"var(--text-muted)", padding:2, flexShrink:0 }}>
+          <X size={14} />
+        </button>
+      </div>
+      <div style={{ fontSize:12, color:"var(--text-muted)", paddingLeft:46, lineHeight:1.5 }}>
+        Come back next week to keep your streak going!
+      </div>
+      {items.length > 1 && (
+        <div style={{ fontSize:10, color:"var(--text-muted)", textAlign:"right", opacity:0.7 }}>{idx + 1} / {items.length}</div>
+      )}
+    </div>
+  );
+}
+
 // ── ImpactCelebration ─────────────────────────────────────────────────────────
 // Shown when an expense is linked to a SIP or used as a loan prepayment.
 // Glow-ring animation; no auto-dismiss.
-export function ImpactCelebration({ data, xpGain, onDone }) {
+export function ImpactCelebration({ data, onDone }) {
   const [exiting, setExiting] = useState(false);
   const dismiss = useCallback(() => {
     if (exiting) return;
@@ -1603,21 +1693,11 @@ export function ImpactCelebration({ data, xpGain, onDone }) {
             <X size={15} />
           </button>
 
-          {/* XP badge — sits left of X */}
-          {xpGain > 0 && (
-            <div style={{
-              position: "absolute", top: 18, right: 52,
-              background: "var(--accent-primary)", color: "var(--button-text)",
-              borderRadius: "var(--radius-full)", padding: "3px 9px",
-              fontSize: 11, fontWeight: 800, letterSpacing: 0.3,
-            }}>+{xpGain} XP</div>
-          )}
-
           {/* Header */}
           <div style={{
             color: "var(--accent-primary)", fontSize: 11, fontWeight: 800,
             letterSpacing: 0.6, textTransform: "uppercase",
-            marginBottom: 4, marginTop: 6, paddingRight: xpGain > 0 ? 100 : 44,
+            marginBottom: 4, marginTop: 6, paddingRight: 44,
           }}>
             {isSip ? "Investment linked — long-term impact" : "Prepayment booked — here's what it saves"}
           </div>

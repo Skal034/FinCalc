@@ -650,7 +650,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, [showSaveError]);
 
   return (
-    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, dataLoading }}>
       {(!authLoaded || (dataLoading && !cryptoPhase) || !!loadError) && (
         <LoadingOverlay
           error={loadError}

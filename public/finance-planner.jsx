@@ -94,7 +94,6 @@ import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
-import { XP, XP_REMOVE, XP_CAPS }    from "./progression.js";
 import { UnifiedMenuPanel }           from "./shared-ui";
 import { Wallet, TrendingUp, Banknote, Percent, UserLock, Shield } from "lucide-react";
 
@@ -768,11 +767,6 @@ function AppInner({ states, setters }) {
         const n = prev[type].length + 1;
         return `${labels[type]} #${n}`;
       })();
-      const _today = new Date().toISOString().slice(0, 10);
-      const _log   = prev.xpLog?.date === _today ? prev.xpLog : { date: _today, byType: {} };
-      const _cap   = XP_CAPS.ADD_INSTRUMENT;
-      const _already = _log.byType["ADD_INSTRUMENT"] ?? 0;
-      const _grant   = _already >= _cap ? 0 : Math.min(XP.ADD_INSTRUMENT, _cap - _already);
       // Convert returns-calc 0-indexed months to policy's 1-indexed months
       const itemData = type === "policy"
         ? { ...calcState, invStartM: (calcState.invStartM ?? 0) + 1, withStartM: (calcState.withStartM ?? 0) + 1 }
@@ -780,8 +774,6 @@ function AppInner({ states, setters }) {
       return {
         ...prev,
         [type]: [...prev[type], { name: itemName, id: genId(), ...itemData, savedAt: Date.now() }],
-        xp:    (prev.xp || 0) + _grant,
-        xpLog: { date: _today, byType: { ..._log.byType, ADD_INSTRUMENT: _already + _grant } },
       };
     });
     // Reset the calculator back to its defaults after pinning
