@@ -55,13 +55,28 @@ const C_PURPLE  = "var(--accent-primary)";
 
 // ── Holding category definitions (Financial Snapshot card) ───────────────────
 const HOLDING_CATEGORIES = [
-  { value: "stocks",    label: "Stocks / Direct Equity", col: "var(--color-normal)", growth: 12  },
-  { value: "property",  label: "Real Estate / Property", col: "var(--color-normal)", growth: 8   },
-  { value: "emergency", label: "Emergency Fund",         col: "var(--color-normal)", growth: 4   },
-  { value: "fd",        label: "Fixed Deposit / Bonds",  col: "var(--color-normal)", growth: 7   },
-  { value: "savings",   label: "Savings / Cash",         col: "var(--color-normal)", growth: 3.5 },
-  { value: "crypto",    label: "Crypto / Alternative",   col: "var(--color-normal)", growth: 15  },
-  { value: "other",     label: "Other Asset",            col: "var(--color-normal)", growth: 7   },
+  { value: "stocks",    label: "Stocks / Direct Equity", col: "var(--color-normal)", growth: 12,  hidden: true  },
+  { value: "property",  label: "Real Estate / Property", col: "var(--color-normal)", growth: 8                 },
+  { value: "emergency", label: "Emergency Fund",         col: "var(--color-normal)", growth: 4                 },
+  { value: "fd",        label: "Fixed Deposit / Bonds",  col: "var(--color-normal)", growth: 7,   hidden: true  },
+  { value: "savings",   label: "Savings / Cash",         col: "var(--color-normal)", growth: 3.5               },
+  { value: "gold",      label: "Gold",                   col: "var(--color-normal)", growth: 10,  hidden: true  },
+  { value: "crypto",    label: "Crypto / Alternative",   col: "var(--color-normal)", growth: 15,  hidden: true  },
+  { value: "other",     label: "Other Asset",            col: "var(--color-normal)", growth: 7                 },
+];
+const COMMON_CRYPTOS = [
+  { symbol: "BTC",  name: "Bitcoin"     },
+  { symbol: "ETH",  name: "Ethereum"    },
+  { symbol: "BNB",  name: "BNB"         },
+  { symbol: "SOL",  name: "Solana"      },
+  { symbol: "XRP",  name: "XRP"         },
+  { symbol: "DOGE", name: "Dogecoin"    },
+  { symbol: "ADA",  name: "Cardano"     },
+  { symbol: "AVAX", name: "Avalanche"   },
+  { symbol: "MATIC",name: "Polygon"     },
+  { symbol: "DOT",  name: "Polkadot"    },
+  { symbol: "LINK", name: "Chainlink"   },
+  { symbol: "LTC",  name: "Litecoin"    },
 ];
 
 // ── Impact computation helpers (client-side estimates for celebration panel) ───
@@ -278,6 +293,81 @@ function stockCacheGet(symbol) {
 }
 function stockCacheSet(symbol, entry) {
   try { localStorage.setItem(`stockCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
+const CRYPTO_CACHE_TTL = 24 * 60 * 60 * 1000; // 1 price fetch per day
+function cryptoCacheGet(symbol) {
+  try {
+    const raw = localStorage.getItem(`cryptoCache_${symbol}`);
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (Date.now() - e.fetchedAt > CRYPTO_CACHE_TTL) return null;
+    return e;
+  } catch { return null; }
+}
+function cryptoCacheSet(symbol, entry) {
+  try { localStorage.setItem(`cryptoCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
+function useCryptoData(symbols) {
+  const [cryptoMap, setCryptoMap] = useState({});
+  const key = [...symbols].sort().join(",");
+  useEffect(() => {
+    if (!symbols.length) return;
+    let alive = true;
+    Promise.all(symbols.map(async symbol => {
+      const cached = cryptoCacheGet(symbol);
+      if (cached) return [symbol, cached];
+      try {
+        const res   = await fetch(`/api/crypto/price?symbol=${encodeURIComponent(symbol)}`);
+        const entry = await res.json();
+        if (!entry || !entry.priceINR) return null;
+        cryptoCacheSet(symbol, entry);
+        return [symbol, entry];
+      } catch { return null; }
+    })).then(results => {
+      if (!alive) return;
+      setCryptoMap(prev => {
+        const next = { ...prev };
+        results.forEach(r => { if (r) next[r[0]] = r[1]; });
+        return next;
+      });
+    });
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return cryptoMap;
+}
+const GOLD_CACHE_TTL    = 24 * 60 * 60 * 1000;
+const GOLD_TROY_TO_GRAM = 31.1035;
+const GOLD_IMPORT_DUTY  = 1.15;
+function goldCacheGet() {
+  try {
+    const raw = localStorage.getItem("goldCache");
+    if (!raw) return null;
+    const e = JSON.parse(raw);
+    if (Date.now() - e.fetchedAt > GOLD_CACHE_TTL) return null;
+    return e;
+  } catch { return null; }
+}
+function goldCacheSet(entry) {
+  try { localStorage.setItem("goldCache", JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
+}
+function useGoldData(enabled) {
+  const [goldData, setGoldData] = useState(() => goldCacheGet());
+  useEffect(() => {
+    if (!enabled) return;
+    const cached = goldCacheGet();
+    if (cached) { setGoldData(cached); return; }
+    let alive = true;
+    fetch("/api/gold/price")
+      .then(r => r.json())
+      .then(data => {
+        if (!alive || !data?.pricePerOz) return;
+        goldCacheSet(data);
+        setGoldData(data);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  return goldData;
 }
 function useNavData(codes) {
   const [navMap,   setNavMap]   = useState({});
@@ -1216,13 +1306,13 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
   const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
   const h   = holdings ?? { items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput,   setLabelInput]   = useState("");
   const [rawAmt,       setRawAmt]       = useState("");
-  const [holdCat,      setHoldCat]      = useState("stocks");
+  const [holdCat,      setHoldCat]      = useState("savings");
   const [stockSearch,  setStockSearch]  = useState(null); // null | { query, results, loading }
   const [pendingStock, setPendingStock] = useState(null); // null | { symbol, name, exchange }
   const [stockUnits,        setStockUnits]        = useState("");
@@ -1231,6 +1321,14 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const [growthRawMap,      setGrowthRawMap]      = useState({});  // holding id → raw string while typing
   const [stockGrowthRawMap, setStockGrowthRawMap] = useState({});  // stock id → raw string while typing
   const stockSearchTimer = useRef(null);
+  const [showCryptoForm,    setShowCryptoForm]    = useState(false);
+  const [cryptoSymbol,      setCryptoSymbol]      = useState("BTC");
+  const [cryptoUnits,       setCryptoUnits]       = useState("");
+  const [cryptoCustomSymbol,setCryptoCustomSymbol]= useState("");
+  const [showGoldForm,      setShowGoldForm]      = useState(false);
+  const [goldLabel,         setGoldLabel]         = useState("");
+  const [goldGrams,         setGoldGrams]         = useState("");
+  const [goldKarat,         setGoldKarat]         = useState(22);
 
   // ── Auto-detected: remaining loan balances (from batch API result rows) ─────
   const loanBalances = loanItems.map((item, i) => {
@@ -1257,7 +1355,16 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     const d = stockPriceMap[st.symbol];
     return sum + (d ? (st.units || 0) * d.priceINR : 0);
   }, 0);
-  const totalAssets     = sipCurrentTotal + stocksTotal + otherAssets;
+  const cryptosTotal     = (h.cryptos || []).reduce((sum, c) => {
+    const d = cryptoPriceMap[c.symbol];
+    return sum + (d ? (c.units || 0) * d.priceINR : 0);
+  }, 0);
+  const goldsTotal       = (h.golds || []).reduce((sum, g) => {
+    if (!goldData?.pricePerOz) return sum;
+    const ppg = (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY;
+    return sum + (g.grams || 0) * ppg;
+  }, 0);
+  const totalAssets     = sipCurrentTotal + stocksTotal + cryptosTotal + goldsTotal + otherAssets;
   const netWorth        = totalAssets - totalLiabilities;
 
   // ── Auto retirement instruments ────────────────────────────────────────────
@@ -1268,7 +1375,23 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     const amt = parseFloat(rawAmt.replace(/,/g, "")) || 0;
     if (!labelInput.trim() || !amt) return;
     upd(p => ({ ...p, items: [...(p.items || []), { id: Date.now(), label: labelInput.trim(), amount: amt, category: holdCat }] }));
-    setLabelInput(""); setRawAmt(""); setHoldCat("stocks");
+    setLabelInput(""); setRawAmt(""); setHoldCat("savings");
+  };
+  const addCrypto = () => {
+    const sym = (cryptoSymbol === "custom" ? cryptoCustomSymbol : cryptoSymbol).trim().toUpperCase();
+    if (!sym) return;
+    const units = parseFloat(cryptoUnits);
+    if (!units || units <= 0) return;
+    const name = COMMON_CRYPTOS.find(c => c.symbol === sym)?.name ?? sym;
+    upd(p => ({ ...p, cryptos: [...(p.cryptos || []), { id: Date.now(), symbol: sym, name, units }] }));
+    setShowCryptoForm(false); setCryptoSymbol("BTC"); setCryptoUnits(""); setCryptoCustomSymbol("");
+  };
+  const addGold = () => {
+    const grams = parseFloat(goldGrams);
+    if (!grams || grams <= 0) return;
+    const label = goldLabel.trim() || `${goldGrams}g ${goldKarat}kt Gold`;
+    upd(p => ({ ...p, golds: [...(p.golds || []), { id: Date.now(), label, grams, karat: goldKarat }] }));
+    setShowGoldForm(false); setGoldLabel(""); setGoldGrams(""); setGoldKarat(22);
   };
 
   const runStockSearch = query => doStockSearch(query, setStockSearch, stockSearchTimer);
@@ -1288,7 +1411,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   };
 
   const inputSt   = { background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" };
-  const SNAP_GRAD = "var(--color-green)";
+  const SNAP_GRAD = "var(--accent-primary)";
   const SNAP_ACC  = "var(--color-green)";
   // Render helper (called as secHead(...), not <SecHead /> — no nested component concern)
   const secHead = (title, badge, bCol) => (
@@ -1297,7 +1420,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       <span style={{ background: bCol + "18", color: bCol, fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>{badge}</span>
     </div>
   );
-  const SNAP_SEC_DEFAULTS = { holdings: false, fds: false, stocks: false, loans: false, retirals: false, other: false };
+  const SNAP_SEC_DEFAULTS = { holdings: false, fds: false, stocks: false, loans: false, retirals: false, golds: false, cryptos: false, other: false };
   const [secOpen, setSecOpen] = useState(() => {
     try { const s = localStorage.getItem("fc_snap_sec"); return s ? { ...SNAP_SEC_DEFAULTS, ...JSON.parse(s) } : SNAP_SEC_DEFAULTS; }
     catch { return SNAP_SEC_DEFAULTS; }
@@ -1690,6 +1813,104 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       )}
       </>}
 
+      {/* ── Gold Holdings ── */}
+      <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+      {secToggle("golds", "Gold Holdings", "LIVE", "var(--color-orange)", goldsTotal, "var(--color-orange)")}
+      {secOpen.golds && <>
+        <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>
+          Physical gold tracked by live spot price (refreshed once per day). Includes 15% import duty. Enter weight and purity for each holding.
+        </div>
+        {(h.golds || []).length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+            {(h.golds || []).map(g => {
+              const ppg = goldData?.pricePerOz
+                ? (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY
+                : null;
+              const currentVal = ppg != null ? (g.grams || 0) * ppg : null;
+              return (
+                <div key={g.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--color-orange)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{g.label}</span>
+                        <span style={{ background: "rgba(var(--color-orange-rgb,200,140,0),0.15)", color: "var(--color-orange)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{g.karat}kt</span>
+                      </div>
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+                        {g.grams}g · {g.karat}kt ({Math.round(g.karat / 24 * 100)}% pure)
+                        {ppg != null
+                          ? ` · ₹${Math.round(ppg).toLocaleString("en-IN")}/g (incl. 15% duty)`
+                          : " · fetching price…"}
+                      </div>
+                      {goldData && (
+                        <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>
+                          Spot: ₹{Math.round(goldData.priceGram24k).toLocaleString("en-IN")}/g (24kt) · {goldData.date}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ flexShrink: 0, textAlign: "right" }}>
+                      <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
+                      {goldData && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live · daily refresh</div>}
+                    </div>
+                    <RemovePill onClick={() => upd(p => ({ ...p, golds: (p.golds || []).filter(x => x.id !== g.id) }))} />
+                  </div>
+                </div>
+              );
+            })}
+            {(h.golds || []).length > 1 && <KVRow label="Total Gold Value" value={lakh(goldsTotal)} col="var(--text-primary)" />}
+          </div>
+        )}
+        {!showGoldForm ? (
+          <button onClick={() => setShowGoldForm(true)}
+            style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+            + Add Gold Holding
+          </button>
+        ) : (
+          <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div style={{ flex: "2 1 140px" }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Label (optional)</div>
+                <input type="text" placeholder="e.g. Wedding jewellery, Coin" value={goldLabel}
+                  onChange={e => setGoldLabel(e.target.value)}
+                  style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+              </div>
+              <div style={{ flex: "1 1 90px" }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Weight (grams)</div>
+                <input type="number" min="0" step="any" placeholder="e.g. 10" value={goldGrams}
+                  onChange={e => setGoldGrams(e.target.value)}
+                  style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+              </div>
+              <div style={{ flex: "1 1 100px" }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Purity</div>
+                <select value={goldKarat} onChange={e => setGoldKarat(Number(e.target.value))} style={{ ...inputSt, width: "100%", boxSizing: "border-box", cursor: "pointer" }}>
+                  <option value={24} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>24kt — Pure (99.9%)</option>
+                  <option value={22} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>22kt — Standard jewellery</option>
+                  <option value={18} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>18kt — 75% pure</option>
+                  <option value={14} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>14kt — 58.3% pure</option>
+                </select>
+              </div>
+            </div>
+            {goldData && goldGrams && parseFloat(goldGrams) > 0 && (
+              <div style={{ marginTop: 8, padding: "6px 10px", background: "rgba(var(--accent-primary-rgb),0.06)", borderRadius: "var(--radius-sm)", fontSize: 11, color: "var(--text-secondary)" }}>
+                Estimated value: <strong style={{ color: "var(--text-primary)" }}>
+                  {lakh(parseFloat(goldGrams) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (goldKarat / 24) * GOLD_IMPORT_DUTY)}
+                </strong>
+                {" "}(spot ₹{Math.round(goldData.priceGram24k).toLocaleString("en-IN")}/g 24kt · {goldKarat}kt purity · +15% import duty)
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button onClick={addGold}
+                style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
+                Add Gold Holding
+              </button>
+              <button onClick={() => { setShowGoldForm(false); setGoldLabel(""); setGoldGrams(""); setGoldKarat(22); }}
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </>}
+
       {/* ── Outstanding Loans ── */}
       {loanItems.length > 0 && (
         <>
@@ -1737,6 +1958,89 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                 </div>
               );
             })}
+          </div>
+        )}
+      </>}
+
+      {/* ── Crypto Holdings ── */}
+      <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+      {secToggle("cryptos", "Crypto Holdings", "LIVE", "var(--color-orange-alt)", cryptosTotal, "var(--color-orange-alt)")}
+      {secOpen.cryptos && <>
+        <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 10 }}>
+          Crypto assets with live INR prices (refreshed once per day via api-ninjas).
+        </div>
+        {(h.cryptos || []).length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+            {(h.cryptos || []).map(c => {
+              const d = cryptoPriceMap[c.symbol];
+              const currentVal = d ? (c.units || 0) * d.priceINR : null;
+              return (
+                <div key={c.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--accent-primary)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{c.name}</span>
+                        <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{c.symbol}</span>
+                      </div>
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+                        {(c.units || 0).toLocaleString("en-IN", { maximumFractionDigits: 8 })} {c.symbol}
+                        {d
+                          ? ` · ₹${d.priceINR.toLocaleString("en-IN", { maximumFractionDigits: 2 })} · USD ${d.priceUSD.toFixed(2)} · ${d.date}`
+                          : " · fetching price…"}
+                      </div>
+                    </div>
+                    <div style={{ flexShrink: 0, textAlign: "right" }}>
+                      <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
+                      {d && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live · daily refresh</div>}
+                    </div>
+                    <RemovePill onClick={() => upd(p => ({ ...p, cryptos: (p.cryptos || []).filter(x => x.id !== c.id) }))} />
+                  </div>
+                </div>
+              );
+            })}
+            {(h.cryptos || []).length > 1 && <KVRow label="Total Crypto Value" value={lakh(cryptosTotal)} col="var(--text-primary)" />}
+          </div>
+        )}
+        {!showCryptoForm ? (
+          <button onClick={() => setShowCryptoForm(true)}
+            style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+            + Add Crypto
+          </button>
+        ) : (
+          <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div style={{ flex: "1 1 140px" }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Cryptocurrency</div>
+                <select value={cryptoSymbol} onChange={e => setCryptoSymbol(e.target.value)} style={{ ...inputSt, width: "100%", boxSizing: "border-box", cursor: "pointer" }}>
+                  {COMMON_CRYPTOS.map(c => <option key={c.symbol} value={c.symbol} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.symbol} — {c.name}</option>)}
+                  <option value="custom" style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>Other (enter symbol)</option>
+                </select>
+              </div>
+              {cryptoSymbol === "custom" && (
+                <div style={{ flex: "1 1 100px" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Symbol</div>
+                  <input type="text" placeholder="e.g. SHIB" value={cryptoCustomSymbol}
+                    onChange={e => setCryptoCustomSymbol(e.target.value.toUpperCase())}
+                    style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+                </div>
+              )}
+              <div style={{ flex: "1 1 100px" }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Units held</div>
+                <input type="number" min="0" step="any" placeholder="e.g. 0.5" value={cryptoUnits}
+                  onChange={e => setCryptoUnits(e.target.value)}
+                  style={{ ...inputSt, width: "100%", boxSizing: "border-box" }} />
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button onClick={addCrypto}
+                style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
+                Add to Portfolio
+              </button>
+              <button onClick={() => { setShowCryptoForm(false); setCryptoSymbol("BTC"); setCryptoUnits(""); setCryptoCustomSymbol(""); }}
+                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
+                Cancel
+              </button>
+            </div>
           </div>
         )}
       </>}
@@ -1806,7 +2110,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="e.g. Stocks Portfolio, Emergency Fund" style={{ ...inputSt, flex: "2 1 150px" }} />
         <select value={holdCat} onChange={e => setHoldCat(e.target.value)} style={{ ...inputSt, flex: "1 1 120px", cursor: "pointer" }}>
-          {HOLDING_CATEGORIES.map(c => <option key={c.value} value={c.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.label}</option>)}
+          {HOLDING_CATEGORIES.filter(c => !c.hidden).map(c => <option key={c.value} value={c.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.label}</option>)}
         </select>
         <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="₹ Amount" inputMode="numeric" style={{ ...inputSt, flex: "1 1 90px" }} />
         <button onClick={addHolding} style={{ flexShrink: 0, background: SNAP_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
@@ -3967,8 +4271,12 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // Collect unique codes/symbols for live price fetching
   const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
+  const linkedCryptoSymbols = useMemo(() => [...new Set((holdings.cryptos || []).map(c => c.symbol).filter(Boolean))], [holdings.cryptos]);
+  const hasGoldHoldings = (holdings.golds || []).length > 0;
   const { navMap, navError }             = useNavData(linkedCodes);
   const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
+  const cryptoPriceMap = useCryptoData(linkedCryptoSymbols);
+  const goldData       = useGoldData(hasGoldHoldings);
 
   function handleRemoveStock(stockId) {
     setDashboardState(p => ({
@@ -4188,8 +4496,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       const d = stockPriceMap[st.symbol];
       return s + (d ? (st.units || 0) * d.priceINR : 0);
     }, 0);
+    const cryptoTotal = (holdings.cryptos || []).reduce((s, c) => {
+      const d = cryptoPriceMap[c.symbol];
+      return s + (d ? (c.units || 0) * d.priceINR : 0);
+    }, 0);
+    const goldTotal = (holdings.golds || []).reduce((s, g) => {
+      if (!goldData?.pricePerOz) return s;
+      return s + (g.grams || 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY;
+    }, 0);
     const otherAssets = (holdings.items || []).reduce((s, it) => s + (it.amount || 0), 0);
-    const totalAssets = sipTotal + stockTotal + otherAssets;
+    const totalAssets = sipTotal + stockTotal + cryptoTotal + goldTotal + otherAssets;
     const totalLiab   = loanResults.reduce((s, r, i) => {
       const rows = r?.rows;
       if (!rows?.length) return s + (loanItems[i]?.loanAmount || 0);
@@ -4197,7 +4513,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       return s + (last.balance ?? 0);
     }, 0);
     return totalAssets - totalLiab;
-  }, [sipCurrentValues, holdings, stockPriceMap, loanResults, loanItems]);
+  }, [sipCurrentValues, holdings, stockPriceMap, cryptoPriceMap, goldData, loanResults, loanItems]);
 
   // ── Smart contextual alerts — surfaced inline in the Overview tab ──────────
   const smartAlerts = useMemo(() => {
@@ -4327,6 +4643,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       holdStocks.reduce((s, st) => {
         const d = stockPriceMap[st.symbol];
         return s + (d ? (d.priceINR ?? 0) * (st.units ?? 0) : 0);
+      }, 0);
+    // Add live crypto total under "crypto"
+    holdingByCategory.crypto = (holdingByCategory.crypto ?? 0) +
+      (dashboardState.holdings?.cryptos ?? []).reduce((s, c) => {
+        const d = cryptoPriceMap[c.symbol];
+        return s + (d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0);
+      }, 0);
+    // Add live gold total under "gold"
+    holdingByCategory.gold = (holdingByCategory.gold ?? 0) +
+      (dashboardState.holdings?.golds ?? []).reduce((s, g) => {
+        if (!goldData?.pricePerOz) return s;
+        return s + (g.grams ?? 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY;
       }, 0);
 
     const allLoanItems = dashboardState.loan ?? [];
@@ -4779,6 +5107,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   onRemoveStock={handleRemoveStock}
                   navMap={navMap}
                   stockPriceMap={stockPriceMap}
+                  cryptoPriceMap={cryptoPriceMap}
+                  goldData={goldData}
                   effectiveNow={effectiveNow}
                   priceHistory={priceHistory}
                 />

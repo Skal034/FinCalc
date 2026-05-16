@@ -33,8 +33,10 @@ const { deriveKey, encryptData, decryptData } = require("./crypto");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // ── Firebase secrets ──────────────────────────────────────────────────────────
-const FINCALC_APP_SALT = defineSecret("FINCALC_APP_SALT");
-const GEMINI_API_KEY   = defineSecret("GEMINI_API_KEY");
+const FINCALC_APP_SALT   = defineSecret("FINCALC_APP_SALT");
+const GEMINI_API_KEY     = defineSecret("GEMINI_API_KEY");
+const CRYPTO_NINJAS_KEY  = defineSecret("CRYPTO_NINJAS_KEY");
+const GOLD_API_KEY       = defineSecret("GOLD_API_KEY");
 
 // ── Firebase Admin ────────────────────────────────────────────────────────────
 admin.initializeApp();
@@ -247,6 +249,64 @@ app.post("/api/calc/dashboard", (req, res) => {
 //   firebase functions:secrets:set GEMINI_API_KEY
 // Get a free key at https://aistudio.google.com/app/apikey
 // ─────────────────────────────────────────────────────────────────────────────
+
+// ── Gold price proxy — goldapi.io → INR per troy ounce ───────────────────────
+// GET /api/gold/price
+// Returns spot price per troy ounce in INR. Duty and purity calculations are
+// done on the frontend. Rate-limited client-side (24h localStorage cache).
+// Secret: GOLD_API_KEY  (firebase functions:secrets:set GOLD_API_KEY)
+app.get("/api/gold/price", async (req, res) => {
+  try {
+    const resp = await fetch("https://www.goldapi.io/api/XAU/INR", {
+      headers: { "x-access-token": GOLD_API_KEY.value(), "Content-Type": "application/json" },
+    });
+    if (!resp.ok) return res.status(502).json({ error: `goldapi ${resp.status}` });
+    const data = await resp.json();
+    const pricePerOz = data.price;
+    if (!pricePerOz) return res.status(502).json({ error: "no price data" });
+    res.json({
+      pricePerOz,
+      priceGram24k: pricePerOz / 31.1035,
+      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+    });
+  } catch (err) {
+    console.error("Gold price proxy error:", err);
+    res.status(502).json({ error: "fetch failed" });
+  }
+});
+
+// ── Crypto price proxy — api-ninjas.com → USD → INR conversion ───────────────
+// GET /api/crypto/price?symbol=BTC
+// Rate-limited on the client side (24h localStorage cache per symbol).
+// Secret: CRYPTO_NINJAS_KEY  (firebase functions:secrets:set CRYPTO_NINJAS_KEY)
+app.get("/api/crypto/price", async (req, res) => {
+  const sym = (req.query.symbol || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!sym) return res.status(400).json({ error: "symbol required" });
+  const pair = sym.endsWith("USD") ? sym : `${sym}USD`;
+  try {
+    const resp = await fetch(
+      `https://api.api-ninjas.com/v1/cryptoprice?symbol=${encodeURIComponent(pair)}`,
+      { headers: { "X-Api-Key": CRYPTO_NINJAS_KEY.value() } }
+    );
+    if (!resp.ok) return res.status(502).json({ error: `api-ninjas ${resp.status}` });
+    const data = await resp.json();
+    const priceUSD = parseFloat(data.price);
+    if (!priceUSD) return res.status(502).json({ error: "no price data" });
+    const fxResp = await fetch("https://api.frankfurter.app/latest?from=USD&to=INR");
+    const fxJson = await fxResp.json();
+    const fxRate = fxJson?.rates?.INR ?? 84;
+    res.json({
+      symbol: sym,
+      priceUSD,
+      priceINR: priceUSD * fxRate,
+      fxRate,
+      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+    });
+  } catch (err) {
+    console.error("Crypto price proxy error:", err);
+    res.status(502).json({ error: "fetch failed" });
+  }
+});
 
 // ── Stock search proxy — bypasses Yahoo Finance CORS restriction ─────────────
 // GET /api/stock/search?q={query}
@@ -473,7 +533,7 @@ app.post("/api/state/reset", verifyAuth, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.api = onRequest(
   {
-    secrets:  [FINCALC_APP_SALT, GEMINI_API_KEY],
+    secrets:  [FINCALC_APP_SALT, GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY],
     cors:     true,
     region:   "us-central1",
     invoker:  "public",
