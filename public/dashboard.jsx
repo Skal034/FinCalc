@@ -50,6 +50,7 @@ const C_GRN     = "var(--color-green)";
 const C_RED     = "var(--accent-danger)";
 const C_AMB     = "var(--color-orange)";
 const C_BLUE    = "var(--color-cyan)";
+const C_PURPLE  = "var(--accent-primary)";
 
 // ── Holding category definitions (Financial Snapshot card) ───────────────────
 const HOLDING_CATEGORIES = [
@@ -529,7 +530,9 @@ const DEFAULT_TAX_RESULT   = { base: 0, mode: "ctc", flex: 0, finalInHand: 0, to
 const DEFAULT_SIP_RESULT   = { rows: [], totalInvested: 0, finalValue: 0, totalGain: 0, absoluteReturn: 0, extraInvTotal: 0, extraWdrTotal: 0, finalInflAdj: 0, totalCGTax: 0, totalLTCGGain: 0, totalSTCGGain: 0, cgIsDebt: false, totalBankInterest: 0, totalBankInterestTax: 0 };
 const DEFAULT_SWP_RESULT   = { rows: [], finalValue: 0, totalWithdrawn: 0, depletionYear: null, inflWithdrawal: 0, extraWdrTotal: 0, extraInvTotal: 0, finalInflAdj: 0 };
 const DEFAULT_EMI_RESULT   = { emi: 0, currentEmi: 0, rows: [], totalPaid: 0, totalInterest: 0, totalPrepaid: 0, paidOffMonth: "\u2014", yearly: [], baseInterest: 0, interestSaved: 0, monthsSaved: 0 };
-const DEFAULT_DASH_RESULT  = { newR: null, oldR: null, sipResults: [], swpResults: [], loanResults: [] };
+const DEFAULT_DASH_RESULT    = { newR: null, oldR: null, sipResults: [], swpResults: [], loanResults: [] };
+const DEFAULT_POLICY_RESULT  = { rows: [], totalInvested: 0, totalReceived: 0, netReturn: 0, xirr: null, calculatedMaturityDate: { month: 0, year: 0 } };
+const POLICY_TYPE_LABELS     = { endowment: "Endowment", ulip: "ULIP", term: "Term", fd_bond: "FD / Bond" };
 
 // ── Icons ────────────────────────────────────────────────────────────────────
 const GRID_ICON = (
@@ -840,9 +843,7 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
         {!isBankMode && r.finalValue > 0 && item.years > 0 && (() => {
           const rm = (item.returnRate || 10) / 100 / 12;
           const n  = ((item.years || 0) * 12) + (item.extraMonths || 0);
-          const deltaFV = rm > 0
-            ? 500 * ((Math.pow(1 + rm, n) - 1) / rm) * (1 + rm)
-            : 500 * n;
+          const deltaFV = rm > 0 ? 500 * ((Math.pow(1 + rm, n) - 1) / rm) * (1 + rm) : 500 * n;
           return (
             <div style={{ marginTop: 10, background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
               <div style={{ fontSize: 10, color: "var(--text-muted)", marginBottom: 2 }}>If you boost by +₹500/mo</div>
@@ -939,9 +940,217 @@ function LoanCard({ item, result = DEFAULT_EMI_RESULT, onRemove, onView, onRenam
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// SCHEDULED TRANSACTIONS CARD  •  Prepayment & SIP extras reminder
+// POLICY CARD  •  ULIP / Endowment / Term / FD instrument
 // ══════════════════════════════════════════════════════════════════════════════
 const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const FREQ_OPTS = ["Monthly", "Quarterly", "Half-yearly", "Yearly"];
+
+function PolicyCard({ pol, onRemove, onRename, onView, onResult }) {
+  const { result } = useCalcResult("/api/calc/returns", policyToApiState(pol), DEFAULT_POLICY_RESULT);
+  const { xirr, rows, calculatedMaturityDate } = result;
+
+  useEffect(() => { onResult?.(pol.id, result); }, [pol.id, result, onResult]);
+
+  const nowDecYear = (() => { const n = new Date(); return n.getFullYear() + n.getMonth() / 12; })();
+  const paidSoFar     = rows.filter(r => r.label === "Investment" && r.decYear <= nowDecYear).reduce((s, r) => s + Math.abs(r.amount), 0);
+  const receivedSoFar = rows.filter(r => r.label !== "Investment" && r.decYear <= nowDecYear).reduce((s, r) => s + r.amount, 0);
+  const { month: matM0, year: matY } = calculatedMaturityDate;
+  const freqShort = { Monthly: "mo", Quarterly: "qtr", "Half-yearly": "6-mo", Yearly: "yr" }[pol.frequency] ?? "yr";
+  return (
+    <div style={{ width: 270, flexShrink: 0 }}>
+      <Card style={{ height: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div style={{ width: 26, height: 26, borderRadius: "var(--radius-sm)", flexShrink: 0, background: C_PURPLE, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Percent size={13} color="var(--button-text)" />
+            </div>
+            <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pol.name}</span>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            {onRename && <RenamePill onClick={onRename} />}
+            {onView && <EditPill onClick={onView} grad={C_PURPLE} />}
+            <RemovePill onClick={onRemove} />
+          </div>
+        </div>
+        <div style={{ marginBottom: 10 }}>
+          <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, color: "var(--accent-primary)", background: "rgba(var(--accent-primary-rgb),0.09)", padding: "2px 7px", borderRadius: "var(--radius-sm)" }}>
+            {POLICY_TYPE_LABELS[pol.policyType] ?? pol.policyType}
+          </span>
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>XIRR</div>
+          <div style={{ color: xirr != null ? (xirr >= 0 ? C_GRN : C_RED) : "var(--text-muted)", fontWeight: 900, fontSize: 26, lineHeight: 1 }}>
+            {xirr != null ? `${xirr.toFixed(2)}%` : "—"}
+          </div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+            {cur(pol.invAmount)} / {freqShort} · {pol.invCount} payments
+          </div>
+        </div>
+        <KVRow first label="Started"        value={`${MN[(pol.invStartM || 1) - 1]} ${pol.invStartY}`} />
+        <KVRow       label="Paid so far"    value={lakh(paidSoFar)}     col={C_RED} />
+        {receivedSoFar > 0 && <KVRow label="Received so far" value={lakh(receivedSoFar)} col={C_GRN} />}
+        {(pol.maturityAmount || 0) > 0 && <KVRow label="Maturity Amount" value={lakh(pol.maturityAmount)} col={C_GRN} />}
+        {matY > 0 && <KVRow label="Matures" value={`${MN[matM0]} ${matY}`} />}
+      </Card>
+    </div>
+  );
+}
+
+const NOW = new Date();
+function PolicyAddForm({ initial, onSave, onCancel, accent }) {
+  const [name,         setName]         = useState(initial?.name         ?? "");
+  const [policyType,   setPolicyType]   = useState(initial?.policyType   ?? "endowment");
+  const [invAmtRaw,    setInvAmtRaw]    = useState(initial ? String(initial.invAmount || "") : "");
+  const [frequency,    setFrequency]    = useState(initial?.frequency     ?? "Yearly");
+  const [invStartM,    setInvStartM]    = useState(initial?.invStartM     ?? (NOW.getMonth() + 1));
+  const [invStartY,    setInvStartY]    = useState(initial?.invStartY     ?? NOW.getFullYear());
+  const [invCount,     setInvCount]     = useState(initial?.invCount      ?? 20);
+  const [matAmtRaw,    setMatAmtRaw]    = useState(initial ? String(initial.maturityAmount || "") : "");
+  const [showPayouts,  setShowPayouts]  = useState(!!(initial?.withCount));
+  const [withAmtRaw,   setWithAmtRaw]   = useState(initial ? String(initial.withAmount || "") : "");
+  const [withFreq,     setWithFreq]     = useState(initial?.withFrequency ?? "Yearly");
+  const [withStartM,   setWithStartM]   = useState(initial?.withStartM    ?? (NOW.getMonth() + 1));
+  const [withStartY,   setWithStartY]   = useState(initial?.withStartY    ?? NOW.getFullYear());
+  const [withCount,    setWithCount]    = useState(initial?.withCount      ?? 0);
+
+  const parseAmt = raw => parseFloat((raw + "").replace(/,/g, "")) || 0;
+  const yearOpts = Array.from({ length: 51 }, (_, i) => NOW.getFullYear() - 25 + i);
+
+  const save = () => {
+    const amt = parseAmt(invAmtRaw);
+    if (!name.trim() || amt <= 0 || (invCount || 0) < 1) return;
+    onSave({
+      id: initial?.id ?? (Date.now().toString(36) + Math.random().toString(36).slice(2)),
+      name: name.trim(), policyType,
+      invAmount: amt, frequency, invStartM, invStartY, invCount: invCount || 1,
+      maturityAmount: parseAmt(matAmtRaw),
+      withAmount: showPayouts ? parseAmt(withAmtRaw) : 0,
+      withFrequency: withFreq,
+      withStartM: showPayouts ? withStartM : invStartM,
+      withStartY: showPayouts ? withStartY : invStartY,
+      withCount: showPayouts ? (withCount || 0) : 0,
+    });
+  };
+
+  const inputSt = { background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "8px 10px", fontSize: 13, color: "var(--text-primary)", outline: "none", width: "100%", boxSizing: "border-box" };
+  const selectSt = { ...inputSt };
+  const rowSt = { display: "flex", gap: 8, marginBottom: 10 };
+  const labelSt = { fontSize: 11, color: "var(--text-muted)", fontWeight: 600, marginBottom: 4, display: "block" };
+
+  return (
+    <div style={{ background: "var(--card-bg-subtle)", border: "1px solid rgba(var(--accent-primary-rgb),0.27)", borderRadius: "var(--radius-md)", padding: "16px", marginBottom: 16 }}>
+      <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text-primary)", marginBottom: 14 }}>
+        {initial ? "Edit Policy" : "Add Policy / Insurance Plan"}
+      </div>
+
+      <div style={rowSt}>
+        <div style={{ flex: 1 }}>
+          <label style={labelSt}>Name</label>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. LIC Jeevan Anand" style={inputSt} />
+        </div>
+        <div style={{ flex: "0 0 130px" }}>
+          <label style={labelSt}>Type</label>
+          <select value={policyType} onChange={e => setPolicyType(e.target.value)} style={selectSt}>
+            <option value="endowment">Endowment</option>
+            <option value="ulip">ULIP</option>
+            <option value="term">Term</option>
+            <option value="fd_bond">FD / Bond</option>
+          </select>
+        </div>
+      </div>
+
+      <div style={rowSt}>
+        <div style={{ flex: 1 }}>
+          <label style={labelSt}>Premium Amount (₹)</label>
+          <input value={invAmtRaw} onChange={e => setInvAmtRaw(e.target.value)} placeholder="e.g. 10000" inputMode="decimal" style={inputSt} />
+        </div>
+        <div style={{ flex: "0 0 130px" }}>
+          <label style={labelSt}>Frequency</label>
+          <select value={frequency} onChange={e => setFrequency(e.target.value)} style={selectSt}>
+            {FREQ_OPTS.map(f => <option key={f} value={f}>{f}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div style={rowSt}>
+        <div style={{ flex: 1 }}>
+          <label style={labelSt}>Start Month</label>
+          <select value={invStartM} onChange={e => setInvStartM(Number(e.target.value))} style={selectSt}>
+            {MN.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+          </select>
+        </div>
+        <div style={{ flex: 1 }}>
+          <label style={labelSt}>Start Year</label>
+          <select value={invStartY} onChange={e => setInvStartY(Number(e.target.value))} style={selectSt}>
+            {yearOpts.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+        <div style={{ flex: 1 }}>
+          <label style={labelSt}>No. of Premiums</label>
+          <input value={invCount} onChange={e => setInvCount(Math.max(1, parseInt(e.target.value) || 1))} inputMode="numeric" style={inputSt} />
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 10 }}>
+        <label style={labelSt}>Maturity Amount (₹, optional)</label>
+        <input value={matAmtRaw} onChange={e => setMatAmtRaw(e.target.value)} placeholder="Leave blank if unknown (e.g. ULIP)" inputMode="decimal" style={inputSt} />
+      </div>
+
+      <button onClick={() => setShowPayouts(p => !p)} style={{ fontSize: 12, fontWeight: 600, color: C_PURPLE, background: "none", border: "none", cursor: "pointer", padding: "0 0 10px", display: "flex", alignItems: "center", gap: 4 }}>
+        {showPayouts ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        {showPayouts ? "Hide" : "Add"} intermediate payouts (money-back / partial withdrawals)
+      </button>
+
+      {showPayouts && (
+        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 10, marginBottom: 10 }}>
+          <div style={rowSt}>
+            <div style={{ flex: 1 }}>
+              <label style={labelSt}>Payout Amount (₹)</label>
+              <input value={withAmtRaw} onChange={e => setWithAmtRaw(e.target.value)} placeholder="Per payout" inputMode="decimal" style={inputSt} />
+            </div>
+            <div style={{ flex: "0 0 130px" }}>
+              <label style={labelSt}>Frequency</label>
+              <select value={withFreq} onChange={e => setWithFreq(e.target.value)} style={selectSt}>
+                {FREQ_OPTS.map(f => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={rowSt}>
+            <div style={{ flex: 1 }}>
+              <label style={labelSt}>First Payout Month</label>
+              <select value={withStartM} onChange={e => setWithStartM(Number(e.target.value))} style={selectSt}>
+                {MN.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelSt}>First Payout Year</label>
+              <select value={withStartY} onChange={e => setWithStartY(Number(e.target.value))} style={selectSt}>
+                {yearOpts.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelSt}>No. of Payouts</label>
+              <input value={withCount} onChange={e => setWithCount(Math.max(0, parseInt(e.target.value) || 0))} inputMode="numeric" style={inputSt} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <button onClick={onCancel} style={{ padding: "8px 16px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 600, background: "var(--chip-bg)", border: "1px solid var(--card-border)", color: "var(--text-secondary)", cursor: "pointer" }}>
+          Cancel
+        </button>
+        <button onClick={save} style={{ padding: "8px 16px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, background: C_PURPLE, border: "none", color: "var(--button-text)", cursor: "pointer" }}>
+          {initial ? "Save Changes" : "Add Policy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SCHEDULED TRANSACTIONS CARD  •  Prepayment & SIP extras reminder
+// ══════════════════════════════════════════════════════════════════════════════
 
 function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effectiveNow }) {
   const eff  = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
@@ -1792,14 +2001,6 @@ function instrumentStartEpoch(startDate) {
   const [m0, y] = (startDate || "0-2026").split("-").map(Number);
   return y * 12 + (m0 + 1); // 1-based absolute month epoch
 }
-function steppedUpAmount(base, stepUpPct, startDate, viewMonthId) {
-  if (!stepUpPct || stepUpPct <= 0) return base;
-  const [viewY, viewM] = viewMonthId.split("-").map(Number);
-  const viewEpoch      = viewY * 12 + viewM;
-  const startEpoch     = instrumentStartEpoch(startDate);
-  const completedYears = Math.floor(Math.max(0, viewEpoch - startEpoch) / 12);
-  return base * Math.pow(1 + stepUpPct / 100, completedYears);
-}
 function isActiveInMonth(item, monthId) {
   const [viewY, viewM] = monthId.split("-").map(Number);
   const viewEpoch  = viewY * 12 + viewM;
@@ -1808,6 +2009,24 @@ function isActiveInMonth(item, monthId) {
                     + (item.extraMonths || item.durationMonths || 0);
   if (totalMonths <= 0) return viewEpoch >= startEpoch; // no end date defined
   return viewEpoch >= startEpoch && viewEpoch < startEpoch + totalMonths;
+}
+
+// ── Policy instrument helpers ─────────────────────────────────────────────────
+// All policy calculations are delegated to the Returns Calculator API.
+// policyToApiState() below converts stored policy data to the API request shape.
+
+function policyToApiState(pol) {
+  return {
+    invAmount: pol.invAmount || 0,
+    invStartM: (pol.invStartM || 1) - 1,   // policy stores 1-indexed; API expects 0-indexed
+    invStartY: pol.invStartY,
+    invCount: pol.invCount || 1, frequency: pol.frequency || "Yearly",
+    withAmount: pol.withAmount || 0,
+    withStartM: (pol.withStartM || pol.invStartM || 1) - 1,
+    withStartY: pol.withStartY || pol.invStartY, withCount: pol.withCount || 0,
+    withFrequency: pol.withFrequency || pol.frequency || "Yearly",
+    maturityAmount: pol.maturityAmount || 0,
+  };
 }
 
 function toMonthId(year, month) {
@@ -2191,7 +2410,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, isAdmin, onRolloverTo, onLinkExpense }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, isAdmin, onRolloverTo, onLinkExpense }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -2387,13 +2606,38 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     ? [...baseEffectiveExpenses, ...derivedMonthExtras]
     : baseEffectiveExpenses;
 
-  // ── Time-filtered instrument totals (monthly view only) ───────────────────
-  const activeSwpItems  = swpItems.filter(item => isYearly || isActiveInMonth(item, selectedMonthId));
-  const swpMonthly      = activeSwpItems.reduce((s, item) => s + steppedUpAmount(item.monthlyWithdrawal, item.stepUp, item.startDate, selectedMonthId), 0);
+  // ── Time-filtered instrument totals — all amounts from API results ───────────
+  const viewYear = Number(selectedMonthId.split("-")[0]);
+  const viewM0   = Number(selectedMonthId.split("-")[1]) - 1; // 0-indexed for policy rows
+
+  const activeSwpItems = swpItems.filter(item => isYearly || isActiveInMonth(item, selectedMonthId));
+  const swpMonthly = activeSwpItems.reduce((s, item) => {
+    const rows = swpResults[swpItems.indexOf(item)]?.rows ?? [];
+    const row  = rows.find(r => r.year === viewYear);
+    return s + (row?.monthlyWithdrawal ?? item.monthlyWithdrawal ?? 0);
+  }, 0);
+
   const activeLoansForMonth = loanResults.filter((_, i) => isYearly || (loanItems[i] && isActiveInMonth(loanItems[i], selectedMonthId)));
-  const mEmi            = activeLoansForMonth.reduce((s, r) => s + r.emi, 0);
-  const activeSipItems  = sipItems.filter(item => item.mode !== "fd" && item.id !== "__epf_auto__" && item.id !== "__nps_auto__" && (item.monthlySIP || 0) > 0 && (isYearly || isActiveInMonth(item, selectedMonthId)));
-  const mSip            = activeSipItems.reduce((s, item) => s + steppedUpAmount(item.monthlySIP, item.stepUp, item.startDate, selectedMonthId), 0);
+  const mEmi = activeLoansForMonth.reduce((s, r) => s + r.emi, 0);
+
+  const activeSipItems = sipItems.filter(item => item.mode !== "fd" && item.id !== "__epf_auto__" && item.id !== "__nps_auto__" && (item.monthlySIP || 0) > 0 && (isYearly || isActiveInMonth(item, selectedMonthId)));
+  const mSip = activeSipItems.reduce((s, item) => {
+    const rows = sipResults[sipItems.indexOf(item)]?.rows ?? [];
+    const row  = rows.find(r => r.year === viewYear);
+    return s + (row?.monthlySIP ?? item.monthlySIP ?? 0);
+  }, 0);
+
+  const activePolicyForMonth = !isYearly ? policyItems.filter(pol =>
+    (policyResults[pol.id]?.rows ?? []).some(r => r.label === "Investment" && r.month === viewM0 && r.year === viewYear)
+  ) : [];
+  const mPolicyPremium = activePolicyForMonth.reduce((s, pol) =>
+    s + (policyResults[pol.id]?.rows ?? [])
+      .filter(r => r.label === "Investment" && r.month === viewM0 && r.year === viewYear)
+      .reduce((ps, r) => ps + Math.abs(r.amount), 0), 0);
+  const mPolicyPayout = !isYearly ? policyItems.reduce((s, pol) =>
+    s + (policyResults[pol.id]?.rows ?? [])
+      .filter(r => r.label !== "Investment" && r.month === viewM0 && r.year === viewYear)
+      .reduce((ps, r) => ps + r.amount, 0), 0) : 0;
   const mInvest         = effectiveExpenses.reduce((s, e) => s + (e.isInvestment ? (e.amount || 0) : 0), 0);
   const mLoanRepay      = effectiveExpenses.reduce((s, e) => s + (e.isLoanRepayment ? (e.amount || 0) : 0), 0);
   const mLiving         = effectiveExpenses.reduce((s, e) => s + (e.amount || 0), 0);
@@ -2429,8 +2673,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     }
     return s + ((selectedRecord?.bonusesApplied || []).includes(b.id) ? (b.netAmount || 0) : 0);
   }, 0) : 0;
-  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + npsMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity + mWithdrawal);
-  const totalOutflow = (mEmi + mSip + epfMonthly + npsMonthly + mLiving) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
+  const totalInflow  = ((salarySource?.amount ?? 0) + swpMonthly + epfMonthly + npsMonthly + mOtherIncome) * mult + (isYearly ? yOtherIncome + (salarySource?.netBonus || 0) : mExtraInc + mYearlyIncApplied + mBonusApplied + mFdMaturity + mWithdrawal + mPolicyPayout);
+  const totalOutflow = (mEmi + mSip + epfMonthly + npsMonthly + mLiving + mPolicyPremium) * mult + (isYearly ? oneTimeTotal : mExtraExp + mYearlyExpApplied + mStockPurchases);
   const netSurplus   = totalInflow - totalOutflow;
   const hasSurplus   = netSurplus >= 0;
 
@@ -2452,6 +2696,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     epfMonthly * mult > 0 && { key: "EPF",              pct: (epfMonthly * mult) / totalInflow, col: "var(--color-teal)" },
     npsMonthly * mult > 0 && { key: "NPS",              pct: (npsMonthly * mult) / totalInflow, col: C_BLUE },
     xInvest           > 0 && { key: "Investments",      pct: xInvest             / totalInflow, col: "var(--color-blue)" },
+    mPolicyPremium * mult > 0 && { key: "Policies",       pct: (mPolicyPremium * mult) / totalInflow, col: C_PURPLE },
     mNonInvest * mult > 0 && { key: "Expenses",         pct: (mNonInvest * mult) / totalInflow, col: C_AMB     },
     (isYearly ? yNonInvest : 0) > 0 && { key: "One-time", pct: yNonInvest / totalInflow, col: "var(--accent-danger)" },
     surplusSeg        > 0 && { key: "Surplus",          pct: surplusSeg          / totalInflow, col: C_GRN     },
@@ -3185,6 +3430,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {!isYearly && mExtraInc > 0 && <KVRow label="Extra income" value={lakh(mExtraInc)} col="var(--color-teal)" />}
           {!isYearly && mFdMaturity > 0 && <KVRow label={`FD Maturity ×${derivedFdMaturities.length}`} value={lakh(mFdMaturity)} col="var(--color-blue)" />}
           {!isYearly && mWithdrawal > 0 && <KVRow label={`Fund Redemption ×${derivedMonthWithdrawals.length}`} value={lakh(mWithdrawal)} col="var(--color-cyan)" />}
+          {!isYearly && mPolicyPayout > 0 && <KVRow label="Policy Payout" value={lakh(mPolicyPayout)} col={C_PURPLE} />}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
             <span style={{ color: "var(--text-primary)", fontSize: 12, fontWeight: 800 }}>Total</span>
             <span style={{ color: C_GRN, fontSize: 13, fontWeight: 900 }}>{lakh(totalInflow)}</span>
@@ -3205,7 +3451,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {!isYearly && mYearlyExpApplied > 0 && <KVRow label="Yearly event expense"  value={lakh(mYearlyExpApplied)} col="var(--accent-danger)" />}
           {!isYearly && mExtraExp > 0          && <KVRow label="Extra expenses"        value={lakh(mExtraExp)}         col={C_AMB}   />}
           {!isYearly && mStockPurchases > 0    && <KVRow label={`Stock Purchases ×${(selectedRecord?.stockPurchases || []).length}`} value={lakh(mStockPurchases)} col="var(--color-orange-alt)" />}
-          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yLoanRepay === 0 && yNonInvest === 0)) && (
+          {!isYearly && mPolicyPremium > 0     && <KVRow label={`Policy ×${activePolicyForMonth.length}`} value={lakh(mPolicyPremium)} col={C_PURPLE} />}
+          {mEmi === 0 && mSip === 0 && epfMonthly === 0 && npsMonthly === 0 && mInvest === 0 && mLoanRepay === 0 && mNonInvest === 0 && mExtraExp === 0 && mStockPurchases === 0 && mPolicyPremium === 0 && mYearlyExpApplied === 0 && (!isYearly || (yInvest === 0 && yLoanRepay === 0 && yNonInvest === 0)) && (
             <div style={{ color: "var(--text-faint)", fontSize: 11, fontStyle: "italic", padding: "4px 0 6px" }}>No outflows yet</div>
           )}
           <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 6, paddingTop: 6, display: "flex", justifyContent: "space-between" }}>
@@ -3749,7 +3996,7 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
   );
 }
 
-export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onAddSip, onAddSwp, onAddLoan, onAddSipPrefilled, lightMode, setLightMode }) {
+export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onViewPolicy, onAddSip, onAddSwp, onAddLoan, onAddPolicy, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { isAdmin, user, authLoaded } = useAuth();
@@ -3760,6 +4007,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
   const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, xp = 0, achievements = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0 } = dashboardState;
+  const policyItems = dashboardState.policy ?? [];
+  const [policyResults, setPolicyResults] = useState({});
+  const handlePolicyResult = useCallback((polId, result) => {
+    setPolicyResults(prev => prev[polId] === result ? prev : { ...prev, [polId]: result });
+  }, []);
 
   // ── Progression state ──────────────────────────────────────────────────────
   const [toastQueue,      setToastQueue]      = useState([]);
@@ -3833,7 +4085,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const renameSip    = (id, name) => setDashboardState(p => ({ ...p, sip:  p.sip.map(i => i.id === id ? { ...i, name } : i) }));
   const renameSwp    = (id, name) => setDashboardState(p => ({ ...p, swp:  p.swp.map(i => i.id === id ? { ...i, name } : i) }));
   const renameLoan   = (id, name) => setDashboardState(p => ({ ...p, loan: p.loan.map(i => i.id === id ? { ...i, name } : i) }));
-  const [renameTarget, setRenameTarget] = useState(null); // { type: "sip"|"swp"|"loan", id, currentName }
+  const [renameTarget, setRenameTarget] = useState(null); // { type: "sip"|"swp"|"loan"|"policy", id, currentName }
+  // Policy handlers
+  const removePolicy = id  => setDashboardState(p => ({ ...p, xp: Math.max(0, (p.xp || 0) - XP_REMOVE.REMOVE_INSTRUMENT), policy: (p.policy || []).filter(i => i.id !== id) }));
+  const renamePolicy = (id, name) => setDashboardState(p => ({ ...p, policy: (p.policy || []).map(i => i.id === id ? { ...i, name } : i) }));
   // Collect unique codes/symbols for live price fetching
   const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
@@ -4423,6 +4678,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   swpItems={swpItems}
                   loanItems={loanItems}
                   loanResults={loanResults}
+                  sipResults={sipResults}
+                  swpResults={swpResults}
+                  policyItems={policyItems}
+                  policyResults={policyResults}
                   expenseItems={expenseItems}
                   yearlyExpenses={yearlyExpenses}
                   epfMonthly={epfMonthly}
@@ -4636,6 +4895,36 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     No loans saved yet — click above to add one.
                   </div>
                 )}
+
+                {/* Policy / Insurance Plans */}
+                <BlockLabel>Policy / Insurance Plans ({policyItems.length}/{MAX_SLOTS})</BlockLabel>
+                <div style={{ marginBottom: 16 }}>
+                  <button onClick={() => policyItems.length < MAX_SLOTS && onAddPolicy?.()} disabled={policyItems.length >= MAX_SLOTS}
+                    title={policyItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
+                    style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
+                      cursor: policyItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
+                      background: policyItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
+                      color: policyItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
+                      border: policyItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
+                      opacity: policyItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {policyItems.length >= MAX_SLOTS ? `Policy (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Policy (${policyItems.length}/${MAX_SLOTS})`}
+                  </button>
+                </div>
+                {policyItems.length > 0 ? (
+                  <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
+                    {policyItems.map(pol => (
+                      <PolicyCard key={pol.id} pol={pol}
+                        onResult={handlePolicyResult}
+                        onRemove={() => removePolicy(pol.id)}
+                        onView={onViewPolicy ? () => onViewPolicy(pol) : undefined}
+                        onRename={() => setRenameTarget({ type: "policy", id: pol.id, currentName: pol.name })} />
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: "var(--text-muted)", fontSize: 13, padding: "10px 0 24px", fontStyle: "italic" }}>
+                    No policies saved yet — click above to add one.
+                  </div>
+                )}
               </>
             )}
 
@@ -4712,18 +5001,20 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       {renameTarget && (
         <NameInputModal
           isOpen
-          title={renameTarget.type === "sip" ? "Rename Investment" : renameTarget.type === "swp" ? "Rename SWP" : "Rename Loan"}
+          title={renameTarget.type === "sip" ? "Rename Investment" : renameTarget.type === "swp" ? "Rename SWP" : renameTarget.type === "policy" ? "Rename Policy" : "Rename Loan"}
           placeholder={renameTarget.currentName}
           initialValue={renameTarget.currentName}
           existingNames={
-            renameTarget.type === "sip"  ? sipItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
-            renameTarget.type === "swp"  ? swpItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
+            renameTarget.type === "sip"    ? sipItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
+            renameTarget.type === "swp"    ? swpItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
+            renameTarget.type === "policy" ? policyItems.filter(i => i.id !== renameTarget.id).map(i => i.name) :
             loanItems.filter(i => i.id !== renameTarget.id).map(i => i.name)
           }
           onConfirm={name => {
-            if (renameTarget.type === "sip")       renameSip(renameTarget.id, name);
-            else if (renameTarget.type === "swp")  renameSwp(renameTarget.id, name);
-            else                                   renameLoan(renameTarget.id, name);
+            if (renameTarget.type === "sip")         renameSip(renameTarget.id, name);
+            else if (renameTarget.type === "swp")    renameSwp(renameTarget.id, name);
+            else if (renameTarget.type === "policy") renamePolicy(renameTarget.id, name);
+            else                                     renameLoan(renameTarget.id, name);
             setRenameTarget(null);
           }}
           onCancel={() => setRenameTarget(null)}

@@ -219,7 +219,18 @@ app.post("/api/calc/dashboard", (req, res) => {
 
     const newR  = newTax ? calcNewTax(newTax)   : null;
     const oldR  = oldTax ? calcOldTax(oldTax)   : null;
-    const sipResults  = sipItems.map(s  => calcSIP(s));
+    const sipResults = sipItems.map(s => {
+      const result = calcSIP(s);
+      const isBankMode = s.mode === "fd" || s.mode === "rd";
+      if (!isBankMode && result.finalValue > 0 && (s.years || 0) > 0) {
+        const rm = (s.returnRate || 10) / 100 / 12;
+        const n  = ((s.years || 0) * 12) + (s.extraMonths || 0);
+        result.delta500 = rm > 0 ? 500 * ((Math.pow(1 + rm, n) - 1) / rm) * (1 + rm) : 500 * n;
+      } else {
+        result.delta500 = null;
+      }
+      return result;
+    });
     const swpResults  = swpItems.map(s  => calcSWP(s));
     const loanResults = loanItems.map(s => calcEMI(s));
 

@@ -53,7 +53,7 @@ export class ErrorBoundary extends React.Component {
             onClick={() => window.location.reload()}
             style={{
               width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none",
-              background: "linear-gradient(135deg, #10b981, #059669)",
+              background: "var(--accent-primary)",
               color: "var(--button-text)", fontWeight: 700, fontSize: 14, cursor: "pointer",
               marginBottom: 12,
             }}

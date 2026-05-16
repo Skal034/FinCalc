@@ -113,7 +113,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               transition: "border-color 0.2s",
             }}
             onFocus={(e) => {
-              if (!error) e.target.style.borderColor = "#7c3aed";
+              if (!error) e.target.style.borderColor = "var(--accent-primary)";
             }}
             onBlur={(e) => {
               e.target.style.borderColor = error ? "#ef4444" : "var(--input-border)";
@@ -180,7 +180,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               padding: "11px 16px",
               borderRadius: "var(--radius-md)",
               border: "none",
-              background: error ? "#ccc" : "linear-gradient(135deg,#7c3aed,#4f46e5)",
+              background: error ? "#ccc" : "var(--accent-primary)",
               color: "var(--button-text)",
               fontWeight: 700,
               fontSize: 13,

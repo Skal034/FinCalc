@@ -269,7 +269,7 @@ export default function AIInsightsCard({
       {loading && !insights && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 0", color: "var(--text-muted)", fontSize: 13 }}>
           <div style={{
-            width: 16, height: 16, border: "2px solid #7c3aed",
+            width: 16, height: 16, border: "2px solid var(--accent-primary)",
             borderTopColor: "transparent", borderRadius: "50%",
             animation: "_ai_spin 0.8s linear infinite", flexShrink: 0,
           }} />
@@ -312,7 +312,7 @@ export default function AIInsightsCard({
                   fontSize: 11, fontWeight: 600, color: "var(--text-secondary)",
                   textDecoration: "none", transition: "border-color 0.15s, color 0.15s",
                 }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = "#7c3aed88"; e.currentTarget.style.color = "var(--text-primary)"; }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--accent-primary)"; e.currentTarget.style.color = "var(--text-primary)"; }}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--card-border)"; e.currentTarget.style.color = "var(--text-secondary)"; }}
               >
                 {s.label}

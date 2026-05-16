@@ -710,13 +710,16 @@ function AppInner({ states, setters }) {
         const next = { ...prev, [type]: { id: existingId || genId(), savedAt: Date.now(), ...clean } };
         return { ...next, sip: syncAutoInstruments(next) };
       }
-      // sip / swp / loan — update in place if id already exists
+      // sip / swp / loan / policy — update in place if id already exists
       const existingIdx = prev[type].findIndex(i => i.id === calcState.id);
       if (existingIdx !== -1) {
         const updated = [...prev[type]];
         const existingItem = updated[existingIdx];
         // Preserve the existing name when updating an item
-        updated[existingIdx] = { ...existingItem, ...calcState, savedAt: Date.now() };
+        const updateData = type === "policy"
+          ? { ...calcState, invStartM: (calcState.invStartM ?? 0) + 1, withStartM: (calcState.withStartM ?? 0) + 1 }
+          : calcState;
+        updated[existingIdx] = { ...existingItem, ...updateData, savedAt: Date.now() };
         let newState = { ...prev, [type]: updated };
 
         // Reverse sync: if an extraInvestments/extraPayments entry with expenseId was
@@ -761,7 +764,7 @@ function AppInner({ states, setters }) {
       if (prev[type].length >= MAX_SLOTS) return prev;
       // Use custom name if provided, otherwise use auto-generated
       const itemName = customName || (() => {
-        const labels = { sip: "SIP", swp: "SWP", loan: "Loan" };
+        const labels = { sip: "SIP", swp: "SWP", loan: "Loan", policy: "Policy" };
         const n = prev[type].length + 1;
         return `${labels[type]} #${n}`;
       })();
@@ -770,9 +773,13 @@ function AppInner({ states, setters }) {
       const _cap   = XP_CAPS.ADD_INSTRUMENT;
       const _already = _log.byType["ADD_INSTRUMENT"] ?? 0;
       const _grant   = _already >= _cap ? 0 : Math.min(XP.ADD_INSTRUMENT, _cap - _already);
+      // Convert returns-calc 0-indexed months to policy's 1-indexed months
+      const itemData = type === "policy"
+        ? { ...calcState, invStartM: (calcState.invStartM ?? 0) + 1, withStartM: (calcState.withStartM ?? 0) + 1 }
+        : calcState;
       return {
         ...prev,
-        [type]: [...prev[type], { name: itemName, id: genId(), ...calcState, savedAt: Date.now() }],
+        [type]: [...prev[type], { name: itemName, id: genId(), ...itemData, savedAt: Date.now() }],
         xp:    (prev.xp || 0) + _grant,
         xpLog: { date: _today, byType: { ..._log.byType, ADD_INSTRUMENT: _already + _grant } },
       };
@@ -784,6 +791,7 @@ function AppInner({ states, setters }) {
       sip:    () => setters.setSipState(CALC_DEFAULTS.sip),
       swp:    () => setters.setSwpState(CALC_DEFAULTS.swp),
       loan:   () => setters.setLoanState(CALC_DEFAULTS.loan),
+      policy: () => setters.setReturnsState(CALC_DEFAULTS.returns),
     };
     resetMap[type]?.();
   }, [setters, MAX_SLOTS]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -881,6 +889,8 @@ function AppInner({ states, setters }) {
                 onViewSip={item => { setters.setSipState(item); navigate("/sip"); }}
                 onViewSwp={item => { setters.setSwpState(item); navigate("/swp"); }}
                 onViewLoan={item => { setters.setLoanState(item); navigate("/loan"); }}
+                onViewPolicy={item => { setters.setReturnsState({ ...item, invStartM: (item.invStartM || 1) - 1, withStartM: (item.withStartM || item.invStartM || 1) - 1 }); navigate("/returns"); }}
+                onAddPolicy={() => { setters.setReturnsState(CALC_DEFAULTS.returns); navigate("/returns"); }}
                 onAddSip={() => {
                   setters.setSipState(CALC_DEFAULTS.sip);
                   navigate("/sip");
@@ -988,14 +998,19 @@ function AppInner({ states, setters }) {
             />
           );
         })()}  />
-        <Route path="/returns" element={
-          <ReturnsCalculator
-            state={states.returnsState}
-            setState={setters.setReturnsState}
-            lightMode={lightMode}
-            setLightMode={setLightMode}
-          />
-        } />
+        <Route path="/returns" element={(() => {
+          const isEditing = !!states.returnsState.id && (states.dashboardState.policy || []).some(i => i.id === states.returnsState.id);
+          return (
+            <ReturnsCalculator
+              state={states.returnsState}
+              setState={setters.setReturnsState}
+              isEditing={isEditing}
+              onAddToDashboard={user ? (!isEditing && (states.dashboardState.policy || []).length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("policy", isEditing)) : false}
+              lightMode={lightMode}
+              setLightMode={setLightMode}
+            />
+          );
+        })()} />
         <Route path="/learn" element={<LearnPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/" element={
@@ -1049,12 +1064,12 @@ function ConsentBanner() {
       <span style={{ flex: 1, minWidth: 200 }}>
         FinCalc uses Firebase for sign-in (session cookie). No tracking cookies.
         Your data is end-to-end encrypted. &nbsp;
-        <a href="/terms" style={{ color: '#10b981', textDecoration: 'underline' }}>View Terms &amp; Privacy</a>
+        <a href="/terms" style={{ color: 'var(--accent-primary)', textDecoration: 'underline' }}>View Terms &amp; Privacy</a>
       </span>
       <button
         onClick={dismiss}
         style={{
-          background: '#10b981', color: '#fff', border: 'none',
+          background: 'var(--accent-primary)', color: 'var(--button-text)', border: 'none',
           borderRadius: "var(--radius-sm)", padding: '6px 18px', cursor: 'pointer', fontWeight: 700, fontSize: 13,
         }}
       >Got it</button>

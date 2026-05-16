@@ -17,6 +17,7 @@ import {
   CalcHeader,
   CalcStatusBar,
   FloatingCalculator,
+  FloatingAddToDashboard,
 } from "./shared-ui";
 import { HELP } from "./help-content";
 
@@ -41,7 +42,9 @@ const DEFAULT_RETURNS_RESULT = {
   xirr: null, calculatedMaturityDate: { month: 0, year: new Date().getFullYear() },
 };
 
-function ReturnsCalculator({ state, setState, onBack, font, lightMode, setLightMode }) {
+const POLICY_TYPE_OPTS = [["endowment","Endowment / Money-back"],["ulip","ULIP"],["term","Term Insurance"],["fd_bond","FD / Bond"]];
+
+function ReturnsCalculator({ state, setState, onBack, font, lightMode, setLightMode, onAddToDashboard, isEditing = false }) {
   const s   = { ...state };
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const isMobile = useIsMobile();
@@ -133,6 +136,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
             </Card>
             <Card>
               <SectionTitle accent={ACCENT}>Maturity / Final Value</SectionTitle>
+              <Select label="Investment Type" value={s.policyType ?? "endowment"} onChange={set("policyType")} options={POLICY_TYPE_OPTS} accent={ACCENT} />
               <Input label="Maturity / Final Amount" value={s.maturityAmount} onChange={set("maturityAmount")} accent={ACCENT} tip="Final value of the investment: maturity amount, fund corpus, surrender value, or final withdrawal proceeds." />
               <div style={{ background:"rgba(var(--color-orange-rgb),0.07)", border:"1px solid rgba(var(--color-orange-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", fontSize:12 }}>
                 <span style={{ color:"var(--text-secondary)" }}>Auto-calculated date: </span>
@@ -262,6 +266,12 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
       </div>
 
       <FloatingCalculator grad={GRAD} primary={ACCENT} shadow="rgba(var(--color-teal-rgb),0.3)" />
+      <FloatingAddToDashboard
+        onPin={onAddToDashboard === undefined ? undefined : typeof onAddToDashboard !== "function" ? onAddToDashboard : () => onAddToDashboard({ ...state })}
+        isEditing={isEditing}
+        grad={GRAD}
+        shadow="rgba(var(--color-teal-rgb),0.3)"
+      />
     </div>
   );
 }

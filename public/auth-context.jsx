@@ -73,7 +73,7 @@ export const CALC_DEFAULTS = {
     invStartM: 0, invStartY: 2026, invCount: 10, frequency: "Yearly",
     invAmount: 10000, withStartM: 0, withStartY: 2027,
     withFrequency: "Yearly", withCount: 0, withAmount: 0,
-    maturityAmount: 120000,
+    maturityAmount: 120000, policyType: "endowment",
   },
 };
 
@@ -81,7 +81,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null, xp: 0, prevDayXp: 0, xpLog: { date: "", byType: {} }, level: 0, achievements: [], streakDays: 0, lastCheckIn: null, healthScoreHistory: [], aiInsightCount: 0, hasGeneratedReport: false },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], policy: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null, xp: 0, prevDayXp: 0, xpLog: { date: "", byType: {} }, level: 0, achievements: [], streakDays: 0, lastCheckIn: null, healthScoreHistory: [], aiInsightCount: 0, hasGeneratedReport: false },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
