@@ -21,6 +21,7 @@ import {
   FloatingCalculator,
   SECTION_LABEL,
   SmartTip,
+  PrimaryButton, SecondaryButton, DangerButton, AddItemButton, Badge,
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
 import { MilestoneToast, ImpactCelebration, HabitToast } from "./shared-ui";
@@ -28,8 +29,9 @@ import { JourneyTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
 import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, TrophyIcon, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
+import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance } from "./calc-engine.js";
 
 const dashLog = logger.child("dashboard");
 
@@ -89,21 +91,22 @@ function estimateSipLinkImpact(sip, amount) {
 
 function estimateLoanLinkImpact(loan, prepayment) {
   const principal = loan.loanAmount || 0;
-  const r = (loan.annualRate || loan.rate || 9) / 12 / 100;
+  const annualRate = loan.annualRate || loan.rate || 9;
   const n = (loan.years || 20) * 12;
   const fallback = { type: "loan", amount: prepayment, name: loan.name, monthsSaved: 0, interestSaved: 0, principalReduced: prepayment };
-  if (principal <= 0 || r <= 0 || prepayment <= 0) return fallback;
-  const emi = principal * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+  if (principal <= 0 || annualRate <= 0 || prepayment <= 0) return fallback;
+  const emi = computeEMI(principal, annualRate, n);
   const today = new Date();
   let elapsed = 0;
   if (loan.startDate) {
     const [sm, sy] = loan.startDate.split("-").map(Number);
     elapsed = Math.max(0, Math.min((today.getFullYear() - sy) * 12 + (today.getMonth() - sm + 1), n - 1));
   }
-  const remainingBal = Math.max(0, principal * Math.pow(1 + r, elapsed) - emi * (Math.pow(1 + r, elapsed) - 1) / r);
+  const remainingBal = loanOutstandingBalance(principal, annualRate, n, elapsed);
   if (remainingBal <= 0) return fallback;
   const effectivePrepay = Math.min(prepayment, remainingBal);
   const newBal = remainingBal - effectivePrepay;
+  const r = annualRate / 100 / 12;
   const oldMonths = n - elapsed;
   const newMonths = newBal <= 0 ? 0 : Math.ceil(Math.log(emi / (emi - newBal * r)) / Math.log(1 + r));
   const monthsSaved = Math.max(0, oldMonths - newMonths);
@@ -447,28 +450,7 @@ function useStockData(symbols) {
   return { stockMap, stockError };
 }
 
-// ── Effective monthly rate — mirrors sip-calculator.jsx ──────────────────────
-function emr(annualRate, compounding) {
-  const r = annualRate / 100;
-  if (compounding === "halfyearly") return Math.pow(1 + r / 2, 1 / 6) - 1;
-  if (compounding === "yearly")     return Math.pow(1 + r,     1 / 12) - 1;
-  if (compounding === "monthly")    return r / 12;
-  return Math.pow(1 + r / 4, 1 / 3) - 1; // default: quarterly
-}
-
-// ── Current snapshot value of an FD or RD as of today ────────────────────────
-function bankCurrentValue(item, now = new Date()) {
-  const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
-  const n   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
-  const r   = emr(item.returnRate || 0, item.compounding ?? "quarterly");
-  if (item.mode === "fd") return (item.lumpsum || 0) * Math.pow(1 + r, n);
-  if (item.mode === "rd") {
-    const lumpsumFV = (item.lumpsum || 0) * Math.pow(1 + r, n);
-    if (!r || !n) return lumpsumFV + (item.monthlySIP || 0) * n;
-    return lumpsumFV + (item.monthlySIP || 0) * (Math.pow(1 + r, n) - 1) / r;
-  }
-  return 0;
-}
+// bankCurrentValue and effectiveMonthlyRate are imported from ./calc-engine.js
 
 // ── Current value of any SIP/FD/RD item (used in net worth) ──────────────────
 function sipCurrentValue(item, navMap, now = new Date()) {
@@ -973,156 +955,6 @@ function PolicyCard({ pol, onRemove, onRename, onView, onResult }) {
 }
 
 const NOW = new Date();
-function PolicyAddForm({ initial, onSave, onCancel, accent }) {
-  const [name,         setName]         = useState(initial?.name         ?? "");
-  const [policyType,   setPolicyType]   = useState(initial?.policyType   ?? "endowment");
-  const [invAmtRaw,    setInvAmtRaw]    = useState(initial ? String(initial.invAmount || "") : "");
-  const [frequency,    setFrequency]    = useState(initial?.frequency     ?? "Yearly");
-  const [invStartM,    setInvStartM]    = useState(initial?.invStartM     ?? (NOW.getMonth() + 1));
-  const [invStartY,    setInvStartY]    = useState(initial?.invStartY     ?? NOW.getFullYear());
-  const [invCount,     setInvCount]     = useState(initial?.invCount      ?? 20);
-  const [matAmtRaw,    setMatAmtRaw]    = useState(initial ? String(initial.maturityAmount || "") : "");
-  const [showPayouts,  setShowPayouts]  = useState(!!(initial?.withCount));
-  const [withAmtRaw,   setWithAmtRaw]   = useState(initial ? String(initial.withAmount || "") : "");
-  const [withFreq,     setWithFreq]     = useState(initial?.withFrequency ?? "Yearly");
-  const [withStartM,   setWithStartM]   = useState(initial?.withStartM    ?? (NOW.getMonth() + 1));
-  const [withStartY,   setWithStartY]   = useState(initial?.withStartY    ?? NOW.getFullYear());
-  const [withCount,    setWithCount]    = useState(initial?.withCount      ?? 0);
-
-  const parseAmt = raw => parseFloat((raw + "").replace(/,/g, "")) || 0;
-  const yearOpts = Array.from({ length: 51 }, (_, i) => NOW.getFullYear() - 25 + i);
-
-  const save = () => {
-    const amt = parseAmt(invAmtRaw);
-    if (!name.trim() || amt <= 0 || (invCount || 0) < 1) return;
-    onSave({
-      id: initial?.id ?? (Date.now().toString(36) + Math.random().toString(36).slice(2)),
-      name: name.trim(), policyType,
-      invAmount: amt, frequency, invStartM, invStartY, invCount: invCount || 1,
-      maturityAmount: parseAmt(matAmtRaw),
-      withAmount: showPayouts ? parseAmt(withAmtRaw) : 0,
-      withFrequency: withFreq,
-      withStartM: showPayouts ? withStartM : invStartM,
-      withStartY: showPayouts ? withStartY : invStartY,
-      withCount: showPayouts ? (withCount || 0) : 0,
-    });
-  };
-
-  const inputSt = { background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "8px 10px", fontSize: 13, color: "var(--text-primary)", outline: "none", width: "100%", boxSizing: "border-box" };
-  const selectSt = { ...inputSt };
-  const rowSt = { display: "flex", gap: 8, marginBottom: 10 };
-  const labelSt = { fontSize: 11, color: "var(--text-muted)", fontWeight: 600, marginBottom: 4, display: "block" };
-
-  return (
-    <div style={{ background: "var(--card-bg-subtle)", border: "1px solid rgba(var(--accent-primary-rgb),0.27)", borderRadius: "var(--radius-md)", padding: "16px", marginBottom: 16 }}>
-      <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text-primary)", marginBottom: 14 }}>
-        {initial ? "Edit Policy" : "Add Policy / Insurance Plan"}
-      </div>
-
-      <div style={rowSt}>
-        <div style={{ flex: 1 }}>
-          <label style={labelSt}>Name</label>
-          <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. LIC Jeevan Anand" style={inputSt} />
-        </div>
-        <div style={{ flex: "0 0 130px" }}>
-          <label style={labelSt}>Type</label>
-          <select value={policyType} onChange={e => setPolicyType(e.target.value)} style={selectSt}>
-            <option value="endowment">Endowment</option>
-            <option value="ulip">ULIP</option>
-            <option value="term">Term</option>
-            <option value="fd_bond">FD / Bond</option>
-          </select>
-        </div>
-      </div>
-
-      <div style={rowSt}>
-        <div style={{ flex: 1 }}>
-          <label style={labelSt}>Premium Amount (₹)</label>
-          <input value={invAmtRaw} onChange={e => setInvAmtRaw(e.target.value)} placeholder="e.g. 10000" inputMode="decimal" style={inputSt} />
-        </div>
-        <div style={{ flex: "0 0 130px" }}>
-          <label style={labelSt}>Frequency</label>
-          <select value={frequency} onChange={e => setFrequency(e.target.value)} style={selectSt}>
-            {FREQ_OPTS.map(f => <option key={f} value={f}>{f}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <div style={rowSt}>
-        <div style={{ flex: 1 }}>
-          <label style={labelSt}>Start Month</label>
-          <select value={invStartM} onChange={e => setInvStartM(Number(e.target.value))} style={selectSt}>
-            {MN.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={labelSt}>Start Year</label>
-          <select value={invStartY} onChange={e => setInvStartY(Number(e.target.value))} style={selectSt}>
-            {yearOpts.map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={labelSt}>No. of Premiums</label>
-          <input value={invCount} onChange={e => setInvCount(Math.max(1, parseInt(e.target.value) || 1))} inputMode="numeric" style={inputSt} />
-        </div>
-      </div>
-
-      <div style={{ marginBottom: 10 }}>
-        <label style={labelSt}>Maturity Amount (₹, optional)</label>
-        <input value={matAmtRaw} onChange={e => setMatAmtRaw(e.target.value)} placeholder="Leave blank if unknown (e.g. ULIP)" inputMode="decimal" style={inputSt} />
-      </div>
-
-      <button onClick={() => setShowPayouts(p => !p)} style={{ fontSize: 12, fontWeight: 600, color: C_PURPLE, background: "none", border: "none", cursor: "pointer", padding: "0 0 10px", display: "flex", alignItems: "center", gap: 4 }}>
-        {showPayouts ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        {showPayouts ? "Hide" : "Add"} intermediate payouts (money-back / partial withdrawals)
-      </button>
-
-      {showPayouts && (
-        <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 10, marginBottom: 10 }}>
-          <div style={rowSt}>
-            <div style={{ flex: 1 }}>
-              <label style={labelSt}>Payout Amount (₹)</label>
-              <input value={withAmtRaw} onChange={e => setWithAmtRaw(e.target.value)} placeholder="Per payout" inputMode="decimal" style={inputSt} />
-            </div>
-            <div style={{ flex: "0 0 130px" }}>
-              <label style={labelSt}>Frequency</label>
-              <select value={withFreq} onChange={e => setWithFreq(e.target.value)} style={selectSt}>
-                {FREQ_OPTS.map(f => <option key={f} value={f}>{f}</option>)}
-              </select>
-            </div>
-          </div>
-          <div style={rowSt}>
-            <div style={{ flex: 1 }}>
-              <label style={labelSt}>First Payout Month</label>
-              <select value={withStartM} onChange={e => setWithStartM(Number(e.target.value))} style={selectSt}>
-                {MN.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-              </select>
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={labelSt}>First Payout Year</label>
-              <select value={withStartY} onChange={e => setWithStartY(Number(e.target.value))} style={selectSt}>
-                {yearOpts.map(y => <option key={y} value={y}>{y}</option>)}
-              </select>
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={labelSt}>No. of Payouts</label>
-              <input value={withCount} onChange={e => setWithCount(Math.max(0, parseInt(e.target.value) || 0))} inputMode="numeric" style={inputSt} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        <button onClick={onCancel} style={{ padding: "8px 16px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 600, background: "var(--chip-bg)", border: "1px solid var(--card-border)", color: "var(--text-secondary)", cursor: "pointer" }}>
-          Cancel
-        </button>
-        <button onClick={save} style={{ padding: "8px 16px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, background: C_PURPLE, border: "none", color: "var(--button-text)", cursor: "pointer" }}>
-          {initial ? "Save Changes" : "Add Policy"}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHEDULED TRANSACTIONS CARD  •  Prepayment & SIP extras reminder
@@ -1451,8 +1283,8 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         </div>
       </div>
 
-      {/* ── Current Holdings (MF & RD) ── */}
-      {secToggle("holdings", "Current Holdings", "AUTO", "var(--color-green)", nonFdSipTotal, "var(--color-green)")}
+      {/* ── Mutual Fund / RD Holdings ── */}
+      {secToggle("holdings", "Mutual Fund / RD Holdings", "AUTO", "var(--color-green)", nonFdSipTotal, "var(--color-green)")}
       {secOpen.holdings && (nonFdSipItems.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
           {nonFdSipItems.map(item => {
@@ -1536,8 +1368,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const [sM, sY]    = (item.startDate || "0-2026").split("-").map(Number);
             const startLabel  = `${MN[sM]} ${sY}`;
             const totalMonths = (item.durationYears || 0) * 12 + (item.durationMonths || 0);
-            const r           = emr(item.returnRate || 0, item.compounding ?? "quarterly");
-            const maturityVal = (item.lumpsum || 0) * Math.pow(1 + r, totalMonths);
+            const maturityVal = fdMaturityValue(item.lumpsum || 0, item.returnRate || 0, totalMonths, item.compounding ?? "quarterly");
             const matureLabel = totalMonths > 0 ? `${MN[(sM + totalMonths) % 12]} ${sY + Math.floor((sM + totalMonths) / 12)}` : null;
             const compLabel   = { monthly: "monthly", quarterly: "quarterly", semiannual: "semi-annual", annual: "annual" }[item.compounding ?? "quarterly"] ?? "quarterly";
             const interest    = currentVal - (item.lumpsum || 0);
@@ -1576,6 +1407,41 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       ) : (
         <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>No FDs saved yet — add a Fixed Deposit from the Instruments tab.</div>
       ))}
+
+      {/* ── RETIRALS ── */}
+      {retiralsItems.length > 0 && <>
+        <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+        {secToggle("retirals", "RETIRALS", "AUTO", C_AMB, retiralsTotal, C_AMB)}
+        {secOpen.retirals && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
+            {retiralsItems.map(item => {
+              const currentVal  = sipCurrentValue(item, navMap, now);
+              const isEPF       = item.id === "__epf_auto__";
+              const accentCol   = "var(--accent-primary)";
+              const badgeLabel  = isEPF ? "EPF" : "NPS";
+              return (
+                <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{item.name}</span>
+                        <span style={{ background: accentCol + "22", color: accentCol, fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{badgeLabel}</span>
+                      </div>
+                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+                        {cur(item.monthlySIP || 0)}/mo · {item.years ?? 30}yr horizon
+                      </div>
+                    </div>
+                    <div style={{ flexShrink: 0, textAlign: "right" }}>
+                      <div style={{ color: accentCol, fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
+                      <div style={{ color: "var(--text-muted)", fontSize: 10 }}>est. today</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </>}
 
       {/* ── Stock Portfolio ── */}
       <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
@@ -1747,10 +1613,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
       )}
       {/* Add stock: search → pick → enter units + optional avg cost */}
       {!pendingStock && !stockSearch && (
-        <button onClick={() => setStockSearch({ query: "", results: [], loading: false })}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+        <AddItemButton onClick={() => setStockSearch({ query: "", results: [], loading: false })} style={{ marginBottom: 4 }}>
           + Add Stock / ETF
-        </button>
+        </AddItemButton>
       )}
       {stockSearch && !pendingStock && (
         <div style={{ marginBottom: 10 }}>
@@ -1800,14 +1665,10 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button onClick={addStock}
-              style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
-              Add to Portfolio
-            </button>
-            <button onClick={() => { setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockPurchaseDate(""); setStockSearch(null); }}
-              style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
+            <PrimaryButton onClick={addStock} style={{ flex: 1 }}>Add to Portfolio</PrimaryButton>
+            <SecondaryButton onClick={() => { setPendingStock(null); setStockUnits(""); setStockAvgCost(""); setStockPurchaseDate(""); setStockSearch(null); }}>
               Cancel
-            </button>
+            </SecondaryButton>
           </div>
         </div>
       )}
@@ -1860,10 +1721,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           </div>
         )}
         {!showGoldForm ? (
-          <button onClick={() => setShowGoldForm(true)}
-            style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
-            + Add Gold Holding
-          </button>
+          <AddItemButton onClick={() => setShowGoldForm(true)} style={{ marginBottom: 4 }}>+ Add Gold Holding</AddItemButton>
         ) : (
           <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -1898,66 +1756,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               </div>
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-              <button onClick={addGold}
-                style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
-                Add Gold Holding
-              </button>
-              <button onClick={() => { setShowGoldForm(false); setGoldLabel(""); setGoldGrams(""); setGoldKarat(22); }}
-                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
-                Cancel
-              </button>
+              <PrimaryButton onClick={addGold} style={{ flex: 1 }}>Add Gold Holding</PrimaryButton>
+              <SecondaryButton onClick={() => { setShowGoldForm(false); setGoldLabel(""); setGoldGrams(""); setGoldKarat(22); }}>Cancel</SecondaryButton>
             </div>
-          </div>
-        )}
-      </>}
-
-      {/* ── Outstanding Loans ── */}
-      {loanItems.length > 0 && (
-        <>
-          <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-          {secToggle("loans", "Outstanding Loan Balances", "AUTO · EST.", C_BLUE, totalLiabilities, C_RED)}
-          {secOpen.loans && (
-            <>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal based on loan start date and today's date.</div>
-              {loanBalances.map((lb, idx) => (
-                <KVRow key={idx} label={lb.name} value={lb.remaining > 0 ? `−${lakh(lb.remaining)}` : "Paid off"} col={lb.remaining > 0 ? C_RED : C_GRN} />
-              ))}
-            </>
-          )}
-        </>
-      )}
-
-      {/* ── RETIRALS ── */}
-      {retiralsItems.length > 0 && <>
-        <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
-        {secToggle("retirals", "RETIRALS", "AUTO", C_AMB, retiralsTotal, C_AMB)}
-        {secOpen.retirals && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
-            {retiralsItems.map(item => {
-              const currentVal  = sipCurrentValue(item, navMap, now);
-              const isEPF       = item.id === "__epf_auto__";
-              const accentCol   = "var(--accent-primary)";
-              const badgeLabel  = isEPF ? "EPF" : "NPS";
-              return (
-                <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: `3px solid ${accentCol}`, borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                        <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{item.name}</span>
-                        <span style={{ background: accentCol + "22", color: accentCol, fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{badgeLabel}</span>
-                      </div>
-                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
-                        {cur(item.monthlySIP || 0)}/mo · {item.years ?? 30}yr horizon
-                      </div>
-                    </div>
-                    <div style={{ flexShrink: 0, textAlign: "right" }}>
-                      <div style={{ color: accentCol, fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>
-                      <div style={{ color: "var(--text-muted)", fontSize: 10 }}>est. today</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
       </>}
@@ -2002,10 +1803,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           </div>
         )}
         {!showCryptoForm ? (
-          <button onClick={() => setShowCryptoForm(true)}
-            style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
-            + Add Crypto
-          </button>
+          <AddItemButton onClick={() => setShowCryptoForm(true)} style={{ marginBottom: 4 }}>+ Add Crypto</AddItemButton>
         ) : (
           <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -2032,14 +1830,8 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-              <button onClick={addCrypto}
-                style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
-                Add to Portfolio
-              </button>
-              <button onClick={() => { setShowCryptoForm(false); setCryptoSymbol("BTC"); setCryptoUnits(""); setCryptoCustomSymbol(""); }}
-                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
-                Cancel
-              </button>
+              <PrimaryButton onClick={addCrypto} style={{ flex: 1 }}>Add to Portfolio</PrimaryButton>
+              <SecondaryButton onClick={() => { setShowCryptoForm(false); setCryptoSymbol("BTC"); setCryptoUnits(""); setCryptoCustomSymbol(""); }}>Cancel</SecondaryButton>
             </div>
           </div>
         )}
@@ -2113,9 +1905,25 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           {HOLDING_CATEGORIES.filter(c => !c.hidden).map(c => <option key={c.value} value={c.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{c.label}</option>)}
         </select>
         <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addHolding()} placeholder="₹ Amount" inputMode="numeric" style={{ ...inputSt, flex: "1 1 90px" }} />
-        <button onClick={addHolding} style={{ flexShrink: 0, background: SNAP_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
+        <PrimaryButton onClick={addHolding}>+ Add</PrimaryButton>
       </div>
       </>}
+
+      {/* ── Outstanding Loans ── */}
+      {loanItems.length > 0 && (
+        <>
+          <div style={{ borderTop: "1px solid var(--row-border)", margin: "12px 0" }} />
+          {secToggle("loans", "Outstanding Loan Balances", "AUTO · EST.", C_BLUE, totalLiabilities, C_RED)}
+          {secOpen.loans && (
+            <>
+              <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal based on loan start date and today's date.</div>
+              {loanBalances.map((lb, idx) => (
+                <KVRow key={idx} label={lb.name} value={lb.remaining > 0 ? `−${lakh(lb.remaining)}` : "Paid off"} col={lb.remaining > 0 ? C_RED : C_GRN} />
+              ))}
+            </>
+          )}
+        </>
+      )}
 
       {/* ── Net Worth Summary ── */}
       {(() => {
@@ -2244,15 +2052,6 @@ function monthDiff(id) {
 }
 
 // ── Month rollover helpers ─────────────────────────────────────────────────────
-function computeMissedMonths(lastRolledOverMonth) {
-  if (!lastRolledOverMonth) return [];
-  const missed = [];
-  let mid = nextMonthId(lastRolledOverMonth);
-  const cur = currentMonthId();
-  while (mid <= cur) { missed.push(mid); mid = nextMonthId(mid); }
-  return missed;
-}
-
 function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings }) {
   let obAdjustment = 0;
   const missedWithdrawals = {}; // { [monthId]: [{ name, amount }] }
@@ -2265,13 +2064,24 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
     let extraInvestments = [...(item.extraInvestments || [])];
     let extraWithdrawals = [...(item.extraWithdrawals || [])];
     const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
+    // EPF credits interest once a year at end of financial year (March). NPS is market-linked — no fixed rate.
+    const isEPF = item.id === "__epf_auto__";
+    const epfAnnualRate = isEPF ? (item.returnRate || 8.25) / 100 : 0;
 
     for (const m of missedMonths) {
       const [y, mo] = m.split("-").map(Number);
 
       if ((item.monthlySIP || 0) > 0 && isActiveInMonth(item, m)) {
-        if (nav) units += item.monthlySIP / nav;
-        else     lumpsum += item.monthlySIP;
+        if (nav) {
+          units += item.monthlySIP / nav;
+        } else {
+          lumpsum += item.monthlySIP;
+        }
+      }
+
+      // EPF interest is credited once at end of financial year (March)
+      if (isEPF && mo === 3) {
+        lumpsum *= (1 + epfAnnualRate);
       }
 
       const toApply = extraInvestments.filter(e => e.type === "onetime" && !e.applied && e.year === y && e.month === mo);
@@ -2323,8 +2133,21 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
   const n = missedMonths.length;
   const curLabel = monthLabel(effectiveNow ?? currentMonthId());
 
+  // EPF / NPS shown separately from regular SIPs
+  const retiralContribs = sipItems.filter(item =>
+    (item.id === "__epf_auto__" || item.id === "__nps_auto__") && (item.monthlySIP || 0) > 0
+  ).flatMap(item => {
+    const activeMonths = missedMonths.filter(m => isActiveInMonth(item, m));
+    if (!activeMonths.length) return [];
+    const totalAmt = item.monthlySIP * activeMonths.length;
+    const label = item.id === "__epf_auto__" ? "EPF Corpus" : "NPS Corpus";
+    return [{ name: label, totalAmt, months: activeMonths.length }];
+  });
+
   const sipContribs = sipItems.filter(item =>
-    item.mode !== "fd" && item.mode !== "rd" && (item.monthlySIP || 0) > 0
+    item.mode !== "fd" && item.mode !== "rd" &&
+    item.id !== "__epf_auto__" && item.id !== "__nps_auto__" &&
+    (item.monthlySIP || 0) > 0
   ).flatMap(item => {
     const activeMonths = missedMonths.filter(m => isActiveInMonth(item, m));
     if (!activeMonths.length) return [];
@@ -2434,13 +2257,30 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
         </div>
 
         {/* What will be updated */}
-        {(sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || loanPrepayPreviews.length > 0) && (
+        {(retiralContribs.length > 0 || sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || loanPrepayPreviews.length > 0) && (
           <div style={{ marginTop: 16 }}>
             <div style={sectionHead}>What will be updated</div>
 
-            {sipContribs.length > 0 && (
+            {retiralContribs.length > 0 && (
               <>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
+                  EPF / NPS contributions {n > 1 ? `(×${n} months, with interest)` : "(with interest)"}
+                </div>
+                {retiralContribs.map((s, i) => (
+                  <div key={i} style={rowStyle}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{s.name}</span>
+                    <span style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                      +{fmtAmt(s.totalAmt)}
+                      <br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>compounded into corpus</span>
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {sipContribs.length > 0 && (
+              <>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: retiralContribs.length > 0 ? 10 : 0, marginBottom: 4 }}>
                   SIP monthly contributions {n > 1 ? `(×${n} months)` : ""}
                 </div>
                 {sipContribs.map((s, i) => (
@@ -2554,12 +2394,8 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
 
         {/* Actions */}
         <div style={{ display: "flex", gap: 10, marginTop: 22, justifyContent: "flex-end" }}>
-          <button onClick={onDismiss} style={{ padding: "9px 18px", borderRadius: "var(--radius-md)", border: "1px solid var(--row-border)", background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-            Remind me later
-          </button>
-          <button onClick={handleConfirm} style={{ padding: "9px 20px", borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-primary)", color: "var(--button-text)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-            Complete Rollover
-          </button>
+          <SecondaryButton onClick={onDismiss}>Remind me later</SecondaryButton>
+          <PrimaryButton onClick={handleConfirm}>Complete Rollover</PrimaryButton>
         </div>
       </div>
     </div>
@@ -2754,8 +2590,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       const matYear  = sY + Math.floor((sM0 + totalMonths) / 12);
       const matMonth = (sM0 + totalMonths) % 12 + 1; // 1-based
       if (matYear !== viewY || matMonth !== viewM) continue;
-      const r          = emr(sip.returnRate || 0, sip.compounding ?? "quarterly");
-      const maturityVal = (sip.lumpsum || 0) * Math.pow(1 + r, totalMonths);
+      const maturityVal = fdMaturityValue(sip.lumpsum || 0, sip.returnRate || 0, totalMonths, sip.compounding ?? "quarterly");
       const interest   = maturityVal - (sip.lumpsum || 0);
       const taxRate    = (sip.taxSlab ?? 30) / 100;
       const afterTax   = maturityVal - interest * taxRate;
@@ -3388,7 +3223,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 onClick={() => onRolloverTo && onRolloverTo(selectedMonthId)}
                 title="Simulate this month as current — triggers rollover from your last confirmed month"
                 style={{ padding: "3px 9px", fontSize: 10, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "1px solid rgba(var(--accent-primary-rgb),0.25)", background: "rgba(var(--accent-primary-rgb),0.07)", color: "var(--color-green)", cursor: "pointer", whiteSpace: "nowrap" }}>
-                🗓 Rollover to {monthLabel(selectedMonthId)}
+                <CalendarPlus size={11} style={{ flexShrink: 0 }} /> Rollover to {monthLabel(selectedMonthId)}
               </button>
             )}
           </div>
@@ -3400,7 +3235,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {isPastMonth && (
         <div style={{ paddingTop: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(var(--color-orange-rgb),0.06)", border: "1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16, fontSize: 12 }}>
-            <span style={{ fontSize: 15 }}>📋</span>
+            <Layers size={15} style={{ flexShrink: 0, color: "var(--color-orange)" }} />
             <span style={{ color: "var(--text-secondary)", flex: 1, lineHeight: 1.5 }}>Historical record — only extra income and expense items can be edited here. These are for reference only and do not affect any calculations.</span>
           </div>
 
@@ -3467,7 +3302,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
               <input value={exIncLabelInput} onChange={e => setExIncLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="Income label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
               <input value={exIncRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExIncRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
-              <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
+              <PrimaryButton onClick={addExtraIncome} size="sm">+ Income</PrimaryButton>
             </div>
           </div>
 
@@ -3484,7 +3319,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
               <input value={pastExpLabel} onChange={e => setPastExpLabel(e.target.value)} onKeyDown={e => { if (e.key !== "Enter") return; const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} placeholder="Expense label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--color-orange-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
               <input value={pastExpRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setPastExpRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => { if (e.key !== "Enter") return; const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--color-orange-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
-              <button onClick={() => { const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Expense</button>
+              <PrimaryButton onClick={() => { const amt = parseFloat(pastExpRawAmt.replace(/,/g, "")); if (!pastExpLabel.trim() || !(amt > 0)) return; updateSelectedRecord(rec => ({ ...rec, extraExpenses: [...(rec.extraExpenses || []), { id: Date.now(), label: pastExpLabel.trim(), amount: amt }] })); setPastExpLabel(""); setPastExpRawAmt(""); }} size="sm">+ Expense</PrimaryButton>
             </div>
           </div>
         </div>
@@ -3494,7 +3329,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       {!isYearly && monthOpeningBalance === null && !editOb && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.18)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16, fontSize: 12 }}>
           <span style={{ color: "var(--text-secondary)", flex: 1, lineHeight: 1.4 }}>Set an opening balance for {monthLabel(selectedMonthId)} to track closing balance.</span>
-          <button onClick={() => setEditOb(true)} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Set Balance</button>
+          <PrimaryButton onClick={() => setEditOb(true)} size="sm">Set Balance</PrimaryButton>
         </div>
       )}
       {/* Edit opening balance form */}
@@ -3509,8 +3344,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             inputMode="numeric"
             style={{ flex: "1 1 140px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
           />
-          <button onClick={setMonthOpeningBalance} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Save</button>
-          <button onClick={() => { setEditOb(false); setObRaw(""); }} style={{ flexShrink: 0, background: "transparent", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding: "8px 12px", color: "var(--text-muted)", fontSize: 12, cursor: "pointer" }}>Cancel</button>
+          <PrimaryButton onClick={setMonthOpeningBalance}>Save</PrimaryButton>
+          <SecondaryButton onClick={() => { setEditOb(false); setObRaw(""); }}>Cancel</SecondaryButton>
         </div>
       )}
 
@@ -3676,8 +3511,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                     <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                       <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(effectiveExpenses); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
                       <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(effectiveExpenses); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
-                      <button onClick={() => saveEditExp(effectiveExpenses)} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
-                      <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><X size={18} /></button>
+                      <PrimaryButton onClick={() => saveEditExp(effectiveExpenses)} size="sm" style={{ borderRadius: "var(--radius-sm)", padding: "4px 9px" }}><Check size={18} /></PrimaryButton>
+                      <DangerButton onClick={() => setEditingExp(null)} size="sm" style={{ borderRadius: "var(--radius-sm)", padding: "4px 9px" }}><X size={18} /></DangerButton>
                     </div>
                   </React.Fragment>
                 ) : (
@@ -3769,7 +3604,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addMonthExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
             <button onClick={() => { setAddAsInvest(p => !p); setAddAsLoanRepay(false); }} title={addAsInvest ? "Will be added as investment" : "Mark as investment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsInvest ? "rgba(var(--accent-primary-rgb),0.35)" : "var(--input-border)"}`, borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 700, fontSize: 11, background: addAsInvest ? "rgba(var(--accent-primary-rgb),0.12)" : "var(--input-bg)", color: addAsInvest ? "var(--color-green)" : "var(--text-muted)" }}>Invest</button>
             <button onClick={() => { setAddAsLoanRepay(p => !p); setAddAsInvest(false); }} title={addAsLoanRepay ? "Will be added as loan repayment" : "Mark as loan repayment"} style={{ flexShrink: 0, padding: "8px 10px", border: `1px solid ${addAsLoanRepay ? "var(--card-border)" : "var(--input-border)"}`, borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 700, fontSize: 11, background: "var(--input-bg)", color: addAsLoanRepay ? "var(--text-secondary)" : "var(--text-muted)" }}>Loan</button>
-            <button onClick={addMonthExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
+            <PrimaryButton onClick={addMonthExpense}>+ Add</PrimaryButton>
           </div>
           </>}
           {/* ── Buy Stocks (current month only) ─────────────────────────── */}
@@ -3794,10 +3629,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                 )}
                 {/* Add stock UI */}
                 {!bsPendingStock && !bsStockSearch && (
-                  <button onClick={() => setBsStockSearch({ query: "", results: [], loading: false })}
-                    style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(var(--accent-primary-rgb),0.08)", border: "1.5px dashed var(--accent-primary)", borderRadius: "var(--radius-md)", color: "var(--accent-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "7px 14px", marginBottom: 4 }}>
+                  <AddItemButton onClick={() => setBsStockSearch({ query: "", results: [], loading: false })} style={{ marginBottom: 4 }}>
                     + Add Stock / ETF
-                  </button>
+                  </AddItemButton>
                 )}
                 {bsStockSearch && !bsPendingStock && (
                   <div style={{ marginBottom: 10 }}>
@@ -3846,14 +3680,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       </div>
                     )}
                     <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                      <button onClick={addBsStock}
-                        style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", color: "var(--button-text)", cursor: "pointer", flex: 1, fontWeight: 700, padding: "8px 0" }}>
-                        Add to Portfolio
-                      </button>
-                      <button onClick={() => { setBsPendingStock(null); setBsStockUnits(""); setBsStockAvgCost(""); setBsStockSearch(null); }}
-                        style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", cursor: "pointer", padding: "8px 14px" }}>
-                        Cancel
-                      </button>
+                      <PrimaryButton onClick={addBsStock} style={{ flex: 1 }}>Add to Portfolio</PrimaryButton>
+                      <SecondaryButton onClick={() => { setBsPendingStock(null); setBsStockUnits(""); setBsStockAvgCost(""); setBsStockSearch(null); }}>Cancel</SecondaryButton>
                     </div>
                   </div>
                 )}
@@ -3884,8 +3712,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
                         <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
-                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
-                        <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><X size={18} /></button>
+                        <PrimaryButton onClick={() => saveEditExp()} size="sm" style={{ borderRadius: "var(--radius-sm)", padding: "4px 9px" }}><Check size={18} /></PrimaryButton>
+                        <DangerButton onClick={() => setEditingExp(null)} size="sm" style={{ borderRadius: "var(--radius-sm)", padding: "4px 9px" }}><X size={18} /></DangerButton>
                       </div>
                     </React.Fragment>
                   ) : (
@@ -3905,7 +3733,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input value={yLabelInput} onChange={e => setYLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="e.g. Car Insurance, Vacation" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
               <input value={yRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setYRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addYearlyExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
-              <button onClick={addYearlyExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
+              <PrimaryButton onClick={addYearlyExpense}>+ Add</PrimaryButton>
             </div>
             <InsuranceChips value={yAddInsType} onChange={setYAddInsType} />
             </>}
@@ -3931,8 +3759,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--card-bg-subtle)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "6px 10px" }}>
                         <input value={editingExp.label} onChange={ev => setEditingExp(p => ({ ...p, label: ev.target.value }))} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} autoFocus style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none", minWidth: 0 }} />
                         <input value={editingExp.rawAmt} onChange={ev => { const s = ev.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setEditingExp(p => ({ ...p, rawAmt: s ? fmtINR(s) : "" })); }} onKeyDown={ev => { if (ev.key === "Enter") saveEditExp(); if (ev.key === "Escape") setEditingExp(null); }} inputMode="numeric" style={{ flex: "0 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "4px 8px", outline: "none" }} />
-                        <button onClick={() => saveEditExp()} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><Check size={18} /></button>
-                        <button onClick={() => setEditingExp(null)} style={{ flexShrink: 0, background: "rgba(var(--accent-danger-rgb),0.1)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", borderRadius: "var(--radius-sm)", padding: "4px 9px", color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}><X size={18} /></button>
+                        <PrimaryButton onClick={() => saveEditExp()} size="sm" style={{ borderRadius: "var(--radius-sm)", padding: "4px 9px" }}><Check size={18} /></PrimaryButton>
+                        <DangerButton onClick={() => setEditingExp(null)} size="sm" style={{ borderRadius: "var(--radius-sm)", padding: "4px 9px" }}><X size={18} /></DangerButton>
                       </div>
                     </React.Fragment>
                   ) : (
@@ -3951,7 +3779,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input value={labelInput} onChange={e => setLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="e.g. Rent, Groceries" style={{ flex: "2 1 120px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
               <input value={rawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExpense()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 90px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }} />
-              <button onClick={addExpense} style={{ flexShrink: 0, background: DASH_GRAD, border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ Add</button>
+              <PrimaryButton onClick={addExpense}>+ Add</PrimaryButton>
             </div>
             <InsuranceChips value={addInsType} onChange={setAddInsType} />
             </>}
@@ -4130,7 +3958,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <input value={exIncLabelInput} onChange={e => setExIncLabelInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="Extra income label" style={{ flex: "2 1 110px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
                     <input value={exIncRawAmt} onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+$/.test(s)) setExIncRawAmt(s ? fmtINR(s) : ""); }} onKeyDown={e => e.key === "Enter" && addExtraIncome()} placeholder="₹ Amount" inputMode="numeric" style={{ flex: "1 1 80px", background: "var(--input-bg)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "7px 10px", outline: "none" }} />
-                    <button onClick={addExtraIncome} style={{ flexShrink: 0, background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 14px", color: "var(--button-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>+ Income</button>
+                    <PrimaryButton onClick={addExtraIncome} size="sm">+ Income</PrimaryButton>
                   </div>
                 </>
               )}
@@ -4146,12 +3974,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 const DASH_TABS = [
-  { id: "overview",     label: "Overview"      },
-  { id: "networth",     label: "Net Worth"     },
-  { id: "goals",        label: "Goals"         },
-  { id: "instruments",  label: "Instruments"   },
-  { id: "tax",          label: "Tax & Salary"  },
-  { id: "progress",     label: "Journey"       },
+  { id: "overview",     label: "Overview",     Icon: LayoutDashboard },
+  { id: "networth",     label: "Net Worth",    Icon: BarChart2       },
+  { id: "goals",        label: "Goals",        Icon: Target          },
+  { id: "instruments",  label: "Instruments",  Icon: Layers          },
+  { id: "tax",          label: "Tax & Salary", Icon: Calculator      },
+  { id: "progress",     label: "Journey",      Icon: Compass         },
 ];
 
 function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, onGenerate }) {
@@ -4236,7 +4064,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     return missed;
   }, [authLoaded, user, lastRolledOverMonth, effectiveNow, mockCurrentMonth]);
 
-  const needsRollover = missedMonths.length > 0 && !dismissedRollover;
+  // Explicitly wait for decryption to complete before showing the rollover modal.
+  // missedMonths is already guarded by lastRolledOverMonth===null, but dataLoading
+  // makes the intent clear and prevents any timing race on first mount.
+  const needsRollover = !dataLoading && missedMonths.length > 0 && !dismissedRollover;
 
   const removeNewTax = () => setDashboardState(p => {
     const next = { ...p, newTax: null };
@@ -4412,15 +4243,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     return Math.round(npsItem?.monthlySIP ?? 0);
   }, [sipItems]);
 
+  // Use selectedMonthId so goal projections and corpus values update as the user
+  // navigates to past/future months — not locked to effectiveNow.
   const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
-    const d = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
+    const d = new Date((selectedMonthId ?? effectiveNow) + "-01");
     return computeRetirementCorpora(holdings, null, sipItems, d);
-  }, [holdings, sipItems, effectiveNow]);
+  }, [holdings, sipItems, selectedMonthId, effectiveNow]);
 
   const sipCurrentValues = useMemo(() => {
-    const d = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
+    const d = new Date((selectedMonthId ?? effectiveNow) + "-01");
     return sipItems.map(item => sipCurrentValue(item, navMap, d));
-  }, [sipItems, navMap, effectiveNow]);
+  }, [sipItems, navMap, selectedMonthId, effectiveNow]);
 
   function openReport() {
     const html = generateFinancialReport({
@@ -4950,52 +4783,69 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
         <>
             {/* ── Tab bar ─────────────────────────────────────────────── */}
-            <div className="fc-tabs" style={{ display: "flex", gap: 4, marginBottom: 22, borderBottom: "1.5px solid var(--row-border)", paddingBottom: 0, overflowX: "auto", alignItems: "flex-end" }}>
-              {DASH_TABS.map(tab => {
-                const active = activeTab === tab.id;
-                return (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    style={{
-                      padding: isMobile ? "8px 12px" : "9px 18px",
-                      border: "none",
-                      borderBottom: active ? "2.5px solid " + ACCENT : "2.5px solid transparent",
-                      background: "none",
-                      color: active ? ACCENT : "var(--text-muted)",
-                      fontWeight: active ? 800 : 600,
-                      fontSize: isMobile ? 12 : 13,
-                      cursor: "pointer",
-                      borderRadius: "6px 6px 0 0",
-                      transition: "color 0.15s",
-                      whiteSpace: "nowrap",
-                    }}>
-                    {tab.label}
+            <div style={{ position: "relative", marginBottom: 22 }}>
+              {/* Right-edge fade — signals more tabs when bar overflows on narrow screens */}
+              <div style={{ position: "absolute", right: 0, top: 0, bottom: 2, width: 48, background: "linear-gradient(to right, transparent, var(--card-bg))", pointerEvents: "none", zIndex: 1 }} />
+              <div className="fc-tabs" style={{ display: "flex", gap: 0, borderBottom: "1.5px solid var(--row-border)", overflowX: "auto", alignItems: "flex-end", scrollbarWidth: "none", msOverflowStyle: "none" }}>
+                {DASH_TABS.map(tab => {
+                  const active = activeTab === tab.id;
+                  const { Icon } = tab;
+                  return (
+                    <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                      style={{
+                        padding: isMobile ? (active ? "8px 12px" : "8px 10px") : "9px 18px",
+                        border: "none",
+                        borderBottom: active ? "2.5px solid " + ACCENT : "2.5px solid transparent",
+                        background: "none",
+                        color: active ? ACCENT : "var(--text-muted)",
+                        fontWeight: active ? 800 : 600,
+                        fontSize: isMobile ? 12 : 13,
+                        cursor: "pointer",
+                        borderRadius: "6px 6px 0 0",
+                        transition: "color 0.15s",
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: isMobile ? (active ? 5 : 0) : 6,
+                      }}>
+                      <Icon size={isMobile ? 17 : 15} strokeWidth={active ? 2.5 : 2} />
+                      {/* Desktop: always show label. Mobile: show only for active tab */}
+                      {(!isMobile || active) && <span>{tab.label}</span>}
+                    </button>
+                  );
+                })}
+                <div style={{ flex: 1 }} />
+                {isAdmin && mockCurrentMonth && (
+                  <button
+                    onClick={() => {
+                      setDashboardState(rolloverSnapshot);
+                      setMockCurrentMonth(null);
+                      setRolloverSnapshot(null);
+                      setDismissedRollover(false);
+                    }}
+                    title="Restore state from before the rollover test"
+                    style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", background: "rgba(var(--accent-danger-rgb),0.07)", color: "var(--accent-danger)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    ↺ Reset Test (back to {monthLabel(currentMonthId())})
                   </button>
-                );
-              })}
-              <div style={{ flex: 1 }} />
-              <button
-                onClick={() => setExportModalOpen(true)}
-                style={{ marginBottom: 6, padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 99, border: "1px solid var(--row-border)", background: "var(--card-bg-subtle)", color: "var(--text-muted)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}>
-                <FileDown size={12} /> Export
-              </button>
-              {isAdmin && mockCurrentMonth && (
-                <button
-                  onClick={() => {
-                    setDashboardState(rolloverSnapshot);
-                    setMockCurrentMonth(null);
-                    setRolloverSnapshot(null);
-                    setDismissedRollover(false);
-                  }}
-                  title="Restore state from before the rollover test"
-                  style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", background: "rgba(var(--accent-danger-rgb),0.07)", color: "var(--accent-danger)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
-                  ↺ Reset Test (back to {monthLabel(currentMonthId())})
-                </button>
-              )}
+                )}
+              </div>
             </div>
 
             {/* ── Overview tab ────────────────────────────────────────── */}
             {activeTab === "overview" && (
               <>
+                {/* Export button — top-right of Overview, always accessible */}
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                  <button
+                    onClick={() => setExportModalOpen(true)}
+                    style={{ display: "flex", alignItems: "center", gap: 6, padding: isMobile ? "7px 12px" : "7px 14px", fontSize: isMobile ? 12 : 12, fontWeight: 700, borderRadius: "var(--radius-md)", border: "1px solid var(--row-border)", background: "var(--card-bg-subtle)", color: "var(--text-secondary)", cursor: "pointer", transition: "border-color 0.15s, color 0.15s" }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--accent-primary)"; e.currentTarget.style.color = "var(--text-primary)"; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--row-border)"; e.currentTarget.style.color = "var(--text-secondary)"; }}>
+                    <FileDown size={14} />
+                    {isMobile ? "Export PDF" : "Export Financial Report"}
+                  </button>
+                </div>
                 <BudgetSummaryCard
                   newR={newR}
                   oldR={oldR}
@@ -5084,6 +4934,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   goals={goals}
                   bankBalance={bankBalance}
                   goalFundingPcts={hsGoalFunding}
+                  cryptoPriceMap={cryptoPriceMap}
+                  goldData={goldData}
                   onInsightGenerated={() => {
                     setDashboardState(prev => ({ ...prev, aiInsightCount: (prev.aiInsightCount || 0) + 1 }));
                   }}
@@ -5134,6 +4986,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   pfCurrentValue={pfCurrentValue}
                   npsCurrentValue={npsCurrentValue}
                   sipCurrentValues={sipCurrentValues}
+                  goldItems={holdings.golds || []}
+                  goldData={goldData}
+                  cryptoItems={holdings.cryptos || []}
+                  cryptoPriceMap={cryptoPriceMap}
                 />
               </>
             )}
@@ -5225,16 +5081,14 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 {/* Policy / Insurance Plans */}
                 <BlockLabel>Policy / Insurance Plans ({policyItems.length}/{MAX_SLOTS})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => policyItems.length < MAX_SLOTS && onAddPolicy?.()} disabled={policyItems.length >= MAX_SLOTS}
+                  <PrimaryButton
+                    onClick={() => onAddPolicy?.()}
+                    disabled={policyItems.length >= MAX_SLOTS}
                     title={policyItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
-                    style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
-                      cursor: policyItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: policyItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
-                      color: policyItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
-                      border: policyItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
-                      opacity: policyItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    size="sm"
+                  >
                     {policyItems.length >= MAX_SLOTS ? `Policy (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Policy (${policyItems.length}/${MAX_SLOTS})`}
-                  </button>
+                  </PrimaryButton>
                 </div>
                 {policyItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -5281,7 +5135,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                         borderRadius: "var(--radius-lg)", padding: "16px 20px", marginBottom: 16,
                         display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                         <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: winnerGrad, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <TrophyIcon size={20} />
+                          <Trophy size={20} />
                         </div>
                         <div>
                           <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>{winnerLabel} is better for you</div>

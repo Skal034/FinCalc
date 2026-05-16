@@ -171,7 +171,13 @@ export const MILESTONES = [
     id: "first_crypto", name: "Digital Asset", annual: false, hidden: false,
     category: "journey", tone: "positive", iconName: "Cpu",
     narrative: "Your first crypto holding — the alternative begins.",
-    check: { type: "count", field: "holdings.items", category: "crypto", operator: ">=", value: 1 },
+    check: { type: "count", field: "holdings.cryptos", operator: ">=", value: 1 },
+  },
+  {
+    id: "first_gold", name: "Gold Tracked", annual: false, hidden: false,
+    category: "journey", tone: "positive", iconName: "Gem",
+    narrative: "Your first gold holding on record — a timeless store of value.",
+    check: { type: "count", field: "holdings.golds", operator: ">=", value: 1 },
   },
   {
     id: "first_emergency_fund", name: "Safety Net Started", annual: false, hidden: false,
@@ -402,6 +408,26 @@ export const MILESTONES = [
     category: "financial", tone: "positive", iconName: "Cpu",
     narrative: "₹5 lakh in crypto holdings.",
     check: { type: "derived", field: "holdingByCategory.crypto", operator: ">=", value: 500000 },
+  },
+
+  // ─── HOLDINGS — GOLD (3 levels, permanent) ────────────────────────────────
+  {
+    id: "gold_50k", name: "Gold Stacked", annual: false, hidden: false,
+    category: "financial", tone: "positive", iconName: "Gem",
+    narrative: "₹50,000 in physical gold — a time-tested hedge begins.",
+    check: { type: "derived", field: "holdingByCategory.gold", operator: ">=", value: 50000 },
+  },
+  {
+    id: "gold_5l", name: "Gold Hoard", annual: false, hidden: false,
+    category: "financial", tone: "positive", iconName: "Gem",
+    narrative: "₹5 lakh in gold — a meaningful store of value.",
+    check: { type: "derived", field: "holdingByCategory.gold", operator: ">=", value: 500000 },
+  },
+  {
+    id: "gold_10l", name: "Gold Reserve", annual: false, hidden: false,
+    category: "financial", tone: "positive", iconName: "Gem",
+    narrative: "₹10 lakh in gold. A rare level of physical asset commitment.",
+    check: { type: "derived", field: "holdingByCategory.gold", operator: ">=", value: 1000000 },
   },
 
   // ─── HOLDINGS — EMERGENCY FUND (3 levels, permanent) ─────────────────────

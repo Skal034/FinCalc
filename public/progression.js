@@ -97,6 +97,10 @@ function _evalCheck(check, ctx) {
         if (check.category) items = items.filter(i => i.category === check.category);
       } else if (check.field === "holdings.stocks") {
         items = ctx.state.holdings?.stocks ?? [];
+      } else if (check.field === "holdings.cryptos") {
+        items = ctx.state.holdings?.cryptos ?? [];
+      } else if (check.field === "holdings.golds") {
+        items = ctx.state.holdings?.golds ?? [];
       } else if (check.field === "sipItems") {
         items = (ctx.state.sip ?? []).filter(i => i.mode !== "fd" && i.id !== "__epf_auto__" && i.id !== "__nps_auto__");
       } else if (check.field === "fdItems") {

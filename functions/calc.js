@@ -533,11 +533,11 @@ function matchExtra(e, yr, m) {
   return false;
 }
 
+// KEEP IN SYNC with public/calc-engine.js effectiveMonthlyRate()
 function effectiveMonthlyRate(annualRate, compounding) {
   const r = annualRate / 100;
   const freqMap = { monthly: 12, quarterly: 4, halfyearly: 2, yearly: 1 };
   const f = freqMap[compounding] ?? 4;
-  // (1 + r/f)^(f/12) - 1  =>  effective rate per month
   return Math.pow(1 + r / f, f / 12) - 1;
 }
 
@@ -997,7 +997,7 @@ function getRemainingBalance(loanItem) {
 
 // ── AI PROMPT BUILDER ─────────────────────────────────────────────────────────
 
-function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes, goals, bankBalance, goalFundingPcts }) {
+function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems, yearlyExpenses, epfMonthly, holdings, otherIncomes, yearlyOtherIncomes, goals, bankBalance, goalFundingPcts, cryptoPriceMap, goldData }) {
   const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
   // ── Income & cash-flow computations ──────────────────────────────────────────
@@ -1127,22 +1127,50 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
   ].filter(Boolean).join("\n");
 
   // ── Improved Net Worth ────────────────────────────────────────────────────────
+  const GOLD_TROY_TO_GRAM = 31.1035;
+  const GOLD_IMPORT_DUTY  = 1.15;
   const nwSipCap     = (sipItems  || []).reduce((s, i) => s + (i.lumpsum || 0), 0);
-  const nwHoldings   = holdings?.items  || [];
-  const nwStocks     = holdings?.stocks || [];
+  const nwHoldings   = holdings?.items   || [];
+  const nwStocks     = holdings?.stocks  || [];
+  const nwCryptos    = holdings?.cryptos || [];
+  const nwGolds      = holdings?.golds   || [];
   const nwTotalLiabilities = (loanItems || []).reduce((s, i) => s + getRemainingBalance(i), 0);
   const nwStockTotal = nwStocks
     .filter(s => s.units && s.avgCostINR)
     .reduce((s, st) => s + st.units * st.avgCostINR, 0);
+  const nwCryptoTotal = nwCryptos.reduce((s, c) => {
+    const d = (cryptoPriceMap || {})[c.symbol];
+    return s + (d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0);
+  }, 0);
+  const pricePerOz = goldData?.pricePerOz ?? 0;
+  const nwGoldTotal = nwGolds.reduce((s, g) =>
+    s + (g.grams ?? 0) * (pricePerOz / GOLD_TROY_TO_GRAM) * ((g.karat ?? 24) / 24) * GOLD_IMPORT_DUTY,
+  0);
   const nwTotalAssets = nwSipCap
     + nwHoldings.reduce((s, it) => s + (it.amount || 0), 0)
     + nwStockTotal
+    + nwCryptoTotal
+    + nwGoldTotal
     + (bankBalance || 0);
 
   const nwAssetLines = [
     nwSipCap > 0 && `  - Investment capital (SIP/FD/RD/EPF/NPS): ${fmt(nwSipCap)}`,
     ...nwStocks.filter(s => s.units && s.avgCostINR).map(s =>
       `  - ${s.symbol} — ${s.name}: ${s.units} units × ${fmt(s.avgCostINR)} avg = ${fmt(s.units * s.avgCostINR)} book value`),
+    ...nwCryptos.map(c => {
+      const d = (cryptoPriceMap || {})[c.symbol];
+      const val = d ? (d.priceINR ?? 0) * (c.units ?? 0) : null;
+      return val != null
+        ? `  - ${c.symbol} (crypto): ${c.units} units × ${fmt(d.priceINR)} = ${fmt(val)} (live INR price)`
+        : `  - ${c.symbol} (crypto): ${c.units} units (price unavailable)`;
+    }),
+    ...nwGolds.map(g => {
+      const pricePerGram = pricePerOz > 0 ? (pricePerOz / GOLD_TROY_TO_GRAM) * ((g.karat ?? 24) / 24) * GOLD_IMPORT_DUTY : 0;
+      const val = g.grams * pricePerGram;
+      return pricePerOz > 0
+        ? `  - Gold ${g.karat ?? 24}kt: ${g.grams}g × ${fmt(pricePerGram)}/g = ${fmt(val)} (live spot + duty)`
+        : `  - Gold ${g.karat ?? 24}kt: ${g.grams}g (live price unavailable)`;
+    }),
     ...nwHoldings.map(it => `  - ${it.label} [${it.category || "other"}]: ${fmt(it.amount)}`),
     (bankBalance > 0) && `  - Bank/liquid savings: ${fmt(bankBalance)} (${emergencyMonths} months of expenses)`,
   ].filter(Boolean).join("\n") || "  No assets recorded yet";

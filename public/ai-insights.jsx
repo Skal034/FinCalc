@@ -125,6 +125,8 @@ export default function AIInsightsCard({
   goals = [],
   bankBalance = 0,
   goalFundingPcts = [],
+  cryptoPriceMap = {},
+  goldData = null,
   onInsightGenerated,
 }) {
   const [insights,     setInsights]     = useState("");
@@ -185,6 +187,7 @@ export default function AIInsightsCard({
         expenseItems, yearlyExpenses, epfMonthly,
         holdings, otherIncomes, yearlyOtherIncomes,
         goals, bankBalance, goalFundingPcts,
+        cryptoPriceMap, goldData,
       }, (chunk) => {
         text += chunk;
         setInsights(text);

@@ -66,15 +66,6 @@ const DEFAULT_SIP_RESULT = {
   totalBankInterest: 0, totalBankInterestTax: 0,
 };
 
-// ── Effective monthly rate for a given annual rate + compounding:
-//    monthly: r/12 · quarterly: (1+r/4)^(1/3)−1 · HY: (1+r/2)^(1/6)−1 · yearly: (1+r)^(1/12)−1
-function effectiveMonthlyRate(annualRate, compounding) {
-  const r = annualRate / 100;
-  if (compounding === "quarterly")  return Math.pow(1 + r / 4, 1 / 3) - 1;
-  if (compounding === "halfyearly") return Math.pow(1 + r / 2, 1 / 6) - 1;
-  if (compounding === "yearly")     return Math.pow(1 + r,     1 / 12) - 1;
-  return r / 12; // monthly (default for SIP)
-}
 
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
 function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate, currentNAV, schemeCode }) {

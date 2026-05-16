@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// JOURNEY TAB  •  Streaks · Habit Board · Proximity Challenges · Timeline
+// JOURNEY TAB  •  Streaks · Habit Board · Proximity Challenges · Gallery
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useMemo } from "react";
@@ -12,8 +12,8 @@ import {
   Layers, CloudRain, AlertTriangle, Sunrise, RotateCcw, Smile,
   Calculator, Sparkles, FileText, CheckSquare,
 } from "lucide-react";
-import { Card, MilestoneToast } from "./shared-ui";
-import { MILESTONES, HABITS, getProximityHints, getCurrentFY } from "./progression.js";
+import { Card, MilestoneToast, SecondaryButton } from "./shared-ui";
+import { MILESTONES, HABITS, getProximityHints } from "./progression.js";
 
 export { MilestoneToast };
 
@@ -64,13 +64,6 @@ function catColor(category) {
     case "resilience":     return { bg: "rgba(var(--color-green-rgb),0.12)",  color: "var(--color-green)"  };
     default:               return { bg: "rgba(var(--accent-primary-rgb),0.1)", color: "var(--accent-primary)" };
   }
-}
-
-// ── Dot colours on the timeline ───────────────────────────────────────────────
-function dotColor(tone) {
-  if (tone === "difficult")  return "#64748b";
-  if (tone === "resilience") return "var(--color-green)";
-  return "var(--accent-primary)";
 }
 
 // ── Format earnedAt date ──────────────────────────────────────────────────────
@@ -204,32 +197,25 @@ function StreakRow({ streakDays, expenseStreakWeeks }) {
   );
 }
 
-// ── MilestoneCard (timeline item) ─────────────────────────────────────────────
+// ── MilestoneCard (gallery tile) ──────────────────────────────────────────────
 function MilestoneCard({ earned, def, isSealed }) {
-  const cc = catColor(def.category);
-  const dc = dotColor(def.tone);
-  const isDifficult   = def.tone === "difficult";
-  const isResilience  = def.tone === "resilience";
-  const cardBg = isDifficult
-    ? "rgba(100,116,139,0.05)"
-    : isResilience
-    ? "rgba(var(--color-green-rgb),0.05)"
-    : "rgba(var(--accent-primary-rgb),0.04)";
-  const cardBorder = isDifficult
-    ? "1px solid rgba(100,116,139,0.22)"
-    : isResilience
-    ? "1px solid rgba(var(--color-green-rgb),0.25)"
-    : "1px solid rgba(var(--accent-primary-rgb),0.18)";
+  const cc          = catColor(def.category);
+  const isDifficult  = def.tone === "difficult";
+  const isResilience = def.tone === "resilience";
+  const iconColor    = isDifficult ? "#64748b" : isResilience ? "var(--color-green)" : "var(--accent-primary)";
+  const iconBg       = isDifficult ? "rgba(100,116,139,0.15)" : isResilience ? "rgba(var(--color-green-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.12)";
+  const cardBg       = isDifficult ? "rgba(100,116,139,0.05)"               : isResilience ? "rgba(var(--color-green-rgb),0.05)"    : "rgba(var(--accent-primary-rgb),0.04)";
+  const cardBorder   = isDifficult ? "1px solid rgba(100,116,139,0.22)"     : isResilience ? "1px solid rgba(var(--color-green-rgb),0.25)" : "1px solid rgba(var(--accent-primary-rgb),0.18)";
 
   if (isSealed) {
     return (
       <div style={{
         background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-        borderRadius: "var(--radius-md)", padding: "10px 14px",
-        opacity: 0.5, display: "flex", alignItems: "center", gap: 10,
+        borderRadius: "var(--radius-md)", padding: "12px 14px",
+        opacity: 0.45, display: "flex", alignItems: "center", gap: 10, minHeight: 80,
       }}>
         <Lock size={14} color="var(--text-muted)" />
-        <span style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>
+        <span style={{ fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>
           A resilience milestone is waiting here.
         </span>
       </div>
@@ -237,23 +223,20 @@ function MilestoneCard({ earned, def, isSealed }) {
   }
 
   return (
-    <div style={{
-      background: cardBg, border: cardBorder,
-      borderRadius: "var(--radius-md)", padding: "11px 14px",
-    }}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{
-            width: 28, height: 28, borderRadius: "var(--radius-sm)", flexShrink: 0,
-            background: isDifficult ? "rgba(100,116,139,0.15)" : isResilience ? "rgba(var(--color-green-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.12)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}>
-            <MilestoneIcon name={def.iconName} size={14}
-              color={isDifficult ? "#64748b" : isResilience ? "var(--color-green)" : "var(--accent-primary)"} />
-          </div>
-          <span style={{ fontSize: 12, fontWeight: 800, color: "var(--text-primary)" }}>{def.name}</span>
+    <div style={{ background: cardBg, border: cardBorder, borderRadius: "var(--radius-md)", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 7 }}>
+      {/* Icon + name */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ width: 26, height: 26, borderRadius: "var(--radius-sm)", flexShrink: 0, background: iconBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <MilestoneIcon name={def.iconName} size={13} color={iconColor} />
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        <span style={{ fontSize: 12, fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.3 }}>{def.name}</span>
+      </div>
+      {/* Category badge + date + FY badge */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-full)", background: cc.bg, color: cc.color, flexShrink: 0 }}>
+          {CATEGORY_LABELS[def.category] ?? def.category}
+        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
           {earned.fy && (
             <span style={{ fontSize: 9, fontWeight: 700, color: "var(--text-muted)", background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: 4, padding: "1px 5px" }}>
               FY {earned.fy}
@@ -264,29 +247,19 @@ function MilestoneCard({ earned, def, isSealed }) {
           )}
         </div>
       </div>
-      <span style={{
-        fontSize: 9, fontWeight: 700, padding: "2px 7px",
-        borderRadius: "var(--radius-full)", marginBottom: 6, display: "inline-block",
-        background: cc.bg, color: cc.color,
-      }}>
-        {CATEGORY_LABELS[def.category] ?? def.category}
-      </span>
-      <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.5, marginTop: 4 }}>
+      {/* Narrative — clamped to 2 lines */}
+      <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
         {def.narrative}
       </div>
     </div>
   );
 }
 
-// ── JourneyTimeline ───────────────────────────────────────────────────────────
-function JourneyTimeline({ milestones }) {
-  const currentFY = getCurrentFY();
-
-  // Sealed resilience milestone defs (not yet earned)
-  const earnedIds = new Set(milestones.map(m => m.id));
+// ── JourneyGallery ────────────────────────────────────────────────────────────
+function JourneyGallery({ milestones }) {
+  const earnedIds  = new Set(milestones.map(m => m.id));
   const sealedDefs = MILESTONES.filter(m => m.hidden && !earnedIds.has(m.id));
 
-  // Sorted newest first (null earnedAt goes at the bottom)
   const sorted = [...milestones].sort((a, b) => {
     if (!a.earnedAt && !b.earnedAt) return 0;
     if (!a.earnedAt) return 1;
@@ -301,47 +274,19 @@ function JourneyTimeline({ milestones }) {
 
   if (!items.length) {
     return (
-      <div style={{
-        display: "flex", gap: 12, alignItems: "flex-start",
-        padding: "12px 0 4px",
-      }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 16, flexShrink: 0 }}>
-          <div style={{ width: 12, height: 12, borderRadius: "50%", background: "var(--chip-bg)", border: "2px solid var(--card-border)" }} />
-        </div>
-        <div style={{
-          background: "var(--chip-bg)", border: "1px solid var(--card-border)",
-          borderRadius: "var(--radius-md)", padding: "12px 16px", flex: 1,
-          fontSize: 12, color: "var(--text-muted)", fontStyle: "italic", lineHeight: 1.6,
-        }}>
-          Your financial journey starts here. Every milestone will appear on this timeline.
-        </div>
+      <div style={{ background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", padding: "24px 16px", textAlign: "center", fontSize: 12, color: "var(--text-muted)", fontStyle: "italic", lineHeight: 1.6 }}>
+        Your financial journey starts here. Every milestone will appear in this gallery.
       </div>
     );
   }
 
   return (
-    <div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
       {items.map((earned, i) => {
         const def = MILESTONES_MAP[earned.id];
         if (!def) return null;
-        const isSealed = earned._sealed;
-        const dc = dotColor(def.tone);
         return (
-          <div key={`${earned.id}-${earned.fy ?? ""}-${i}`} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 16, flexShrink: 0, paddingTop: 2 }}>
-              <div style={{
-                width: 12, height: 12, borderRadius: "50%", flexShrink: 0,
-                background: isSealed ? "var(--chip-bg)" : dc,
-                border: `2px solid ${isSealed ? "var(--card-border)" : dc}`,
-              }} />
-              {i < items.length - 1 && (
-                <div style={{ width: 2, flex: 1, minHeight: 16, background: "var(--row-border)", marginTop: 2, marginBottom: 2 }} />
-              )}
-            </div>
-            <div style={{ flex: 1, paddingBottom: i < items.length - 1 ? 12 : 0 }}>
-              <MilestoneCard earned={earned} def={def} isSealed={isSealed} />
-            </div>
-          </div>
+          <MilestoneCard key={`${earned.id}-${earned.fy ?? ""}-${i}`} earned={earned} def={def} isSealed={earned._sealed} />
         );
       })}
     </div>
@@ -426,29 +371,21 @@ export function JourneyTab({
       <HabitBoard habits={habits} onHabitTick={onHabitTick} />
       <ProximityChallenges hints={proximityHints} />
 
-      {/* Journey Timeline */}
+      {/* Journey Gallery */}
       <Card>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)" }}>Journey Timeline</div>
+            <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)" }}>Journey Gallery</div>
             <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
               {milestones.length} milestone{milestones.length !== 1 ? "s" : ""} earned
             </div>
           </div>
         </div>
-        <JourneyTimeline milestones={displayedMilestones} />
+        <JourneyGallery milestones={displayedMilestones} />
         {milestones.length > 10 && (
-          <button
-            onClick={() => setShowAll(p => !p)}
-            style={{
-              marginTop: 14, width: "100%", padding: "8px 0",
-              background: "none", border: "1px solid var(--card-border)",
-              borderRadius: "var(--radius-md)", cursor: "pointer",
-              fontSize: 12, fontWeight: 700, color: "var(--text-muted)",
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-            }}>
+          <SecondaryButton onClick={() => setShowAll(p => !p)} style={{ marginTop: 14, width: "100%" }}>
             {showAll ? <><ChevronUp size={14} /> Show less</> : <><ChevronDown size={14} /> Show all {milestones.length} milestones</>}
-          </button>
+          </SecondaryButton>
         )}
       </Card>
     </>

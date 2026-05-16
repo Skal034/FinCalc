@@ -10,9 +10,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
-import { cur, lakh, Card, Input, Slider, SmartTip } from "./shared-ui";
+import { cur, lakh, Card, Input, Slider, SmartTip, PrimaryButton, SecondaryButton, AddItemButton, Badge } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
 import { ChevronRight, ChevronDown, Pencil, X, CheckCircle2, Info } from "lucide-react";
+import { effectiveMonthlyRate, bankCurrentValue } from "./calc-engine.js";
 
 // ── Color palette (one per goal, cycles) ─────────────────────────────────────
 const GOAL_COLORS = [
@@ -23,7 +24,7 @@ const GOAL_COLORS = [
 // Growth % defaults by holding category value (mirroring HOLDING_CATEGORIES in dashboard.jsx)
 const HOLDING_GROWTH = {
   stocks: 12, property: 8, emergency: 4,
-  fd: 7, savings: 3.5, crypto: 15, other: 7,
+  fd: 7, savings: 3.5, crypto: 15, gold: 10, other: 7,
 };
 
 // ── Default new-goal shape ────────────────────────────────────────────────────
@@ -54,25 +55,9 @@ export function computeRetirementCorpora(holdings, _winner, sipItems = [], now =
   const pfYrs   = Math.max(1, epfItem?.years ?? h.retirementYears ?? 30);
   const npsYrs  = Math.max(1, npsItem?.years ?? h.retirementYears ?? 30);
 
-  // Compute current values using the same bankCurrentValue-like formula
-  const emr  = (rate, comp) => {
-    const r = rate / 100;
-    if (comp === "yearly") return Math.pow(1 + r, 1 / 12) - 1;
-    if (comp === "monthly") return r / 12;
-    return Math.pow(1 + r / 4, 1 / 3) - 1;
-  };
-  const bankVal = item => {
-    if (!item) return 0;
-    const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
-    const n = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
-    const r = emr(item.returnRate || 0, item.compounding ?? "yearly");
-    const lumpsumFV = (item.lumpsum || 0) * Math.pow(1 + r, n);
-    if (!r || !n) return lumpsumFV + (item.monthlySIP || 0) * n;
-    return lumpsumFV + (item.monthlySIP || 0) * (Math.pow(1 + r, n) - 1) / r;
-  };
-
-  const pfCurrentValue  = bankVal(epfItem);
-  const npsCurrentValue = bankVal(npsItem);
+  // EPF and NPS compound yearly by default — pass "yearly" as the fallback compounding
+  const pfCurrentValue  = epfItem ? bankCurrentValue(epfItem, now, "yearly") : 0;
+  const npsCurrentValue = npsItem ? bankCurrentValue(npsItem, now, "yearly") : 0;
 
   const pfRate    = (epfItem?.returnRate ?? 8.25) / 100;
   const npsRate   = (npsItem?.returnRate ?? 10) / 100;
@@ -329,7 +314,9 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
 }
 
 // Main goal-progress function — exported so dashboard can display summaries
-export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = []) {
+export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}) {
+  const GOLD_TROY_TO_GRAM = 31.1035;
+  const GOLD_IMPORT_DUTY  = 1.15;
   const now = new Date();
   const nowM = now.getFullYear() * 12 + now.getMonth();
 
@@ -439,6 +426,27 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         currentGross = allocVal;
         label        = precomp.label;
         breakdownSub = `${alloc.shares} of ${precomp.st.units || 0} shares`;
+      }
+    } else if (alloc.sourceType === "gold") {
+      const g = (goldItems || []).find(gl => String(gl.id) === String(alloc.sourceId));
+      if (g) {
+        const pricePerOz  = goldData?.pricePerOz ?? 0;
+        const pricePerGram = pricePerOz > 0
+          ? (pricePerOz / GOLD_TROY_TO_GRAM) * ((g.karat ?? 24) / 24) * GOLD_IMPORT_DUTY
+          : 0;
+        currentGross = (g.grams ?? 0) * pricePerGram;
+        grossValue   = currentGross * Math.pow(1 + HOLDING_GROWTH.gold / 100, goalYears);
+        label        = g.label || `Gold ${g.karat ?? 24}kt`;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+      }
+    } else if (alloc.sourceType === "crypto") {
+      const c = (cryptoItems || []).find(cr => String(cr.id) === String(alloc.sourceId));
+      if (c) {
+        const d = (cryptoPriceMap || {})[c.symbol];
+        currentGross = d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0;
+        grossValue   = currentGross * Math.pow(1 + HOLDING_GROWTH.crypto / 100, goalYears);
+        label        = c.label || c.symbol;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
       }
     }
 
@@ -821,7 +829,7 @@ const formatGoalDate = d => {
   return `${GOAL_DATE_MONTHS[m] ?? ""} ${y}`;
 };
 
-function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], onSave, onClose }) {
+function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, onSave, onClose }) {
   const [goal, setGoal] = useState(() => {
     if (initialGoal) return { ...initialGoal };
     const n = new Date();
@@ -850,10 +858,13 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
 
   // Build source list for allocation UI
   // EPF and NPS are represented exclusively via their SIP items (__epf_auto__ / __nps_auto__)
+  // Gold and crypto are included as manual-only sources (excluded from auto-allocation)
   const sources = [
     ...sipItems.map(s => ({ key: `sip_${s.id}`,     type: "sip",     id: s.id, label: s.name })),
     ...holdingItems.map(h  => ({ key: `holding_${h.id}`, type: "holding", id: h.id, label: h.label })),
-    ...(stockItems || []).map(st => ({ key: `stock_${st.id}`, type: "stock", id: st.id, label: st.name || st.symbol, purchaseDate: st.purchaseDate || null })),
+    ...(stockItems  || []).map(st => ({ key: `stock_${st.id}`,  type: "stock",  id: st.id,  label: st.name || st.symbol, purchaseDate: st.purchaseDate || null })),
+    ...(goldItems   || []).map(g  => ({ key: `gold_${g.id}`,    type: "gold",   id: g.id,   label: g.label || `Gold ${g.karat ?? 24}kt` })),
+    ...(cryptoItems || []).map(c  => ({ key: `crypto_${c.id}`,  type: "crypto", id: c.id,   label: c.label || c.symbol })),
   ];
 
   // ── Percent-based helpers (SIP / holding / EPF / NPS) ────────────────────
@@ -920,7 +931,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     });
   };
 
-  const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues);
+  const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap);
 
   return (
     <div
@@ -1017,7 +1028,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
         <div style={{ borderTop: "1px solid var(--row-border)", marginTop: 16, paddingTop: 16 }}>
           <div style={{ color: "var(--text-secondary)", fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Link Sources</div>
           <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 12 }}>
-            Set what % of each source is directed toward this goal. Stocks are allocated by number of shares.
+            Set what % of each source is directed toward this goal. Stocks are allocated by number of shares. Gold and crypto use live prices where available.
           </div>
 
           {sources.length === 0 ? (
@@ -1148,7 +1159,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
 }
 
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
-export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [] }) {
+export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {} }) {
   const isMobile = useIsMobile();
   const [editingGoal,     setEditingGoal]     = useState(null);
   const [showModal,       setShowModal]       = useState(false);
@@ -1199,6 +1210,10 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
           pfCurrentValue={pfCurrentValue}
           npsCurrentValue={npsCurrentValue}
           sipCurrentValues={sipCurrentValues}
+          goldItems={goldItems}
+          goldData={goldData}
+          cryptoItems={cryptoItems}
+          cryptoPriceMap={cryptoPriceMap}
           onSave={saveGoal}
           onClose={() => setShowModal(false)}
         />
@@ -1240,7 +1255,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
                 <div><strong style={{ color: "var(--text-primary)" }}>2. Urgency order</strong> — Goals nearest their deadline are handled first. They get first pick of the safest sources.</div>
                 <div><strong style={{ color: "var(--text-primary)" }}>3. Risk matching</strong> — Short-term goals (&lt; 2 yr) are matched with FDs and debt funds. Long-term goals get equity funds. Retirement goals prioritise EPF and NPS.</div>
                 <div><strong style={{ color: "var(--text-primary)" }}>4. Shared pool</strong> — Each source has 100% to give across all goals. Once a portion is assigned to one goal, only the remainder is available for the next.</div>
-                <div><strong style={{ color: "var(--text-primary)" }}>5. Stocks excluded</strong> — Individual stocks are not auto-assigned due to their concentrated risk. You can link them manually inside each goal.</div>
+                <div><strong style={{ color: "var(--text-primary)" }}>5. Stocks, gold &amp; crypto excluded</strong> — Individual stocks, gold, and crypto holdings are not auto-assigned due to their volatility and concentrated risk. You can link them manually inside each goal.</div>
               </div>
             </div>
           )}
@@ -1257,7 +1272,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
       {/* Underfunded goals warning */}
       {goals.length > 0 && (() => {
         const progresses = goals.map(g =>
-          computeGoalProgress(g, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues)
+          computeGoalProgress(g, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap)
         );
         const underfunded = progresses.filter(p => p.percent < 30).length;
         if (underfunded > goals.length / 2) {
@@ -1273,7 +1288,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
       {/* Goal list + Add button */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {goals.map((goal, i) => {
-          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues);
+          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap);
           return (
             <GoalCard
               key={goal.id}

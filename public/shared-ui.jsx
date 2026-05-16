@@ -120,7 +120,134 @@ export const Card = ({ children, style }) => (
   </div>
 );
 
-/** Section heading with emerald accent bar. */
+// ── Shared Button Components ───────────────────────────────────────────────────
+
+/** Primary action button — accent background, white text. */
+export function PrimaryButton({ children, onClick, disabled, loading, style, type = "button", size = "md" }) {
+  const PAD = size === "sm" ? "6px 12px" : size === "lg" ? "11px 22px" : "9px 18px";
+  const FS  = size === "sm" ? 12 : 13;
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled || loading}
+      style={{
+        background: (disabled || loading) ? "var(--chip-bg)" : "var(--accent-primary)",
+        border: "none",
+        borderRadius: "var(--radius-md)",
+        color: (disabled || loading) ? "var(--text-muted)" : "var(--button-text)",
+        cursor: (disabled || loading) ? "not-allowed" : "pointer",
+        fontSize: FS, fontWeight: 700,
+        padding: PAD,
+        display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
+        transition: "opacity 0.15s",
+        flexShrink: 0,
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Secondary / cancel button — transparent background, muted border. */
+export function SecondaryButton({ children, onClick, disabled, style, type = "button", size = "md" }) {
+  const PAD = size === "sm" ? "6px 12px" : size === "lg" ? "11px 22px" : "9px 18px";
+  const FS  = size === "sm" ? 12 : 13;
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        background: "transparent",
+        border: "1px solid var(--row-border)",
+        borderRadius: "var(--radius-md)",
+        color: "var(--text-muted)",
+        cursor: disabled ? "not-allowed" : "pointer",
+        fontSize: FS, fontWeight: 600,
+        padding: PAD,
+        display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
+        transition: "border-color 0.15s, color 0.15s",
+        flexShrink: 0,
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Dashed outline "+ Add …" button used for adding new list items. */
+export function AddItemButton({ children, onClick, style }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        display: "inline-flex", alignItems: "center", gap: 6,
+        background: "rgba(var(--accent-primary-rgb),0.07)",
+        border: "1.5px dashed var(--accent-primary)",
+        borderRadius: "var(--radius-md)",
+        color: "var(--accent-primary)",
+        cursor: "pointer",
+        fontSize: 12, fontWeight: 700,
+        padding: "7px 14px",
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Danger / destructive action button — red tint, used for Cancel / Delete in edit contexts. */
+export function DangerButton({ children, onClick, disabled, style, type = "button", size = "md" }) {
+  const PAD = size === "sm" ? "5px 10px" : size === "lg" ? "11px 22px" : "9px 18px";
+  const FS  = size === "sm" ? 11 : 13;
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        background: "rgba(var(--accent-danger-rgb),0.1)",
+        border: "1px solid rgba(var(--accent-danger-rgb),0.25)",
+        borderRadius: "var(--radius-md)",
+        color: "var(--accent-danger)",
+        cursor: disabled ? "not-allowed" : "pointer",
+        fontSize: FS, fontWeight: 700,
+        padding: PAD,
+        display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
+        transition: "opacity 0.15s",
+        flexShrink: 0,
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Small coloured status/category badge chip. */
+export function Badge({ children, color = "var(--accent-primary)", bg, style }) {
+  return (
+    <span style={{
+      display: "inline-block",
+      background: bg ?? `color-mix(in srgb, ${color} 15%, transparent)`,
+      color,
+      fontSize: 10, fontWeight: 700,
+      padding: "2px 7px",
+      borderRadius: "var(--radius-md)",
+      flexShrink: 0,
+      ...style,
+    }}>
+      {children}
+    </span>
+  );
+}
+
+// ── Section heading with emerald accent bar. ──────────────────────────────────
 export const SectionTitle = ({ children, accent = "var(--accent-primary)" }) => (
   <h3 style={{ margin:"0 0 16px", color:"var(--text-secondary)", fontSize:12, fontWeight:600, display:"flex", alignItems:"center", gap:8, textTransform:"uppercase", letterSpacing:0.5 }}>
     <span style={{ width:2, height:12, background:accent, borderRadius: "var(--radius-md)", display:"inline-block", flexShrink:0 }} />
