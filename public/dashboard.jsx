@@ -23,7 +23,8 @@ import {
   SmartTip,
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora } from "./goal-planner";
-import { AchievementToast, ProgressTab } from "./health-score-card.jsx";
+import { AchievementToast, ImpactCelebration } from "./shared-ui";
+import { ProgressTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
 import { checkNewAchievements, computeLevel, updateStreak, ACHIEVEMENTS, XP, XP_REMOVE, XP_CAPS, getNetworthPercentile } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
@@ -35,7 +36,7 @@ const dashLog = logger.child("dashboard");
 if (typeof document !== "undefined" && !document.getElementById("_dash_kf")) {
   const s = document.createElement("style");
   s.id = "_dash_kf";
-  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}@keyframes fadeSlideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes flyOut{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-28px)}}@keyframes celebSlide{from{transform:translateY(110%);opacity:0}to{transform:translateY(0);opacity:1}}@keyframes celebOut{0%{transform:translateY(0);opacity:1}100%{transform:translateY(110%);opacity:0}}@keyframes sparkPop{0%{transform:scale(0);opacity:0}55%{transform:scale(1.4);opacity:1}100%{transform:scale(1);opacity:0}}@keyframes wiz-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}`;
+  s.textContent = `.fc-tabs{scrollbar-width:none;-ms-overflow-style:none}.fc-tabs::-webkit-scrollbar{display:none}@keyframes fadeSlideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes flyOut{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-28px)}}@keyframes wiz-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}`;
   document.head.appendChild(s);
 }
 
@@ -75,7 +76,7 @@ function estimateLoanLinkImpact(loan, prepayment) {
   const principal = loan.loanAmount || 0;
   const r = (loan.annualRate || loan.rate || 9) / 12 / 100;
   const n = (loan.years || 20) * 12;
-  const fallback = { type: "loan", amount: prepayment, name: loan.name, monthsSaved: 0, interestSaved: 0 };
+  const fallback = { type: "loan", amount: prepayment, name: loan.name, monthsSaved: 0, interestSaved: 0, principalReduced: prepayment };
   if (principal <= 0 || r <= 0 || prepayment <= 0) return fallback;
   const emi = principal * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
   const today = new Date();
@@ -92,7 +93,7 @@ function estimateLoanLinkImpact(loan, prepayment) {
   const newMonths = newBal <= 0 ? 0 : Math.ceil(Math.log(emi / (emi - newBal * r)) / Math.log(1 + r));
   const monthsSaved = Math.max(0, oldMonths - newMonths);
   const interestSaved = Math.max(0, Math.round(monthsSaved * emi - effectivePrepay));
-  return { type: "loan", amount: prepayment, name: loan.name, monthsSaved, interestSaved };
+  return { type: "loan", amount: prepayment, name: loan.name, monthsSaved, interestSaved, principalReduced: effectivePrepay };
 }
 
 // ── OnboardingWizard — floating setup guide for new users ─────────────────────
@@ -208,121 +209,6 @@ function OnboardingWizard({ steps, open, onToggle, onDismiss, setActiveTab }) {
   );
 }
 
-// ── ImpactCelebration — rich bottom-sheet shown when an expense is linked ──────
-const CELEB_SPARKS = [
-  { top: "20%", left: "7%",  delay: 0.05, size: 7,  col: "var(--accent-primary)" },
-  { top: "30%", left: "88%", delay: 0.20, size: 5,  col: "var(--color-green)" },
-  { top: "55%", left: "3%",  delay: 0.10, size: 6,  col: "#f59e0b" },
-  { top: "60%", left: "93%", delay: 0.30, size: 8,  col: "var(--accent-primary)" },
-  { top: "78%", left: "18%", delay: 0.15, size: 5,  col: "var(--color-green)" },
-  { top: "75%", left: "78%", delay: 0.25, size: 6,  col: "#f59e0b" },
-  { top: "12%", left: "55%", delay: 0.35, size: 4,  col: "var(--color-green)" },
-  { top: "45%", left: "96%", delay: 0.08, size: 5,  col: "var(--accent-primary)" },
-];
-
-function ImpactCelebration({ data, xpGain, onDone }) {
-  const [exiting, setExiting] = useState(false);
-  const dismiss = useCallback(() => {
-    if (exiting) return;
-    setExiting(true);
-    setTimeout(onDone, 420);
-  }, [exiting, onDone]);
-  useEffect(() => {
-    const t = setTimeout(dismiss, 5200);
-    return () => clearTimeout(t);
-  }, [dismiss]);
-
-  const isSip = data.type === "sip";
-  return (
-    <div
-      onClick={dismiss}
-      style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 9999,
-        padding: "0 12px 12px",
-        animation: `${exiting ? "celebOut" : "celebSlide"} 0.42s cubic-bezier(0.34,1.48,0.64,1) forwards`,
-        cursor: "pointer",
-      }}
-    >
-      <div style={{
-        background: "var(--card-bg)", borderRadius: "var(--radius-lg)",
-        border: "1.5px solid var(--accent-primary)",
-        padding: "16px 18px 14px", position: "relative", overflow: "hidden",
-        boxShadow: "0 -6px 36px rgba(0,0,0,0.28)",
-      }}>
-        {/* Gradient top strip */}
-        <div style={{
-          position: "absolute", top: 0, left: 0, right: 0, height: 3,
-          background: "linear-gradient(90deg, var(--accent-primary), var(--color-green), #f59e0b, var(--accent-primary))",
-          backgroundSize: "200% 100%",
-        }} />
-        {/* Sparkle dots */}
-        {CELEB_SPARKS.map((s, i) => (
-          <div key={i} style={{
-            position: "absolute", top: s.top, left: s.left,
-            width: s.size, height: s.size, borderRadius: "50%",
-            background: s.col, pointerEvents: "none",
-            animation: `sparkPop 1.4s ease ${s.delay}s both`,
-          }} />
-        ))}
-        {/* XP badge */}
-        {xpGain > 0 && (
-          <div style={{
-            position: "absolute", top: 12, right: 14,
-            background: "var(--accent-primary)", color: "var(--button-text)",
-            borderRadius: "var(--radius-full)", padding: "3px 9px",
-            fontSize: 11, fontWeight: 800, letterSpacing: 0.3,
-          }}>+{xpGain} XP</div>
-        )}
-        {/* Header */}
-        <div style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 4 }}>
-          {isSip ? "Investment linked — long-term impact" : "Prepayment booked — here's what it saves"}
-        </div>
-        <div style={{ color: "var(--text-secondary)", fontSize: 12, marginBottom: 12 }}>
-          Linked to <span style={{ color: "var(--text-primary)", fontWeight: 700 }}>{data.name}</span>
-        </div>
-        {/* Numbers */}
-        {isSip ? (
-          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
-            <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>You invested</div>
-              <div style={{ color: "var(--text-primary)", fontSize: 22, fontWeight: 900, lineHeight: 1 }}>{cur(data.amount)}</div>
-            </div>
-            <div style={{ color: "var(--text-muted)", fontSize: 20, fontWeight: 300, paddingBottom: 2 }}>→</div>
-            <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Worth in {data.years} yr</div>
-              <div style={{ color: C_GRN, fontSize: 22, fontWeight: 900, lineHeight: 1 }}>{lakh(data.futureValue)}</div>
-            </div>
-            <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Gain</div>
-              <div style={{ color: C_GRN, fontSize: 22, fontWeight: 900, lineHeight: 1 }}>+{lakh(data.gain)}</div>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-end" }}>
-            {data.monthsSaved > 0 ? (
-              <div>
-                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Loan shorter by</div>
-                <div style={{ color: "var(--accent-primary)", fontSize: 22, fontWeight: 900, lineHeight: 1 }}>~{data.monthsSaved} mo</div>
-              </div>
-            ) : null}
-            {data.interestSaved > 0 ? (
-              <div>
-                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Interest saved</div>
-                <div style={{ color: C_GRN, fontSize: 22, fontWeight: 900, lineHeight: 1 }}>~{lakh(data.interestSaved)}</div>
-              </div>
-            ) : null}
-            {data.monthsSaved <= 0 && data.interestSaved <= 0 && (
-              <div style={{ color: "var(--text-secondary)", fontSize: 13 }}>
-                Every prepayment directly reduces your principal and total interest.
-              </div>
-            )}
-          </div>
-        )}
-        <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 10, textAlign: "right" }}>Tap to dismiss</div>
-      </div>
-    </div>
-  );
-}
 
 // ── Insurance type options (for expense tagging + health score) ───────────────
 const INSURANCE_TYPES = [

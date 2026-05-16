@@ -3,12 +3,13 @@
 // Import from this file in every calculator to ensure visual consistency.
 // ═════════════════════════════════════════════════════════════════════════════
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield } from "lucide-react";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target } from "lucide-react";
+import { ACHIEVEMENTS } from "./progression.js";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -1348,6 +1349,322 @@ export function HelpPanel({ content, onClose, accent = "var(--color-cyan)", grad
               <HelpSection key={i} section={s} accent={content.accent || accent} />
             ))}
           </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// EVENT MODALS — AchievementToast · ImpactCelebration
+// Full-screen overlays with blurred backdrop. Dismissed only by the user (X).
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── Icon map for achievement icons ────────────────────────────────────────────
+const _ACH_ICON_MAP = {
+  Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle,
+  TrendingUp, PieChart, ShieldCheck, Shield, Target, Star,
+};
+export function AchievementIcon({ name, size = 14, color }) {
+  const Icon = _ACH_ICON_MAP[name] ?? Star;
+  return <Icon size={size} color={color} />;
+}
+
+// ── Deterministic confetti particles (no randomness = no hydration issues) ───
+const _CONF_COLORS = ["#427ae4", "#34a853", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
+const CONFETTI_ITEMS = Array.from({ length: 44 }, (_, i) => ({
+  x:     `${((i * 2.27 + 1.3) % 100).toFixed(1)}%`,
+  sz:    5 + (i % 5),
+  round: i % 3 === 0,
+  col:   _CONF_COLORS[i % _CONF_COLORS.length],
+  dx:    `${((i * 13 + 7) % 80) - 40}px`,
+  rot:   `${(i * 37) % 360}deg`,
+  dur:   (1.8 + (i % 10) * 0.1).toFixed(1),
+  del:   ((i % 8) * 0.08).toFixed(2),
+}));
+
+// Sparser set for ImpactCelebration — fewer, slightly smaller particles
+const IMPACT_CONFETTI_ITEMS = Array.from({ length: 20 }, (_, i) => ({
+  x:     `${((i * 5.1 + 3.7) % 100).toFixed(1)}%`,
+  sz:    4 + (i % 4),
+  round: i % 2 === 0,
+  col:   _CONF_COLORS[i % _CONF_COLORS.length],
+  dx:    `${((i * 17 + 11) % 60) - 30}px`,
+  rot:   `${(i * 53) % 360}deg`,
+  dur:   (2.0 + (i % 6) * 0.12).toFixed(2),
+  del:   ((i % 5) * 0.1).toFixed(2),
+}));
+
+// ── AchievementToast ──────────────────────────────────────────────────────────
+// items = array of achievement IDs. X button advances the queue; on the last
+// item X calls onDismiss. No auto-dismiss — user must act.
+export function AchievementToast({ items, onDismiss }) {
+  const [idx,     setIdx]     = useState(0);
+  const [exiting, setExiting] = useState(false);
+
+  const advance = useCallback(() => {
+    if (exiting) return;
+    if (idx < items.length - 1) {
+      setIdx(i => i + 1);
+    } else {
+      setExiting(true);
+      setTimeout(() => onDismiss?.(), 350);
+    }
+  }, [exiting, idx, items.length, onDismiss]);
+
+  if (!items?.length) return null;
+  const def = ACHIEVEMENTS.find(a => a.id === items[idx]) ?? { name: items[idx], iconName: "Trophy", description: "", xp: 0 };
+
+  return (
+    <>
+      <style>{`
+        @keyframes _ach_bdin  { from{opacity:0}                        to{opacity:1} }
+        @keyframes _ach_bdout { from{opacity:1}                        to{opacity:0} }
+        @keyframes _ach_cin   { from{opacity:0;transform:scale(0.82)}  to{opacity:1;transform:scale(1)} }
+        @keyframes _ach_cout  { from{opacity:1;transform:scale(1)}     to{opacity:0;transform:scale(0.9)} }
+        @keyframes _ach_conf  {
+          0%   { transform:translateY(-10px) rotate(0deg); opacity:1; }
+          100% { transform:translateY(110vh) translateX(var(--dx)) rotate(var(--rot)); opacity:0; }
+        }
+      `}</style>
+
+      {/* Backdrop */}
+      <div style={{
+        position: "fixed", inset: 0, zIndex: 9999,
+        background: "rgba(0,0,0,0.80)", backdropFilter: "blur(8px)",
+        display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
+        animation: `${exiting ? "_ach_bdout" : "_ach_bdin"} 0.3s ease forwards`,
+      }}>
+
+        {/* Confetti rain */}
+        {!exiting && CONFETTI_ITEMS.map((c, i) => (
+          <div key={i} style={{
+            position: "fixed", top: 0, left: c.x,
+            width: c.sz, height: c.sz,
+            borderRadius: c.round ? "50%" : 2,
+            background: c.col, pointerEvents: "none",
+            "--dx": c.dx, "--rot": c.rot,
+            animation: `_ach_conf ${c.dur}s ease ${c.del}s both`,
+          }} />
+        ))}
+
+        {/* Card — key={idx} remounts on each achievement, replaying entry animation */}
+        <div key={idx} style={{
+          background: "var(--card-bg)",
+          borderRadius: "var(--radius-lg)",
+          border: "1.5px solid var(--accent-primary)",
+          padding: "36px 28px 28px",
+          maxWidth: 400, width: "100%",
+          position: "relative",
+          boxShadow: "0 8px 48px rgba(0,0,0,0.45)",
+          textAlign: "center",
+          animation: "_ach_cin 0.38s cubic-bezier(0.34,1.48,0.64,1) forwards",
+        }}>
+          {/* X — advances queue or closes */}
+          <button onClick={advance} style={{
+            position: "absolute", top: 12, right: 12,
+            background: "none", border: "1px solid var(--chip-border)",
+            borderRadius: "50%", width: 30, height: 30,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            cursor: "pointer", color: "var(--text-muted)",
+          }}>
+            <X size={15} />
+          </button>
+
+          {/* Icon circle */}
+          <div style={{
+            width: 64, height: 64, borderRadius: "var(--radius-lg)",
+            background: "var(--accent-primary)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            margin: "0 auto 16px",
+          }}>
+            <AchievementIcon name={def.iconName} size={28} color="var(--button-text)" />
+          </div>
+
+          <div style={{ fontSize: 10, fontWeight: 800, color: "var(--accent-primary)", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>
+            Achievement Unlocked
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 900, color: "var(--text-primary)", marginBottom: 8 }}>{def.name}</div>
+          <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: def.xp > 0 ? 16 : 8 }}>{def.description}</div>
+
+          {/* XP badge */}
+          {def.xp > 0 && (
+            <div style={{
+              display: "inline-block",
+              background: "var(--accent-primary)", color: "var(--button-text)",
+              borderRadius: "var(--radius-full)", padding: "4px 14px",
+              fontSize: 12, fontWeight: 800, letterSpacing: 0.3, marginBottom: 14,
+            }}>+{def.xp} XP</div>
+          )}
+
+          {/* Queue indicator */}
+          {items.length > 1 && (
+            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              {idx + 1} of {items.length}
+              {idx < items.length - 1 && (
+                <span style={{ marginLeft: 6, opacity: 0.7 }}>— press X to see next</span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ── ImpactCelebration ─────────────────────────────────────────────────────────
+// Shown when an expense is linked to a SIP or used as a loan prepayment.
+// Glow-ring animation; no auto-dismiss.
+export function ImpactCelebration({ data, xpGain, onDone }) {
+  const [exiting, setExiting] = useState(false);
+  const dismiss = useCallback(() => {
+    if (exiting) return;
+    setExiting(true);
+    setTimeout(onDone, 350);
+  }, [exiting, onDone]);
+
+  const isSip = data.type === "sip";
+
+  return (
+    <>
+      <style>{`
+        @keyframes _imp_bdin  { from{opacity:0}                       to{opacity:1} }
+        @keyframes _imp_bdout { from{opacity:1}                       to{opacity:0} }
+        @keyframes _imp_cin   { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+        @keyframes _imp_cout  { from{opacity:1;transform:scale(1)}    to{opacity:0;transform:scale(0.9)} }
+        @keyframes _imp_ring  { 0%{opacity:0;transform:scale(1)} 25%{opacity:0.7} 100%{opacity:0;transform:scale(1.16)} }
+        @keyframes _imp_conf  {
+          0%   { transform:translateY(-10px) rotate(0deg); opacity:1; }
+          100% { transform:translateY(110vh) translateX(var(--dx)) rotate(var(--rot)); opacity:0; }
+        }
+      `}</style>
+
+      {/* Backdrop */}
+      <div style={{
+        position: "fixed", inset: 0, zIndex: 9999,
+        background: "rgba(0,0,0,0.80)", backdropFilter: "blur(8px)",
+        display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
+        animation: `${exiting ? "_imp_bdout" : "_imp_bdin"} 0.3s ease forwards`,
+      }}>
+
+        {/* Sparse confetti rain */}
+        {!exiting && IMPACT_CONFETTI_ITEMS.map((c, i) => (
+          <div key={i} style={{
+            position: "fixed", top: 0, left: c.x,
+            width: c.sz, height: c.sz,
+            borderRadius: c.round ? "50%" : 2,
+            background: c.col, pointerEvents: "none",
+            "--dx": c.dx, "--rot": c.rot,
+            animation: `_imp_conf ${c.dur}s ease ${c.del}s both`,
+          }} />
+        ))}
+
+        {/* Glow ring — expands and fades outward from behind the card */}
+        {!exiting && (
+          <div style={{
+            position: "absolute",
+            width: "min(464px, calc(100vw - 48px))",
+            height: 280,
+            borderRadius: "var(--radius-lg)",
+            border: "2px solid var(--accent-primary)",
+            pointerEvents: "none",
+            opacity: 0,
+            animation: "_imp_ring 1.7s ease 0s 3",
+            animationFillMode: "forwards",
+          }} />
+        )}
+
+        {/* Card */}
+        <div style={{
+          background: "var(--card-bg)",
+          borderRadius: "var(--radius-lg)",
+          border: "1.5px solid var(--accent-primary)",
+          padding: "28px 24px 22px",
+          maxWidth: 420, width: "100%",
+          position: "relative", overflow: "hidden",
+          boxShadow: "0 8px 48px rgba(0,0,0,0.45)",
+          animation: `${exiting ? "_imp_cout" : "_imp_cin"} 0.38s cubic-bezier(0.34,1.48,0.64,1) forwards`,
+        }}>
+          {/* Gradient top strip */}
+          <div style={{
+            position: "absolute", top: 0, left: 0, right: 0, height: 4,
+            background: "linear-gradient(90deg, var(--accent-primary), var(--color-green), #f59e0b, var(--accent-primary))",
+            backgroundSize: "200% 100%",
+          }} />
+
+          {/* X */}
+          <button onClick={dismiss} style={{
+            position: "absolute", top: 12, right: 12,
+            background: "none", border: "1px solid var(--chip-border)",
+            borderRadius: "50%", width: 30, height: 30,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            cursor: "pointer", color: "var(--text-muted)",
+          }}>
+            <X size={15} />
+          </button>
+
+          {/* XP badge — sits left of X */}
+          {xpGain > 0 && (
+            <div style={{
+              position: "absolute", top: 18, right: 52,
+              background: "var(--accent-primary)", color: "var(--button-text)",
+              borderRadius: "var(--radius-full)", padding: "3px 9px",
+              fontSize: 11, fontWeight: 800, letterSpacing: 0.3,
+            }}>+{xpGain} XP</div>
+          )}
+
+          {/* Header */}
+          <div style={{
+            color: "var(--accent-primary)", fontSize: 11, fontWeight: 800,
+            letterSpacing: 0.6, textTransform: "uppercase",
+            marginBottom: 4, marginTop: 6, paddingRight: xpGain > 0 ? 100 : 44,
+          }}>
+            {isSip ? "Investment linked — long-term impact" : "Prepayment booked — here's what it saves"}
+          </div>
+          <div style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 22 }}>
+            Linked to{" "}
+            <span style={{ color: "var(--text-primary)", fontWeight: 700 }}>{data.name}</span>
+          </div>
+
+          {/* Numbers */}
+          {isSip ? (
+            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>You invested</div>
+                <div style={{ color: "var(--text-primary)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{cur(data.amount)}</div>
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: 22, fontWeight: 300, paddingBottom: 2 }}>→</div>
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Worth in {data.years} yr</div>
+                <div style={{ color: "var(--color-green)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{lakh(data.futureValue)}</div>
+              </div>
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Gain</div>
+                <div style={{ color: "var(--color-green)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>+{lakh(data.gain)}</div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-end" }}>
+              {data.principalReduced > 0 && (
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Principal reduced</div>
+                  <div style={{ color: "var(--accent-primary)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{lakh(data.principalReduced)}</div>
+                </div>
+              )}
+              {data.monthsSaved > 0 && (
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Loan shorter by</div>
+                  <div style={{ color: "var(--color-green)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>~{data.monthsSaved} mo</div>
+                </div>
+              )}
+              {data.interestSaved > 0 && (
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Interest saved</div>
+                  <div style={{ color: "var(--color-green)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>~{lakh(data.interestSaved)}</div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>

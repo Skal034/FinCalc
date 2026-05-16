@@ -3,68 +3,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useMemo } from "react";
-import {
-  TrendingUp, PieChart, ShieldCheck, Shield, Target,
-  Star, ChevronDown, ChevronUp,
-  Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, Lock,
-} from "lucide-react";
-import { Card } from "./shared-ui";
+import { Star, ChevronDown, ChevronUp, Trophy, Flame, CheckCircle, Lock } from "lucide-react";
+import { Card, AchievementIcon, AchievementToast } from "./shared-ui";
 import { ACHIEVEMENTS, LEVELS, computeLevel } from "./progression.js";
 
-// ── Icon lookup for achievements ──────────────────────────────────────────────
-const ICON_MAP = {
-  Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle,
-  TrendingUp, PieChart, ShieldCheck, Shield, Target, Star,
-};
-function AchievementIcon({ name, size = 14, color }) {
-  const Icon = ICON_MAP[name] ?? Star;
-  return <Icon size={size} color={color} />;
-}
-
-// ── AchievementToast ──────────────────────────────────────────────────────────
-// Pass `items` = array of achievement objects (from ACHIEVEMENTS list)
-// Auto-dismiss after 4s per toast, cycling through queue
-export function AchievementToast({ items, onDismiss }) {
-  const [idx, setIdx] = useState(0);
-  const item = items?.[idx];
-
-  React.useEffect(() => {
-    if (!item) return;
-    const t = setTimeout(() => {
-      if (idx < items.length - 1) setIdx(i => i + 1);
-      else onDismiss?.();
-    }, 4000);
-    return () => clearTimeout(t);
-  }, [item, idx, items, onDismiss]);
-
-  if (!item) return null;
-
-  const def = ACHIEVEMENTS.find(a => a.id === item) ?? { name: item, iconName: "Trophy" };
-
-  return (
-    <div style={{
-      position: "fixed", bottom: 24, right: 24, zIndex: 9999,
-      background: "var(--card-bg)", border: "1px solid var(--accent-primary)",
-      borderRadius: "var(--radius-md)", padding: "12px 16px",
-      display: "flex", alignItems: "center", gap: 10,
-      boxShadow: "0 4px 24px rgba(0,0,0,0.18)",
-      animation: "fadeSlideUp 0.3s ease",
-      maxWidth: 280,
-    }}>
-      <div style={{ flexShrink: 0, width: 32, height: 32, borderRadius: "var(--radius-md)", background: `var(--accent-primary)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <AchievementIcon name={def.iconName} size={15} color="var(--button-text)" />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-primary)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 1 }}>Achievement Unlocked</div>
-        <div style={{ fontSize: 12, fontWeight: 800, color: "var(--text-primary)" }}>{def.name}</div>
-        <div style={{ fontSize: 10, color: "var(--text-secondary)", lineHeight: 1.3 }}>{def.description}</div>
-      </div>
-      {items.length > 1 && (
-        <div style={{ fontSize: 9, color: "var(--text-muted)", flexShrink: 0 }}>{idx + 1}/{items.length}</div>
-      )}
-    </div>
-  );
-}
+export { AchievementToast };
 
 // ── ProgressTab ───────────────────────────────────────────────────────────────
 export function ProgressTab({ xp = 0, streakDays = 0, achievements = [] }) {
