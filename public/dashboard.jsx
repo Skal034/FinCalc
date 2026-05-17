@@ -1367,7 +1367,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             const currentVal  = bankCurrentValue(item, now);
             const [sM, sY]    = (item.startDate || "0-2026").split("-").map(Number);
             const startLabel  = `${MN[sM]} ${sY}`;
-            const totalMonths = (item.durationYears || 0) * 12 + (item.durationMonths || 0);
+            const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
             const maturityVal = fdMaturityValue(item.lumpsum || 0, item.returnRate || 0, totalMonths, item.compounding ?? "quarterly");
             const matureLabel = totalMonths > 0 ? `${MN[(sM + totalMonths) % 12]} ${sY + Math.floor((sM + totalMonths) / 12)}` : null;
             const compLabel   = { monthly: "monthly", quarterly: "quarterly", semiannual: "semi-annual", annual: "annual" }[item.compounding ?? "quarterly"] ?? "quarterly";
@@ -2052,9 +2052,12 @@ function monthDiff(id) {
 }
 
 // ── Month rollover helpers ─────────────────────────────────────────────────────
-function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings }) {
+function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, policyItems = [], policyResults = {} }) {
   let obAdjustment = 0;
   const missedWithdrawals = {}; // { [monthId]: [{ name, amount }] }
+  const missedMaturities  = []; // [{ name, amount, monthId }]
+  const maturedSipIds     = new Set();
+  const maturedPolIds     = new Set();
 
   const updatedSips = sipItems.map(item => {
     if (item.mode === "fd" || item.mode === "rd") return item;
@@ -2116,6 +2119,42 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
     return { ...item, units, lumpsum, extraInvestments, extraWithdrawals };
   });
 
+  // ── Maturity pass for FD / RD ──────────────────────────────────────────────
+  for (const item of sipItems) {
+    if (item.mode !== "fd" && item.mode !== "rd") continue;
+    // Duration is stored as years/extraMonths (from SIP calculator state)
+    const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
+    if (!totalMonths) continue;
+    const maturityEpoch = instrumentStartEpoch(item.startDate) + totalMonths;
+    const matM = maturityEpoch % 12 || 12;
+    const matY = (maturityEpoch - matM) / 12;
+    const matMonthId = toMonthId(matY, matM);
+    if (!missedMonths.includes(matMonthId)) continue;
+    const matDate = new Date(matY, matM - 1, 1); // JS month is 0-based
+    const maturityVal = bankCurrentValue(item, matDate); // capped at totalMonths by bankCurrentValue fix
+    obAdjustment += maturityVal;
+    missedMaturities.push({ name: item.name, amount: maturityVal, monthId: matMonthId });
+    maturedSipIds.add(item.id);
+  }
+
+  // ── Maturity pass for Policies ─────────────────────────────────────────────
+  for (const pol of policyItems) {
+    const result = policyResults[pol.id];
+    if (!result?.calculatedMaturityDate) continue;
+    const { month: matM0, year: matY } = result.calculatedMaturityDate;
+    if (!matY) continue; // default sentinel { month:0, year:0 } means not yet computed
+    const matMonthId = toMonthId(matY, matM0 + 1); // matM0 is 0-based
+    if (!missedMonths.includes(matMonthId)) continue;
+    const maturityVal = pol.maturityAmount || 0;
+    if (!maturityVal) continue;
+    obAdjustment += maturityVal;
+    missedMaturities.push({ name: pol.name, amount: maturityVal, monthId: matMonthId });
+    maturedPolIds.add(pol.id);
+  }
+
+  const finalSips     = updatedSips.filter(item => !maturedSipIds.has(item.id));
+  const finalPolicies = policyItems.filter(pol => !maturedPolIds.has(pol.id));
+
   const cur = effectiveNow ?? currentMonthId();
   const keep = new Set();
   keep.add(cur);
@@ -2125,11 +2164,11 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
   for (let i = 0; i < 11; i++) { w = nextMonthId(w); keep.add(w); }
   const trimmedRecords = monthlyRecords.filter(r => keep.has(r.id));
 
-  return { updatedSips, trimmedRecords, updatedHoldings: holdings ? { ...holdings } : null, obAdjustment, missedWithdrawals };
+  return { updatedSips: finalSips, trimmedRecords, updatedHoldings: holdings ? { ...holdings } : null, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies: finalPolicies };
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
-export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings }) {
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, policyItems = [], policyResults = {} }) {
   const n = missedMonths.length;
   const curLabel = monthLabel(effectiveNow ?? currentMonthId());
 
@@ -2217,9 +2256,33 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
     }
   }
 
+  // ── Maturity previews (FD/RD and Policies) ───────────────────────────────────
+  const maturityPreviews = [];
+  for (const item of sipItems) {
+    if (item.mode !== "fd" && item.mode !== "rd") continue;
+    const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
+    if (!totalMonths) continue;
+    const maturityEpoch = instrumentStartEpoch(item.startDate) + totalMonths;
+    const matM = maturityEpoch % 12 || 12;
+    const matY = (maturityEpoch - matM) / 12;
+    const matMonthId = toMonthId(matY, matM);
+    if (!missedMonths.includes(matMonthId)) continue;
+    const matDate = new Date(matY, matM - 1, 1);
+    maturityPreviews.push({ name: item.name, amount: bankCurrentValue(item, matDate), monthLabel: monthLabel(matMonthId), type: item.mode === "fd" ? "FD" : "RD" });
+  }
+  for (const pol of policyItems) {
+    const result = policyResults[pol.id];
+    if (!result?.calculatedMaturityDate) continue;
+    const { month: matM0, year: matY } = result.calculatedMaturityDate;
+    if (!matY || !pol.maturityAmount) continue;
+    const matMonthId = toMonthId(matY, matM0 + 1);
+    if (!missedMonths.includes(matMonthId)) continue;
+    maturityPreviews.push({ name: pol.name, amount: pol.maturityAmount, monthLabel: monthLabel(matMonthId), type: "Policy" });
+  }
+
   const handleConfirm = () => {
-    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings });
-    onConfirm(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals);
+    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, policyItems, policyResults });
+    onConfirm(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies);
   };
 
   const fmtAmt  = v => "₹" + Math.round(v).toLocaleString("en-IN");
@@ -2381,14 +2444,33 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
             )}
 
             <div style={{ marginTop: 10, fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>
-              FD maturity values and loan outstanding balances are auto-calculated — no changes needed.
+              Loan outstanding balances are auto-calculated — no changes needed.
             </div>
           </div>
         )}
 
-        {sipContribs.length === 0 && rdContribs.length === 0 && loanEmiPreviews.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && loanPrepayPreviews.length === 0 && (
+        {maturityPreviews.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <div style={sectionHead}>Instruments maturing — will be closed &amp; proceeds added as income</div>
+            {maturityPreviews.map((m, i) => (
+              <div key={i} style={rowStyle}>
+                <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
+                  {m.name}
+                  <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: 4, marginLeft: 6 }}>{m.type}</span>
+                  <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11, marginLeft: 4 }}>({m.monthLabel})</span>
+                </span>
+                <span style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
+                  +{fmtAmt(m.amount)}
+                  <br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>added to that month's income</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {sipContribs.length === 0 && rdContribs.length === 0 && loanEmiPreviews.length === 0 && extraPreviews.length === 0 && wdrPreviews.length === 0 && loanPrepayPreviews.length === 0 && maturityPreviews.length === 0 && (
           <div style={{ marginTop: 14, fontSize: 13, color: "var(--text-muted)", fontStyle: "italic" }}>
-            No active contributions to apply. FD maturity values and loan balances are auto-calculated.
+            No active contributions to apply. Loan balances are auto-calculated.
           </div>
         )}
 
@@ -4036,7 +4118,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // ── Progression state ──────────────────────────────────────────────────────
   const [toastQueue,      setToastQueue]      = useState([]);
   const [habitToastQueue, setHabitToastQueue] = useState([]);
-  const prevHabitStateRef = useRef({ weekStart: null, checked: [] });
+  const prevHabitStateRef  = useRef({ weekStart: null, checked: [] });
+  const processedMaturitiesRef = useRef(new Set()); // guards against double-processing in the same session
   const [celebrationData, setCelebrationData] = useState(null);
   const [onboardingOpen,  setOnboardingOpen]  = useState(true);
   const [exportModalOpen,    setExportModalOpen]    = useState(false);
@@ -4585,6 +4668,75 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoaded, user, dataLoading, sipItems.length, swpItems.length, goals.length, loanItems.length, loanResults.length, policyItems.length, holdings.items?.length, holdings.stocks?.length, aiInsightCount, hsNetWorth, lastRolledOverMonth]);
 
+  // ── Catch any FD/RD/Policy that matured without being caught by rollover ────
+  // This handles: (a) instruments added after rollover was confirmed for the same month,
+  // (b) instruments whose maturity epoch is <= effectiveNow but rollover was dismissed.
+  useEffect(() => {
+    if (!authLoaded || !user || dataLoading || needsRollover) return;
+    const [effY, effM] = (effectiveNow || "").split("-").map(Number);
+    if (!effY) return;
+    const effEpoch = effY * 12 + effM;
+
+    const toDeleteSipIds = [];
+    const toDeletePolIds = [];
+    const maturityEntries = []; // [{ monthId, name, amount }]
+
+    for (const item of sipItems) {
+      if (item.mode !== "fd" && item.mode !== "rd") continue;
+      if (processedMaturitiesRef.current.has(item.id)) continue;
+      const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
+      if (!totalMonths) continue;
+      const maturityEpoch = instrumentStartEpoch(item.startDate) + totalMonths;
+      if (maturityEpoch > effEpoch) continue; // hasn't matured yet relative to effective month
+      const matM = maturityEpoch % 12 || 12;
+      const matY = (maturityEpoch - matM) / 12;
+      const matMonthId = toMonthId(matY, matM);
+      const matDate = new Date(matY, matM - 1, 1);
+      const maturityVal = bankCurrentValue(item, matDate);
+      processedMaturitiesRef.current.add(item.id);
+      toDeleteSipIds.push(item.id);
+      maturityEntries.push({ monthId: matMonthId, name: item.name, amount: maturityVal });
+    }
+
+    for (const pol of policyItems) {
+      if (processedMaturitiesRef.current.has(pol.id)) continue;
+      const result = policyResults[pol.id];
+      if (!result?.calculatedMaturityDate || !pol.maturityAmount) continue;
+      const { month: matM0, year: matY } = result.calculatedMaturityDate;
+      if (!matY) continue;
+      const matEpoch = matY * 12 + (matM0 + 1);
+      if (matEpoch > effEpoch) continue;
+      const matMonthId = toMonthId(matY, matM0 + 1);
+      processedMaturitiesRef.current.add(pol.id);
+      toDeletePolIds.push(pol.id);
+      maturityEntries.push({ monthId: matMonthId, name: pol.name, amount: pol.maturityAmount });
+    }
+
+    if (!toDeleteSipIds.length && !toDeletePolIds.length) return;
+
+    setDashboardState(p => {
+      let records = [...(p.monthlyRecords || [])];
+      for (const { monthId, name, amount } of maturityEntries) {
+        const entry = { label: `Maturity — ${name}`, amount };
+        const existing = records.find(r => r.id === monthId);
+        if (existing) {
+          records = records.map(r => r.id === monthId
+            ? { ...r, extraIncomes: [...(r.extraIncomes || []), entry] }
+            : r);
+        } else {
+          records = [...records, { ...makeEmptyRecord(monthId), extraIncomes: [entry] }];
+        }
+      }
+      return {
+        ...p,
+        sip: (p.sip || []).filter(item => !toDeleteSipIds.includes(item.id)),
+        ...(toDeletePolIds.length ? { policy: (p.policy || []).filter(pol => !toDeletePolIds.includes(pol.id)) } : {}),
+        monthlyRecords: records,
+      };
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoaded, user, dataLoading, needsRollover, effectiveNow, sipItems, policyItems, policyResults]);
+
   // ── Habit auto-ticking on tab change ──────────────────────────────────────
   useEffect(() => {
     if (!authLoaded || !user) return;
@@ -4669,7 +4821,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
           monthlyRecords={monthlyRecords}
           holdings={holdings}
           effectiveNow={effectiveNow}
-          onConfirm={(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals) => {
+          policyItems={policyItems}
+          policyResults={policyResults}
+          onConfirm={(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies) => {
             // Snapshot the outgoing month so it appears in history
             const outgoingId = lastRolledOverMonth;
             let records = trimmedRecords;
@@ -4717,6 +4871,21 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
               }
             }
 
+            // Record maturity proceeds as extraIncomes in each matured instrument's month
+            if (missedMaturities && missedMaturities.length > 0) {
+              for (const { name, amount, monthId } of missedMaturities) {
+                const entry = { label: `Maturity — ${name}`, amount };
+                const existing = records.find(r => r.id === monthId);
+                if (existing) {
+                  records = records.map(r => r.id === monthId
+                    ? { ...r, extraIncomes: [...(r.extraIncomes || []), entry] }
+                    : r);
+                } else {
+                  records = [...records, { ...makeEmptyRecord(monthId), extraIncomes: [entry] }];
+                }
+              }
+            }
+
             setDashboardState(p => {
               // Adjust current month OB if it has been set (user is tracking it)
               let finalRecords = records;
@@ -4734,6 +4903,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 sip: updatedSips,
                 monthlyRecords: finalRecords,
                 holdings: updatedHoldings ?? p.holdings,
+                ...(updatedPolicies ? { policy: updatedPolicies } : {}),
                 lastRolledOverMonth: effectiveNow,
               };
             });

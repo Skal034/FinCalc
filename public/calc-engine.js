@@ -32,7 +32,9 @@ export function effectiveMonthlyRate(annualRate, compounding) {
  */
 export function bankCurrentValue(item, now = new Date(), defaultCompounding = "quarterly") {
   const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
-  const n = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+  const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
+  let n = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+  if (totalMonths > 0) n = Math.min(n, totalMonths); // cap at maturity for FD/RD
   const r = effectiveMonthlyRate(item.returnRate || 0, item.compounding ?? defaultCompounding);
   if (item.mode === "fd") return (item.lumpsum || 0) * Math.pow(1 + r, n);
   // RD (or any mode with monthly contributions)
