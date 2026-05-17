@@ -1138,7 +1138,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, priceHistory = { nav: {}, stocks: {} } }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] } }) {
   const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
   const h   = holdings ?? { items: [] };
   const upd = fn => onHoldingsChange(fn(h));
@@ -1688,6 +1688,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                 ? (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY
                 : null;
               const currentVal = ppg != null ? (g.grams || 0) * ppg : null;
+              const goldHist   = priceHistory.gold || [];
+              const gPurityFactor = (g.karat / 24) * GOLD_IMPORT_DUTY;
+              const gDelta = goldHist.length >= 2
+                ? (g.grams || 0) * gPurityFactor * (goldHist[1].priceGram24k - goldHist[0].priceGram24k)
+                : null;
               return (
                 <div key={g.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--color-orange)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
@@ -1710,6 +1715,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     </div>
                     <div style={{ flexShrink: 0, textAlign: "right" }}>
                       <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
+                      {gDelta != null && (
+                        <div style={{ fontSize: 10, fontWeight: 700, color: gDelta >= 0 ? C_GRN : C_RED, marginTop: 2 }}>
+                          {gDelta >= 0 ? "+" : "−"}{lakh(Math.abs(gDelta))} today
+                        </div>
+                      )}
                       {goldData && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live · daily refresh</div>}
                     </div>
                     <RemovePill onClick={() => upd(p => ({ ...p, golds: (p.golds || []).filter(x => x.id !== g.id) }))} />
@@ -1775,6 +1785,10 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             {(h.cryptos || []).map(c => {
               const d = cryptoPriceMap[c.symbol];
               const currentVal = d ? (c.units || 0) * d.priceINR : null;
+              const cHist  = (priceHistory.crypto || {})[c.symbol] || [];
+              const cDelta = cHist.length >= 2
+                ? (c.units || 0) * (cHist[1].priceINR - cHist[0].priceINR)
+                : null;
               return (
                 <div key={c.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--accent-primary)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
@@ -1792,6 +1806,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     </div>
                     <div style={{ flexShrink: 0, textAlign: "right" }}>
                       <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{currentVal != null ? lakh(currentVal) : "—"}</div>
+                      {cDelta != null && (
+                        <div style={{ fontSize: 10, fontWeight: 700, color: cDelta >= 0 ? C_GRN : C_RED, marginTop: 2 }}>
+                          {cDelta >= 0 ? "+" : "−"}{lakh(Math.abs(cDelta))} today
+                        </div>
+                      )}
                       {d && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live · daily refresh</div>}
                     </div>
                     <RemovePill onClick={() => upd(p => ({ ...p, cryptos: (p.cryptos || []).filter(x => x.id !== c.id) }))} />
@@ -1927,7 +1946,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
 
       {/* ── Net Worth Summary ── */}
       {(() => {
-        // Net worth delta: sum change across all NAV-linked SIPs and stocks (prev → current)
+        // Net worth delta: sum change across all live-priced assets (prev → current)
         const _navDelta = nonFdSipItems
           .filter(item => item.schemeCode)
           .reduce((sum, item) => {
@@ -1940,7 +1959,17 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           if (hist.length < 2) return sum;
           return sum + (st.units || 0) * (hist[1].priceINR - hist[0].priceINR);
         }, 0);
-        const nwDelta = _navDelta + _stockDelta;
+        const _cryptoDelta = (h.cryptos || []).reduce((sum, c) => {
+          const hist = (priceHistory.crypto || {})[c.symbol] || [];
+          if (hist.length < 2) return sum;
+          return sum + (c.units || 0) * (hist[1].priceINR - hist[0].priceINR);
+        }, 0);
+        const goldHist = priceHistory.gold || [];
+        const _goldDelta = goldHist.length < 2 ? 0 : (h.golds || []).reduce((sum, g) => {
+          const purityFactor = (g.karat / 24) * GOLD_IMPORT_DUTY;
+          return sum + (g.grams || 0) * purityFactor * (goldHist[1].priceGram24k - goldHist[0].priceGram24k);
+        }, 0);
+        const nwDelta = _navDelta + _stockDelta + _cryptoDelta + _goldDelta;
         const hasNwDelta = nwDelta !== 0;
         return (
       <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 16, paddingTop: 14 }}>
@@ -1964,9 +1993,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           return (
             <div style={{ marginTop: 10, padding: "9px 12px", background: "var(--chip-bg)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: 3 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <TrendingUp size={11} color="var(--accent-primary)" />
+                <TrendingUp size={11} color="var(--accent-secondary)" />
                 {label && (
-                  <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-primary)" }}>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-secondary)" }}>
                     {label} in India
                   </span>
                 )}
@@ -4106,7 +4135,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null } = dashboardState;
   const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
   const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, savingsAbove10: 0, savingsAbove20: 0, savingsAbove30: 0, emiBelow30: 0, emergencyAbove3m: 0, emergencyAbove6m: 0, emergencyAbove12m: 0, lastMonthId: null, lastConsecutiveUpdateMonth: null };
   const policyItems = dashboardState.policy ?? [];
@@ -4207,15 +4236,21 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   }
 
   // Record price history (max 2 entries per code/symbol, keyed by published date).
-  // Runs whenever navMap or stockPriceMap updates with a new date — loop-safe because
-  // it only triggers on navMap/stockPriceMap changes, not on dashboardState changes.
+  // Runs whenever any live price map updates with a new date — loop-safe because
+  // it only triggers on external data changes, not on dashboardState changes.
   useEffect(() => {
     if (!authLoaded || !user) return;
-    if (!Object.keys(navMap).length && !Object.keys(stockPriceMap).length) return;
+    const hasNav    = Object.keys(navMap).length > 0;
+    const hasStock  = Object.keys(stockPriceMap).length > 0;
+    const hasCrypto = Object.keys(cryptoPriceMap).length > 0;
+    const hasGold   = goldData?.priceGram24k != null;
+    if (!hasNav && !hasStock && !hasCrypto && !hasGold) return;
     setDashboardState(prev => {
-      const ph = prev.priceHistory ?? { nav: {}, stocks: {} };
+      const ph           = prev.priceHistory ?? { nav: {}, stocks: {}, crypto: {}, gold: [] };
       const newNavHist   = { ...ph.nav };
       const newStockHist = { ...ph.stocks };
+      const newCryptoHist = { ...ph.crypto };
+      let newGoldHist    = [...(ph.gold ?? [])];
       let changed = false;
       for (const [code, entry] of Object.entries(navMap)) {
         const existing = newNavHist[code] || [];
@@ -4233,10 +4268,25 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
           changed = true;
         }
       }
+      for (const [symbol, entry] of Object.entries(cryptoPriceMap)) {
+        const existing = newCryptoHist[symbol] || [];
+        const latest   = existing[existing.length - 1];
+        if (!latest || latest.date !== entry.date) {
+          newCryptoHist[symbol] = [...existing, { priceINR: entry.priceINR, date: entry.date }].slice(-2);
+          changed = true;
+        }
+      }
+      if (hasGold) {
+        const latest = newGoldHist[newGoldHist.length - 1];
+        if (!latest || latest.date !== goldData.date) {
+          newGoldHist = [...newGoldHist, { priceGram24k: goldData.priceGram24k, date: goldData.date }].slice(-2);
+          changed = true;
+        }
+      }
       if (!changed) return prev;
-      return { ...prev, priceHistory: { nav: newNavHist, stocks: newStockHist } };
+      return { ...prev, priceHistory: { nav: newNavHist, stocks: newStockHist, crypto: newCryptoHist, gold: newGoldHist } };
     });
-  }, [navMap, stockPriceMap, authLoaded, user]);
+  }, [navMap, stockPriceMap, cryptoPriceMap, goldData, authLoaded, user]);
 
   // Auto-apply past/current one-time SIP extras into item.units / item.lumpsum.
   // Runs when navMap loads (covers linked SIPs) and when sipItems changes (covers

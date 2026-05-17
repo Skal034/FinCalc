@@ -15,10 +15,18 @@ import { useIsMobile } from "./use-mobile";
 import { ChevronRight, ChevronDown, Pencil, X, CheckCircle2, Info } from "lucide-react";
 import { effectiveMonthlyRate, bankCurrentValue } from "./calc-engine.js";
 
-// ── Color palette (one per goal, cycles) ─────────────────────────────────────
+// Goal color cycle (one per goal, wraps around).
+// Hex values must stay in sync with their CSS var counterparts in finance-planner.jsx
+// because they are used as SVG stroke values and with hex-opacity suffixes (col+"18").
 const GOAL_COLORS = [
-  "#10b981", "#3b82f6", "#f59e0b", "#14b8a6",
-  "#f43f5e", "#f97316", "#38bdf8", "#94a3b8",
+  "#10b981", // --color-green
+  "#3b82f6", // --color-blue
+  "#f59e0b", // --accent-warning
+  "#06b6d4", // --color-teal
+  "#f43f5e", // --accent-danger
+  "#f97316", // --color-orange-alt
+  "#38bdf8", // --color-cyan
+  "#94a3b8", // --color-slate-muted
 ];
 
 // Growth % defaults by holding category value (mirroring HOLDING_CATEGORIES in dashboard.jsx)

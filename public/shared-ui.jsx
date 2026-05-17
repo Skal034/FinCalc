@@ -46,7 +46,7 @@ export function fmtINR(str) {
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
 // Typography scale — single source of truth. Spread into inline style objects.
-export const SECTION_LABEL = { fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-muted)" };
+export const SECTION_LABEL = { fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--accent-secondary)" };
 export const CARD_LABEL    = { fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 };
 export const BODY_SM       = { fontSize: 11, fontWeight: 400 };
 export const BODY          = { fontSize: 13, fontWeight: 400 };
@@ -599,7 +599,7 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
         {/* Title */}
         <div>
           <div style={{ fontSize:16, fontWeight:700, color:"var(--text-primary)" }}>{title}</div>
-          <div style={{ fontSize:11, fontWeight:500, color:"var(--text-secondary)" }}>{subtitle}</div>
+          <div style={{ fontSize:12, fontWeight:600, color:"var(--accent-secondary)" }}>{subtitle}</div>
         </div>
 
         {/* Right side: help button + unified menu */}
@@ -1272,7 +1272,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
             <div>
               {!confirmOut ? (
                 <button onClick={() => setConfirmOut(true)}
-                  style={{ width:"100%", padding:"11px 14px", borderRadius:"var(--radius-md)", border:"1px solid rgba(244,63,94,0.3)", background:"rgba(244,63,94,0.08)", color:"#f43f5e", fontWeight:700, fontSize:13, cursor:"pointer" }}>
+                  style={{ width:"100%", padding:"11px 14px", borderRadius:"var(--radius-md)", border:"1px solid rgba(var(--accent-danger-rgb),0.3)", background:"rgba(var(--accent-danger-rgb),0.08)", color:"var(--accent-danger)", fontWeight:700, fontSize:13, cursor:"pointer" }}>
                   Sign Out
                 </button>
               ) : (
@@ -1302,10 +1302,10 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
 // SMART TIP — inline contextual alert chip (danger / warning / success / tip)
 // ══════════════════════════════════════════════════════════════════════════════
 const SMART_TIP_STYLES = {
-  danger:  { bg: "rgba(239,68,68,0.07)",   border: "rgba(239,68,68,0.28)",   text: "#ef4444",              Icon: AlertOctagon  },
-  warning: { bg: "rgba(245,158,11,0.07)",  border: "rgba(245,158,11,0.28)",  text: "#d97706",              Icon: AlertTriangle },
-  success: { bg: "rgba(34,197,94,0.07)",   border: "rgba(34,197,94,0.28)",   text: "var(--color-green)",   Icon: CheckCircle2  },
-  tip:     { bg: "rgba(99,102,241,0.07)",  border: "rgba(99,102,241,0.28)",  text: "var(--accent-primary)", Icon: Lightbulb    },
+  danger:  { bg: "rgba(var(--accent-danger-rgb),0.07)",    border: "rgba(var(--accent-danger-rgb),0.28)",    text: "var(--accent-danger)",    Icon: AlertOctagon  },
+  warning: { bg: "rgba(var(--accent-warning-rgb),0.07)",   border: "rgba(var(--accent-warning-rgb),0.28)",   text: "var(--color-orange-dark)", Icon: AlertTriangle },
+  success: { bg: "rgba(var(--color-green-dark-rgb),0.07)", border: "rgba(var(--color-green-dark-rgb),0.28)", text: "var(--color-green)",       Icon: CheckCircle2  },
+  tip:     { bg: "rgba(var(--accent-secondary-rgb),0.07)", border: "rgba(var(--accent-secondary-rgb),0.28)", text: "var(--accent-secondary)",  Icon: Lightbulb     },
 };
 
 export function SmartTip({ type = "tip", children, style }) {
@@ -1503,7 +1503,11 @@ function MilestoneIconLocal({ name, size = 14, color }) {
 }
 
 // ── Deterministic confetti particles (no randomness = no hydration issues) ───
-const _CONF_COLORS = ["#427ae4", "#34a853", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
+// Confetti palette — references CSS vars defined in finance-planner.jsx THEME_STYLE
+const _CONF_COLORS = [
+  "var(--color-blue)", "var(--color-green)", "var(--accent-warning)",
+  "var(--color-pink)", "var(--color-purple)", "var(--color-teal)",
+];
 const CONFETTI_ITEMS = Array.from({ length: 44 }, (_, i) => ({
   x:     `${((i * 2.27 + 1.3) % 100).toFixed(1)}%`,
   sz:    5 + (i % 5),
@@ -1557,14 +1561,14 @@ export function MilestoneToast({ items, onDismiss }) {
   const showConfetti = isPositive || isResilience;
 
   const backdropBg  = isDifficult ? "rgba(0,0,0,0.92)" : "rgba(0,0,0,0.80)";
-  const borderColor = isDifficult  ? "#64748b"
-                    : isResilience ? "#22c55e"
+  const borderColor = isDifficult  ? "var(--color-slate)"
+                    : isResilience ? "var(--color-resilience)"
                     : "var(--accent-primary)";
-  const iconBg      = isDifficult  ? "#475569"
-                    : isResilience ? "#16a34a"
+  const iconBg      = isDifficult  ? "var(--color-slate-dark)"
+                    : isResilience ? "var(--color-resilience-dark)"
                     : "var(--accent-primary)";
-  const labelColor  = isDifficult  ? "#94a3b8"
-                    : isResilience ? "#22c55e"
+  const labelColor  = isDifficult  ? "var(--color-slate-muted)"
+                    : isResilience ? "var(--color-resilience)"
                     : "var(--accent-primary)";
   const headerText  = isDifficult  ? "A moment worth noting."
                     : isResilience ? "You came back."
@@ -1597,7 +1601,7 @@ export function MilestoneToast({ items, onDismiss }) {
             position: "fixed", top: 0, left: c.x,
             width: c.sz, height: c.sz,
             borderRadius: c.round ? "50%" : 2,
-            background: isResilience ? "#22c55e" : c.col,
+            background: isResilience ? "var(--color-resilience)" : c.col,
             pointerEvents: "none",
             "--dx": c.dx, "--rot": c.rot,
             animation: `_ms_conf ${c.dur}s ease ${c.del}s both`,
@@ -1805,7 +1809,7 @@ export function ImpactCelebration({ data, onDone }) {
           {/* Gradient top strip */}
           <div style={{
             position: "absolute", top: 0, left: 0, right: 0, height: 4,
-            background: "linear-gradient(90deg, var(--accent-primary), var(--color-green), #f59e0b, var(--accent-primary))",
+            background: "linear-gradient(90deg, var(--accent-primary), var(--color-green), var(--accent-warning), var(--accent-primary))",
             backgroundSize: "200% 100%",
           }} />
 

@@ -227,7 +227,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
                 Your saved data could not be loaded. Check your internet connection and try again.
               </div>
             </div>
-            <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontSize: 11, color: "#ef4444", fontWeight: 500, width: "100%", wordBreak: "break-word" }}>
+            <div style={{ background: "rgba(var(--accent-danger-rgb),0.08)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontSize: 11, color: "var(--accent-danger)", fontWeight: 500, width: "100%", wordBreak: "break-word" }}>
               {error}
             </div>
             <button
@@ -283,7 +283,7 @@ function passphraseStrength(p) {
   if (/[a-z]/.test(p))         s++;
   if (/[0-9]/.test(p))         s++;
   if (/[^A-Za-z0-9]/.test(p)) s++;
-  if (s <= 2) return { label: "Weak",   color: "#ef4444", pct: 25  };
+  if (s <= 2) return { label: "Weak",   color: "var(--accent-danger)", pct: 25  };
   if (s <= 4) return { label: "Fair",   color: "var(--color-orange)", pct: 50  };
   if (s <= 5) return { label: "Good",   color: "var(--accent-primary)", pct: 75  };
   return              { label: "Strong", color: "var(--accent-primary)", pct: 100 };
@@ -379,12 +379,12 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
             value={mathInput}
             onChange={e => setMathInput(e.target.value)}
             autoFocus
-            style={{ ...inp, marginBottom: 16, border: `1.5px solid ${answered ? "#10b981" : "var(--input-border)"}`, textAlign: "center", fontSize: 18, fontWeight: 700 }}
+            style={{ ...inp, marginBottom: 16, border: `1.5px solid ${answered ? "var(--color-green)" : "var(--input-border)"}`, textAlign: "center", fontSize: 18, fontWeight: 700 }}
           />
           <button
             disabled={!answered}
             onClick={onForgot}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: answered ? "#ef4444" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: 700, fontSize: 14, cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: answered ? "var(--accent-danger)" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: 700, fontSize: 14, cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
           >
             Delete all my data permanently
           </button>
@@ -461,7 +461,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
               />
             </>
           )}
-          {error && <p style={{ color: "#ef4444", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
+          {error && <p style={{ color: "var(--accent-danger)", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
           <button
             type="submit"
             disabled={busy}

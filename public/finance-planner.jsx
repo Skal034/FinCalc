@@ -167,6 +167,9 @@ const THEME_STYLE = `
     --button-text:       #121212;
     --normal-text:       #f0f0f0;
     --input-text:        #f0f0f0;
+    --color-resilience:      #22c55e;
+    --color-resilience-dark: #16a34a;
+    --color-slate-dark:      #475569;
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
@@ -237,6 +240,9 @@ const THEME_STYLE = `
     --button-text:       #f0f0f0;
     --normal-text:       #121212;
     --input-text:        #121212;
+    --color-resilience:      #22c55e;
+    --color-resilience-dark: #16a34a;
+    --color-slate-dark:      #475569;
   }
 
   /* ════════════════════════════════════════════════════════════════════ */

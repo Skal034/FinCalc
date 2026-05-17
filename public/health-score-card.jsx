@@ -55,12 +55,12 @@ function catColor(category) {
   switch (category) {
     case "financial":      return { bg: "rgba(var(--accent-primary-rgb),0.1)", color: "var(--accent-primary)" };
     case "portfolio":      return { bg: "rgba(var(--color-blue-rgb),0.1)",     color: "var(--color-blue)"   };
-    case "streak":         return { bg: "rgba(249,115,22,0.1)",               color: "#f97316"              };
+    case "streak":         return { bg: "rgba(var(--color-orange-alt-rgb),0.1)", color: "var(--color-orange-alt)" };
     case "insurance":      return { bg: "rgba(var(--color-green-rgb),0.1)",    color: "var(--color-green)"  };
     case "diversification":return { bg: "rgba(var(--color-teal-rgb),0.1)",    color: "var(--color-teal)"   };
     case "habit":          return { bg: "rgba(var(--color-blue-rgb),0.1)",    color: "var(--color-blue)"   };
     case "retirement":     return { bg: "rgba(var(--color-teal-rgb),0.1)",    color: "var(--color-teal)"   };
-    case "difficult":      return { bg: "rgba(100,116,139,0.1)",              color: "#64748b"              };
+    case "difficult":      return { bg: "rgba(var(--color-slate-rgb),0.1)",   color: "var(--color-slate)"  };
     case "resilience":     return { bg: "rgba(var(--color-green-rgb),0.12)",  color: "var(--color-green)"  };
     default:               return { bg: "rgba(var(--accent-primary-rgb),0.1)", color: "var(--accent-primary)" };
   }
@@ -147,22 +147,22 @@ function ProximityChallenges({ hints }) {
           <div key={h.id} style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <div style={{
               width: 28, height: 28, borderRadius: "var(--radius-sm)", flexShrink: 0,
-              background: "rgba(var(--accent-primary-rgb),0.1)",
+              background: "rgba(var(--accent-secondary-rgb),0.1)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
-              <MilestoneIcon name={h.iconName} size={14} color="var(--accent-primary)" />
+              <MilestoneIcon name={h.iconName} size={14} color="var(--accent-secondary)" />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>{h.message}</div>
               <div style={{ height: 4, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden" }}>
                 <div style={{
                   width: `${Math.round(h.progress * 100)}%`, height: "100%",
-                  background: "var(--accent-primary)", borderRadius: 2,
+                  background: "var(--accent-secondary)", borderRadius: 2,
                   transition: "width 0.5s ease",
                 }} />
               </div>
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-primary)", flexShrink: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-secondary)", flexShrink: 0 }}>
               {Math.round(h.progress * 100)}%
             </div>
           </div>
@@ -179,14 +179,14 @@ function StreakRow({ streakDays, expenseStreakWeeks }) {
       <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)", marginBottom: 12 }}>Active Streaks</div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Flame size={18} color={streakDays >= 7 ? "#f97316" : "var(--text-muted)"} />
+          <Flame size={18} color={streakDays >= 7 ? "var(--color-orange-alt)" : "var(--text-muted)"} />
           <div>
             <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>{streakDays}</div>
             <div style={{ fontSize: 10, color: "var(--text-muted)" }}>day login streak</div>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <BookOpen size={18} color={expenseStreakWeeks >= 4 ? "var(--accent-primary)" : "var(--text-muted)"} />
+          <BookOpen size={18} color={expenseStreakWeeks >= 4 ? "var(--accent-secondary)" : "var(--text-muted)"} />
           <div>
             <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>{expenseStreakWeeks}</div>
             <div style={{ fontSize: 10, color: "var(--text-muted)" }}>week expense streak</div>
@@ -202,7 +202,7 @@ function MilestoneCard({ earned, def, isSealed }) {
   const cc          = catColor(def.category);
   const isDifficult  = def.tone === "difficult";
   const isResilience = def.tone === "resilience";
-  const iconColor    = isDifficult ? "#64748b" : isResilience ? "var(--color-green)" : "var(--accent-primary)";
+  const iconColor    = isDifficult ? "var(--color-slate)" : isResilience ? "var(--color-green)" : "var(--accent-primary)";
   const iconBg       = isDifficult ? "rgba(100,116,139,0.15)" : isResilience ? "rgba(var(--color-green-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.12)";
   const cardBg       = isDifficult ? "rgba(100,116,139,0.05)"               : isResilience ? "rgba(var(--color-green-rgb),0.05)"    : "rgba(var(--accent-primary-rgb),0.04)";
   const cardBorder   = isDifficult ? "1px solid rgba(100,116,139,0.22)"     : isResilience ? "1px solid rgba(var(--color-green-rgb),0.25)" : "1px solid rgba(var(--accent-primary-rgb),0.18)";
