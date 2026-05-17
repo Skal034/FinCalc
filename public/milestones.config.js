@@ -317,23 +317,25 @@ export const MILESTONES = [
   },
 
   // ─── SAVINGS RATE SERIES (3 levels, annual) ───────────────────────────────
+  // Requires 2 consecutive months at the threshold — prevents firing when the
+  // dashboard is first set up with salary but not all expenses tracked yet.
   {
     id: "save_10", name: "First Savings", annual: true, hidden: false,
     category: "financial", tone: "positive", iconName: "PiggyBank",
     narrative: "Saving 10% of income — the baseline of financial health.",
-    check: { type: "derived", field: "savingsRate", operator: ">=", value: 0.1 },
+    check: { type: "consecutive", field: "savingsAbove10", value: 2 },
   },
   {
     id: "save_20", name: "Diligent Saver", annual: true, hidden: false,
     category: "financial", tone: "positive", iconName: "TrendingUp",
     narrative: "20% savings rate — above the average Indian household.",
-    check: { type: "derived", field: "savingsRate", operator: ">=", value: 0.2 },
+    check: { type: "consecutive", field: "savingsAbove20", value: 2 },
   },
   {
     id: "save_30", name: "The 30% Club", annual: true, hidden: false,
     category: "financial", tone: "positive", iconName: "Award",
     narrative: "Saving 30% of income is exceptional discipline.",
-    check: { type: "derived", field: "savingsRate", operator: ">=", value: 0.3 },
+    check: { type: "consecutive", field: "savingsAbove30", value: 2 },
   },
 
   // ─── HOLDINGS — STOCKS / DIRECT EQUITY (3 levels, permanent) ─────────────
@@ -432,23 +434,25 @@ export const MILESTONES = [
 
   // ─── HOLDINGS — EMERGENCY FUND (3 levels, permanent) ─────────────────────
   // emergencyMonths = emergency holding value ÷ monthly living expenses
+  // Requires 2 consecutive months at threshold — partial expense tracking can
+  // inflate emergencyMonths on first setup (few expenses ÷ large emergency fund).
   {
     id: "emergency_3m", name: "Emergency Ready", annual: false, hidden: false,
     category: "financial", tone: "positive", iconName: "Umbrella",
     narrative: "Three months of expenses set aside. The foundation of financial safety.",
-    check: { type: "derived", field: "emergencyMonths", operator: ">=", value: 3 },
+    check: { type: "consecutive", field: "emergencyAbove3m", value: 2 },
   },
   {
     id: "emergency_6m", name: "Fully Protected", annual: false, hidden: false,
     category: "financial", tone: "positive", iconName: "Umbrella",
     narrative: "Six months covered. Few people reach this level of preparedness.",
-    check: { type: "derived", field: "emergencyMonths", operator: ">=", value: 6 },
+    check: { type: "consecutive", field: "emergencyAbove6m", value: 2 },
   },
   {
     id: "emergency_12m", name: "Financial Fortress", annual: false, hidden: false,
     category: "financial", tone: "positive", iconName: "Shield",
     narrative: "A full year of expenses in reserve. Peace of mind, secured.",
-    check: { type: "derived", field: "emergencyMonths", operator: ">=", value: 12 },
+    check: { type: "consecutive", field: "emergencyAbove12m", value: 2 },
   },
 
   // ─── DEBT MILESTONES (4, permanent) ───────────────────────────────────────
@@ -456,7 +460,8 @@ export const MILESTONES = [
     id: "debt_under_30", name: "Healthy Debt Load", annual: false, hidden: false,
     category: "financial", tone: "positive", iconName: "Shield",
     narrative: "EMI below 30% of income — a financially safe threshold.",
-    check: { type: "derived", field: "emiToIncomeRatio", operator: "<", value: 0.3 },
+    // Requires 2 consecutive months with loans present and EMI < 30% of income.
+    check: { type: "consecutive", field: "emiBelow30", value: 2 },
   },
   {
     id: "debt_goal_funded", name: "Dream Achieved", annual: false, hidden: false,

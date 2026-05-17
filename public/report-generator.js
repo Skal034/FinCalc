@@ -438,7 +438,80 @@ function holdingsSection(data) {
   return sectionHtml("Holdings &amp; Net Worth", html, { pageBreak: true });
 }
 
-// ── Section 7: Goals ─────────────────────────────────────────────────────────
+// ── Section 7: Policy & Insurance Plans ──────────────────────────────────────
+const POLICY_TYPE_LABELS = {
+  endowment: "Endowment",
+  ulip:      "ULIP",
+  term:      "Term",
+  fd_bond:   "FD / Bond",
+};
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function policiesSection(data) {
+  const { policyItems = [], policyResults = {} } = data;
+  if (policyItems.length === 0) return "";
+
+  const nowDecYear = new Date().getFullYear() + new Date().getMonth() / 12;
+
+  let totalAnnualPremium = 0;
+  const FREQ_ANNUAL = { Monthly: 12, Quarterly: 4, "Half-yearly": 2, Yearly: 1 };
+
+  const rows = policyItems.map(pol => {
+    const res = policyResults[pol.id] ?? {};
+    const cashRows = res.rows ?? [];
+
+    const paidSoFar = cashRows
+      .filter(r => r.label === "Investment" && r.decYear <= nowDecYear)
+      .reduce((s, r) => s + Math.abs(r.amount ?? 0), 0);
+
+    const matDate = res.calculatedMaturityDate;
+    const matDateStr = matDate
+      ? `${MON[matDate.month] ?? "?"} ${matDate.year}`
+      : "—";
+
+    const xirr = res.xirr;
+    const xirrStr = xirr != null && isFinite(xirr) && xirr !== 0
+      ? pct(xirr * 100)
+      : "—";
+
+    const startStr = pol.invStartY
+      ? `${MON[(pol.invStartM || 1) - 1]} ${pol.invStartY}`
+      : "—";
+
+    const annualFactor = FREQ_ANNUAL[pol.frequency] ?? 1;
+    totalAnnualPremium += (pol.invAmount || 0) * annualFactor;
+
+    return [
+      `<span class="bold">${pol.name || "—"}</span>`,
+      POLICY_TYPE_LABELS[pol.policyType] || pol.policyType || "—",
+      `${fmt(pol.invAmount || 0)} / ${pol.frequency || "Yearly"}`,
+      startStr,
+      pol.invCount ? `${pol.invCount} premiums` : "—",
+      paidSoFar > 0 ? fmt(paidSoFar) : "—",
+      pol.maturityAmount > 0 ? fmt(pol.maturityAmount) : "—",
+      matDateStr,
+      xirrStr,
+    ];
+  });
+
+  const footer = [
+    "Total",
+    `${policyItems.length} policy / plan(s)`,
+    totalAnnualPremium > 0 ? fmt(totalAnnualPremium) + " / yr (est.)" : "",
+    "", "", "", "", "", "",
+  ];
+
+  return sectionHtml(
+    "Policy &amp; Insurance Plans",
+    tableHtml(
+      ["Name", "Type", "Premium", "Start", "Duration", "Paid So Far", "Maturity Amount", "Maturity Date", "XIRR"],
+      rows,
+      footer
+    )
+  );
+}
+
+// ── Section 8: Goals ─────────────────────────────────────────────────────────
 function goalsSection(data, opts) {
   const { goals = [] } = data;
   if (!opts.includeGoals || goals.length === 0) return "";
@@ -466,6 +539,7 @@ export function generateFinancialReport(data, opts = {}) {
     investmentsSection(data),
     retiralsSection(data),
     loansSection(data),
+    policiesSection(data),
     holdingsSection(data),
     goalsSection(data, opts),
   ].filter(Boolean).join("\n");

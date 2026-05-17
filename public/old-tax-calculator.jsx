@@ -21,7 +21,7 @@ import {
   FloatingAddToDashboard,
 } from "./shared-ui";
 import { HELP } from "./help-content";
-import { X, Pencil, TextCursorInput } from "lucide-react";
+import { X } from "lucide-react";
 
 const GRAD   = "var(--accent-primary)";
 const ACCENT = "var(--accent-primary)";
@@ -36,14 +36,13 @@ const DEFAULT_OLD_TAX_RESULT = {
   empEPF: 0, beforeTax: 0, stdDed: 50000, totalExempt: 0, flexUsed: 0,
   npsLimit: 0, nps: 0, empNPS: 0, taxableIncome: 0, baseTax: 0, rebate: 0,
   marginal_relief: 0, surcharge: 0, cess: 0, totalTax: 0, incomeAfterTax: 0,
-  empPF: 0, otherPayrollDed: 0, vpf: 0, gpf: 0, empNPSSelf: 0, empNPS1B: 0,
+  empPF: 0, otherPayrollDed: 0, gpf: 0, empNPSSelf: 0, empNPS1B: 0,
   finalInHand: 0, slabBreakdown: [],
   effectiveTaxRate: 0, bonuses: [], totalBonus: 0, bonusTax: 0, netBonus: 0,
   hraExempt: 0, total80C: 0, sec80D: 0, sec80DD: 0, sec80DDB: 0,
   sec80U: 0, sec80E: 0, sec80EEB: 0, sec80GGA: 0, sec80GGC: 0,
   sec80EE: 0, sec80EEA: 0, sec24B: 0, sec80TTA: 0, sec80CCD2: 0,
   monthly: { finalInHand: 0, totalTax: 0 },
-  incrementPeriods: null,
 };
 // ── Helper: Calculate tax liability only (Old Regime) ─────────────────────────
 function calculateTaxLiabilityOldRegime(taxableIncome) {
@@ -179,91 +178,6 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
   );
 }
 
-// ── Fiscal month options (May = 2 … March = 12) ────────────────────────────
-const FISCAL_MONTHS = [
-  {value:2,label:"May"},{value:3,label:"June"},{value:4,label:"July"},
-  {value:5,label:"August"},{value:6,label:"September"},{value:7,label:"October"},
-  {value:8,label:"November"},{value:9,label:"December"},{value:10,label:"January"},
-  {value:11,label:"February"},{value:12,label:"March"},
-];
-const INC_MONTHS_SHORT = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
-
-function IncrementSection({ increments=[], setIncrements, isBasic, accent }) {
-  const [fiscalMonth, setFiscalMonth] = useState(6);
-  const [newAmount, setNewAmount] = useState("");
-
-  const usedMonths = increments.map(i => i.fiscalMonth);
-  const available  = FISCAL_MONTHS.filter(o => !usedMonths.includes(o.value));
-
-  const add = () => {
-    if (!newAmount || increments.length >= 2) return;
-    const val = parseFloat(newAmount.replace(/,/g, ""));
-    if (!val || val <= 0) return;
-    const month = usedMonths.includes(fiscalMonth) ? (available[0]?.value ?? 6) : fiscalMonth;
-    setIncrements([...increments, {
-      id: Date.now(), fiscalMonth: month,
-      newCTC: isBasic ? undefined : val,
-      newMonthlyBasic: isBasic ? val : undefined,
-    }]);
-    setNewAmount("");
-    if (available.length > 1) setFiscalMonth(available.find(o => o.value !== month)?.value ?? 6);
-  };
-
-  const remove = id => setIncrements(increments.filter(i => i.id !== id));
-
-  return (
-    <div style={{ background:"var(--card-bg-subtle)", borderRadius:"var(--radius-md)", padding:"12px 14px", border:"1px solid var(--row-border)", marginTop:16 }}>
-      <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>
-        Mid-Year Increments (Max 2)
-      </div>
-      {increments.length < 2 && (
-        <div style={{ display:"flex", gap:8, marginBottom:10, flexWrap:"wrap" }}>
-          <select
-            value={usedMonths.includes(fiscalMonth) ? (available[0]?.value ?? 6) : fiscalMonth}
-            onChange={e => setFiscalMonth(Number(e.target.value))}
-            style={{ ...inputBase, flex:"0 0 auto", padding:"8px 10px", fontSize:13 }}
-          >
-            {available.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <input
-            inputMode="decimal"
-            placeholder={isBasic ? "₹ New Monthly Basic" : "₹ New Annual CTC"}
-            value={newAmount}
-            onChange={e => {
-              const v = e.target.value.replace(/,/g, "");
-              if (v === "" || /^\d*\.?\d*$/.test(v)) setNewAmount(v ? fmtINR(v) : "");
-            }}
-            onKeyDown={e => e.key === "Enter" && add()}
-            onFocus={e => e.target.style.borderColor = accent}
-            onBlur={e => e.target.style.borderColor = "var(--input-border)"}
-            style={{ ...inputBase, flex:1, minWidth:140, padding:"8px 10px", fontSize:13 }}
-          />
-          <button onClick={add} style={{ padding:"0 12px", background:accent, color:"var(--button-text)", border:"none", borderRadius:"var(--radius-md)", fontWeight:700, cursor:"pointer", fontSize:18 }}>+</button>
-        </div>
-      )}
-      {increments.length > 0 ? (
-        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-          {increments.map(inc => (
-            <div key={inc.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", fontSize:12 }}>
-              <span style={{ color:"var(--text-secondary)" }}>
-                From {INC_MONTHS_SHORT[inc.fiscalMonth - 1]} — {isBasic ? "Monthly Basic" : "Annual CTC"}
-              </span>
-              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{ fontWeight:600 }}>
-                  {cur(isBasic ? inc.newMonthlyBasic : inc.newCTC)}{isBasic ? " / mo" : " / yr"}
-                </span>
-                <button onClick={() => remove(inc.id)} style={{ color:"var(--accent-danger)", background:"transparent", border:"none", cursor:"pointer" }}><X size={20} /></button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ fontSize:11, color:"var(--text-faint)", fontStyle:"italic" }}>No increments added. Add up to 2 mid-year salary changes.</div>
-      )}
-    </div>
-  );
-}
-
 // ── Core calculation ────────────────────────────────────────────────────────
 function calcOldTax(s) {
   const mode = s.salaryMode ?? "ctc";
@@ -309,9 +223,8 @@ function calcOldTax(s) {
   const empNPSSelf     = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
   // §80CCD(1B) in-hand deduction = same as what was entered in Step 1 (sec80CCD)
   const empNPS1B       = c80CCD;
-  const vpf            = s.vpf ?? 0;
   const gpf            = s.gpf ?? 0;
-  const c80CAggregate  = Math.min(c80C + vpf + gpf + empNPSSelf, 150000);
+  const c80CAggregate  = Math.min(c80C + gpf + empNPSSelf, 150000);
   const c80DSelf   = Math.min(s.sec80DSelf,   selfLimit);
   const c80DParent = Math.min(s.sec80DParent, parentLimit);
   const c80DD  = Math.min(s.sec80DD,  d80DDLimit);
@@ -385,7 +298,7 @@ function calcOldTax(s) {
   const incomeAfterTax = beforeTax - totalTax;
   const empPF   = actualBase * s.empPFp / 100;
   const otherPayrollDed = s.otherPayrollDed ?? 0;
-  const finalInHand = incomeAfterTax - empPF - c80CCD2 - vpf - gpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed;
+  const finalInHand = incomeAfterTax - empPF - c80CCD2 - gpf - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed;
   const effectiveTaxRate = beforeTax > 0 ? (totalTax/beforeTax)*100 : 0;
 
   // Bonus Calculation (Marginal Tax)
@@ -402,7 +315,7 @@ function calcOldTax(s) {
     base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt,
     taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax, hraExempt, flexUsed,
     incomeAfterTax, empPF, otherPayrollDed, empNPS: c80CCD2,
-    vpf, gpf, empNPSSelf, empNPS1B, finalInHand, slabBreakdown, effectiveTaxRate,
+    gpf, empNPSSelf, empNPS1B, finalInHand, slabBreakdown, effectiveTaxRate,
     selfLimit, parentLimit, d80DDLimit, d80DDBLimit, d80ULimit, d80CCD2Limit, b24BLimit,
     c80C, c80CCD, c80CCD2, c80CAggregate, c80DSelf, c80DParent, c80DD, c80DDB, c80E, c80U,
     c80TTA, c80EEB, c80GGA, c80GGC, c24B, c80EE, c80EEA,
@@ -578,21 +491,6 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               </Card>
             </div>
 
-            {/* Mid-Year Increment Section */}
-            <div style={{ gridColumn:"1 / -1" }}>
-              <Card>
-                <SectionTitle accent={ACCENT}>Mid-Year Increment</SectionTitle>
-                <div style={{ fontSize:12, color:"var(--text-secondary)", marginBottom:4, lineHeight:1.4 }}>
-                  Got a salary hike mid-year? Add up to 2 increments. TDS is automatically recalculated using the Indian payroll blended method.
-                </div>
-                <IncrementSection
-                  increments={s.increments||[]}
-                  setIncrements={v => set("increments")(v)}
-                  isBasic={isBasic}
-                  accent={ACCENT}
-                />
-              </Card>
-            </div>
           </div>
         )}
 
@@ -625,7 +523,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                       <span><b style={{ color:"var(--text-primary)" }}>{item}</b> — {note}</span>
                     </div>
                   ))}
-                  <div style={{ marginTop:6, color:"var(--text-muted)", fontSize:11 }}>Combined ceiling across all items: ₹1,50,000. Employee PF is auto-deducted by your employer and already reduces your take-home — include it here only if it isn't reflected in your CTC structure above.</div>
+                  <div style={{ marginTop:6, color:"var(--text-muted)", fontSize:11 }}>Combined ceiling across all items: ₹1,50,000. Employee PF and GPF are auto-deducted by your employer and already reduce your take-home — include them here only if not already reflected in your CTC structure above.</div>
                 </div>
               </details>
               <CappedInput label="Section 80CCD(1B) — Additional NPS (Self)" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="Extra ₹50K over & above the ₹1.5L 80C limit" accent={ACCENT} tip="Exclusive extra ₹50,000 deduction strictly beyond the ₹1.5L §80C cap. Available even if §80C is fully used." />
@@ -705,7 +603,6 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
             <Card>
               <SectionTitle accent={ACCENT}>Employee Salary Deductions</SectionTitle>
               <Input label="Employee PF % of Basic"    value={s.empPFp}       onChange={set("empPFp")}       prefix="" suffix="%" accent={ACCENT} />
-              <Input label="VPF — Voluntary PF (Annual)" value={s.vpf ?? 0}   onChange={set("vpf")}          hint="earns 8.15%, counts within ₹1.5L §80C" accent={ACCENT} />
               {isBasic && <Input label="GPF — General PF (Annual)" value={s.gpf ?? 0} onChange={set("gpf")} hint="govt employees only · earns 7.1%, counts within ₹1.5L §80C" accent={ACCENT} />}
               <Input label="Own NPS §80CCD(1) (Annual)" value={s.empNPSSelf ?? 0} onChange={set("empNPSSelf")}
                 hint={`max ₹${Math.round((r.actualBase||0)*0.10/100)*100 || "10% of basic"} · deducted within ₹1.5L §80C ceiling`} accent={ACCENT} />
@@ -816,7 +713,6 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   <Row label="Income After Tax"    value={lakh(r.incomeAfterTax)} />
                   <Row label="Employee PF"         value={`– ${cur(r.empPF)}`} />
                   {r.empNPS > 0 && <Row label="Employer NPS §80CCD(2)" value={`– ${cur(r.empNPS)}`} />}
-                  {(r.vpf ?? 0) > 0 && <Row label="VPF" value={`– ${cur(r.vpf)}`} />}
                   {(r.gpf ?? 0) > 0 && <Row label="GPF" value={`– ${cur(r.gpf)}`} />}
                   {(r.empNPSSelf ?? 0) > 0 && <Row label="Own NPS §80CCD(1)" value={`– ${cur(r.empNPSSelf)}`} />}
                   {(r.empNPS1B ?? 0) > 0 && <Row label="Own NPS §80CCD(1B)" value={`– ${cur(r.empNPS1B)}`} />}
@@ -832,7 +728,6 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                     <Row label="Income Tax"                 value={`– ${cur(r.monthly.totalTax)}`}          highlight="red" sub />
                     <Row label="Employee PF"                value={`– ${cur(r.empPF / 12)}`}                sub />
                     {r.empNPS > 0        && <Row label="Employer NPS §80CCD(2)"  value={`– ${cur(r.empNPS / 12)}`}        sub />}
-                    {(r.vpf ?? 0) > 0    && <Row label="VPF"                     value={`– ${cur(r.vpf / 12)}`}           sub />}
                     {(r.gpf ?? 0) > 0    && <Row label="GPF"                     value={`– ${cur(r.gpf / 12)}`}           sub />}
                     {(r.empNPSSelf ?? 0) > 0 && <Row label="Own NPS §80CCD(1)"  value={`– ${cur(r.empNPSSelf / 12)}`}    sub />}
                     {(r.empNPS1B ?? 0) > 0   && <Row label="Own NPS §80CCD(1B)" value={`– ${cur(r.empNPS1B / 12)}`}     sub />}
@@ -877,37 +772,6 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 </div>
               </div>
             </Card>
-
-            {r.incrementPeriods?.length > 0 && (
-              <Card>
-                <SectionTitle accent={ACCENT}>Salary Period Breakdown (Mid-Year Increment)</SectionTitle>
-                <div style={{ overflowX:"auto" }}>
-                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
-                    <thead>
-                      <tr style={{ background:"var(--card-bg-subtle)" }}>
-                        {["Period","Months","Monthly Gross","Monthly TDS","Monthly In-Hand"].map(h => (
-                          <th key={h} style={{ textAlign:"left", padding:"8px 10px", color:"var(--text-muted)", fontWeight:700, fontSize:11, textTransform:"uppercase", letterSpacing:0.5, borderBottom:"1px solid var(--row-border)" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.incrementPeriods.map((p, i) => (
-                        <tr key={i} style={{ borderBottom:"1px solid var(--row-border)" }}>
-                          <td style={{ padding:"10px", fontWeight:600, color:"var(--text-primary)" }}>{p.label}</td>
-                          <td style={{ padding:"10px", color:"var(--text-secondary)" }}>{p.months}</td>
-                          <td style={{ padding:"10px", color:"var(--color-green)", fontWeight:600 }}>{cur(p.monthlyGross)}</td>
-                          <td style={{ padding:"10px", color:"var(--accent-danger)", fontWeight:600 }}>{cur(p.monthlyTDS)}</td>
-                          <td style={{ padding:"10px", color:"var(--color-slate)", fontWeight:700 }}>{cur(p.monthlyInHand)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div style={{ fontSize:11, color:"var(--text-muted)", marginTop:8, lineHeight:1.5 }}>
-                  TDS is recalculated at each increment point — blended annual income is re-projected and the remaining tax is distributed over remaining months.
-                </div>
-              </Card>
-            )}
 
           </div>
         )}

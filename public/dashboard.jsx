@@ -4026,7 +4026,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
   const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {} }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null } = dashboardState;
   const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
-  const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, lastMonthId: null };
+  const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, savingsAbove10: 0, savingsAbove20: 0, savingsAbove30: 0, emiBelow30: 0, emergencyAbove3m: 0, emergencyAbove6m: 0, emergencyAbove12m: 0, lastMonthId: null, lastConsecutiveUpdateMonth: null };
   const policyItems = dashboardState.policy ?? [];
   const [policyResults, setPolicyResults] = useState({});
   const handlePolicyResult = useCallback((polId, result) => {
@@ -4243,23 +4243,21 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     return Math.round(npsItem?.monthlySIP ?? 0);
   }, [sipItems]);
 
-  // Use selectedMonthId so goal projections and corpus values update as the user
-  // navigates to past/future months — not locked to effectiveNow.
   const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
-    const d = new Date((selectedMonthId ?? effectiveNow) + "-01");
+    const d = new Date(effectiveNow + "-01");
     return computeRetirementCorpora(holdings, null, sipItems, d);
-  }, [holdings, sipItems, selectedMonthId, effectiveNow]);
+  }, [holdings, sipItems, effectiveNow]);
 
   const sipCurrentValues = useMemo(() => {
-    const d = new Date((selectedMonthId ?? effectiveNow) + "-01");
+    const d = new Date(effectiveNow + "-01");
     return sipItems.map(item => sipCurrentValue(item, navMap, d));
-  }, [sipItems, navMap, selectedMonthId, effectiveNow]);
+  }, [sipItems, navMap, effectiveNow]);
 
   function openReport() {
     const html = generateFinancialReport({
-      sipItems, loanItems, swpItems, holdings, bankBalance, goals,
+      sipItems, loanItems, swpItems, policyItems, holdings, bankBalance, goals,
       newTax, oldTax, newR, oldR,
-      sipResults, loanResults, swpResults,
+      sipResults, loanResults, swpResults, policyResults,
       navMap, stockPriceMap,
       sipCurrentValues,
       generatedAt: new Date(),
@@ -4505,13 +4503,35 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     // Use 1.0 when income is 0 — prevents "debt_under_30" from firing on unloaded data (0 < 0.3 would be falsely true)
     const emiToIncomeRatio = hsIncome > 0 ? hsMonthlyEMI / hsIncome : 1;
 
+    // ── Ratio consecutive counts: advance once per calendar month (at rollover) ─
+    // Ratio milestones (savings rate, EMI %, emergency months) require the condition
+    // to hold for 2+ consecutive months so they don't fire on a partially-built
+    // dashboard where salary is entered but expenses are not yet fully tracked.
+    const prevCC = dashboardState.consecutiveCounts ?? {};
+    let newCC = null;
+    if (lastRolledOverMonth && prevCC.lastConsecutiveUpdateMonth !== lastRolledOverMonth) {
+      newCC = { ...prevCC, lastConsecutiveUpdateMonth: lastRolledOverMonth };
+      // Only count savings rate when both salary AND expenses are entered
+      const hasExpenseData = monthlyExpenses > 0 && salaryAmt > 0;
+      newCC.savingsAbove10    = (hasExpenseData && savingsRate >= 0.1)  ? (newCC.savingsAbove10 ?? 0) + 1 : 0;
+      newCC.savingsAbove20    = (hasExpenseData && savingsRate >= 0.2)  ? (newCC.savingsAbove20 ?? 0) + 1 : 0;
+      newCC.savingsAbove30    = (hasExpenseData && savingsRate >= 0.3)  ? (newCC.savingsAbove30 ?? 0) + 1 : 0;
+      // EMI ratio: only count when at least one loan is active
+      newCC.emiBelow30        = (allLoanItems.length > 0 && hsIncome > 0 && emiToIncomeRatio < 0.3)
+        ? (newCC.emiBelow30 ?? 0) + 1 : 0;
+      // Emergency months: only count when expenses are tracked (ratio is meaningful)
+      newCC.emergencyAbove3m  = (hasExpenseData && emergencyMonths >= 3)  ? (newCC.emergencyAbove3m ?? 0) + 1 : 0;
+      newCC.emergencyAbove6m  = (hasExpenseData && emergencyMonths >= 6)  ? (newCC.emergencyAbove6m ?? 0) + 1 : 0;
+      newCC.emergencyAbove12m = (hasExpenseData && emergencyMonths >= 12) ? (newCC.emergencyAbove12m ?? 0) + 1 : 0;
+    }
+
     const ctx = {
       state: {
         ...dashboardState,
         streakDays:   streakResult.streakDays,
         habits:       newHabits,
         milestones:   dashboardState.milestones ?? [],
-        consecutiveCounts: dashboardState.consecutiveCounts ?? {},
+        consecutiveCounts: newCC ?? (dashboardState.consecutiveCounts ?? {}),
       },
       netWorth:         hsNetWorth,
       goalFundingPcts:  hsGoalFunding,
@@ -4546,7 +4566,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     };
 
     const newMilestones = checkNewMilestones(ctx);
-    const hasChanges    = streakResult.isNewDay || newMilestones.length > 0 || newHabits.weekStart !== habitsState.weekStart;
+    const hasChanges    = streakResult.isNewDay || newMilestones.length > 0 || newHabits.weekStart !== habitsState.weekStart || newCC !== null;
     if (!hasChanges) return;
 
     setDashboardState(p => ({
@@ -4556,13 +4576,14 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       habits:          newHabits,
       milestones:      [...(p.milestones ?? []), ...newMilestones],
       loansEverExisted: (p.loan ?? []).length > 0 || (p.loansEverExisted ?? false),
+      ...(newCC !== null ? { consecutiveCounts: newCC } : {}),
     }));
 
     if (newMilestones.length > 0) {
       setToastQueue(newMilestones.map(m => m.id));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoaded, user, dataLoading, sipItems.length, swpItems.length, goals.length, loanItems.length, loanResults.length, policyItems.length, holdings.items?.length, holdings.stocks?.length, aiInsightCount, hsNetWorth]);
+  }, [authLoaded, user, dataLoading, sipItems.length, swpItems.length, goals.length, loanItems.length, loanResults.length, policyItems.length, holdings.items?.length, holdings.stocks?.length, aiInsightCount, hsNetWorth, lastRolledOverMonth]);
 
   // ── Habit auto-ticking on tab change ──────────────────────────────────────
   useEffect(() => {
