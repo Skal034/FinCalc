@@ -12,7 +12,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { cur, lakh, Card, Input, Slider, SmartTip, PrimaryButton, SecondaryButton, AddItemButton, Badge } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
-import { ChevronRight, ChevronDown, Pencil, X, CheckCircle2, Info } from "lucide-react";
+import { ChevronRight, ChevronDown, ChevronUp, Pencil, X, CheckCircle2, Info } from "lucide-react";
 import { effectiveMonthlyRate, bankCurrentValue } from "./calc-engine.js";
 
 // Goal color cycle (one per goal, wraps around).
@@ -170,7 +170,7 @@ function monthlyToClose(shortfall, years, returnRate) {
 // Each source starts with 100% available; the first (most urgent) goal gets
 // first pick of the best-matched sources, consuming pool % as it goes.
 // Stocks are excluded — the caller should notify the user to assign them manually.
-export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, sipCurrentValues = [] }) {
+export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, sipCurrentValues = [], priorityIds = null }) {
   if (!goals.length) return goals;
 
   const now  = new Date();
@@ -191,11 +191,19 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
     return { g, isRetirement, yearsAway, targetAmount };
   });
 
-  // Target goals nearest-first, then retirement goals nearest-first
-  withMeta.sort((a, b) => {
-    if (a.isRetirement !== b.isRetirement) return a.isRetirement ? 1 : -1;
-    return a.yearsAway - b.yearsAway;
-  });
+  // Use explicit priority order when provided; otherwise sort by urgency (nearest-first)
+  if (priorityIds && priorityIds.length) {
+    withMeta.sort((a, b) => {
+      const ai = priorityIds.indexOf(a.g.id);
+      const bi = priorityIds.indexOf(b.g.id);
+      return (ai === -1 ? 9999 : ai) - (bi === -1 ? 9999 : bi);
+    });
+  } else {
+    withMeta.sort((a, b) => {
+      if (a.isRetirement !== b.isRetirement) return a.isRetirement ? 1 : -1;
+      return a.yearsAway - b.yearsAway;
+    });
+  }
 
   // ── Availability pool — 100% for every SIP and holding ───────────────────
   const avail = {};
@@ -1166,13 +1174,158 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
   );
 }
 
+// ── Priority reorder modal — shown before running auto-allocation ─────────────
+function PriorityModal({ goals, onConfirm, onClose }) {
+  const { urgencyOrder, goalMeta } = useMemo(() => {
+    const now  = new Date();
+    const nowM = now.getFullYear() * 12 + now.getMonth();
+    const withMeta = goals.map(g => {
+      const isRetirement = g.type === "retirement";
+      const dateStr = isRetirement ? g.retirementDate : g.targetDate;
+      let yearsAway = 10;
+      if (dateStr) {
+        const [y, m] = dateStr.split("-").map(Number);
+        yearsAway = Math.max(0.5, (y * 12 + m - nowM) / 12);
+      }
+      return { g, isRetirement, yearsAway };
+    });
+    const sorted = [...withMeta].sort((a, b) => {
+      if (a.isRetirement !== b.isRetirement) return a.isRetirement ? 1 : -1;
+      return a.yearsAway - b.yearsAway;
+    });
+    const meta = {};
+    withMeta.forEach(({ g, isRetirement, yearsAway }) => { meta[g.id] = { isRetirement, yearsAway }; });
+    return { urgencyOrder: sorted.map(({ g }) => g.id), goalMeta: meta };
+  }, [goals]);
+
+  const [orderedIds, setOrderedIds] = useState(() => urgencyOrder);
+
+  const orderedGoals = orderedIds.map(id => goals.find(g => g.id === id)).filter(Boolean);
+  const isDefaultOrder = orderedIds.join() === urgencyOrder.join();
+
+  const moveUp   = i => { if (i === 0) return; const n = [...orderedIds]; [n[i-1], n[i]] = [n[i], n[i-1]]; setOrderedIds(n); };
+  const moveDown = i => { if (i === orderedIds.length - 1) return; const n = [...orderedIds]; [n[i], n[i+1]] = [n[i+1], n[i]]; setOrderedIds(n); };
+
+  return (
+    <>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(3px)", zIndex: 1000 }} />
+      <div style={{
+        position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)",
+        width: "min(460px, 94vw)", background: "var(--card-bg)",
+        border: "1px solid var(--card-border)", borderRadius: "var(--radius-lg)",
+        padding: "20px 20px 16px", zIndex: 1001,
+        display: "flex", flexDirection: "column", gap: 14,
+        maxHeight: "85vh", overflow: "hidden",
+      }}>
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 15, color: "var(--text-primary)" }}>Set Allocation Priority</div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 3, lineHeight: 1.5 }}>
+              Goal #1 gets first pick of sources. Default order is urgency (nearest deadline first).
+            </div>
+          </div>
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, color: "var(--text-muted)", flexShrink: 0 }}>
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Reorderable goal list */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto" }}>
+          {orderedGoals.map((g, i) => {
+            const meta      = goalMeta[g.id] || {};
+            const yr        = meta.yearsAway;
+            const timeLabel = meta.isRetirement ? "Retirement"
+              : yr == null   ? ""
+              : yr <= 0      ? "Past due"
+              : yr < 1       ? `${Math.round(yr * 12)} mo`
+              : `${yr.toFixed(1)} yr`;
+            const goalColor = GOAL_COLORS[goals.findIndex(x => x.id === g.id) % GOAL_COLORS.length];
+            const isFirst   = i === 0;
+            const isLast    = i === orderedGoals.length - 1;
+            return (
+              <div key={g.id} style={{
+                display: "flex", alignItems: "center", gap: 8,
+                background: "var(--chip-bg)", border: "1px solid var(--chip-border)",
+                borderRadius: "var(--radius-md)", padding: "9px 10px",
+              }}>
+                {/* Priority badge */}
+                <div style={{
+                  width: 22, height: 22, borderRadius: "50%",
+                  background: isFirst ? "var(--accent-primary)" : "var(--card-bg)",
+                  border: `1.5px solid ${isFirst ? "var(--accent-primary)" : "var(--chip-border)"}`,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 10, fontWeight: 800,
+                  color: isFirst ? "#fff" : "var(--text-muted)",
+                  flexShrink: 0,
+                }}>{i + 1}</div>
+                {/* Colored accent bar */}
+                <div style={{ width: 3, height: 30, borderRadius: 2, background: goalColor, flexShrink: 0 }} />
+                {/* Name + timeline */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</div>
+                  {timeLabel && <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 1 }}>{timeLabel}</div>}
+                </div>
+                {/* Up / down buttons */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 3, flexShrink: 0 }}>
+                  {[
+                    { action: () => moveUp(i),   Icon: ChevronUp,   disabled: isFirst },
+                    { action: () => moveDown(i), Icon: ChevronDown, disabled: isLast  },
+                  ].map(({ action, Icon, disabled }, bi) => (
+                    <button key={bi} onClick={action} disabled={disabled} style={{
+                      background: disabled ? "transparent" : "var(--card-bg)",
+                      border: `1px solid ${disabled ? "transparent" : "var(--chip-border)"}`,
+                      borderRadius: "var(--radius-sm)", width: 24, height: 22,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.2 : 1,
+                    }}>
+                      <Icon size={12} color="var(--text-secondary)" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Footer */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, borderTop: "1px solid var(--row-border)", paddingTop: 14 }}>
+          <button
+            onClick={() => setOrderedIds(urgencyOrder)}
+            disabled={isDefaultOrder}
+            style={{
+              background: "none", border: "none", padding: 0, fontSize: 11, fontWeight: 600,
+              cursor: isDefaultOrder ? "default" : "pointer",
+              color: isDefaultOrder ? "var(--text-muted)" : "var(--accent-secondary)",
+              opacity: isDefaultOrder ? 0.5 : 1,
+            }}
+          >Reset to urgency order</button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={onClose} style={{
+              background: "var(--chip-bg)", border: "1px solid var(--chip-border)",
+              borderRadius: "var(--radius-md)", padding: "7px 14px",
+              color: "var(--text-secondary)", fontSize: 12, fontWeight: 600, cursor: "pointer",
+            }}>Cancel</button>
+            <button onClick={() => onConfirm(orderedIds)} style={{
+              background: "var(--accent-primary)", border: "none",
+              borderRadius: "var(--radius-md)", padding: "7px 16px",
+              color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer",
+            }}>Run Auto-Allocate</button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
 export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {} }) {
   const isMobile = useIsMobile();
-  const [editingGoal,     setEditingGoal]     = useState(null);
-  const [showModal,       setShowModal]       = useState(false);
-  const [showStockNotice, setShowStockNotice] = useState(false);
-  const [showAllocInfo,   setShowAllocInfo]   = useState(false);
+  const [editingGoal,      setEditingGoal]      = useState(null);
+  const [showModal,        setShowModal]        = useState(false);
+  const [showPriorityModal,setShowPriorityModal] = useState(false);
+  const [showStockNotice,  setShowStockNotice]  = useState(false);
+  const [showAllocInfo,    setShowAllocInfo]    = useState(false);
   const stockNoticeTimer = useRef(null);
 
   useEffect(() => {
@@ -1193,17 +1346,25 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
   };
   const removeGoal = id => onGoalsChange(goals.filter(g => g.id !== id));
 
-  const handleAutoAllocate = () => {
+  const runAutoAllocate = (priorityIds) => {
     const updated = computeAutoAllocateAll({
       goals, sipItems, sipResults: sipResults || [], holdingItems,
-      pfCorpus, npsCorpus, sipCurrentValues,
+      pfCorpus, npsCorpus, sipCurrentValues, priorityIds,
     });
     onGoalsChange(updated);
+    setShowPriorityModal(false);
     if ((stockItems || []).length > 0) setShowStockNotice(true);
   };
 
   return (
     <>
+      {showPriorityModal && (
+        <PriorityModal
+          goals={goals}
+          onConfirm={runAutoAllocate}
+          onClose={() => setShowPriorityModal(false)}
+        />
+      )}
       {showModal && (
         <GoalFormModal
           initialGoal={editingGoal}
@@ -1248,7 +1409,7 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
               <Info size={14} color="var(--text-muted)" />
             </button>
             <button
-              onClick={handleAutoAllocate}
+              onClick={() => setShowPriorityModal(true)}
               style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-md)", padding: "7px 16px", color: "var(--button-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
             >
               Auto-Allocate All Goals

@@ -84,12 +84,13 @@ const SOURCES = [
 ];
 
 // ── Session cache helpers ─────────────────────────────────────────────────────
-const CACHE_KEY  = "aiInsightsCache_v1";
 const CACHE_TTL  = 60 * 60 * 1000; // 1 hour — matches the server rate-limit window
 
-function cacheLoad() {
+function cacheKey(userId) { return `aiInsightsCache_v1_${userId || "anon"}`; }
+
+function cacheLoad(key) {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const entry = JSON.parse(raw);
     if (!entry?.text || Date.now() - entry.generatedAt > CACHE_TTL) return null;
@@ -97,12 +98,12 @@ function cacheLoad() {
   } catch { return null; }
 }
 
-function cacheSave(text) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ text, generatedAt: Date.now() })); } catch {}
+function cacheSave(key, text) {
+  try { sessionStorage.setItem(key, JSON.stringify({ text, generatedAt: Date.now() })); } catch {}
 }
 
-function cacheClear() {
-  try { sessionStorage.removeItem(CACHE_KEY); } catch {}
+function cacheClear(key) {
+  try { sessionStorage.removeItem(key); } catch {}
 }
 
 /** Returns a human-friendly age string: "just now", "5 min ago", "1 h ago" */
@@ -129,6 +130,7 @@ export default function AIInsightsCard({
   cryptoPriceMap = {},
   goldData = null,
   onInsightGenerated,
+  userId = null,
 }) {
   const [insights,     setInsights]     = useState("");
   const [loading,      setLoading]      = useState(false);
@@ -138,20 +140,28 @@ export default function AIInsightsCard({
   const [cachedAt,     setCachedAt]     = useState(null); // Date.now() of cached response
   const [ageStr,       setAgeStr]       = useState("");
 
-  // Restore from sessionStorage cache on mount
+  const ck = cacheKey(userId);
+
+  // Load cache for current user; clear state when user switches
   useEffect(() => {
-    const entry = cacheLoad();
+    setInsights("");
+    setDone(false);
+    setError(null);
+    setCachedAt(null);
+    setAgeStr("");
+    setCooldown(0);
+    const entry = cacheLoad(ck);
     if (entry) {
       setInsights(entry.text);
       setDone(true);
       setCachedAt(entry.generatedAt);
       setAgeStr(ageLabel(entry.generatedAt));
-      // Restore cooldown if the generation was recent enough
       const elapsed = Math.floor((Date.now() - entry.generatedAt) / 1000);
       const remaining = COOLDOWN_SECS - elapsed;
       if (remaining > 0) setCooldown(remaining);
     }
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // Keep age label ticking every minute while cached response is visible
   useEffect(() => {
@@ -180,7 +190,7 @@ export default function AIInsightsCard({
     setInsights("");
     setDone(false);
     setCachedAt(null);
-    cacheClear();
+    cacheClear(ck);
     try {
       let text = "";
       await apiFetchStream("/api/ai-insights", {
@@ -195,7 +205,7 @@ export default function AIInsightsCard({
       });
       setDone(true);
       setCooldown(COOLDOWN_SECS);
-      cacheSave(text);
+      cacheSave(ck, text);
       setCachedAt(Date.now());
       setAgeStr("just now");
       onInsightGenerated?.();

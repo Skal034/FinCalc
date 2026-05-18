@@ -23,7 +23,7 @@ import {
   SmartTip,
   PrimaryButton, SecondaryButton, DangerButton, AddItemButton, Badge,
 } from "./shared-ui";
-import { GoalSection, computeRetirementCorpora } from "./goal-planner";
+import { GoalSection, computeRetirementCorpora, computeGoalProgress } from "./goal-planner";
 import { MilestoneToast, ImpactCelebration, HabitToast } from "./shared-ui";
 import { JourneyTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
@@ -4437,21 +4437,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     loanResults.reduce((s, r) => s + (r?.emi ?? 0), 0),
   [loanResults]);
 
-  // Goal funding: rough estimate using sipCurrentValues vs goal target
+  // Goal funding — uses the same computeGoalProgress as the Goal cards (all source types)
   const hsGoalFunding = useMemo(() => {
     if (!goals.length) return [];
     return goals.map(g => {
-      if (!g.targetAmount || g.targetAmount <= 0) return 0;
-      const allocated = (g.allocations || []).reduce((s, a) => {
-        if (a.sourceType === "sip") {
-          const idx = sipItems.findIndex(i => String(i.id) === String(a.sourceId));
-          if (idx >= 0) return s + (sipCurrentValues[idx] || 0) * ((a.pct || 0) / 100);
-        }
-        return s;
-      }, 0);
-      return Math.min(1, allocated / g.targetAmount);
+      const prog = computeGoalProgress(
+        g, sipItems, sipResults, holdings.items || [], holdings.stocks || [],
+        stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue,
+        sipCurrentValues, holdings.golds || [], goldData, holdings.cryptos || [], cryptoPriceMap
+      );
+      return prog.percent / 100; // normalize 0–100 → 0–1
     });
-  }, [goals, sipItems, sipCurrentValues]);
+  }, [goals, sipItems, sipResults, holdings, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldData, cryptoPriceMap]);
 
   // Net worth (duplicated from HoldingsCard for health score use)
   const hsNetWorth = useMemo(() => {
@@ -5161,6 +5158,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   </div>
                 )}
                 <AIInsightsCard
+                  userId={user?.uid}
                   newR={newR}
                   oldR={oldR}
                   sipItems={sipItems}
