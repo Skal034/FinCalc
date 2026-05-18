@@ -163,12 +163,10 @@ function monthlyToClose(shortfall, years, returnRate) {
 }
 
 // ── Auto-Allocate All Goals ───────────────────────────────────────────────────
-// Clears all existing goal allocations (full reset, including stocks) and
-// assigns SIP / holding sources across every goal in one pass.
-//
-// Sort order: target goals by yearsAway asc → retirement goals by yearsAway asc.
-// Each source starts with 100% available; the first (most urgent) goal gets
-// first pick of the best-matched sources, consuming pool % as it goes.
+// Clears all existing goal allocations and assigns SIP / holding sources using
+// a 1% iterative round-robin: each goal takes 1% of its best-fit instrument per
+// round, cycling through all goals until every goal is funded or all instruments
+// are exhausted. Priority order determines who wins a collision in each round.
 // Stocks are excluded — the caller should notify the user to assign them manually.
 export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingItems, pfCorpus, npsCorpus, sipCurrentValues = [], priorityIds = null }) {
   if (!goals.length) return goals;
@@ -220,43 +218,41 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
     return sipNetValueAtYear(sipResults?.[idx], item, Math.floor(elapsed / 12) + yearsAway);
   };
 
-  // ── Fit score — lower = better suited for this goal's timeline ────────────
+  // ── Fit score — lower = better; 99 = never assign ────────────────────────
+  // Horizon-aware: retirement scoring depends on years-to-retirement,
+  // non-retirement scoring depends on years to target date.
   const scoreForGoal = (type, id, isRetirement, yearsAway) => {
     if (type === "sip") {
       const item = sipItems.find(s => String(s.id) === String(id));
       if (!item) return 99;
-      const cat = item.category ?? "index";
-      const m   = item.mode ?? "sip";
+      const cat   = item.category ?? "index";
+      const m     = item.mode ?? "sip";
       const isEPF = item.id === "__epf_auto__" || item.instrumentType === "epf";
       const isNPS = item.id === "__nps_auto__" || item.instrumentType === "nps";
 
       if (isRetirement) {
         if (isEPF) return 0;
         if (isNPS) return 1;
-        if (m === "sip" && (cat === "index" || cat === "large_cap" || cat === "elss" ||
-            cat === "mid_cap" || cat === "small_cap" || cat === "multi_cap" || cat === "hybrid")) return 2;
-        if (cat === "debt" || m === "fd" || m === "rd") return 4;
-        return 3;
+        // Near-retirement (< 5yr): preserve capital — hybrid/FD preferred, small-cap last
+        // Mid-horizon (5–15yr): large/mid equity
+        // Long-horizon (15+ yr): small/mid-cap for maximum growth, FD as last resort
+        if (cat === "hybrid"   || cat === "multi_cap")                                        return yearsAway < 5 ? 2 : yearsAway < 15 ? 3 : 5;
+        if (cat === "debt"     || m === "fd" || m === "rd")                                   return yearsAway < 5 ? 3 : yearsAway < 15 ? 5 : 7;
+        if (cat === "index"    || cat === "large_cap" || cat === "elss")                      return yearsAway < 5 ? 4 : yearsAway < 15 ? 2 : 4;
+        if (cat === "mid_cap")                                                                 return yearsAway < 5 ? 5 : yearsAway < 15 ? 2 : 3;
+        if (cat === "small_cap")                                                               return yearsAway < 5 ? 6 : yearsAway < 15 ? 3 : 2;
+        return yearsAway < 5 ? 5 : yearsAway < 15 ? 4 : 5; // general / other
       }
 
-      // Skip EPF/NPS for non-retirement goals
+      // Non-retirement: EPF/NPS reserved for retirement only
       if (isEPF || isNPS) return 99;
 
-      if (m === "fd" || m === "rd" || cat === "debt") {
-        return yearsAway < 2 ? 0 : yearsAway < 5 ? 1 : 3;
-      }
-      if (cat === "hybrid" || cat === "multi_cap") {
-        return yearsAway < 2 ? 2 : yearsAway < 5 ? 0 : yearsAway < 10 ? 1 : 2;
-      }
-      if (cat === "index" || cat === "large_cap" || cat === "elss" || cat === "general") {
-        return yearsAway < 2 ? 3 : yearsAway < 5 ? 1 : yearsAway < 10 ? 0 : 1;
-      }
-      if (cat === "mid_cap") {
-        return yearsAway < 2 ? 4 : yearsAway < 5 ? 3 : yearsAway < 10 ? 1 : 0;
-      }
-      if (cat === "small_cap") {
-        return yearsAway < 2 ? 5 : yearsAway < 5 ? 4 : yearsAway < 10 ? 2 : 0;
-      }
+      if (m === "fd" || m === "rd" || cat === "debt")                    return yearsAway < 2 ? 0 : yearsAway < 5 ? 1 : yearsAway < 10 ? 3 : 7;
+      if (cat === "hybrid"   || cat === "multi_cap")                     return yearsAway < 2 ? 2 : yearsAway < 5 ? 0 : yearsAway < 10 ? 1 : 2;
+      if (cat === "index"    || cat === "large_cap" || cat === "elss" || cat === "general")
+                                                                          return yearsAway < 2 ? 3 : yearsAway < 5 ? 1 : yearsAway < 10 ? 0 : 1;
+      if (cat === "mid_cap")                                              return yearsAway < 2 ? 4 : yearsAway < 5 ? 3 : yearsAway < 10 ? 1 : 0;
+      if (cat === "small_cap")                                            return yearsAway < 2 ? 5 : yearsAway < 5 ? 4 : yearsAway < 10 ? 2 : 0;
       return 3;
     }
 
@@ -266,64 +262,74 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
       const cat = itm.category ?? "other";
 
       if (isRetirement) {
-        return (cat === "property" || cat === "crypto" || cat === "stocks") ? 5 : 6;
+        if (cat === "savings" || cat === "emergency")                     return yearsAway < 5 ? 2 : yearsAway < 15 ? 6 : 8;
+        if (cat === "fd")                                                  return yearsAway < 5 ? 3 : yearsAway < 15 ? 6 : 8;
+        if (cat === "property" || cat === "crypto" || cat === "stocks")   return 5; // all horizons
+        return yearsAway < 5 ? 5 : yearsAway < 15 ? 6 : 6; // other
       }
-      if (cat === "savings" || cat === "emergency") {
-        return yearsAway < 2 ? 0 : yearsAway < 5 ? 2 : 4;
-      }
-      if (cat === "fd") {
-        return yearsAway < 2 ? 1 : yearsAway < 5 ? 0 : 3;
-      }
-      if (cat === "property" || cat === "crypto") {
-        return yearsAway < 2 ? 5 : yearsAway < 5 ? 3 : yearsAway < 10 ? 1 : 0;
-      }
+
+      if (cat === "savings" || cat === "emergency")   return yearsAway < 2 ? 0 : yearsAway < 5 ? 2 : yearsAway < 10 ? 4 : 6;
+      if (cat === "fd")                                return yearsAway < 2 ? 1 : yearsAway < 5 ? 0 : yearsAway < 10 ? 3 : 7;
+      if (cat === "property" || cat === "crypto")      return yearsAway < 2 ? 5 : yearsAway < 5 ? 3 : yearsAway < 10 ? 1 : 0;
       return 3;
     }
 
     return 99;
   };
 
-  // ── Assign sources to each goal in priority order ─────────────────────────
+  // ── Pre-build per-goal candidate lists (scored + sorted once) ────────────
+  const goalStates = [];
   for (const { g, isRetirement, yearsAway, targetAmount } of withMeta) {
     if (targetAmount <= 0 || yearsAway <= 0) continue;
     const goalIdx = newGoals.findIndex(ng => ng.id === g.id);
     if (goalIdx < 0) continue;
 
-    // Build candidate list from the current pool
     const candidates = [];
     sipItems.forEach((item, idx) => {
-      const key = `sip_${item.id}`;
-      if ((avail[key] ?? 0) <= 0) return;
-      const pv = sipProjValue(item, idx, yearsAway);
+      const pv    = sipProjValue(item, idx, yearsAway);
       if (pv <= 0) return;
-      candidates.push({ type: "sip", id: item.id, key, pv, score: scoreForGoal("sip", item.id, isRetirement, yearsAway) });
+      const score = scoreForGoal("sip", item.id, isRetirement, yearsAway);
+      if (score === 99) return;
+      candidates.push({ type: "sip", id: item.id, key: `sip_${item.id}`, pv, score });
     });
     holdingItems.forEach(h => {
-      const key = `holding_${h.id}`;
-      if ((avail[key] ?? 0) <= 0) return;
-      const pv = holdingProjectedValue(h, yearsAway);
+      const pv    = holdingProjectedValue(h, yearsAway);
       if (pv <= 0) return;
-      candidates.push({ type: "holding", id: h.id, key, pv, score: scoreForGoal("holding", h.id, isRetirement, yearsAway) });
+      const score = scoreForGoal("holding", h.id, isRetirement, yearsAway);
+      if (score === 99) return;
+      candidates.push({ type: "holding", id: h.id, key: `holding_${h.id}`, pv, score });
     });
 
-    // Sort: score asc (lower = better fit), then projected value desc within same tier
     candidates.sort((a, b) => a.score !== b.score ? a.score - b.score : b.pv - a.pv);
+    goalStates.push({ goalIdx, candidates, remaining: targetAmount });
+  }
 
-    // Filter out sources that scored 99 (skip EPF/NPS for non-retirement goals)
-    let needed = targetAmount;
-    for (const c of candidates) {
-      if (needed <= 0) break;
-      if (c.score === 99) continue;
-      const availPct = avail[c.key];
-      if (availPct <= 0) continue;
+  // ── Iterative 1% round-robin ──────────────────────────────────────────────
+  // Each round: every underfunded goal takes 1% of its current best-fit instrument.
+  // Goals are served in priority order — first goal wins instrument collisions.
+  const CHUNK = 1;
+  while (true) {
+    let madeProgress = false;
+    for (const gs of goalStates) {
+      if (gs.remaining <= 0) continue;
+      for (const c of gs.candidates) {
+        if (avail[c.key] <= 0) continue;
 
-      const pctNeeded = Math.max(1, Math.ceil(Math.min(needed / c.pv, 1.0) * 100));
-      const pct       = Math.min(availPct, pctNeeded);
+        const pctNeeded = Math.max(1, Math.ceil((gs.remaining / c.pv) * 100));
+        const pct       = Math.min(CHUNK, avail[c.key], pctNeeded);
 
-      newGoals[goalIdx].allocations.push({ sourceType: c.type, sourceId: c.id, percent: pct });
-      avail[c.key] -= pct;
-      needed       -= c.pv * (pct / 100);
+        const existing = newGoals[gs.goalIdx].allocations
+          .find(a => a.sourceType === c.type && String(a.sourceId) === String(c.id));
+        if (existing) existing.percent += pct;
+        else newGoals[gs.goalIdx].allocations.push({ sourceType: c.type, sourceId: c.id, percent: pct });
+
+        avail[c.key]  -= pct;
+        gs.remaining  -= c.pv * (pct / 100);
+        madeProgress   = true;
+        break; // one instrument per goal per round
+      }
     }
+    if (!madeProgress) break;
   }
 
   return newGoals;
