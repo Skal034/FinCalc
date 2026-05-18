@@ -3173,7 +3173,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
   const setMonthOpeningBalance = useCallback(() => {
     const amt = parseFloat(obRaw.replace(/,/g, ""));
-    if (isNaN(amt) || amt < 0) return;
+    if (isNaN(amt)) return;
     updateSelectedRecord(rec => ({ ...rec, openingBalance: amt }));
     setObRaw(""); setEditOb(false);
   }, [obRaw, updateSelectedRecord]);
