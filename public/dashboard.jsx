@@ -3449,10 +3449,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           <span style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 600, flexShrink: 0 }}>Opening balance · {monthLabel(selectedMonthId)}:</span>
           <input
             autoFocus value={obRaw}
-            onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || /^\d+(\.\d{0,2})?$/.test(s)) setObRaw(s ? fmtINR(s) : ""); }}
+            onChange={e => { const s = e.target.value.replace(/,/g, ""); if (s === "" || s === "-" || /^-?\d+(\.\d{0,2})?$/.test(s)) setObRaw(s === "-" ? "-" : s ? (s.startsWith("-") ? "-" + fmtINR(s.slice(1)) : fmtINR(s)) : ""); }}
             onKeyDown={e => e.key === "Enter" && setMonthOpeningBalance()}
             placeholder="₹ Opening balance"
-            inputMode="numeric"
+            inputMode="decimal"
             style={{ flex: "1 1 140px", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "8px 10px", outline: "none" }}
           />
           <PrimaryButton onClick={setMonthOpeningBalance}>Save</PrimaryButton>

@@ -922,11 +922,20 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
   const yInvestTotal = (mSip + epfMonthly + mInvest) * 12 + yInvest;
   const investRate   = yearlyInflow > 0 ? (yInvestTotal / yearlyInflow) * 100 : 0;
 
+  // Matches: emergency/emerg* (typo-tolerant prefix), contingency, safety net, rainy day, buffer fund
+  const isEmergencyFund = str => /emerg|contingency|safety[\s_-]?net|rainy[\s_-]?day|buffer[\s_-]?fund/i.test(str || "");
   const _emrgHoldings = (holdings?.items || [])
-    .filter(h => h.category === "emergency" || /emergency/i.test(h.label || ""))
+    .filter(h => h.category === "emergency" || isEmergencyFund(h.label))
     .reduce((s, h) => s + (h.amount || 0), 0);
+  const _emrgSips = (sipItems || [])
+    .filter(i => isEmergencyFund(i.name))
+    .reduce((s, i) => {
+      if ((i.mode ?? "sip") === "fd") return s + (i.lumpsum || 0);
+      if ((i.mode ?? "sip") === "rd") return s + (i.monthlySIP || 0) * (i.totalMonths || (i.years || 0) * 12);
+      return s;
+    }, 0);
   const emergencyMonths = mNonInvest > 0
-    ? Math.round(((bankBalance || 0) + _emrgHoldings) / mNonInvest * 10) / 10
+    ? Math.round(((bankBalance || 0) + _emrgHoldings + _emrgSips) / mNonInvest * 10) / 10
     : 0;
 
   // ── Goals block ───────────────────────────────────────────────────────────────

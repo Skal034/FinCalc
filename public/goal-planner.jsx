@@ -1427,10 +1427,11 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
               <div style={{ fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>How Auto-Allocate works</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                 <div><strong style={{ color: "var(--text-primary)" }}>1. Reset</strong> — All existing source assignments are cleared so you start fresh.</div>
-                <div><strong style={{ color: "var(--text-primary)" }}>2. Urgency order</strong> — Goals nearest their deadline are handled first. They get first pick of the safest sources.</div>
-                <div><strong style={{ color: "var(--text-primary)" }}>3. Risk matching</strong> — Short-term goals (&lt; 2 yr) are matched with FDs and debt funds. Long-term goals get equity funds. Retirement goals prioritise EPF and NPS.</div>
-                <div><strong style={{ color: "var(--text-primary)" }}>4. Shared pool</strong> — Each source has 100% to give across all goals. Once a portion is assigned to one goal, only the remainder is available for the next.</div>
-                <div><strong style={{ color: "var(--text-primary)" }}>5. Stocks, gold &amp; crypto excluded</strong> — Individual stocks, gold, and crypto holdings are not auto-assigned due to their volatility and concentrated risk. You can link them manually inside each goal.</div>
+                <div><strong style={{ color: "var(--text-primary)" }}>2. Priority order</strong> — Goals are served in the order you set in the priority modal. By default this is urgency order — nearest deadline first.</div>
+                <div><strong style={{ color: "var(--text-primary)" }}>3. Round-robin allocation</strong> — Instead of filling one goal at a time, the algorithm iterates in rounds. Each round, every goal claims 1% of its best-fit instrument, cycling until all goals are funded or all instruments are fully committed.</div>
+                <div><strong style={{ color: "var(--text-primary)" }}>4. Horizon-aware fit scoring</strong> — Each instrument is scored against the goal's time horizon, not just its type. Short-term goals (&lt; 2 yr) favour FDs and debt funds. Long-term goals get mid/small-cap equity. Retirement goals near their date prefer capital-preserving instruments; those far away prefer growth equity. EPF and NPS are reserved exclusively for retirement goals.</div>
+                <div><strong style={{ color: "var(--text-primary)" }}>5. Shared pool</strong> — Each source has 100% to give across all goals. Once a portion is claimed it is unavailable to others, so priority order decides who wins when instruments are scarce.</div>
+                <div><strong style={{ color: "var(--text-primary)" }}>6. Stocks, gold &amp; crypto excluded</strong> — These are not auto-assigned due to concentration risk. You can link them manually inside each goal.</div>
               </div>
             </div>
           )}
