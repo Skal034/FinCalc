@@ -94,6 +94,9 @@ function calculateTaxLiabilityOldRegime(taxableIncome) {
   return finalTax + surcharge + cess;
 }
 
+// Indian fiscal year short month names (Apr = index 0, fiscalMonth 1)
+const INC_MONTHS_SHORT = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+
 // ── Bonus month options (all 12 fiscal months) ───────────────────────────────
 const BONUS_FISCAL_MONTHS = [
   {value:1,label:"April"},{value:2,label:"May"},{value:3,label:"June"},
@@ -124,31 +127,35 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
         Optional Annual Bonuses (Max 5)
       </div>
       {bonuses.length < 5 && (
-        <div style={{ display:"flex", gap:8, marginBottom:10 }}>
-          <input
-            placeholder="Bonus Name"
-            value={label} onChange={e=>setLabel(e.target.value)}
-            onKeyDown={e=>e.key==="Enter"&&add()}
-            onFocus={e=>e.target.style.borderColor=accent}
-            onBlur={e=>e.target.style.borderColor="var(--input-border)"}
-            style={{ ...inputBase, flex:1, padding:"8px 10px", fontSize:13 }}
-          />
-          <select
-            value={fiscalMonth} onChange={e=>setFiscalMonth(Number(e.target.value))}
-            style={{ ...inputBase, flex:"0 0 110px", width:"110px", padding:"8px 10px", fontSize:13 }}
-          >
-            {BONUS_FISCAL_MONTHS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <input
-            inputMode="decimal" placeholder="₹ Amount"
-            value={amount}
-            onChange={e=>{const v=e.target.value.replace(/,/g,"");if(v===""||/^\d*\.?\d*$/.test(v))setAmount(v?fmtINR(v):"");}}
-            onKeyDown={e=>e.key==="Enter"&&add()}
-            onFocus={e=>e.target.style.borderColor=accent}
-            onBlur={e=>e.target.style.borderColor="var(--input-border)"}
-            style={{ ...inputBase, flex:"0 0 120px", padding:"8px 10px", fontSize:13 }}
-          />
-          <button onClick={add} style={{ padding:"0 12px", background:accent, color:"var(--button-text)", border:"none", borderRadius:"var(--radius-md)", fontWeight:700, cursor:"pointer", fontSize:18 }}>+</button>
+        <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
+          <div style={{ display:"flex", gap:8 }}>
+            <input
+              placeholder="Bonus Name"
+              value={label} onChange={e=>setLabel(e.target.value)}
+              onKeyDown={e=>e.key==="Enter"&&add()}
+              onFocus={e=>e.target.style.borderColor=accent}
+              onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+              style={{ ...inputBase, flex:1, minWidth:0, padding:"8px 10px", fontSize:13 }}
+            />
+            <select
+              value={fiscalMonth} onChange={e=>setFiscalMonth(Number(e.target.value))}
+              style={{ ...inputBase, flex:"0 0 110px", width:"110px", padding:"8px 10px", fontSize:13 }}
+            >
+              {BONUS_FISCAL_MONTHS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+          <div style={{ display:"flex", gap:8 }}>
+            <input
+              inputMode="decimal" placeholder="₹ Amount"
+              value={amount}
+              onChange={e=>{const v=e.target.value.replace(/,/g,"");if(v===""||/^\d*\.?\d*$/.test(v))setAmount(v?fmtINR(v):"");}}
+              onKeyDown={e=>e.key==="Enter"&&add()}
+              onFocus={e=>e.target.style.borderColor=accent}
+              onBlur={e=>e.target.style.borderColor="var(--input-border)"}
+              style={{ ...inputBase, flex:1, minWidth:0, padding:"8px 10px", fontSize:13 }}
+            />
+            <button onClick={add} style={{ padding:"0 16px", background:accent, color:"var(--button-text)", border:"none", borderRadius:"var(--radius-md)", fontWeight:700, cursor:"pointer", fontSize:18, flexShrink:0 }}>+</button>
+          </div>
         </div>
       )}
       {bonuses.length > 0 ? (
