@@ -4,6 +4,7 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { usePWAInstall } from "./pwa-utils";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
@@ -1135,6 +1136,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
   const [confirmOut,   setConfirmOut]   = useState(false);
   const [user,         setUser]         = useState(undefined);
   const navigate = useNavigate();
+  const { canInstall, install } = usePWAInstall();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
@@ -1213,14 +1215,22 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
           )}
 
           {/* Resources */}
-          <div>
-            <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:10 }}>Resources</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:2 }}>Resources</div>
             <button onClick={() => { navigate("/learn"); close(); }}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
               <ReceiptIndianRupee size={18} />
               Finance Concepts
               <span style={{ marginLeft:"auto", color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
             </button>
+            {canInstall && (
+              <button onClick={() => { install(); close(); }}
+                style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"rgba(var(--accent-primary-rgb),0.08)", border:"1px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:700, color:"var(--accent-primary)", textAlign:"left" }}>
+                <Zap size={18} />
+                Install App
+                <span style={{ marginLeft:"auto", fontSize:11, color:"var(--accent-primary)", opacity:0.7 }}>Add to Home Screen</span>
+              </button>
+            )}
           </div>
 
           {/* Privacy & Data */}

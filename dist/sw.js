@@ -6,18 +6,32 @@
 //   - Navigation requests: network-first, fallback to /index.html (SPA)
 //   - Everything else (JS, CSS, fonts, images): cache-first, populate on use
 //
-// Cache is versioned — bump CACHE_NAME to bust stale assets on deploy.
+// Pre-cache: app shell URLs are fetched and cached at install time so the
+// app loads offline even after a fresh install.
+//
+// Updates: the SW does NOT auto-activate on install. Instead it waits for
+// the app to send { type: "SKIP_WAITING" } (triggered by the update toast),
+// then reloads. This prevents mid-session disruption.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CACHE_NAME = "fincalc-v1";
+const CACHE_NAME = "fincalc-v2";
 
-self.addEventListener("install", () => {
-  // Activate immediately without waiting for existing tabs to close
-  self.skipWaiting();
+const PRECACHE_URLS = [
+  "/",
+  "/index.html",
+  "/manifest.json",
+  "/favicon.png",
+  "/FINCALC_dark.png",
+];
+
+self.addEventListener("install", e => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_URLS))
+    // No skipWaiting() here — update toast handles activation.
+  );
 });
 
 self.addEventListener("activate", e => {
-  // Remove caches from previous versions
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
@@ -27,18 +41,22 @@ self.addEventListener("activate", e => {
   );
 });
 
+// App sends { type: "SKIP_WAITING" } when the user taps the update toast.
+self.addEventListener("message", e => {
+  if (e.data?.type === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("fetch", e => {
   const { request } = e;
   const url = new URL(request.url);
 
-  // Only handle GET requests to our own origin
   if (request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
 
   // Never cache API calls — always go to the network
   if (url.pathname.startsWith("/api/")) return;
 
-  // Navigation (HTML) — network-first, fallback to index.html for client-side routing
+  // Navigation (HTML) — network-first, fallback to cached index.html for SPA routing
   if (request.mode === "navigate") {
     e.respondWith(
       fetch(request).catch(() => caches.match("/index.html"))

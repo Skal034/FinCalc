@@ -96,6 +96,7 @@ import { analytics }                 from "./firebase-config";
 import { logEvent }                  from "firebase/analytics";
 import { UnifiedMenuPanel }           from "./shared-ui";
 import { Wallet, TrendingUp, Banknote, Percent, UserLock, Shield } from "lucide-react";
+import { useOnlineStatus, useSWUpdate } from "./pwa-utils";
 
 const THEME_STYLE = `
   /* ── Dark theme (default) ────────────────────────────────────────────── */
@@ -503,6 +504,17 @@ const THEME_STYLE = `
   [data-theme="light"] textarea { color-scheme: light; }
   [data-theme="light"] input::placeholder { color: #94a3b8; }
   [data-theme="light"] [data-header] { box-shadow: 0 1px 12px rgba(0,0,0,0.08); }
+
+  /* ── Safe area insets (iPhone notch / Android gesture bar) ─────────── */
+  /* Any fixed element pinned to the bottom must respect the home indicator */
+  .safe-bottom {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  /* Fixed left/right edges respect side notches in landscape */
+  .safe-sides {
+    padding-left:  env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
 `;
 
 // ── Landing page calculator definitions ──────────────────────────────────────
@@ -844,12 +856,63 @@ function AppInner({ states, setters }) {
     ? states.dashboardState[pendingAdd.type]?.map(item => item.name) || []
     : [];
 
+  const isOnline     = useOnlineStatus();
+  const { hasUpdate, applyUpdate } = useSWUpdate();
+
   return (
     <div data-theme={lightMode ? "light" : "dark"} style={{ minHeight: "100vh" }}>
       <style>{THEME_STYLE}</style>
       <ScrollToTop />
       <PageTracker />
       <ConsentBanner />
+
+      {/* ── Offline banner ── */}
+      {!isOnline && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, zIndex: 600,
+          background: "rgba(var(--accent-warning-rgb),0.12)",
+          borderBottom: "1px solid rgba(var(--accent-warning-rgb),0.35)",
+          padding: "8px 16px",
+          paddingTop: "calc(8px + env(safe-area-inset-top))",
+          display: "flex", alignItems: "center", gap: 8,
+          fontSize: 12, fontWeight: 600, color: "var(--accent-warning)",
+        }}>
+          <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <line x1="1" y1="1" x2="23" y2="23" />
+            <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" />
+            <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" />
+            <path d="M10.71 5.05A16 16 0 0 1 22.56 9" />
+            <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+            <line x1="12" y1="20" x2="12.01" y2="20" />
+          </svg>
+          You're offline — calculators work, saving requires a connection.
+        </div>
+      )}
+
+      {/* ── SW update toast ── */}
+      {hasUpdate && (
+        <div style={{
+          position: "fixed", bottom: "calc(60px + env(safe-area-inset-bottom))", right: 16, zIndex: 600,
+          background: "var(--card-bg)", border: "1px solid var(--card-border)",
+          borderRadius: "var(--radius-md)", padding: "12px 14px",
+          boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+          display: "flex", alignItems: "center", gap: 10,
+          maxWidth: 300, fontSize: 12, color: "var(--text-secondary)",
+        }}>
+          <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" />
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+          </svg>
+          <span style={{ flex: 1 }}>New version available</span>
+          <button
+            onClick={applyUpdate}
+            style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "5px 10px", fontSize: 11, fontWeight: 700, color: "var(--button-text)", cursor: "pointer", flexShrink: 0 }}
+          >
+            Restart
+          </button>
+        </div>
+      )}
 
       {/* ── Naming Modal ── */}
       <NameInputModal
@@ -1053,7 +1116,7 @@ function ConsentBanner() {
   if (!visible) return null;
   const dismiss = () => { localStorage.setItem(CONSENT_KEY, '1'); setVisible(false); };
   return (
-    <div style={{
+    <div className="safe-bottom" style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 400,
       background: 'var(--header-bg)', borderTop: '1px solid var(--card-border)',
       padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 16,
