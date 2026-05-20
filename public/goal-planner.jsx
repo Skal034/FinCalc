@@ -117,29 +117,45 @@ function requiredRetirementCorpus(goal, now = new Date()) {
 // If evalYear exceeds the SIP's configured duration, the matured corpus is compounded
 // forward at the SIP's own return rate with no new contributions.
 function sipNetValueAtYear(sipResult, sipItem, evalYear) {
-  if (!sipResult?.rows?.length || evalYear < 1) return 0;
-  const isDebt   = (sipItem?.category ?? "index") === "debt";
-  const sipYears = sipResult.rows.length;
+  if (!sipResult || evalYear <= 0) return 0;
+
+  // Bank mode (RD / FD / PPF): backend provides monthlyRows — look up the exact month.
+  // Cap at the last row (maturity); corpus does not grow after maturity.
+  const monthlyRows = sipResult.monthlyRows;
+  if (monthlyRows?.length) {
+    const evalMonth = Math.round(evalYear * 12);
+    if (evalMonth <= 0) return 0;
+    return monthlyRows[Math.min(evalMonth, monthlyRows.length) - 1]?.endValue ?? 0;
+  }
+
+  // SIP / EPF / NPS: backend provides yearly rows.
+  // Interpolate linearly between adjacent year-end values for sub-year precision.
+  const rows = sipResult.rows;
+  if (!rows?.length) return 0;
+
+  const isDebt      = (sipItem?.category ?? "index") === "debt";
+  const sipYears    = rows.length;
+  const evalYearInt = Math.floor(evalYear);
+  const fracYear    = evalYear - evalYearInt;
 
   let gross, totalInvested;
-  const evalYearInt = Math.floor(evalYear);
-  if (evalYearInt <= sipYears) {
-    // Goal year falls within the SIP's run — use the simulation row directly
-    const row  = sipResult.rows[Math.max(0, evalYearInt - 1)];
-    gross         = row.endValue;
-    totalInvested = row.totalInvested;
-  } else {
-    // Goal year is beyond the SIP's maturity — corpus sits and grows, no new contributions
-    const lastRow    = sipResult.rows[sipYears - 1];
+  if (evalYearInt >= sipYears) {
+    // Beyond the SIP's horizon — corpus grows at return rate, no new contributions
+    const lastRow    = rows[sipYears - 1];
     const extraYears = evalYear - sipYears;
     const annualRate = (sipItem?.returnRate ?? 12) / 100;
     gross         = lastRow.endValue * Math.pow(1 + annualRate, extraYears);
-    totalInvested = lastRow.totalInvested;   // no further capital deployed
+    totalInvested = lastRow.totalInvested;
+  } else {
+    // Within the SIP's run — interpolate between year-boundary values
+    const prevVal  = evalYearInt === 0 ? (sipItem?.lumpsum || 0) : rows[evalYearInt - 1].endValue;
+    const nextVal  = rows[evalYearInt].endValue;
+    gross         = prevVal + (nextVal - prevVal) * fracYear;
+    totalInvested = rows[Math.max(0, evalYearInt - 1)].totalInvested;
   }
 
   const gain = Math.max(0, gross - totalInvested);
   if (isDebt || gain <= 0) return gross;
-  // Use actual evalYear for LTCG/STCG split (beyond SIP maturity everything is long-held)
   const ltcgFrac = evalYear > 1 ? Math.min((evalYear * 12 - 12) / (evalYear * 12), 1) : 0;
   const ltcg     = gain * ltcgFrac;
   const stcg     = gain * (1 - ltcgFrac);
@@ -215,7 +231,7 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
   const sipProjValue = (item, idx, yearsAway) => {
     const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
     const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
-    return sipNetValueAtYear(sipResults?.[idx], item, Math.floor(elapsed / 12) + yearsAway);
+    return sipNetValueAtYear(sipResults?.[idx], item, (elapsed + Math.round(yearsAway * 12)) / 12);
   };
 
   // ── Fit score — lower = better; 99 = never assign ────────────────────────
@@ -412,8 +428,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         const sipItem = sipItems[idx];
         const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
         const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
-        const elapsedYr = Math.floor(elapsed / 12);
-        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, elapsedYr + goalYears);
+        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12);
         currentGross = sipCurrentValues[idx] ?? 0;
         label = sipItem.name;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
@@ -427,13 +442,33 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
       }
     } else if (alloc.sourceType === "epf") {
-      grossValue   = pfCorpus  || 0; label = "EPF / PF";
-      currentGross = pfCurrentValue ?? pfCorpus ?? 0;
-      breakdownSub = `${alloc.percent}% of ${lakh(pfCorpus || 0)}`;
+      label = "EPF / PF";
+      const epfIdx = sipItems.findIndex(s => s.id === "__epf_auto__");
+      if (epfIdx >= 0) {
+        const epfItem = sipItems[epfIdx];
+        const [sM, sY] = (epfItem.startDate || "0-2026").split("-").map(Number);
+        const elapsed  = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+        grossValue   = sipNetValueAtYear(sipResults?.[epfIdx], epfItem, (elapsed + Math.round(goalYears * 12)) / 12);
+        currentGross = sipCurrentValues[epfIdx] ?? pfCurrentValue ?? 0;
+      } else {
+        grossValue   = pfCorpus  || 0;
+        currentGross = pfCurrentValue ?? pfCorpus ?? 0;
+      }
+      breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
     } else if (alloc.sourceType === "nps") {
-      grossValue   = npsCorpus || 0; label = "NPS";
-      currentGross = npsCurrentValue ?? npsCorpus ?? 0;
-      breakdownSub = `${alloc.percent}% of ${lakh(npsCorpus || 0)}`;
+      label = "NPS";
+      const npsIdx = sipItems.findIndex(s => s.id === "__nps_auto__");
+      if (npsIdx >= 0) {
+        const npsItem = sipItems[npsIdx];
+        const [sM, sY] = (npsItem.startDate || "0-2026").split("-").map(Number);
+        const elapsed  = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+        grossValue   = sipNetValueAtYear(sipResults?.[npsIdx], npsItem, (elapsed + Math.round(goalYears * 12)) / 12);
+        currentGross = sipCurrentValues[npsIdx] ?? npsCurrentValue ?? 0;
+      } else {
+        grossValue   = npsCorpus || 0;
+        currentGross = npsCurrentValue ?? npsCorpus ?? 0;
+      }
+      breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
     } else if (alloc.sourceType === "stock") {
       const precomp = stockAllocData[i];
       if (precomp) {

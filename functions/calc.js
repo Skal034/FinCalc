@@ -101,7 +101,7 @@ function calcNewTax(s) {
     const npsLimit        = actualBase * 0.14;
     const nps             = Math.min(s.nps ?? 0, npsLimit);
     const flexUsed        = (s.lta ?? 0) + (s.carEMI ?? 0) + (s.carIns ?? 0) + (s.fuel ?? 0) + (s.addDed ?? 0);
-    const totalExempt     = 75000 + nps + flexUsed + (s.profTax ?? 0);
+    const totalExempt     = 75000 + nps + flexUsed;
     const taxable         = Math.max(0, beforeTax - totalExempt);
     const empPF           = actualBase * (s.empPFp ?? 0) / 100;
     const empNPSSelf      = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
@@ -304,7 +304,7 @@ function calcOldTax(s) {
     const stdDed         = 50000;
     const totalExempt    = c80CAggregate + c80CCD + c80CCD2 + c80DSelf + c80DParent + c80DD + c80DDB + c80E + c80U +
                            c80TTA + c80EEB + c80GGA + c80GGC + c24B + c80EE + c80EEA +
-                           flexUsed + stdDed + (s.profTax ?? 0) + hraExempt;
+                           flexUsed + stdDed + hraExempt;
     const taxable        = Math.max(0, beforeTax - totalExempt);
     const empPF          = actualBase * (s.empPFp ?? 0) / 100;
     const otherPayrollDed = s.otherPayrollDed ?? 0;

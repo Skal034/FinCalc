@@ -43,58 +43,6 @@ const DEFAULT_NEW_TAX_RESULT = {
   monthly: { finalInHand: 0, totalTax: 0 },
 };
 
-// ── Helper: Calculate tax liability only (for marginal tax) ───────────────────
-function calculateTaxLiabilityNewRegime(taxableIncome) {
-  const slabs = [
-    {min:0,       max:400000,   rate:0},
-    {min:400000,  max:800000,   rate:0.05},
-    {min:800000,  max:1200000,  rate:0.10},
-    {min:1200000, max:1600000,  rate:0.15},
-    {min:1600000, max:2000000,  rate:0.20},
-    {min:2000000, max:2400000,  rate:0.25},
-    {min:2400000, max:Infinity, rate:0.30},
-  ];
-  let baseTax = 0;
-  for (const sl of slabs) {
-    if (taxableIncome > sl.min) {
-      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
-      baseTax += (upper - sl.min) * sl.rate;
-    }
-  }
-
-  let rebate = 0;
-  if (taxableIncome <= 1200000) rebate = baseTax;
-  const taxAfterRebate = baseTax - rebate;
-  
-  let marginal_relief = 0;
-  if (taxableIncome > 1200000 && taxableIncome - taxAfterRebate < 1200000)
-    marginal_relief = 1200000 - (taxableIncome - taxAfterRebate);
-  
-  const finalTax = taxAfterRebate - marginal_relief;
-
-  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
-  if      (taxableIncome > 20_000_000) { surchargeRate=0.25; surchargeThreshold=20_000_000; lowerSurchargeRate=0.15; }
-  else if (taxableIncome > 10_000_000) { surchargeRate=0.15; surchargeThreshold=10_000_000; lowerSurchargeRate=0.10; }
-  else if (taxableIncome >  5_000_000) { surchargeRate=0.10; surchargeThreshold= 5_000_000; lowerSurchargeRate=0.00; }
-
-  let surcharge = finalTax * surchargeRate;
-  if (surchargeRate > 0) {
-    let baseTaxAtThreshold = 0;
-    for (const sl of slabs) {
-      if (surchargeThreshold > sl.min) {
-        const upper = sl.max===Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
-        baseTaxAtThreshold += (upper-sl.min)*sl.rate;
-      }
-    }
-    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
-    const maxAllowed = taxAtThreshold + (taxableIncome - surchargeThreshold);
-    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
-  }
-
-  const cess = (finalTax + surcharge) * 0.04;
-  return finalTax + surcharge + cess;
-}
-
 // Indian fiscal year short month names (Apr = index 0, fiscalMonth 1)
 const INC_MONTHS_SHORT = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
 
@@ -184,119 +132,6 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
       )}
     </div>
   );
-}
-
-// ── Core calculation ────────────────────────────────────────────────────────
-function calcNewTax(s) {
-  const mode = s.salaryMode ?? "ctc";
-  let actualBase, hra, flex, flexP, empEPF, beforeTax, base, daAmount;
-  if (mode === "basic") {
-    actualBase        = (s.monthlyBasic ?? 0) * 12;
-    daAmount          = actualBase * (s.daP ?? 55) / 100;
-    hra               = actualBase * (s.hraP ?? 24) / 100;
-    const annualTA    = (s.monthlyTA ?? 0) * 12;
-    const annualOther = (s.monthlyOther ?? 0) * 12;
-    flex              = annualTA + annualOther;
-    flexP             = 0;
-    empEPF            = actualBase * (s.empEPFp ?? 0) / 100;
-    beforeTax         = actualBase + daAmount + hra + annualTA + annualOther;
-    base              = beforeTax;
-  } else {
-    daAmount   = 0;
-    flexP      = 100 - s.baseP - s.hraP - (s.baseP * s.empEPFp / 100);
-    actualBase = s.ctc  * s.baseP / 100;
-    hra        = s.ctc  * s.hraP  / 100;
-    flex       = s.ctc  * flexP   / 100;
-    empEPF     = actualBase * s.empEPFp / 100;
-    beforeTax  = s.ctc - empEPF;
-    base       = s.ctc;
-  }
-  const stdDed     = 75000;
-  const npsLimit   = actualBase * 0.14;
-  const nps        = Math.min(s.nps ?? 0, npsLimit);
-  const flexUsed   = s.lta + s.carEMI + s.carIns + s.fuel + s.addDed;
-  const totalExempt = stdDed + nps + flexUsed + (s.profTax ?? 0);
-  const taxableIncome = Math.max(0, beforeTax - totalExempt);
-
-  const slabs = [
-    {min:0,       max:400000,   rate:0,    label:"₹0–4L"},
-    {min:400000,  max:800000,   rate:0.05, label:"₹4L–8L"},
-    {min:800000,  max:1200000,  rate:0.10, label:"₹8L–12L"},
-    {min:1200000, max:1600000,  rate:0.15, label:"₹12L–16L"},
-    {min:1600000, max:2000000,  rate:0.20, label:"₹16L–20L"},
-    {min:2000000, max:2400000,  rate:0.25, label:"₹20L–24L"},
-    {min:2400000, max:Infinity, rate:0.30, label:">₹24L"},
-  ];
-  let baseTax = 0;
-  const slabBreakdown = [];
-  for (const sl of slabs) {
-    if (taxableIncome > sl.min) {
-      const upper = sl.max === Infinity ? taxableIncome : Math.min(taxableIncome, sl.max);
-      const tax   = (upper - sl.min) * sl.rate;
-      baseTax += tax;
-      slabBreakdown.push({name:`${sl.label}(${sl.rate*100}%)`, tax:Math.round(tax), rate:sl.rate*100});
-    }
-  }
-
-  let rebate = 0;
-  if (taxableIncome <= 1200000) rebate = baseTax;
-  const taxAfterRebate = baseTax - rebate;
-  let marginal_relief = 0;
-  if (taxableIncome > 1200000 && taxableIncome - taxAfterRebate < 1200000)
-    marginal_relief = 1200000 - (taxableIncome - taxAfterRebate);
-  const finalTax = taxAfterRebate - marginal_relief;
-
-  // New regime: 37% tier removed (Finance Act 2023); 25%/15%/10% tiers retained
-  let surchargeRate = 0, surchargeThreshold = 0, lowerSurchargeRate = 0;
-  if      (taxableIncome > 20_000_000) { surchargeRate=0.25; surchargeThreshold=20_000_000; lowerSurchargeRate=0.15; }
-  else if (taxableIncome > 10_000_000) { surchargeRate=0.15; surchargeThreshold=10_000_000; lowerSurchargeRate=0.10; }
-  else if (taxableIncome >  5_000_000) { surchargeRate=0.10; surchargeThreshold= 5_000_000; lowerSurchargeRate=0.00; }
-
-  let surcharge = finalTax * surchargeRate;
-  if (surchargeRate > 0) {
-    let baseTaxAtThreshold = 0;
-    for (const sl of slabs) {
-      if (surchargeThreshold > sl.min) {
-        const upper = sl.max===Infinity ? surchargeThreshold : Math.min(surchargeThreshold, sl.max);
-        baseTaxAtThreshold += (upper-sl.min)*sl.rate;
-      }
-    }
-    const taxAtThreshold = baseTaxAtThreshold * (1 + lowerSurchargeRate);
-    const maxAllowed = taxAtThreshold + (taxableIncome - surchargeThreshold);
-    if (finalTax + surcharge > maxAllowed) surcharge = Math.max(0, maxAllowed - finalTax);
-  }
-
-  const cess    = (finalTax + surcharge) * 0.04;
-  const totalTax = finalTax + surcharge + cess;
-  const incomeAfterTax = beforeTax - totalTax;
-  const empPF  = actualBase * s.empPFp / 100;
-  const otherPayrollDed = s.otherPayrollDed ?? 0;
-  const optBase   = base * (s.optDedBaseP ?? 0) / 100;
-  const optActual = actualBase * (s.optDedActualP ?? 0) / 100;
-  const empNPSSelf = Math.min(s.empNPSSelf ?? 0, actualBase * 0.10);
-  const empNPS1B   = Math.min(s.empNPS1B   ?? 0, 50000);
-  const finalInHand = incomeAfterTax - empPF - nps - empNPSSelf - empNPS1B - s.profTax - s.otherCharges - otherPayrollDed - optBase - optActual;
-  const effectiveTaxRate = beforeTax > 0 ? (totalTax/beforeTax)*100 : 0;
-
-  // Bonus Calculation (Marginal Tax)
-  const bonuses = s.bonuses || [];
-  const totalBonus = bonuses.reduce((acc, b) => acc + (b.amount || 0), 0);
-  let bonusTax = 0;
-  if (totalBonus > 0) {
-    const taxWithBonus = calculateTaxLiabilityNewRegime(taxableIncome + totalBonus);
-    bonusTax = taxWithBonus - totalTax; // Marginal tax on bonus
-  }
-  const netBonus = totalBonus - bonusTax;
-
-  return {
-    base, mode, daAmount, actualBase, hra, flex, flexP, empEPF, beforeTax, stdDed, totalExempt, flexUsed, npsLimit, nps,
-    empNPS: nps,
-    taxableIncome, baseTax, rebate, marginal_relief, surcharge, cess, totalTax,
-    incomeAfterTax, empPF, otherPayrollDed, empNPSSelf, empNPS1B, finalInHand,
-    slabBreakdown, effectiveTaxRate,
-    bonuses, totalBonus, bonusTax, netBonus,
-    monthly:{finalInHand:finalInHand/12, totalTax:totalTax/12},
-  };
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
@@ -562,7 +397,6 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   <Row label="Standard Deduction"                           value={cur(r.stdDed)} />
                   <Row label="Employer NPS (80CCD2)"                        value={cur(r.nps)} muted={r.nps===0} sub />
                   <Row label="Flex Deductions (LTA + Car + Fuel)"           value={cur(r.flexUsed)} muted={r.flexUsed===0} sub />
-                  {s.profTax > 0 && <Row label="Professional Tax §16(iii)" value={cur(s.profTax)} sub />}
                   <Row label="Total Exemptions"                             value={lakh(r.totalExempt)} bold />
                   <Row label="Taxable Income"                               value={lakh(r.taxableIncome)} bold highlight="red" />
                 </div>
