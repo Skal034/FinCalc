@@ -476,7 +476,11 @@ const HIST_MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","No
 function fmtHistDate(dateStr) {
   if (!dateStr) return "";
   const parts = dateStr.split("-");
-  if (parts.length === 3) return `${parts[2]} ${HIST_MN[+parts[1] - 1]}`;
+  if (parts.length === 3) {
+    const yearFirst = parts[0].length === 4;
+    const [y, m, d] = yearFirst ? parts : [parts[2], parts[1], parts[0]];
+    return `${d} ${HIST_MN[+m - 1]} ${y}`;
+  }
   if (parts.length === 2) return `${HIST_MN[+parts[1] - 1]} ${parts[0]}`;
   return dateStr;
 }
@@ -1331,11 +1335,14 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
                       {hist.map((entry, i) => {
                         const prev = hist[i - 1];
-                        const navDelta = prev ? entry.nav - prev.nav : null;
+                        const navDelta = entry.delta ?? (prev ? entry.nav - prev.nav : null);
                         const valDelta = navDelta != null ? (item.units || 0) * navDelta : null;
+                        const isLatest = i === hist.length - 1 && hist.length > 1;
                         return (
                           <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
-                            <span style={{ minWidth: 44, color: "var(--text-faint)", fontWeight: 600 }}>{fmtHistDate(entry.date)}</span>
+                            <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
+                              {fmtHistDate(entry.date)}{isLatest && <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}> · now</span>}
+                            </span>
                             <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>NAV ₹{entry.nav.toFixed(4)}</span>
                             {navDelta != null && (
                               <span style={{ color: navDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
@@ -1507,11 +1514,14 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
                       {hist.map((entry, i) => {
                         const prev = hist[i - 1];
-                        const priceDelta = prev ? entry.priceINR - prev.priceINR : null;
+                        const priceDelta = entry.delta ?? (prev ? entry.priceINR - prev.priceINR : null);
                         const valDelta   = priceDelta != null ? (st.units || 0) * priceDelta : null;
+                        const isLatest   = i === hist.length - 1 && hist.length > 1;
                         return (
                           <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
-                            <span style={{ minWidth: 44, color: "var(--text-faint)", fontWeight: 600 }}>{fmtHistDate(entry.date)}</span>
+                            <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
+                              {fmtHistDate(entry.date)}{isLatest && <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}> · now</span>}
+                            </span>
                             <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>₹{entry.priceINR.toFixed(2)}/sh</span>
                             {priceDelta != null && (
                               <span style={{ color: priceDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
@@ -1724,6 +1734,30 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     </div>
                     <RemovePill onClick={() => upd(p => ({ ...p, golds: (p.golds || []).filter(x => x.id !== g.id) }))} />
                   </div>
+                  {goldHist.length > 0 && (
+                    <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
+                      {goldHist.map((entry, i) => {
+                        const prev = goldHist[i - 1];
+                        const priceDelta = entry.delta ?? (prev ? entry.priceGram24k - prev.priceGram24k : null);
+                        const valDelta = priceDelta != null ? (g.grams || 0) * gPurityFactor * priceDelta : null;
+                        const isLatest = i === goldHist.length - 1 && goldHist.length > 1;
+                        return (
+                          <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+                            <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
+                              {fmtHistDate(entry.date)}{isLatest && <span style={{ color: "var(--color-orange)", fontWeight: 700 }}> · now</span>}
+                            </span>
+                            <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>₹{Math.round(entry.priceGram24k).toLocaleString("en-IN")}/g (24kt)</span>
+                            {priceDelta != null && (
+                              <span style={{ color: priceDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
+                                {priceDelta >= 0 ? "+" : "−"}₹{Math.abs(Math.round(priceDelta)).toLocaleString("en-IN")}/g
+                                {valDelta != null && <span style={{ color: "var(--text-muted)", fontWeight: 600 }}> ({valDelta >= 0 ? "+" : "−"}{lakh(Math.abs(valDelta))} total)</span>}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1815,6 +1849,30 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                     </div>
                     <RemovePill onClick={() => upd(p => ({ ...p, cryptos: (p.cryptos || []).filter(x => x.id !== c.id) }))} />
                   </div>
+                  {cHist.length > 0 && (
+                    <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
+                      {cHist.map((entry, i) => {
+                        const prev = cHist[i - 1];
+                        const priceDelta = entry.delta ?? (prev ? entry.priceINR - prev.priceINR : null);
+                        const valDelta = priceDelta != null ? (c.units || 0) * priceDelta : null;
+                        const isLatest = i === cHist.length - 1 && cHist.length > 1;
+                        return (
+                          <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+                            <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
+                              {fmtHistDate(entry.date)}{isLatest && <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}> · now</span>}
+                            </span>
+                            <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>₹{entry.priceINR.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+                            {priceDelta != null && (
+                              <span style={{ color: priceDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
+                                {priceDelta >= 0 ? "+" : "−"}₹{Math.abs(priceDelta).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                {valDelta != null && <span style={{ color: "var(--text-muted)", fontWeight: 600 }}> ({valDelta >= 0 ? "+" : "−"}{lakh(Math.abs(valDelta))} total)</span>}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1952,25 +2010,34 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           .reduce((sum, item) => {
             const hist = (priceHistory.nav || {})[item.schemeCode] || [];
             if (hist.length < 2) return sum;
-            return sum + (item.units || 0) * (hist[1].nav - hist[0].nav);
+            return sum + (item.units || 0) * (hist[hist.length - 1].nav - hist[hist.length - 2].nav);
           }, 0);
         const _stockDelta = (h.stocks || []).reduce((sum, st) => {
           const hist = (priceHistory.stocks || {})[st.symbol] || [];
           if (hist.length < 2) return sum;
-          return sum + (st.units || 0) * (hist[1].priceINR - hist[0].priceINR);
+          return sum + (st.units || 0) * (hist[hist.length - 1].priceINR - hist[hist.length - 2].priceINR);
         }, 0);
         const _cryptoDelta = (h.cryptos || []).reduce((sum, c) => {
           const hist = (priceHistory.crypto || {})[c.symbol] || [];
           if (hist.length < 2) return sum;
-          return sum + (c.units || 0) * (hist[1].priceINR - hist[0].priceINR);
+          return sum + (c.units || 0) * (hist[hist.length - 1].priceINR - hist[hist.length - 2].priceINR);
         }, 0);
         const goldHist = priceHistory.gold || [];
         const _goldDelta = goldHist.length < 2 ? 0 : (h.golds || []).reduce((sum, g) => {
           const purityFactor = (g.karat / 24) * GOLD_IMPORT_DUTY;
-          return sum + (g.grams || 0) * purityFactor * (goldHist[1].priceGram24k - goldHist[0].priceGram24k);
+          return sum + (g.grams || 0) * purityFactor * (goldHist[goldHist.length - 1].priceGram24k - goldHist[goldHist.length - 2].priceGram24k);
         }, 0);
         const nwDelta = _navDelta + _stockDelta + _cryptoDelta + _goldDelta;
         const hasNwDelta = nwDelta !== 0;
+        // Derive the date range covered by the delta (most recent two entries)
+        const _anyNavHist   = Object.values(priceHistory.nav || {}).find(h => h.length >= 2);
+        const _anyStockHist = Object.values(priceHistory.stocks || {}).find(h => h.length >= 2);
+        const _anyCryptoHist = Object.values(priceHistory.crypto || {}).find(h => h.length >= 2);
+        const _anyGoldHist  = goldHist.length >= 2 ? goldHist : null;
+        const _refHist = _anyNavHist || _anyStockHist || _anyCryptoHist || _anyGoldHist;
+        const nwFromDate = _refHist ? _refHist[_refHist.length - 2].date : null;
+        const nwToDate   = _refHist ? _refHist[_refHist.length - 1].date : null;
+        const prevNetWorth = netWorth - nwDelta;
         return (
       <div style={{ borderTop: "1.5px solid var(--row-border)", marginTop: 16, paddingTop: 14 }}>
         <KVRow first label="Total Assets"      value={lakh(totalAssets)}       col={C_GRN} />
@@ -1980,7 +2047,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             <span style={{ color: "var(--text-secondary)", fontWeight: 700, fontSize: 13 }}>Estimated Net Worth</span>
             {hasNwDelta && (
               <div style={{ fontSize: 11, fontWeight: 700, color: nwDelta >= 0 ? C_GRN : C_RED, marginTop: 2 }}>
-                {nwDelta >= 0 ? "+" : "−"}{lakh(Math.abs(nwDelta))} since last update
+                {nwDelta >= 0 ? "+" : "−"}{lakh(Math.abs(nwDelta))} since {nwFromDate ? fmtHistDate(nwFromDate) : "last update"}
               </div>
             )}
           </div>
@@ -1988,6 +2055,25 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             {netWorth < 0 ? "−" : ""}{lakh(Math.abs(netWorth))}
           </span>
         </div>
+        {hasNwDelta && nwFromDate && (
+          <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 2, padding: "6px 2px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+              <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>{fmtHistDate(nwFromDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>net worth (est.)</span>
+              <span style={{ color: "var(--text-secondary)", fontWeight: 700 }}>{lakh(prevNetWorth)}</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+              <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
+                {fmtHistDate(nwToDate)}<span style={{ color: "var(--accent-primary)", fontWeight: 700 }}> · now</span>
+              </span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>net worth (est.)</span>
+              <span style={{ color: "var(--text-secondary)", fontWeight: 700 }}>{lakh(netWorth)}</span>
+              <span style={{ color: nwDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
+                {nwDelta >= 0 ? "+" : "−"}{lakh(Math.abs(nwDelta))}
+              </span>
+            </div>
+          </div>
+        )}
         {(() => {
           const { label, msg } = getNetworthPercentile(netWorth);
           return (
@@ -4256,7 +4342,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         const existing = newNavHist[code] || [];
         const latest   = existing[existing.length - 1];
         if (!latest || latest.date !== entry.date) {
-          newNavHist[code] = [...existing, { nav: entry.nav, date: entry.date }].slice(-2);
+          const delta = latest ? entry.nav - latest.nav : null;
+          newNavHist[code] = [...existing, { nav: entry.nav, date: entry.date, delta }].slice(-3);
           changed = true;
         }
       }
@@ -4264,7 +4351,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         const existing = newStockHist[symbol] || [];
         const latest   = existing[existing.length - 1];
         if (!latest || latest.date !== entry.date) {
-          newStockHist[symbol] = [...existing, { priceINR: entry.priceINR, date: entry.date }].slice(-2);
+          const delta = latest ? entry.priceINR - latest.priceINR : null;
+          newStockHist[symbol] = [...existing, { priceINR: entry.priceINR, date: entry.date, delta }].slice(-3);
           changed = true;
         }
       }
@@ -4272,14 +4360,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         const existing = newCryptoHist[symbol] || [];
         const latest   = existing[existing.length - 1];
         if (!latest || latest.date !== entry.date) {
-          newCryptoHist[symbol] = [...existing, { priceINR: entry.priceINR, date: entry.date }].slice(-2);
+          const delta = latest ? entry.priceINR - latest.priceINR : null;
+          newCryptoHist[symbol] = [...existing, { priceINR: entry.priceINR, date: entry.date, delta }].slice(-3);
           changed = true;
         }
       }
       if (hasGold) {
         const latest = newGoldHist[newGoldHist.length - 1];
         if (!latest || latest.date !== goldData.date) {
-          newGoldHist = [...newGoldHist, { priceGram24k: goldData.priceGram24k, date: goldData.date }].slice(-2);
+          const delta = latest ? goldData.priceGram24k - latest.priceGram24k : null;
+          newGoldHist = [...newGoldHist, { priceGram24k: goldData.priceGram24k, date: goldData.date, delta }].slice(-3);
           changed = true;
         }
       }

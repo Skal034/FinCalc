@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target, Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase, BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign, Calendar, Gift, HeartPulse, Car, BookOpen } from "lucide-react";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target, Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase, BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign, Calendar, Gift, HeartPulse, Car, BookOpen, Mail } from "lucide-react";
 import { MILESTONES, HABITS } from "./progression.js";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
@@ -1223,6 +1223,12 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
               Finance Concepts
               <span style={{ marginLeft:"auto", color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
             </button>
+            <a href="mailto:fincalc.support@gmail.com?subject=FinCalc%20Feedback"
+              style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textDecoration:"none", boxSizing:"border-box" }}>
+              <Mail size={18} />
+              Contact Support
+              <span style={{ marginLeft:"auto", color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
+            </a>
             {canInstall && (
               <button onClick={() => { install(); close(); }}
                 style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"rgba(var(--accent-primary-rgb),0.08)", border:"1px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:700, color:"var(--accent-primary)", textAlign:"left" }}>
