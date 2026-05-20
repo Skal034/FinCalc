@@ -494,7 +494,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [saveError,   setSaveError]   = useState(null); // shown as transient toast
   const [loadError,   setLoadError]   = useState(null); // shown inside the loading overlay
   const saveErrTimer = useRef(null);
-  // cryptoPhase: null | { mode: "new"|"existing"|"migrate", pendingData: null|any, error: null|string, hint: null|string }
+  // cryptoPhase: null | { mode: "new"|"existing", pendingData: null|any, error: null|string, hint: null|string }
 
   const encKey         = useRef(null); // in-memory CryptoKey; never persisted anywhere
   const hintRef        = useRef(null); // plain-text hint stored for round-trips
@@ -537,10 +537,10 @@ export function AuthProvider({ children, onStatesLoaded }) {
         setCryptoPhase(null);
         onLoadedRef.current(pendingData ? normalizeState(pendingData) : { ...DEFAULTS.dashboard });
         setDataLoading(false);
-        // New/migrate: save with the chosen hint (may be empty string — that's fine)
-        if (mode === "new" || (mode === "migrate" && pendingData)) {
+        // New user: encrypt defaults and save immediately with chosen hint
+        if (mode === "new") {
           try {
-            const dataToEncrypt = mode === "new" ? DEFAULTS.dashboard : pendingData;
+            const dataToEncrypt = DEFAULTS.dashboard;
             const blob = await encryptData(dataToEncrypt, key);
             const payload = { clientEncryptedData: blob };
             if (hint) payload.passphraseHint = hint;
@@ -578,8 +578,6 @@ export function AuthProvider({ children, onStatesLoaded }) {
       const snap = await apiFetch("/api/state");
       if (!snap) {
         setCryptoPhase({ mode: "new", pendingData: null, error: null });
-      } else if (snap.migrated) {
-        setCryptoPhase({ mode: "migrate", pendingData: snap.data, error: null });
       } else if (snap.clientEncryptedData) {
         setCryptoPhase({ mode: "existing", pendingData: snap.clientEncryptedData, hint: snap.passphraseHint || null, error: null });
       } else {

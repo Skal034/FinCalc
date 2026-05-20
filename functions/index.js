@@ -29,11 +29,9 @@ const {
   buildAiPrompt,
 } = require("./calc");
 
-const { deriveKey, encryptData, decryptData } = require("./crypto");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // ── Firebase secrets ──────────────────────────────────────────────────────────
-const FINCALC_APP_SALT   = defineSecret("FINCALC_APP_SALT");
 const GEMINI_API_KEY     = defineSecret("GEMINI_API_KEY");
 const CRYPTO_NINJAS_KEY  = defineSecret("CRYPTO_NINJAS_KEY");
 const GOLD_API_KEY       = defineSecret("GOLD_API_KEY");
@@ -255,7 +253,7 @@ app.post("/api/calc/dashboard", (req, res) => {
 // Returns spot price per troy ounce in INR. Duty and purity calculations are
 // done on the frontend. Rate-limited client-side (24h localStorage cache).
 // Secret: GOLD_API_KEY  (firebase functions:secrets:set GOLD_API_KEY)
-app.get("/api/gold/price", async (req, res) => {
+app.get("/api/gold/price", verifyAuth, async (req, res) => {
   try {
     const resp = await fetch("https://www.goldapi.io/api/XAU/INR", {
       headers: { "x-access-token": GOLD_API_KEY.value(), "Content-Type": "application/json" },
@@ -279,7 +277,7 @@ app.get("/api/gold/price", async (req, res) => {
 // GET /api/crypto/price?symbol=BTC
 // Rate-limited on the client side (24h localStorage cache per symbol).
 // Secret: CRYPTO_NINJAS_KEY  (firebase functions:secrets:set CRYPTO_NINJAS_KEY)
-app.get("/api/crypto/price", async (req, res) => {
+app.get("/api/crypto/price", verifyAuth, async (req, res) => {
   const sym = (req.query.symbol || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!sym) return res.status(400).json({ error: "symbol required" });
   const pair = sym.endsWith("USD") ? sym : `${sym}USD`;
@@ -455,18 +453,13 @@ app.post("/api/ai-insights", verifyAuth, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // State persistence  (authenticated)
 //
-// V2 — zero-knowledge / client-side encryption:
+// Zero-knowledge / client-side encryption:
 //   The client encrypts data with AES-256-GCM before sending. The server
 //   stores the opaque ciphertext and has no access to the key.
 //   Stored as: { clientEncryptedData: "<base64>" }
-//
-// V1 legacy migration:
-//   Older records were server-encrypted with FINCALC_APP_SALT. On first load
-//   the server decrypts and returns the plaintext so the client can
-//   re-encrypt with the user’s passphrase and save as V2.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// GET /api/state → return client-encrypted blob (or migrate v1 legacy data)
+// GET /api/state → return client-encrypted blob
 app.get("/api/state", verifyAuth, async (req, res) => {
   try {
     const snap = await db.collection("users").doc(req.uid).get();
@@ -474,20 +467,10 @@ app.get("/api/state", verifyAuth, async (req, res) => {
 
     const data = snap.data() || {};
 
-    // V2: already client-encrypted — return blob and hint (hint is plain text, always safe to return)
     if (data.clientEncryptedData) {
       const resp = { clientEncryptedData: data.clientEncryptedData };
       if (data.passphraseHint) resp.passphraseHint = data.passphraseHint;
       return res.json(resp);
-    }
-
-    // V1 legacy: server-encrypted — decrypt once and flag for client re-encryption
-    if (data.encryptedData) {
-      const appSalt = FINCALC_APP_SALT.value();
-      if (!appSalt) return res.status(503).json({ error: "APP_SALT secret not configured" });
-      const key   = await deriveKey(req.uid, appSalt);
-      const state = decryptData(data.encryptedData, key);
-      return res.json({ migrated: true, data: state });
     }
 
     return res.json(null);
@@ -533,7 +516,7 @@ app.post("/api/state/reset", verifyAuth, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.api = onRequest(
   {
-    secrets:  [FINCALC_APP_SALT, GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY],
+    secrets:  [GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY],
     cors:     true,
     region:   "us-central1",
     invoker:  "public",
