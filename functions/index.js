@@ -27,7 +27,20 @@ const {
   calcSIP,    calcSWP,
   calcEMI,    calcReturns,
   buildAiPrompt,
+  buildPortfolioPrompt, buildTaxPrompt,
+  buildGoalsPrompt,     buildDebtPrompt,
+  buildInsurancePrompt, buildRetirementPrompt,
 } = require("./calc");
+
+const TOPIC_BUILDERS = {
+  overview:   buildAiPrompt,
+  portfolio:  buildPortfolioPrompt,
+  tax:        buildTaxPrompt,
+  goals:      buildGoalsPrompt,
+  debt:       buildDebtPrompt,
+  insurance:  buildInsurancePrompt,
+  retirement: buildRetirementPrompt,
+};
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
@@ -101,7 +114,7 @@ function validateCalcInput(body) {
 }
 
 // ── AI rate limiter (Firestore-backed, persists across cold starts) ───────────
-const AI_MAX_PER_HOUR = 10;
+const AI_MAX_PER_HOUR = 25;
 const AI_WINDOW_MS    = 60 * 60 * 1000;
 async function checkAiRateLimit(uid, isAdmin = false) {
   if (isAdmin) return true; // admins have unlimited AI access
@@ -423,7 +436,10 @@ app.post("/api/ai-insights", verifyAuth, async (req, res) => {
 
   try {
     validateCalcInput(req.body);
-    const prompt = buildAiPrompt(req.body);
+    const topic   = ((req.body.topic || "overview") + "").trim().toLowerCase();
+    const builder = TOPIC_BUILDERS[topic];
+    if (!builder) return res.status(400).json({ error: `Unknown topic: ${topic}` });
+    const prompt = builder(req.body);
     const genAI  = new GoogleGenerativeAI(apiKey);
     const model  = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 

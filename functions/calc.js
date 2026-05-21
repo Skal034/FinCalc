@@ -1180,8 +1180,601 @@ List 2-3 genuine positives, referencing actual figures.
 Keep total response under 750 words. Use Indian financial context (80C, NPS, ELSS, HRA, LTCG, etc.) where relevant. Do not use ** for bullets — use plain dashes or numbers.`;
 }
 
+// ── SHARED TOPIC PROMPT HELPERS ───────────────────────────────────────────────
+
+const RISK_ALLOC = {
+  very_conservative: { equity: 20, debt: 70, gold: 10, label: "Very Conservative (20% equity / 70% debt / 10% gold)" },
+  conservative:      { equity: 40, debt: 50, gold: 10, label: "Conservative (40% equity / 50% debt / 10% gold)" },
+  moderate:          { equity: 60, debt: 30, gold: 10, label: "Moderate (60% equity / 30% debt / 10% gold)" },
+  aggressive:        { equity: 80, debt: 15, gold:  5, label: "Aggressive (80% equity / 15% debt / 5% gold)" },
+  very_aggressive:   { equity: 90, debt:  5, gold:  5, label: "Very Aggressive (90%+ equity, crypto exposure acceptable)" },
+};
+
+function topicPreamble(topic, ageGroup, riskAppetite) {
+  const risk = RISK_ALLOC[riskAppetite];
+  return `You are a certified financial planner (CFP) specialising in Indian personal finance. Analyse ONLY the ${topic} dimension of this person's data — do not repeat information that belongs to other topics.
+Age group: ${ageGroup || "not specified"}. Risk appetite: ${riskAppetite || "not specified"}${risk ? ` — ${risk.label}` : ""}.
+Do NOT recommend specific mutual fund schemes, stocks, insurance policies, or any named financial product. Recommend only asset categories and general principles. Use Indian financial context (80C, NPS, ELSS, LTCG, STCG, HRA, etc.) where relevant. Do not use ** for bullets — use plain dashes or numbers.`;
+}
+
+// ── PORTFOLIO & ASSET ALLOCATION PROMPT ───────────────────────────────────────
+
+function buildPortfolioPrompt({ sipItems = [], holdings = {}, bankBalance = 0,
+  cryptoPriceMap = {}, goldData = null, newR, oldR, ageGroup, riskAppetite }) {
+
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const GOLD_TROY_TO_GRAM = 31.1035, GOLD_IMPORT_DUTY = 1.15;
+
+  // ── Classify each sipItem by true instrument type — never default non-MF items to equity ──
+  const EQUITY_CATS = new Set(["index","large_cap","mid_cap","small_cap","multi_cap","elss","international"]);
+  const HYBRID_CATS = new Set(["hybrid"]);
+  const DEBT_CATS   = new Set(["debt"]);
+  const GOLD_CATS   = new Set(["gold"]);
+
+  let sipEquity = 0, sipHybrid = 0, sipDebt = 0, sipGold = 0;
+  let totalEPF = 0, totalNPS = 0, totalPPF = 0, totalFD = 0, totalBankRD = 0;
+  const mfLines = [], epfLines = [], npsLines = [], ppfLines = [], fdLines = [], bankRDLines = [];
+
+  for (const i of (sipItems || [])) {
+    const mode  = i.mode ?? "sip";
+    const itype = i.instrumentType;
+    const r     = calcSIP(i);
+    const fv    = r.finalValue || 0;
+
+    if (itype === "epf") {
+      totalEPF += fv;
+      epfLines.push(`  - ${i.name} [EPF · provident fund]: existing corpus ${fmt(i.lumpsum || 0)} + ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+    } else if (itype === "nps") {
+      totalNPS += fv;
+      npsLines.push(`  - ${i.name} [NPS · pension fund]: existing corpus ${fmt(i.lumpsum || 0)} + ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+    } else if (itype === "ppf") {
+      totalPPF += fv;
+      ppfLines.push(`  - ${i.name} [PPF · provident fund]: ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+    } else if (mode === "fd") {
+      totalFD += fv;
+      fdLines.push(`  - ${i.name} [Fixed Deposit]: principal ${fmt(i.lumpsum || 0)} → maturity ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+    } else if (mode === "rd") {
+      totalBankRD += fv;
+      bankRDLines.push(`  - ${i.name} [Bank RD]: ${fmt(i.monthlySIP || 0)}/mo → maturity ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+    } else {
+      // mode === "sip" — genuine mutual fund; use category
+      const cat      = i.category ?? "index";
+      const catLabel = FUND_CATEGORIES.find(c => c.value === cat)?.label ?? cat;
+      if (EQUITY_CATS.has(cat))      sipEquity += fv;
+      else if (HYBRID_CATS.has(cat)) sipHybrid += fv;
+      else if (DEBT_CATS.has(cat))   sipDebt   += fv;
+      else if (GOLD_CATS.has(cat))   sipGold   += fv;
+      mfLines.push(`  - ${i.name} [MF · ${catLabel}]: ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}%${i.stepUp ? ` + ${i.stepUp}% step-up` : ""} in ${i.years}yr`);
+    }
+  }
+
+  const fmtSection = (lines, label) =>
+    lines.length ? lines.join("\n") : `  None — no ${label} in portfolio`;
+
+  // ── Stock holdings ──
+  const stocks = holdings.stocks || [];
+  const now = new Date();
+  let totalStockValue = 0;
+  const stockLines = stocks.map(st => {
+    const live = (cryptoPriceMap && st.symbol ? null : null); // stocks use stockPriceMap — not available here; use avgCost as proxy
+    const currentVal = (st.units || 0) * (st.avgCostINR || 0); // book value — live price not passed to backend for portfolio
+    totalStockValue += currentVal;
+    let heldMonths = 0;
+    if (st.purchaseDate) {
+      const [pm, py] = st.purchaseDate.split("-").map(Number);
+      heldMonths = (now.getFullYear() - py) * 12 + (now.getMonth() + 1 - pm);
+    }
+    const taxStatus = heldMonths > 12 ? "LTCG" : heldMonths > 0 ? "STCG" : "unknown";
+    return `  - ${st.symbol} (${st.name}): ${st.units} units × ${fmt(st.avgCostINR)} avg = ${fmt(currentVal)} book [${taxStatus} · held ${heldMonths}mo]`;
+  }).join("\n") || "  None";
+
+  // ── Physical gold ──
+  const golds = holdings.golds || [];
+  let goldValue = 0;
+  const goldLines = golds.map(g => {
+    const ppg = goldData?.pricePerOz ? (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY : 0;
+    const val = ppg * (g.grams || 0);
+    goldValue += val;
+    return `  - Gold ${g.karat}kt: ${g.grams}g = ${ppg > 0 ? fmt(val) : "price unavailable"}`;
+  }).join("\n") || "  None";
+
+  // ── Crypto ──
+  const cryptos = holdings.cryptos || [];
+  let cryptoValue = 0;
+  const cryptoLines = cryptos.map(c => {
+    const d = cryptoPriceMap[c.symbol];
+    const val = d ? (c.units || 0) * d.priceINR : 0;
+    cryptoValue += val;
+    return `  - ${c.symbol}: ${c.units} units = ${d ? fmt(val) : "price unavailable"}`;
+  }).join("\n") || "  None";
+
+  // ── Generic holdings ──
+  const items = holdings.items || [];
+  let propertyVal = 0, savingsVal = 0, emergencyVal = 0, otherVal = 0;
+  items.forEach(it => {
+    const amt = it.amount || 0;
+    if (it.category === "property") propertyVal += amt;
+    else if (it.category === "savings") savingsVal += amt;
+    else if (it.category === "emergency") emergencyVal += amt;
+    else otherVal += amt;
+  });
+
+  // ── Asset class totals ──
+  const totalEquityMF  = sipEquity;
+  const totalDebtMF    = sipDebt + sipHybrid * 0.4; // hybrid ~40% debt proxy
+  const totalHybridMF  = sipHybrid;
+  const totalGoldMF    = sipGold;
+  const totalProvident = totalEPF + totalNPS + totalPPF; // fixed-income provident funds
+  const totalFixedInc  = totalFD + totalBankRD;          // bank fixed/recurring deposits
+  const totalEquity    = totalEquityMF + totalStockValue;
+  const totalDebt      = totalDebtMF + totalFixedInc + totalProvident;
+  const totalGold      = totalGoldMF + goldValue;
+  const totalCash      = bankBalance + savingsVal + emergencyVal;
+  const totalOther     = propertyVal + otherVal;
+  const grandTotal     = totalEquity + totalDebt + totalGold + cryptoValue + totalCash + totalOther;
+
+  const pct = v => grandTotal > 0 ? ` (${(v / grandTotal * 100).toFixed(1)}%)` : "";
+
+  // ── Age-appropriate target equity ──
+  const AGE_MID = { "20s": 25, "30s": 35, "40s": 45, "50s+": 55 };
+  const ageMid = AGE_MID[ageGroup];
+  const targetEquityPct = ageMid ? Math.max(10, 110 - ageMid) : null;
+  const actualEquityPct = grandTotal > 0 ? (totalEquity / grandTotal * 100) : 0;
+  const allocationNote = targetEquityPct
+    ? `Age-based equity target (110 − ${ageMid}): ${targetEquityPct}%. Actual equity: ${actualEquityPct.toFixed(1)}%. ${Math.abs(actualEquityPct - targetEquityPct) > 15 ? "⚠ Significant deviation." : "Within range."}`
+    : "Age not specified — cannot compute age-based equity target.";
+  const riskTarget = RISK_ALLOC[riskAppetite];
+  const riskNote = riskTarget
+    ? `Risk-based equity target: ${riskTarget.equity}%. Debt target: ${riskTarget.debt}%. Gold target: ${riskTarget.gold}%.`
+    : "Risk appetite not specified.";
+
+  return `${topicPreamble("PORTFOLIO & ASSET ALLOCATION", ageGroup, riskAppetite)}
+
+IMPORTANT — instrument classification guide used below:
+  • "Equity MF" = only items with mode=sip and an equity category (index/large/mid/small/multi/ELSS/international)
+  • "Hybrid MF" = only items with mode=sip and category=hybrid
+  • "Debt MF"   = only items with mode=sip and category=debt
+  • "Gold MF"   = only items with mode=sip and category=gold
+  • "EPF"       = Employees' Provident Fund (fixed-income, ~8–8.5%, NOT equity)
+  • "NPS"       = National Pension System (pension fund, NOT a mutual fund)
+  • "PPF"       = Public Provident Fund (fixed-income, NOT equity)
+  • "FD"        = Fixed Deposit (bank instrument, NOT equity)
+  • "Bank RD"   = Bank Recurring Deposit (bank instrument, NOT equity)
+
+=== CURRENT ASSET ALLOCATION ===
+  Equity (direct stocks + equity MF only): ${fmt(totalEquity)}${pct(totalEquity)}
+    - Equity MF projected corpus: ${fmt(totalEquityMF)}
+    - Direct stocks book value:   ${fmt(totalStockValue)}
+  Debt / Fixed Income: ${fmt(totalDebt)}${pct(totalDebt)}
+    - Debt MF (incl. hybrid proxy): ${fmt(totalDebtMF)}
+    - EPF corpus:  ${fmt(totalEPF)}
+    - NPS corpus:  ${fmt(totalNPS)}
+    - PPF corpus:  ${fmt(totalPPF)}
+    - FD total:    ${fmt(totalFD)}
+    - Bank RD total: ${fmt(totalBankRD)}
+  Hybrid MF: ${fmt(totalHybridMF)}${pct(totalHybridMF)}
+  Gold (MF + physical): ${fmt(totalGold)}${pct(totalGold)}
+  Crypto: ${fmt(cryptoValue)}${pct(cryptoValue)}
+  Cash / Liquid: ${fmt(totalCash)}${pct(totalCash)}
+  Property / Other: ${fmt(totalOther)}${pct(totalOther)}
+  TOTAL PORTFOLIO: ${fmt(grandTotal)}
+
+${allocationNote}
+${riskNote}
+
+=== EQUITY & HYBRID MUTUAL FUNDS (mode=sip only) ===
+${fmtSection(mfLines, "active SIP/mutual fund")}
+  Equity MF total: ${fmt(totalEquityMF)} | Hybrid: ${fmt(totalHybridMF)} | Debt MF: ${fmt(totalDebtMF)} | Gold MF: ${fmt(totalGoldMF)}
+
+=== PROVIDENT / PENSION FUNDS ===
+${fmtSection(epfLines, "EPF")}
+${fmtSection(npsLines, "NPS")}
+${fmtSection(ppfLines, "PPF")}
+
+=== BANK DEPOSITS (FD / RD) ===
+${fmtSection(fdLines, "FD")}
+${fmtSection(bankRDLines, "bank RD")}
+
+=== INDIVIDUAL STOCK HOLDINGS ===
+${stockLines}
+  Total book value: ${fmt(totalStockValue)}
+
+=== PHYSICAL GOLD ===
+${goldLines}
+  Total: ${fmt(goldValue)}
+
+=== CRYPTO HOLDINGS ===
+${cryptoLines}
+  Total: ${fmt(cryptoValue)}
+
+---
+Please respond with exactly these five sections (use ## for each header):
+
+## Asset Allocation vs Target
+Compare actual equity/debt/gold/cash/crypto split against the age-based (110-minus-age) benchmark and risk appetite target. Use the corrected asset class totals above — EPF, NPS, PPF, FD, and bank RDs are debt/fixed income, NOT equity. Flag any equity deviation >15%.
+
+## Equity Deep-Dive
+Cover direct stocks (LTCG/STCG status, book value, % of portfolio) and equity mutual funds (category spread). If there are no equity MFs, explicitly say so. EPF/NPS/FD/RD must not appear here.
+
+## Mutual Fund Category Mix
+Assess only the genuine MF portfolio (mode=sip items). If no active MFs exist, say so and suggest which MF categories to consider given the risk profile. Comment on step-up rates for equity SIPs.
+
+## Rebalancing Opportunities
+2-3 specific suggestions by asset class using rupee amounts. No product names — only categories.
+
+## Risk Flags
+Overconcentration, STCG exposure, missing asset classes, crypto >10%, any structural risks.
+
+Keep total response under 600 words.`;
+}
+
+// ── TAX OPTIMIZATION PROMPT ───────────────────────────────────────────────────
+
+function buildTaxPrompt({ newR, oldR, sipItems = [], epfMonthly = 0, ageGroup, riskAppetite }) {
+  if (!newR && !oldR) return `${topicPreamble("TAX OPTIMIZATION", ageGroup, riskAppetite)}\n\nNo salary data has been entered yet. Please enter CTC or basic salary in the Tax & Salary tab first.`;
+
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const r = newR || oldR;
+
+  // ── 80C computation ──
+  const elssAnnual  = (sipItems || []).filter(i => (i.category ?? "") === "elss").reduce((s, i) => s + (i.monthlySIP || 0) * 12, 0);
+  const empEPFAnnual = (r.empPF || 0); // already annual in tax result
+  const used80C     = Math.min(elssAnnual + empEPFAnnual + (r.c80CAggregate ?? 0), 150000);
+  const gap80C      = Math.max(0, 150000 - used80C);
+
+  // ── NPS 80CCD(1B) ──
+  const nps1BUsed   = r.empNPS1B ?? 0;
+  const nps1BGap    = Math.max(0, 50000 - nps1BUsed);
+
+  // ── Regime comparison ──
+  const hasOld = !!oldR, hasNew = !!newR;
+  const regimeLine = hasOld && hasNew
+    ? `New Regime in-hand: ${fmt(newR.monthly.finalInHand)}/mo (tax ${fmt(newR.totalTax)}/yr) vs Old Regime: ${fmt(oldR.monthly.finalInHand)}/mo (tax ${fmt(oldR.totalTax)}/yr). Saving with ${newR.monthly.finalInHand >= oldR.monthly.finalInHand ? "New" : "Old"} Regime: ${fmt(Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand))}/mo.`
+    : hasNew ? `New Regime only — in-hand ${fmt(newR.monthly.finalInHand)}/mo, tax ${fmt(newR.totalTax)}/yr.`
+    : `Old Regime only — in-hand ${fmt(oldR.monthly.finalInHand)}/mo, tax ${fmt(oldR.totalTax)}/yr.`;
+
+  const taxBlock = [
+    newR ? `  New Regime: CTC ${fmt(newR.base)}, taxable ${fmt(newR.taxableIncome)}, tax ${fmt(newR.totalTax)}, effective rate ${newR.effectiveTaxRate?.toFixed(1)}%` : "",
+    oldR ? `  Old Regime: CTC ${fmt(oldR.base)}, taxable ${fmt(oldR.taxableIncome)}, tax ${fmt(oldR.totalTax)}, effective rate ${oldR.effectiveTaxRate?.toFixed(1)}%` : "",
+    hasOld ? `  80C utilized (old): ${fmt(oldR.c80CAggregate ?? 0)} of ₹1,50,000 limit` : "",
+    hasNew ? `  Std deduction (new): ₹75,000` : "",
+  ].filter(Boolean).join("\n");
+
+  return `${topicPreamble("TAX OPTIMIZATION", ageGroup, riskAppetite)}
+
+=== TAX SUMMARY ===
+${taxBlock}
+
+=== DEDUCTION ANALYSIS ===
+  80C utilized: ~${fmt(used80C)} of ₹1,50,000 limit — gap: ${fmt(gap80C)}
+  ELSS investments (annual): ${fmt(elssAnnual)}
+  Employee EPF contribution: ${fmt(empEPFAnnual)}
+  NPS 80CCD(1B) used: ${fmt(nps1BUsed)} of ₹50,000 — gap: ${fmt(nps1BGap)}
+${hasOld && oldR.hraExempt > 0 ? `  HRA exempt (old regime): ${fmt(oldR.hraExempt)}` : "  HRA: not claimed or not applicable"}
+${hasOld && oldR.c80DSelf > 0 ? `  80D (health insurance): ${fmt(oldR.c80DSelf + (oldR.c80DParent || 0))}` : "  80D: not claimed"}
+
+=== REGIME COMPARISON ===
+  ${regimeLine}
+
+---
+Please respond with exactly these five sections (use ## for each header):
+
+## 80C Utilization
+State the gap amount (${fmt(gap80C)} remaining). List which instruments can fill it (by category: ELSS, PPF, NSC, home loan principal, etc.). Note ELSS gives both tax saving and equity exposure — important if gap > 0.
+
+## NPS 80CCD(1B) Opportunity
+If gap > 0 (${fmt(nps1BGap)} remaining): explain the tax saving in rupees at the applicable slab rate. Note NPS is lock-in until 60 and 60% of corpus is tax-free at maturity.
+
+## Regime Comparison Deep-Dive
+${hasOld && hasNew ? "Both regimes computed — explain which is better and exactly why, with the rupee difference. Note that the old regime's advantage depends on actual claimed deductions." : "Only one regime computed — explain what deductions would make the other regime worth computing."}
+
+## LTCG / STCG Strategy
+Based on the SIP portfolio and any stocks (if present in data), flag any imminent LTCG/STCG triggers. Explain ₹1.25L LTCG exemption and 12.5% rate vs 20% STCG. Suggest timing of redemptions to minimise tax (general principle, no specific fund names).
+
+## HRA & Other Deductions
+Assess HRA claim status. Flag any obvious deductions that appear unclaimed (80D health insurance, 80E education loan, etc.) based on the data.
+
+Keep total response under 500 words.`;
+}
+
+// ── GOAL PLANNING PROMPT ──────────────────────────────────────────────────────
+
+function buildGoalsPrompt({ goals = [], goalFundingPcts = [], sipItems = [], newR, oldR, ageGroup, riskAppetite }) {
+  if (!goals.length) return `${topicPreamble("GOAL PLANNING", ageGroup, riskAppetite)}\n\nNo financial goals have been configured yet. Please add goals in the Goals tab first.`;
+
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const now = Date.now();
+
+  const income = (newR || oldR)
+    ? Math.max(newR?.monthly?.finalInHand ?? 0, oldR?.monthly?.finalInHand ?? 0)
+    : 0;
+
+  // ── SIP needed at r% for n years to reach target T ──
+  const sipNeeded = (T, n, r) => {
+    const mr = r / 100 / 12, mo = n * 12;
+    if (mr === 0 || mo === 0) return 0;
+    return T * mr / (Math.pow(1 + mr, mo) - 1);
+  };
+
+  const goalLines = goals.map((g, i) => {
+    const pct = goalFundingPcts?.[i] != null ? Math.round(goalFundingPcts[i] * 100) : null;
+    const rawDate = g.targetDate || g.retirementDate;
+    let yearsAway = null, dateStr = "";
+    if (rawDate) {
+      const parts = rawDate.split("-");
+      const yr = parseInt(parts[0], 10), mo = parseInt(parts[1], 10);
+      const ms = new Date(yr, mo, 1).getTime();
+      yearsAway = Math.max(0, (ms - now) / (365.25 * 24 * 3600 * 1000));
+      dateStr = `${MNA[mo] || "?"} ${yr} (${yearsAway.toFixed(1)} yrs away)`;
+    }
+    const target = g.targetAmount || 0;
+    const funded = pct != null ? (target * pct / 100) : null;
+    const remaining = funded != null ? target - funded : target;
+    const s8  = yearsAway > 0 ? sipNeeded(remaining, yearsAway, 8)  : null;
+    const s11 = yearsAway > 0 ? sipNeeded(remaining, yearsAway, 11) : null;
+    const s14 = yearsAway > 0 ? sipNeeded(remaining, yearsAway, 14) : null;
+    const status = pct == null ? "no funding data" : pct >= 80 ? "on track" : pct >= 40 ? "partially funded" : "underfunded";
+    return [
+      `  Goal: ${g.name}${g.type === "retirement" ? " [Retirement]" : ""}`,
+      `    Target: ${target ? fmt(target) : "not set"} | Deadline: ${dateStr || "not set"} | Funded: ${pct != null ? `${pct}%` : "unknown"} — ${status}`,
+      s11 != null ? `    SIP needed for remaining ${fmt(remaining)}: @8%→${fmt(s8)}/mo | @11%→${fmt(s11)}/mo | @14%→${fmt(s14)}/mo` : "",
+    ].filter(Boolean).join("\n");
+  }).join("\n\n");
+
+  const mSip = (sipItems || []).reduce((s, i) => s + ((i.mode ?? "sip") === "fd" ? 0 : (i.monthlySIP || 0)), 0);
+
+  return `${topicPreamble("GOAL PLANNING", ageGroup, riskAppetite)}
+
+=== INCOME & INVESTMENT CONTEXT ===
+  Monthly in-hand income: ${income > 0 ? fmt(income) : "not entered"}
+  Current total monthly SIP: ${fmt(mSip)}
+
+=== GOALS ===
+${goalLines}
+
+---
+Please respond with exactly these four sections (use ## for each header):
+
+## Per-Goal Status
+For each goal: state whether it is on-track, partially funded, or underfunded. If underfunded, state the required monthly SIP at 11% (the @11% figure from the data) and whether the current income supports it.
+
+## Scenario Analysis
+Using the 8% / 11% / 14% return scenarios, identify which goals are only achievable under optimistic assumptions (14%) and flag them as high-risk timelines.
+
+## Goal Priority & Conflicts
+If monthly SIPs required across all goals exceed available surplus, suggest a priority order (retirement → child education → home → others — general principle). Flag any timeline conflicts.
+
+## Suggested Adjustments
+Give 2-3 specific adjustments (increase SIP for X goal, extend timeline of Y goal, add lump-sum to Z goal). Use rupee amounts from the data.
+
+Keep total response under 450 words.`;
+}
+
+// ── DEBT STRATEGY PROMPT ──────────────────────────────────────────────────────
+
+function buildDebtPrompt({ loanItems = [], newR, oldR, bankBalance = 0, ageGroup, riskAppetite }) {
+  if (!loanItems.length) return `${topicPreamble("DEBT STRATEGY", ageGroup, riskAppetite)}\n\nNo active loans have been configured. Great — you are debt-free!`;
+
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const income = (newR || oldR)
+    ? Math.max(newR?.monthly?.finalInHand ?? 0, oldR?.monthly?.finalInHand ?? 0)
+    : 0;
+  const annualIncome = income * 12;
+
+  const loans = loanItems.map(l => {
+    const r = calcEMI(l);
+    const remaining = getRemainingBalance(l);
+    const totalInterestLeft = r.rows
+      .slice(0, Math.ceil(remaining / (r.emi || 1)))
+      .reduce((s, row) => s + row.interest, 0);
+    return {
+      name: l.name, rate: l.annualRate, emi: r.emi,
+      remaining, totalInterestLeft,
+      paidOffMonth: r.paidOffMonth,
+    };
+  }).sort((a, b) => b.rate - a.rate); // descending by rate for avalanche
+
+  const totalEMI      = loans.reduce((s, l) => s + l.emi, 0);
+  const totalOwed     = loans.reduce((s, l) => s + l.remaining, 0);
+  const dti           = annualIncome > 0 ? (totalEMI * 12 / annualIncome * 100) : 0;
+
+  const loanLines = loans.map((l, i) =>
+    `  ${i + 1}. ${l.name}: EMI ${fmt(l.emi)}/mo | Balance ${fmt(l.remaining)} | Rate ${l.rate}% | Interest remaining ~${fmt(l.totalInterestLeft)} | Paid off: ${l.paidOffMonth}`
+  ).join("\n");
+
+  return `${topicPreamble("DEBT STRATEGY", ageGroup, riskAppetite)}
+
+=== DEBT OVERVIEW ===
+  Monthly in-hand income: ${income > 0 ? fmt(income) : "not entered"}
+  Total monthly EMI: ${fmt(totalEMI)} (${dti.toFixed(1)}% of annual income — DTI)
+  Total outstanding: ${fmt(totalOwed)}
+  Liquid savings (bank balance): ${fmt(bankBalance)}
+  Loans sorted by interest rate (highest first — avalanche order):
+${loanLines}
+
+=== BENCHMARKS ===
+  DTI safe: ≤30% | Caution: 31-40% | High risk: >40%
+  Current DTI: ${dti.toFixed(1)}% — ${dti <= 30 ? "SAFE" : dti <= 40 ? "CAUTION" : "HIGH RISK"}
+
+---
+Please respond with exactly these four sections (use ## for each header):
+
+## DTI Health Assessment
+State whether the DTI is safe/caution/high-risk and what it means practically. If high, explain which EMI(s) are the biggest contributors.
+
+## Avalanche vs Snowball Recommendation
+List the loans in order of interest rate (avalanche) and in order of balance (snowball). Recommend which approach suits this person based on the actual rates and amounts. Explain in 2-3 sentences why one is mathematically better here.
+
+## Prepayment ROI vs Investing Surplus
+Compare the highest loan rate (${loans[0]?.rate ?? 0}%) against expected investment returns (equity ~12%, debt ~7%). If the loan rate exceeds expected returns, explain why prepayment is the better "investment". Use the actual rupee figures.
+
+## Debt-Free Timeline & Quick Wins
+State the current debt-free date for each loan. If there is a small loan (lowest balance) that could be eliminated quickly with the bank balance, flag it as a quick win. Give a concrete prepayment suggestion in rupees.
+
+Keep total response under 400 words.`;
+}
+
+// ── INSURANCE AUDIT PROMPT ────────────────────────────────────────────────────
+
+function buildInsurancePrompt({ expenseItems = [], yearlyExpenses = [], newR, oldR, ageGroup, riskAppetite }) {
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const income = (newR || oldR)
+    ? Math.max(newR?.monthly?.finalInHand ?? 0, oldR?.monthly?.finalInHand ?? 0) * 12
+    : 0;
+  const ctc = (newR || oldR)
+    ? Math.max(newR?.base ?? 0, oldR?.base ?? 0)
+    : 0;
+
+  const allExp = [...(expenseItems || []), ...(yearlyExpenses || [])];
+  const yearlySet = new Set(yearlyExpenses || []);
+  const insByType = {};
+  allExp.filter(e => e.insuranceType).forEach(e => {
+    if (!insByType[e.insuranceType]) insByType[e.insuranceType] = { amount: 0, isYearly: yearlySet.has(e) };
+    insByType[e.insuranceType].amount += (e.amount || 0);
+  });
+
+  const insOrder = [
+    { key: "life",    label: "Life/Term Insurance" },
+    { key: "health",  label: "Health Insurance"    },
+    { key: "vehicle", label: "Vehicle Insurance"   },
+    { key: "home",    label: "Home Insurance"      },
+    { key: "other",   label: "Other Insurance"     },
+  ];
+
+  const insLines = insOrder.map(t => {
+    const entry = insByType[t.key];
+    if (entry) {
+      const amtStr = entry.isYearly ? `${fmt(entry.amount)}/yr` : `${fmt(entry.amount * 12)}/yr (${fmt(entry.amount)}/mo)`;
+      return `  ${t.label}: ✓ tagged — premium ~${amtStr}`;
+    }
+    if (t.key === "life" || t.key === "health") return `  ${t.label}: ✗ NOT tagged — verify if you have this cover`;
+    return `  ${t.label}: − not tagged`;
+  }).join("\n");
+
+  const lifeTarget  = ctc > 0 ? `10-15× CTC = ${fmt(ctc * 10)} – ${fmt(ctc * 15)}` : "10-15× annual income recommended";
+  const healthBench = "₹10L minimum (individual) / ₹20L+ (family) in metro — top-up super top-up if existing employer cover is <₹5L";
+
+  return `${topicPreamble("INSURANCE AUDIT", ageGroup, riskAppetite)}
+
+=== INCOME CONTEXT ===
+  Annual CTC / gross income: ${ctc > 0 ? fmt(ctc) : income > 0 ? fmt(income) : "not entered"}
+  Recommended life cover range: ${lifeTarget}
+  Health cover benchmark: ${healthBench}
+
+=== TAGGED INSURANCE EXPENSES ===
+${insLines}
+
+---
+Please respond with exactly these four sections (use ## for each header):
+
+## Life Cover Assessment
+Using the 10-15× annual income rule, state whether tagged life insurance premium indicates adequate cover or a potential gap. Note that term insurance (pure risk cover, no maturity value) is the most cost-efficient category for most working individuals. Do NOT recommend specific insurers or products.
+
+## Health Cover Assessment
+Assess the health insurance premium against the ₹10L individual / ₹20L family benchmark. Flag if no health insurance is tagged. Explain the difference between individual plans, family floater plans, and employer-provided group cover (and why employer cover alone may be insufficient). Do NOT recommend specific products.
+
+## Vehicle, Home & Other Covers
+Assess what is tagged. Flag if vehicle insurance is missing (mandatory for motor vehicles in India). Note critical illness rider / disability insurance as often-overlooked categories.
+
+## Priority Action List
+Number the top 3 most urgent insurance actions based on the gaps identified above. Be specific about rupee amounts (e.g. "obtain term cover of at least ${ctc > 0 ? fmt(ctc * 10) : "10× annual income"}") but name only categories, not products.
+
+Keep total response under 400 words.`;
+}
+
+// ── RETIREMENT READINESS PROMPT ───────────────────────────────────────────────
+
+function buildRetirementPrompt({ sipItems = [], holdings = {}, goals = [], expenseItems = [], yearlyExpenses = [], bankBalance = 0, newR, oldR, ageGroup, riskAppetite }) {
+  const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const MNA = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  // ── Monthly expenses as retirement baseline ──
+  const mExp = (expenseItems || []).filter(e => !e.isInvestment).reduce((s, e) => s + (e.amount || 0), 0);
+  const annualExp = mExp * 12 + (yearlyExpenses || []).filter(e => !e.isInvestment).reduce((s, e) => s + (e.amount || 0), 0);
+
+  // ── Corpus needed (25× rule / 4% withdrawal) ──
+  const corpusNeeded = annualExp > 0 ? annualExp * 25 : null;
+
+  // ── Current SIP projections ──
+  const AGE_MID = { "20s": 25, "30s": 35, "40s": 45, "50s+": 55 };
+  const ageMid = AGE_MID[ageGroup];
+  const yearsToRetire = ageMid ? Math.max(1, 60 - ageMid) : 25; // default 25yr horizon
+
+  const sipLines = (sipItems || []).map(i => {
+    const r = calcSIP(i);
+    const label = i.id === "__epf_auto__" ? "[EPF auto]" : i.id === "__nps_auto__" ? "[NPS auto]" : "";
+    const mode = i.mode ?? "sip";
+    if (mode === "fd") return `  - ${i.name} ${label}: FD maturity ${fmt(r.finalValue)} in ${i.years}yr`;
+    if (mode === "rd") return `  - ${i.name} ${label}: RD maturity ${fmt(r.finalValue)} in ${i.years}yr`;
+    return `  - ${i.name} ${label}: ${fmt(i.monthlySIP)}/mo, projected ${fmt(r.finalValue)} in ${i.years}yr @ ${i.returnRate}%`;
+  }).join("\n") || "  None";
+
+  // ── Total projected at retirement horizon (rough: sum of SIP final values where years ≥ horizon) ──
+  const projectedCorpus = (sipItems || []).reduce((s, i) => {
+    const r = calcSIP(i);
+    return s + (r.finalValue || 0);
+  }, 0);
+
+  const gap = corpusNeeded != null ? corpusNeeded - projectedCorpus : null;
+
+  // ── Retirement goal if exists ──
+  const retGoal = (goals || []).find(g => g.type === "retirement");
+  const retGoalLine = retGoal
+    ? `  Retirement goal: ${retGoal.name}, target ${retGoal.targetAmount ? fmt(retGoal.targetAmount) : "not set"}, by ${retGoal.retirementDate || retGoal.targetDate || "not set"}`
+    : "  No dedicated retirement goal configured.";
+
+  // ── EPF/NPS ──
+  const epfItem = (sipItems || []).find(s => s.id === "__epf_auto__");
+  const npsItem = (sipItems || []).find(s => s.id === "__nps_auto__");
+
+  return `${topicPreamble("RETIREMENT READINESS", ageGroup, riskAppetite)}
+
+=== RETIREMENT PARAMETERS ===
+  Age group: ${ageGroup || "not specified"} | Assumed retirement age: 60 | Years to retire: ~${yearsToRetire}yr
+  Monthly living expenses (non-investment): ${annualExp > 0 ? fmt(mExp) + "/mo" : "not entered"}
+  Annual expenses: ${annualExp > 0 ? fmt(annualExp) + "/yr" : "not entered"}
+  Required corpus (25× annual expenses / 4% rule): ${corpusNeeded != null ? fmt(corpusNeeded) : "cannot compute — enter expenses"}
+${retGoalLine}
+
+=== EPF / NPS STATUS ===
+  EPF: ${epfItem ? `active — projected ${fmt(calcSIP(epfItem).finalValue)} in ${epfItem.years}yr` : "not configured (check if employer contributes)"}
+  NPS: ${npsItem ? `active — projected ${fmt(calcSIP(npsItem).finalValue)} in ${npsItem.years}yr` : "not configured"}
+
+=== ALL INVESTMENTS (projected final values) ===
+${sipLines}
+  Total projected corpus across all instruments: ${fmt(projectedCorpus)}
+${gap != null ? `  Corpus gap (required − projected): ${gap > 0 ? fmt(gap) + " SHORTFALL" : "SURPLUS of " + fmt(Math.abs(gap))}` : ""}
+
+=== HOLDINGS (current value) ===
+  Generic holdings total: ${fmt((holdings?.items || []).reduce((s, it) => s + (it.amount || 0), 0))}
+  Bank / liquid: ${fmt(bankBalance)}
+
+---
+Please respond with exactly these five sections (use ## for each header):
+
+## Corpus Projection
+State the total projected corpus (${fmt(projectedCorpus)}) vs the required corpus${corpusNeeded != null ? ` (${fmt(corpusNeeded)} based on 25× expenses)` : " (enter expenses to compute)"}. State whether there is a shortfall or surplus.
+
+## EPF & NPS Assessment
+Assess whether EPF and NPS are configured. Explain the tax treatment of EPF (EEE — exempt-exempt-exempt) and NPS (60% corpus tax-free at 60; 40% mandatorily annuitised). If either is missing, explain why it matters.
+
+## Monthly Shortfall & SIP Required
+If there is a corpus gap, compute the monthly SIP needed at 11% to close it over ${yearsToRetire} years. Compare to current surplus income.
+
+## FIRE Assessment
+Based on the data, assess whether early retirement (FIRE — Financial Independence, Retire Early) is possible. Use the 4% rule: FIRE corpus = 25× annual expenses. State the current FIRE corpus and how many years at the current savings rate to reach it.
+
+## Specific Recommendations
+Give 3 actionable steps to improve retirement readiness (e.g. start NPS for 80CCD(1B) benefit, increase SIP step-up rate, add dedicated retirement goal). Use categories only, not product names.
+
+Keep total response under 500 words.`;
+}
+
 module.exports = {
   calcNewTax, calcOldTax, calcSIP, calcSWP, calcEMI,
   calcReturns, buildAiPrompt, getRemainingBalance,
+  buildPortfolioPrompt, buildTaxPrompt, buildGoalsPrompt,
+  buildDebtPrompt, buildInsurancePrompt, buildRetirementPrompt,
   FUND_CATEGORIES,
 };

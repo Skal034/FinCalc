@@ -27,6 +27,7 @@ import { GoalSection, computeRetirementCorpora, computeGoalProgress } from "./go
 import { MilestoneToast, ImpactCelebration, HabitToast } from "./shared-ui";
 import { JourneyTab } from "./health-score-card.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
+import TabInsightCard from "./tab-insights.jsx";
 import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass } from "lucide-react";
@@ -4221,7 +4222,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null } = dashboardState;
   const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
   const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, savingsAbove10: 0, savingsAbove20: 0, savingsAbove30: 0, emiBelow30: 0, emergencyAbove3m: 0, emergencyAbove6m: 0, emergencyAbove12m: 0, lastMonthId: null, lastConsecutiveUpdateMonth: null };
   const policyItems = dashboardState.policy ?? [];
@@ -5269,6 +5270,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     setDashboardState(prev => ({ ...prev, aiInsightCount: (prev.aiInsightCount || 0) + 1 }));
                   }}
                 />
+                <TabInsightCard
+                  topic="insurance"
+                  title="Insurance Audit"
+                  description="AI review of your coverage gaps"
+
+                  userId={user?.uid}
+                  payload={{ expenseItems, yearlyExpenses, newR, oldR, ageGroup, riskAppetite }}
+                  ageGroup={ageGroup}
+                  riskAppetite={riskAppetite}
+                  onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
+                  onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
+                />
               </>
             )}
 
@@ -5319,6 +5332,30 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   goldData={goldData}
                   cryptoItems={holdings.cryptos || []}
                   cryptoPriceMap={cryptoPriceMap}
+                />
+                <TabInsightCard
+                  topic="goals"
+                  title="Goal Planning Analysis"
+                  description="AI review of your progress and required SIPs per goal"
+
+                  userId={user?.uid}
+                  payload={{ goals, goalFundingPcts: hsGoalFunding, sipItems, newR, oldR, ageGroup, riskAppetite }}
+                  ageGroup={ageGroup}
+                  riskAppetite={riskAppetite}
+                  onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
+                  onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
+                />
+                <TabInsightCard
+                  topic="retirement"
+                  title="Retirement Readiness"
+                  description="Corpus projection, FIRE analysis, and monthly shortfall"
+
+                  userId={user?.uid}
+                  payload={{ sipItems, holdings, goals, expenseItems, yearlyExpenses, bankBalance, newR, oldR, ageGroup, riskAppetite }}
+                  ageGroup={ageGroup}
+                  riskAppetite={riskAppetite}
+                  onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
+                  onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
                 />
               </>
             )}
@@ -5434,6 +5471,31 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     No policies saved yet — click above to add one.
                   </div>
                 )}
+
+                <TabInsightCard
+                  topic="portfolio"
+                  title="Portfolio Analysis"
+                  description="Deep-dive: equity LTCG/STCG, MF category mix, rebalancing"
+
+                  userId={user?.uid}
+                  payload={{ sipItems, holdings, bankBalance, cryptoPriceMap, goldData, newR, oldR, ageGroup, riskAppetite }}
+                  ageGroup={ageGroup}
+                  riskAppetite={riskAppetite}
+                  onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
+                  onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
+                />
+                <TabInsightCard
+                  topic="debt"
+                  title="Debt Strategy"
+                  description="DTI, avalanche vs snowball, prepayment ROI"
+
+                  userId={user?.uid}
+                  payload={{ loanItems, newR, oldR, bankBalance, ageGroup, riskAppetite }}
+                  ageGroup={ageGroup}
+                  riskAppetite={riskAppetite}
+                  onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
+                  onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
+                />
               </>
             )}
 
@@ -5490,6 +5552,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     No salary scenarios saved yet — use the buttons above to add one.
                   </div>
                 )}
+                <TabInsightCard
+                  topic="tax"
+                  title="Tax Optimisation"
+                  description="80C gap, NPS 80CCD(1B), regime savings, LTCG/STCG strategy"
+
+                  userId={user?.uid}
+                  payload={{ newR, oldR, sipItems, epfMonthly, ageGroup, riskAppetite }}
+                  ageGroup={ageGroup}
+                  riskAppetite={riskAppetite}
+                  onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
+                  onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
+                />
               </>
             )}
 
