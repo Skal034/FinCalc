@@ -19,8 +19,12 @@ export const HELP = {
     accent: "#0ea5e9",
     sections: [
       {
-        heading: "What is the New Tax Regime?",
+        heading: "How to Use This Calculator",
         defaultOpen: true,
+        body: "1. Select your input mode at the top — CTC Mode for private-sector employees; Basic Mode for government / PSU staff.\n2. CTC Mode: Enter your total annual Cost to Company. Adjust the salary split percentages (Base / HRA / Flexible) if your payslip differs from the defaults.\n3. Basic Mode: Enter your Monthly Basic Pay. DA, HRA, and TA are computed automatically.\n4. On Step 2 enter your deductions: Employee PF, VPF, and Employer NPS. The new regime only allows Employer NPS (§80CCD(2)) as a meaningful deduction.\n5. Click through to the Results step to see your monthly take-home, full tax breakdown, effective tax rate, and month-by-month net-pay table.",
+      },
+      {
+        heading: "What is the New Tax Regime?",
         body: "Introduced in 2020 and made the default from FY 2023-24, the New Regime offers lower tax rates but removes most deductions and exemptions — except Standard Deduction (₹75,000) and Employer NPS (§80CCD(2)).\n\nFor FY 2025-26, income up to ₹12 lakh is fully tax-free thanks to the §87A rebate. The 30% top slab kicks in only above ₹24 lakh.",
       },
       {
@@ -56,8 +60,12 @@ export const HELP = {
     accent: "#8b5cf6",
     sections: [
       {
-        heading: "Old vs New Regime — Which to Choose?",
+        heading: "How to Use This Calculator",
         defaultOpen: true,
+        body: "1. Enter your Gross Monthly Salary on Step 1. Government employees: enter Monthly Basic Pay and the calculator derives DA and HRA automatically.\n2. On Step 2 fill in your §80C investments (EPF, PPF, ELSS, LIC premium, home loan principal). The combined §80C cap is ₹1.5 lakh.\n3. Enter HRA details if you pay rent — you need your monthly rent amount and city type (metro / non-metro).\n4. Add §80D health insurance premiums, §24B home loan interest, and NPS §80CCD(1B) contributions if applicable.\n5. Review the Results step for taxable income, final tax liability, and a direct side-by-side comparison with the new regime so you can pick the better option.",
+      },
+      {
+        heading: "Old vs New Regime — Which to Choose?",
         body: "The old regime favours you if your total eligible deductions exceed roughly ₹3.75 lakh (varies by income). Key deductions: §80C ₹1.5L, HRA exemption, home loan interest §24B ₹2L, §80D insurance, NPS §80CCD(1B) ₹50K.\n\nThe new regime almost always wins if you have few deductions — no home loan, limited insurance / investment portfolio — or if your income is below ₹12 lakh (zero tax on both regimes).",
       },
       {
@@ -93,9 +101,13 @@ export const HELP = {
     accent: "#10b981",
     sections: [
       {
-        heading: "Choosing a Mode: SIP · FD · RD",
+        heading: "How to Use This Calculator",
         defaultOpen: true,
-        body: "This calculator supports three modes — choose the one that matches your investment type:\n\n📈 SIP (Mutual Fund): Fixed monthly investments in a mutual fund with optional step-up and extra transactions. Best for long-term wealth creation. Returns are market-linked, not guaranteed.\n\n🏦 RD (Recurring Deposit): Fixed monthly deposits at a guaranteed bank interest rate, compounded quarterly. Safe, DICGC-insured up to ₹5 lakh per bank. No market risk.\n\n🏛️ FD (Fixed Deposit): One-time lump-sum deposit at a guaranteed rate with your chosen compounding frequency. Best for parking idle cash safely for a fixed tenure.",
+        body: "1. Select your investment type at the top: SIP, FD, or RD.\n2. SIP: Enter the monthly SIP amount, expected annual return (%), and tenure in years. Optionally set a step-up % to model annual increases and add a starting corpus or lumpsum.\n3. FD: Enter the one-time principal, annual interest rate, tenure, and choose compounding frequency (monthly / quarterly / half-yearly / yearly).\n4. RD: Enter the monthly deposit amount, annual interest rate, and tenure in years. Compounding is quarterly by default (RBI standard).\n5. See the projected maturity value, total amount invested, net gains, post-tax returns, and an inflation-adjusted real value.",
+      },
+      {
+        heading: "Choosing a Mode: SIP · FD · RD",
+        body: "This calculator supports three modes — choose the one that matches your investment type:\n\nSIP (Mutual Fund): Fixed monthly investments in a mutual fund with optional step-up and extra transactions. Best for long-term wealth creation. Returns are market-linked, not guaranteed.\n\nRD (Recurring Deposit): Fixed monthly deposits at a guaranteed bank interest rate, compounded quarterly. Safe, DICGC-insured up to ₹5 lakh per bank. No market risk.\n\nFD (Fixed Deposit): One-time lump-sum deposit at a guaranteed rate with your chosen compounding frequency. Best for parking idle cash safely for a fixed tenure.",
       },
       {
         heading: "SIP — Systematic Investment Plan",
@@ -146,8 +158,12 @@ export const HELP = {
     accent: "#f59e0b",
     sections: [
       {
-        heading: "What is SWP?",
+        heading: "How to Use This Calculator",
         defaultOpen: true,
+        body: "1. Enter your current corpus — the total amount you have invested in the fund today.\n2. Set the monthly withdrawal amount you want to draw each month.\n3. Enter the expected annual return the corpus will continue to earn while it stays invested.\n4. Optionally set a step-up % to increase withdrawals each year (e.g., 6% to keep pace with inflation).\n5. See a year-by-year table showing corpus value over time — including the year of depletion if withdrawals exceed earnings, or confirmation that the corpus survives your full withdrawal period.",
+      },
+      {
+        heading: "What is SWP?",
         body: "A Systematic Withdrawal Plan (SWP) is the mirror image of SIP. Instead of investing every month, you withdraw a fixed amount each month from an existing corpus kept invested in a mutual fund.\n\nSWP is the modern alternative to a pension or annuity — you keep the corpus growing while drawing a regular income. Critically, the undrawn corpus continues to compound.",
       },
       {
@@ -171,8 +187,12 @@ export const HELP = {
     accent: "#ef4444",
     sections: [
       {
-        heading: "How EMI is Calculated",
+        heading: "How to Use This Calculator",
         defaultOpen: true,
+        body: "1. Enter the loan principal, annual interest rate, and tenure in years. Your EMI is calculated instantly.\n2. View the total interest payable, total repayment, and the full amortisation schedule broken down year by year.\n3. To model a prepayment, click Add Extra Payment and choose One-off (lump sum on a specific date) or Recurring (fixed extra amount every year in a chosen month).\n4. For each prepayment, select Shorten Tenure (same EMI, loan closes earlier) or Reduce EMI (same tenure, lower EMI) to match your bank's recalculation method.\n5. Compare total interest with and without prepayments — the calculator shows exactly how much interest you save and how many months you cut off the loan.",
+      },
+      {
+        heading: "How EMI is Calculated",
         body: "EMI = P × r(1+r)ⁿ / ((1+r)ⁿ − 1)\n\nWhere P = principal, r = monthly interest rate (annual rate ÷ 12), n = total months.\n\nIn the early years, a large portion of your EMI goes to interest. As time passes, the split shifts toward principal. This is clearly visible on the amortisation chart — the interest area shrinks year on year.",
       },
       {
@@ -200,17 +220,17 @@ export const HELP = {
     accent: "#ec4899",
     sections: [
       {
-        heading: "What is XIRR?",
+        heading: "How to Use This Calculator",
         defaultOpen: true,
+        body: "1. Under Investments, enter the periodic amount, start date, number of instalments, and frequency (monthly, quarterly, etc.).\n2. If the investment paid out periodic dividends or returns, add them under Withdrawals with their respective dates and amounts.\n3. Enter the final maturity or redemption value and the date you received (or expect to receive) it.\n4. The calculator auto-generates every cash-flow date and solves for the annualised XIRR using the Newton-Raphson method.\n5. Compare the resulting XIRR against a benchmark (FD rate, index fund CAGR, EPF rate) to judge whether the investment was actually worth it. A negative XIRR means you are losing money in real terms.",
+      },
+      {
+        heading: "What is XIRR?",
         body: "XIRR (Extended Internal Rate of Return) is the true annualised return for investments with irregular or multiple cash flows — like SIPs, insurance endowment plans, RDs, or chit funds.\n\nSimple Return: (Gain ÷ Cost) × 100 — ignores time.\nCAGR: Works only for a single lump-sum investment.\nXIRR: Handles any combination of investments and withdrawals on specific dates, giving a single annualised return figure you can compare against any other option.",
       },
       {
         heading: "When to Use XIRR",
         body: "Use XIRR to:\n• Check if your insurance endowment policy actually delivers its claimed returns\n• Compare actual SIP performance vs the fund's stated CAGR\n• Evaluate chit fund or RD returns vs an alternative like a debt fund\n• Compute returns on any irregular investment-plus-withdrawal pattern\n\nIf an insurance agent says your policy gives 6% returns, run XIRR on the actual premium and maturity cash flows to verify. It is usually 4–5% or lower.",
-      },
-      {
-        heading: "How to Fill This Calculator",
-        body: "1. Investment: enter the amount per instalment, start date, number of instalments, and frequency (monthly / quarterly / etc.).\n2. Withdrawal (optional): if the investment has periodic payouts.\n3. Maturity Amount: the final corpus or surrender value at maturity.\n\nThe calculator auto-generates all cash flow dates and solves for XIRR using the Newton-Raphson numerical method. A negative XIRR means you are losing money in real terms.",
       },
     ],
   },
@@ -235,7 +255,7 @@ export const HELP = {
       },
       {
         heading: "Expense Template and Dynamic Linking",
-        body: "The yearly budget view holds a recurring expense template. When you add a new expense category to the template, it is automatically added to all future months that have not been individually edited. When you remove a category from the template, it is removed from those same future months.\n\nThis means you only need to maintain the template to keep all future months in sync. Per-month edits (e.g. changing an amount for a specific month) are preserved independently and are never overwritten by template changes — only additions and removals cascade, not amount edits.\n\nSections you collapse in the Budget Summary Card remember their state across sessions using local storage, so your preferred layout is restored when you return.",
+        body: "The yearly budget view holds a recurring expense template. When you add a new expense category to the template, it is automatically added to all future months that have not been individually edited. When you remove a category from the template, it is removed from those same future months.\n\nThis means you only need to maintain the template to keep all future months in sync. Per-month edits (e.g. changing an amount for a specific month) are preserved independently and are never overwritten by template changes — only additions and removals cascade, not amount edits.",
       },
       {
         heading: "Stock Purchases and Holdings Sync",
@@ -248,10 +268,6 @@ export const HELP = {
       {
         heading: "Financial Snapshot",
         body: "The Financial Snapshot panel at the top of the Dashboard provides a quick high-level summary:\n\n- Total net worth broken down into investment assets, physical assets, and liabilities.\n- Monthly surplus (income minus total expenses for the current month).\n- Year-to-date savings rate.\n- Projected annual investment growth based on your current SIP and EPF contributions.\n\nThese figures use the same underlying data as the full calculators — no separate input is needed.",
-      },
-      {
-        heading: "Financial Health Score",
-        body: "The Health Score card gives your overall financial health a numeric rating from 0 to 100, broken into four dimensions:\n\nSavings Rate: What percentage of income goes toward investments rather than spending.\nDebt Load: Loan EMIs as a fraction of income — lower is better.\nGoal Coverage: How well funded your defined goals are relative to their targets.\nEmergency Buffer: Bank balance relative to monthly expenses.\n\nEach dimension is colour-coded (green, amber, red) and shows a brief explanation of what is dragging the score down and what would improve it. The score is purely for your own reference and is not stored or transmitted.",
       },
       {
         heading: "Goal Planner",

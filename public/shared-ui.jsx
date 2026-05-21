@@ -609,8 +609,8 @@ export function CalcHeader({ icon, title, subtitle, grad, stats, helpContent, ac
             <button
               onClick={() => setHelpOpen(o => !o)}
               title="Help & Guide"
-              style={{ display:"flex", alignItems:"center", justifyContent:"center", width:32, height:32, borderRadius:"50%", background:helpOpen?accent:hr(accent,0.15), border:`1.5px solid ${hr(accent,0.3)}`, cursor:"pointer", color:helpOpen?"var(--button-text)":accent, fontSize:14, fontWeight:800, flexShrink:0, transition:"all 0.18s" }}
-            >?</button>
+              style={{ display:"flex", alignItems:"center", justifyContent:"center", height:32, padding:"0 14px", borderRadius:"var(--radius-full)", background:helpOpen?"var(--accent-primary)":hr("var(--accent-primary)",0.12), border:`1.5px solid ${hr("var(--accent-primary)",0.35)}`, cursor:"pointer", color:helpOpen?"var(--button-text)":"var(--accent-primary)", fontSize:11, fontWeight:800, letterSpacing:1, flexShrink:0, transition:"all 0.18s", boxShadow:helpOpen?`0 0 12px ${hr("var(--accent-primary)",0.55)}`:`0 0 8px ${hr("var(--accent-primary)",0.28)}` }}
+            >HELP</button>
           )}
           <UnifiedMenuPanel lightMode={lightMode} setLightMode={setLightMode} />
         </div>
@@ -1407,17 +1407,17 @@ export function FieldHelp({ tip, accent = "var(--accent-primary)" }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // HELP PANEL — right drawer (desktop) / bottom sheet (mobile)
 // ══════════════════════════════════════════════════════════════════════════════
-function HelpSection({ section, accent }) {
+function HelpSection({ section }) {
   const [open, setOpen] = useState(section.defaultOpen ?? true);
   return (
-    <div style={{ border:`1px solid ${hr(accent, 0.2)}`, borderRadius: "var(--radius-md)", overflow:"hidden", flexShrink:0 }}>
+    <div style={{ border:`1px solid ${hr("var(--accent-primary)", 0.2)}`, borderRadius: "var(--radius-md)", overflow:"hidden", flexShrink:0 }}>
       <div
         onClick={() => setOpen(o => !o)}
         style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
-          padding:"10px 14px", cursor:"pointer", background:hr(accent, 0.06), userSelect:"none" }}
+          padding:"10px 14px", cursor:"pointer", background:hr("var(--accent-primary)", 0.06), userSelect:"none" }}
       >
-        <span style={{ color:accent, fontWeight:700, fontSize:13 }}>{section.heading}</span>
-        <span style={{ color:accent, fontSize:10, fontWeight:700 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color:"var(--accent-primary)", fontWeight:700, fontSize:13 }}>{section.heading}</span>
+        <span style={{ color:"var(--accent-primary)", display:"flex", alignItems:"center" }}>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
       </div>
       {open && (
         <div style={{ padding:"12px 14px", color:"var(--text-secondary)", fontSize:13, lineHeight:1.7, whiteSpace:"pre-line" }}>
@@ -1489,7 +1489,7 @@ export function HelpPanel({ content, onClose, accent = "var(--color-cyan)", grad
         <div style={{ flex:1, overflowY:"auto", minHeight:0 }}>
           <div style={{ padding:"12px 14px", display:"flex", flexDirection:"column", gap:8 }}>
             {(content.sections || []).map((s, i) => (
-              <HelpSection key={i} section={s} accent={content.accent || accent} />
+              <HelpSection key={i} section={s} />
             ))}
           </div>
         </div>

@@ -32,6 +32,7 @@ import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetwo
 import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
+import { HELP } from "./help-content";
 import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance } from "./calc-engine.js";
 
 const dashLog = logger.child("dashboard");
@@ -5056,6 +5057,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
         title="Dashboard"
         subtitle=""
         grad={DASH_GRAD}
+        helpContent={HELP.dashboard}
         lightMode={lightMode}
         setLightMode={setLightMode}
       />
