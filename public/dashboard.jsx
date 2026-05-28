@@ -456,6 +456,8 @@ function useStockData(symbols) {
 
 // ── Current value of any SIP/FD/RD item (used in net worth) ──────────────────
 function sipCurrentValue(item, navMap, now = new Date()) {
+  const itype = item.instrumentType;
+  if (itype === "epf" || itype === "nps") return item.lumpsum || 0;
   const mode = item.mode ?? "sip";
   if (mode === "fd" || mode === "rd") return bankCurrentValue(item, now);
   const ty = now.getFullYear(), tm = now.getMonth() + 1;
@@ -2177,7 +2179,8 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
   const maturedPolIds     = new Set();
 
   const updatedSips = sipItems.map(item => {
-    if (item.mode === "fd" || item.mode === "rd") return item;
+    const itype = item.instrumentType;
+    if ((item.mode === "fd" || item.mode === "rd") && itype !== "epf" && itype !== "nps") return item;
 
     let units = item.units || 0;
     let lumpsum = item.lumpsum || 0;
