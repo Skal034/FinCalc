@@ -1216,35 +1216,35 @@ function buildPortfolioPrompt({ sipItems = [], holdings = {}, bankBalance = 0,
   const mfLines = [], epfLines = [], npsLines = [], ppfLines = [], fdLines = [], bankRDLines = [];
 
   for (const i of (sipItems || [])) {
-    const mode  = i.mode ?? "sip";
-    const itype = i.instrumentType;
-    const r     = calcSIP(i);
-    const fv    = r.finalValue || 0;
+    const mode        = i.mode ?? "sip";
+    const itype       = i.instrumentType;
+    const corpus      = i.lumpsum || 0;      // current / existing value today
+    const monthly     = i.monthlySIP || 0;   // ongoing monthly contribution
 
     if (itype === "epf") {
-      totalEPF += fv;
-      epfLines.push(`  - ${i.name} [EPF · provident fund]: existing corpus ${fmt(i.lumpsum || 0)} + ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+      totalEPF += corpus;
+      epfLines.push(`  - ${i.name} [EPF · provident fund]: current corpus ${fmt(corpus)}, contributing ${fmt(monthly)}/mo @ ${i.returnRate}%`);
     } else if (itype === "nps") {
-      totalNPS += fv;
-      npsLines.push(`  - ${i.name} [NPS · pension fund]: existing corpus ${fmt(i.lumpsum || 0)} + ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+      totalNPS += corpus;
+      npsLines.push(`  - ${i.name} [NPS · pension fund]: current corpus ${fmt(corpus)}, contributing ${fmt(monthly)}/mo @ ${i.returnRate}%`);
     } else if (itype === "ppf") {
-      totalPPF += fv;
-      ppfLines.push(`  - ${i.name} [PPF · provident fund]: ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+      totalPPF += corpus;
+      ppfLines.push(`  - ${i.name} [PPF · provident fund]: current corpus ${fmt(corpus)}, contributing ${fmt(monthly)}/mo @ ${i.returnRate}%`);
     } else if (mode === "fd") {
-      totalFD += fv;
-      fdLines.push(`  - ${i.name} [Fixed Deposit]: principal ${fmt(i.lumpsum || 0)} → maturity ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+      totalFD += corpus;
+      fdLines.push(`  - ${i.name} [Fixed Deposit]: principal ${fmt(corpus)} @ ${i.returnRate}%`);
     } else if (mode === "rd") {
-      totalBankRD += fv;
-      bankRDLines.push(`  - ${i.name} [Bank RD]: ${fmt(i.monthlySIP || 0)}/mo → maturity ${fmt(fv)} @ ${i.returnRate}% in ${i.years}yr`);
+      totalBankRD += corpus;
+      bankRDLines.push(`  - ${i.name} [Bank RD]: contributing ${fmt(monthly)}/mo @ ${i.returnRate}%`);
     } else {
       // mode === "sip" — genuine mutual fund; use category
       const cat      = i.category ?? "index";
       const catLabel = FUND_CATEGORIES.find(c => c.value === cat)?.label ?? cat;
-      if (EQUITY_CATS.has(cat))      sipEquity += fv;
-      else if (HYBRID_CATS.has(cat)) sipHybrid += fv;
-      else if (DEBT_CATS.has(cat))   sipDebt   += fv;
-      else if (GOLD_CATS.has(cat))   sipGold   += fv;
-      mfLines.push(`  - ${i.name} [MF · ${catLabel}]: ${fmt(i.monthlySIP || 0)}/mo → projected ${fmt(fv)} @ ${i.returnRate}%${i.stepUp ? ` + ${i.stepUp}% step-up` : ""} in ${i.years}yr`);
+      if (EQUITY_CATS.has(cat))      sipEquity += corpus;
+      else if (HYBRID_CATS.has(cat)) sipHybrid += corpus;
+      else if (DEBT_CATS.has(cat))   sipDebt   += corpus;
+      else if (GOLD_CATS.has(cat))   sipGold   += corpus;
+      mfLines.push(`  - ${i.name} [MF · ${catLabel}]: current corpus ${fmt(corpus)} + ${fmt(monthly)}/mo SIP @ ${i.returnRate}%${i.stepUp ? ` + ${i.stepUp}% step-up` : ""}`);
     }
   }
 
@@ -1343,7 +1343,7 @@ IMPORTANT — instrument classification guide used below:
 
 === CURRENT ASSET ALLOCATION ===
   Equity (direct stocks + equity MF only): ${fmt(totalEquity)}${pct(totalEquity)}
-    - Equity MF projected corpus: ${fmt(totalEquityMF)}
+    - Equity MF current corpus: ${fmt(totalEquityMF)}
     - Direct stocks book value:   ${fmt(totalStockValue)}
   Debt / Fixed Income: ${fmt(totalDebt)}${pct(totalDebt)}
     - Debt MF (incl. hybrid proxy): ${fmt(totalDebtMF)}
@@ -1364,7 +1364,7 @@ ${riskNote}
 
 === EQUITY & HYBRID MUTUAL FUNDS (mode=sip only) ===
 ${fmtSection(mfLines, "active SIP/mutual fund")}
-  Equity MF total: ${fmt(totalEquityMF)} | Hybrid: ${fmt(totalHybridMF)} | Debt MF: ${fmt(totalDebtMF)} | Gold MF: ${fmt(totalGoldMF)}
+  Current corpus — Equity MF: ${fmt(totalEquityMF)} | Hybrid: ${fmt(totalHybridMF)} | Debt MF: ${fmt(totalDebtMF)} | Gold MF: ${fmt(totalGoldMF)}
 
 === PROVIDENT / PENSION FUNDS ===
 ${fmtSection(epfLines, "EPF")}
@@ -1391,7 +1391,7 @@ ${cryptoLines}
 Please respond with exactly these five sections (use ## for each header):
 
 ## Asset Allocation vs Target
-Compare actual equity/debt/gold/cash/crypto split against the age-based (110-minus-age) benchmark and risk appetite target. Use the corrected asset class totals above — EPF, NPS, PPF, FD, and bank RDs are debt/fixed income, NOT equity. Flag any equity deviation >15%.
+Compare the CURRENT equity/debt/gold/cash/crypto split (based on actual corpus values today, not projected future values) against the age-based (110-minus-age) benchmark and risk appetite target. Use the corrected asset class totals above — EPF, NPS, PPF, FD, and bank RDs are debt/fixed income, NOT equity. Flag any equity deviation >15%.
 
 ## Equity Deep-Dive
 Cover direct stocks (LTCG/STCG status, book value, % of portfolio) and equity mutual funds (category spread). If there are no equity MFs, explicitly say so. EPF/NPS/FD/RD must not appear here.
