@@ -1237,37 +1237,36 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
                 <span style={{ marginLeft:"auto", fontSize:11, color:"var(--accent-primary)", opacity:0.7 }}>Add to Home Screen</span>
               </button>
             )}
-          </div>
-
-          {/* Privacy & Data */}
-          <div>
-            <button onClick={() => setPrivacyOpen(o => !o)}
-              style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
-              <Shield size={18} />
-              Privacy &amp; Data
-              <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)", transform:privacyOpen?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.2s", display:"inline-block" }}><ChevronRight size={18} /></span>
-            </button>
-            {privacyOpen && (
-              <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
-                <p style={{ margin:"0 0 6px", fontSize:11, color:"var(--text-muted)", lineHeight:1.6, padding:"0 4px" }}>
-                  FinCalc encrypts all your data on your device before storing it. Here's exactly how it works:
-                </p>
-                {MENU_PRIVACY_ITEMS.map((item, i) => (
-                  <div key={i} style={{ borderRadius:"var(--radius-md)", border:"1px solid var(--card-border)", overflow:"hidden" }}>
-                    <button onClick={() => setExpandedQ(expandedQ === i ? null : i)}
-                      style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", background:"var(--chip-bg)", border:"none", padding:"9px 12px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-primary)", textAlign:"left", gap:8 }}>
-                      <span>{item.q}</span>
-                      <span style={{ flexShrink:0, transform:expandedQ===i?"rotate(180deg)":"rotate(0deg)", transition:"transform 0.18s", display:"inline-block", color:"var(--text-muted)" }}><ChevronDown size={16} /></span>
-                    </button>
-                    {expandedQ === i && (
-                      <div style={{ padding:"8px 12px 10px", fontSize:11, color:"var(--text-secondary)", lineHeight:1.65, borderTop:"1px solid var(--row-border)", background:"var(--card-bg-subtle)" }}>
-                        {item.a}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+            {/* Privacy & Data — kept inside Resources so gap:8 applies uniformly */}
+            <div>
+              <button onClick={() => setPrivacyOpen(o => !o)}
+                style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
+                <Shield size={18} />
+                Privacy &amp; Data
+                <span style={{ marginLeft:"auto", fontSize:12, color:"var(--text-muted)", transform:privacyOpen?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.2s", display:"inline-block" }}><ChevronRight size={18} /></span>
+              </button>
+              {privacyOpen && (
+                <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
+                  <p style={{ margin:"0 0 6px", fontSize:11, color:"var(--text-muted)", lineHeight:1.6, padding:"0 4px" }}>
+                    FinCalc encrypts all your data on your device before storing it. Here's exactly how it works:
+                  </p>
+                  {MENU_PRIVACY_ITEMS.map((item, i) => (
+                    <div key={i} style={{ borderRadius:"var(--radius-md)", border:"1px solid var(--card-border)", overflow:"hidden" }}>
+                      <button onClick={() => setExpandedQ(expandedQ === i ? null : i)}
+                        style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", background:"var(--chip-bg)", border:"none", padding:"9px 12px", cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-primary)", textAlign:"left", gap:8 }}>
+                        <span>{item.q}</span>
+                        <span style={{ flexShrink:0, transform:expandedQ===i?"rotate(180deg)":"rotate(0deg)", transition:"transform 0.18s", display:"inline-block", color:"var(--text-muted)" }}><ChevronDown size={16} /></span>
+                      </button>
+                      {expandedQ === i && (
+                        <div style={{ padding:"8px 12px 10px", fontSize:11, color:"var(--text-secondary)", lineHeight:1.65, borderTop:"1px solid var(--row-border)", background:"var(--card-bg-subtle)" }}>
+                          {item.a}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Appearance */}

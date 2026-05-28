@@ -3807,8 +3807,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           </div>
           </>}
           {/* ── Buy Stocks (current month only) ─────────────────────────── */}
-          {isCurrentMonth && <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 14, marginTop: 14 }}>
-            <div onClick={() => toggleStocksOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: stocksOpen ? 12 : 0 }}>
+          {isCurrentMonth && <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8 }}>
+            <div onClick={() => toggleStocksOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: stocksOpen ? 12 : 4 }}>
               <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Buy Stocks / ETFs This Month</span>
               <span style={{ color: "var(--text-muted)", fontSize: 14 }}>{stocksOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>
@@ -4040,7 +4040,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
           {/* Yearly Events This Month */}
           {(yearlyExpenses.length > 0 || yearlyOtherIncomes.length > 0 || salaryBonuses.some(b => b.fiscalMonth == null)) && (
             <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
-              <div onClick={() => toggleEventsOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 10 : 0 }}>
+              <div onClick={() => toggleEventsOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: eventsOpen ? 12 : 4 }}>
                 <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Yearly Events This Month</span>
                 <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{eventsOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
               </div>
@@ -4114,7 +4114,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 
           {/* Extra incomes for this month */}
           <div style={{ borderTop: "1px solid var(--row-border)", paddingTop: 16, marginTop: 8, marginBottom: 0 }}>
-            <div onClick={() => toggleExtraIncOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: extraIncOpen ? 10 : 0 }}>
+            <div onClick={() => toggleExtraIncOpen()} style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none", marginBottom: extraIncOpen ? 12 : 4 }}>
               <span style={{ color: "var(--text-secondary)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, flex: 1 }}>Extra Income This Month</span>
               <span style={{ color: "var(--text-muted)", fontSize: 13 }}>{extraIncOpen ? <ChevronUp size="13"/> : <ChevronDown size="13"/>}</span>
             </div>

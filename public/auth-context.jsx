@@ -290,7 +290,7 @@ function passphraseStrength(p) {
 }
 
 // ── Passphrase modal ──────────────────────────────────────────────────────────
-function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
+function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
   const [pass,       setPass]       = useState("");
   const [confirm,    setConfirm]    = useState("");
   const [hintVal,    setHintVal]    = useState("");
@@ -478,6 +478,14 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot }) {
             Forgot passphrase? Delete all saved data and start fresh
           </button>
         )}
+        {onLogout && (
+          <button
+            onClick={onLogout}
+            style={{ background: "none", border: "none", color: "var(--text-faint)", fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginTop: 8, display: "block" }}
+          >
+            Sign out
+          </button>
+        )}
       </div>
     </div>
   );
@@ -663,6 +671,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
           hint={cryptoPhase.hint ?? null}
           onSubmit={handlePassphraseSubmit}
           onForgot={cryptoPhase.mode === "existing" ? handleForgotPassphrase : null}
+          onLogout={cryptoPhase.mode === "existing" ? () => signOut(auth) : null}
         />
       )}
       {saveError && (

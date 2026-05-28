@@ -256,8 +256,8 @@ function MilestoneCard({ earned, def, isSealed }) {
 }
 
 // ── JourneyGallery ────────────────────────────────────────────────────────────
-function JourneyGallery({ milestones }) {
-  const earnedIds  = new Set(milestones.map(m => m.id));
+function JourneyGallery({ milestones, allMilestones }) {
+  const earnedIds  = new Set((allMilestones ?? milestones).map(m => m.id));
   const sealedDefs = MILESTONES.filter(m => m.hidden && !earnedIds.has(m.id));
 
   const sorted = [...milestones].sort((a, b) => {
@@ -381,7 +381,7 @@ export function JourneyTab({
             </div>
           </div>
         </div>
-        <JourneyGallery milestones={displayedMilestones} />
+        <JourneyGallery milestones={displayedMilestones} allMilestones={milestones} />
         {milestones.length > 10 && (
           <SecondaryButton onClick={() => setShowAll(p => !p)} style={{ marginTop: 14, width: "100%" }}>
             {showAll ? <><ChevronUp size={14} /> Show less</> : <><ChevronDown size={14} /> Show all {milestones.length} milestones</>}
