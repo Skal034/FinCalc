@@ -4226,7 +4226,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, rolloverSnoozedAt = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null } = dashboardState;
   const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
   const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, savingsAbove10: 0, savingsAbove20: 0, savingsAbove30: 0, emiBelow30: 0, emergencyAbove3m: 0, emergencyAbove6m: 0, emergencyAbove12m: 0, lastMonthId: null, lastConsecutiveUpdateMonth: null };
   const policyItems = dashboardState.policy ?? [];
@@ -4270,7 +4270,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // Explicitly wait for decryption to complete before showing the rollover modal.
   // missedMonths is already guarded by lastRolledOverMonth===null, but dataLoading
   // makes the intent clear and prevents any timing race on first mount.
-  const needsRollover = !dataLoading && missedMonths.length > 0 && !dismissedRollover;
+  const today = new Date().toISOString().slice(0, 10);
+  const isSnoozed = !!rolloverSnoozedAt && today < rolloverSnoozedAt;
+  const needsRollover = !dataLoading && missedMonths.length > 0 && !dismissedRollover && !isSnoozed;
 
   const removeNewTax = () => setDashboardState(p => {
     const next = { ...p, newTax: null };
@@ -5047,11 +5049,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 holdings: updatedHoldings ?? p.holdings,
                 ...(updatedPolicies ? { policy: updatedPolicies } : {}),
                 lastRolledOverMonth: effectiveNow,
+                rolloverSnoozedAt: null,
               };
             });
             setDismissedRollover(true);
           }}
-          onDismiss={() => setDismissedRollover(true)}
+          onDismiss={() => {
+            setDismissedRollover(true);
+            const snoozeUntil = new Date();
+            snoozeUntil.setDate(snoozeUntil.getDate() + 1);
+            setDashboardState(p => ({ ...p, rolloverSnoozedAt: snoozeUntil.toISOString().slice(0, 10) }));
+          }}
         />
       )}
 
