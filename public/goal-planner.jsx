@@ -140,11 +140,17 @@ function sipNetValueAtYear(sipResult, sipItem, evalYear) {
 
   let gross, totalInvested;
   if (evalYearInt >= sipYears) {
-    // Beyond the SIP's horizon — corpus grows at return rate, no new contributions
+    // Beyond the SIP's horizon — corpus grows at return rate, no new contributions.
+    // FD/RD: value is capped at maturity — no further compounding after the term ends.
     const lastRow    = rows[sipYears - 1];
-    const extraYears = evalYear - sipYears;
-    const annualRate = (sipItem?.returnRate ?? 12) / 100;
-    gross         = lastRow.endValue * Math.pow(1 + annualRate, extraYears);
+    const isBankMode = sipItem?.mode === "fd" || sipItem?.mode === "rd";
+    if (isBankMode) {
+      gross = lastRow.endValue;
+    } else {
+      const extraYears = evalYear - sipYears;
+      const annualRate = (sipItem?.returnRate ?? 12) / 100;
+      gross = lastRow.endValue * Math.pow(1 + annualRate, extraYears);
+    }
     totalInvested = lastRow.totalInvested;
   } else {
     // Within the SIP's run — interpolate between year-boundary values
@@ -431,7 +437,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12);
         currentGross = sipCurrentValues[idx] ?? 0;
         label = sipItem.name;
-        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
     } else if (alloc.sourceType === "holding") {
       const itm = holdingItems.find(h => String(h.id) === String(alloc.sourceId));
@@ -439,7 +445,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         grossValue   = holdingProjectedValue(itm, goalYears);
         currentGross = itm.amount || 0;
         label = itm.label;
-        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
     } else if (alloc.sourceType === "epf") {
       label = "EPF / PF";
@@ -454,7 +460,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         grossValue   = pfCorpus  || 0;
         currentGross = pfCurrentValue ?? pfCorpus ?? 0;
       }
-      breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+      breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
     } else if (alloc.sourceType === "nps") {
       label = "NPS";
       const npsIdx = sipItems.findIndex(s => s.id === "__nps_auto__");
@@ -468,7 +474,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         grossValue   = npsCorpus || 0;
         currentGross = npsCurrentValue ?? npsCorpus ?? 0;
       }
-      breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+      breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
     } else if (alloc.sourceType === "stock") {
       const precomp = stockAllocData[i];
       if (precomp) {
@@ -494,7 +500,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         currentGross = (g.grams ?? 0) * pricePerGram;
         grossValue   = currentGross * Math.pow(1 + HOLDING_GROWTH.gold / 100, goalYears);
         label        = g.label || `Gold ${g.karat ?? 24}kt`;
-        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
     } else if (alloc.sourceType === "crypto") {
       const c = (cryptoItems || []).find(cr => String(cr.id) === String(alloc.sourceId));
@@ -503,7 +509,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         currentGross = d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0;
         grossValue   = currentGross * Math.pow(1 + HOLDING_GROWTH.crypto / 100, goalYears);
         label        = c.label || c.symbol;
-        breakdownSub = `${alloc.percent}% of ${lakh(grossValue / (alloc.percent / 100))}`;
+        breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
     }
 
