@@ -1366,7 +1366,7 @@ function PriorityModal({ goals, onConfirm, onClose }) {
 }
 
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
-export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {} }) {
+export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {} }) {
   const isMobile = useIsMobile();
   const [editingGoal,      setEditingGoal]      = useState(null);
   const [showModal,        setShowModal]        = useState(false);
@@ -1518,11 +1518,11 @@ export function GoalSection({ goals, onGoalsChange, sipItems, sipResults, holdin
             />
           );
         })}
-        {goals.length < 8 && (
+        {goals.length < goalLimit && (
           <button onClick={openNew}
             style={{ width: "100%", padding: "13px 16px", border: "2px dashed var(--input-border)", borderRadius: "var(--radius-md)", background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
             <span style={{ fontSize: 20, lineHeight: 1 }}>＋</span>
-            <span>Add Goal ({goals.length}/8)</span>
+            <span>Add Goal ({goals.length}/{goalLimit === Infinity ? "∞" : goalLimit})</span>
           </button>
         )}
       </div>

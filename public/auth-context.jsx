@@ -81,7 +81,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], policy: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null, xp: 0, prevDayXp: 0, xpLog: { date: "", byType: {} }, level: 0, achievements: [], streakDays: 0, lastCheckIn: null, healthScoreHistory: [], aiInsightCount: 0, hasGeneratedReport: false, ageGroup: null, riskAppetite: null },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], policy: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null, xp: 0, prevDayXp: 0, xpLog: { date: "", byType: {} }, level: 0, achievements: [], streakDays: 0, lastCheckIn: null, healthScoreHistory: [], aiInsightCount: 0, hasGeneratedReport: false, reportGenCount: 0, reportGenMonth: "", ageGroup: null, riskAppetite: null },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────
@@ -499,6 +499,8 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [cryptoPhase, setCryptoPhase] = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [isAdmin,     setIsAdmin]     = useState(false);
+  const [isPro,       setIsPro]       = useState(false);
+  const [limits,      setLimits]      = useState(null); // null → admin bypass (Infinity for all caps)
   const [saveError,   setSaveError]   = useState(null); // shown as transient toast
   const [loadError,   setLoadError]   = useState(null); // shown inside the loading overlay
   const saveErrTimer = useRef(null);
@@ -581,7 +583,12 @@ export function AuthProvider({ children, onStatesLoaded }) {
     if (!userRef.current) return;
     setDataLoading(true);
     setLoadError(null);
-    apiFetch("/api/me").then(me => setIsAdmin(!!me?.isAdmin)).catch(() => {});
+    apiFetch("/api/me").then(me => {
+      const admin = !!me?.isAdmin;
+      setIsAdmin(admin);
+      setIsPro(admin || !!me?.isPro); // admin always implies pro
+      setLimits(me?.limits ?? null);
+    }).catch(() => {});
     try {
       const snap = await apiFetch("/api/state");
       if (!snap) {
@@ -620,6 +627,8 @@ export function AuthProvider({ children, onStatesLoaded }) {
         hintRef.current = null;
         setCryptoPhase(null);
         setIsAdmin(false);
+        setIsPro(false);
+        setLimits(null);
         setLoadError(null);
         onLoadedRef.current(DEFAULTS.dashboard);
       }
@@ -656,7 +665,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, [showSaveError]);
 
   return (
-    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, dataLoading }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, limits, dataLoading }}>
       {(!authLoaded || (dataLoading && !cryptoPhase) || !!loadError) && (
         <LoadingOverlay
           error={loadError}

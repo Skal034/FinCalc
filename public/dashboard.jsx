@@ -22,6 +22,7 @@ import {
   SECTION_LABEL,
   SmartTip,
   PrimaryButton, SecondaryButton, DangerButton, AddItemButton, Badge,
+  UpgradePrompt,
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora, computeGoalProgress } from "./goal-planner";
 import { MilestoneToast, ImpactCelebration, HabitToast } from "./shared-ui";
@@ -1218,6 +1219,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     setLabelInput(""); setRawAmt(""); setHoldCat("savings");
   };
   const addCrypto = () => {
+    if ((holdings.cryptos || []).length >= lim("crypto")) return;
     const sym = (cryptoSymbol === "custom" ? cryptoCustomSymbol : cryptoSymbol).trim().toUpperCase();
     if (!sym) return;
     const units = parseFloat(cryptoUnits);
@@ -1237,6 +1239,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const runStockSearch = query => doStockSearch(query, setStockSearch, stockSearchTimer);
 
   const addStock = () => {
+    if ((holdings.stocks || []).length >= lim("stock")) return;
     if (!pendingStock?.symbol) return;
     const units = parseInt(stockUnits, 10) || 0;
     if (!units) return;
@@ -4219,8 +4222,10 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onViewPolicy, onAddSip, onAddSwp, onAddLoan, onAddPolicy, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { isAdmin, user, authLoaded, dataLoading } = useAuth();
-  const MAX_SLOTS = isAdmin ? 50 : 10;
+  const { isAdmin, isPro, limits, user, authLoaded, dataLoading } = useAuth();
+  // Safe cap getter — admins get Infinity, others read from server-supplied limits
+  const lim = (key) => (isAdmin || !limits) ? Infinity : (limits[key] ?? Infinity);
+  const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
   const [activeTab, setActiveTab] = useState("overview");
   const [dismissedRollover,  setDismissedRollover]  = useState(false);
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
@@ -4484,6 +4489,15 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   }, [sipItems, navMap, effectiveNow]);
 
   function openReport() {
+    const today = new Date().toISOString().slice(0, 7); // "YYYY-MM"
+    const rCount = dashboardState.reportGenCount ?? 0;
+    const rMonth = dashboardState.reportGenMonth ?? "";
+    const thisMonthCount = rMonth === today ? rCount : 0;
+    const reportLimit = lim("reports");
+    if (thisMonthCount >= reportLimit) {
+      alert(`You've used all ${reportLimit} report${reportLimit !== 1 ? "s" : ""} for this month.${!isPro ? " Upgrade to Pro for more." : ""}`);
+      return;
+    }
     const html = generateFinancialReport({
       sipItems, loanItems, swpItems, policyItems, holdings, bankBalance, goals,
       newTax, oldTax, newR, oldR,
@@ -4497,7 +4511,12 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     win.document.write(html);
     win.document.close();
     setExportModalOpen(false);
-    setDashboardState(p => ({ ...p, hasGeneratedReport: true }));
+    setDashboardState(p => ({
+      ...p,
+      hasGeneratedReport: true,
+      reportGenCount: thisMonthCount + 1,
+      reportGenMonth: today,
+    }));
   }
 
   // ── Health Score inputs ────────────────────────────────────────────────────
@@ -5042,6 +5061,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     : r);
                 }
               }
+              // Prune history to the tier's limit (older records dropped first)
+              const historyLimit = lim("history");
+              if (finalRecords.length > historyLimit) {
+                finalRecords = finalRecords.slice(-historyLimit);
+              }
               return {
                 ...p,
                 sip: updatedSips,
@@ -5325,9 +5349,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
             {/* ── Goals tab ───────────────────────────────────────────── */}
             {activeTab === "goals" && (
               <>
-                <BlockLabel>Financial Goals ({goals.length}/8)</BlockLabel>
+                <BlockLabel>Financial Goals ({goals.length}/{fmtLim("goal")})</BlockLabel>
                 <GoalSection
                   goals={goals}
+                  goalLimit={lim("goal")}
                   onGoalsChange={newGoals => {
                     setDashboardState(p => ({ ...p, goals: newGoals }));
                   }}
@@ -5377,18 +5402,19 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
             {activeTab === "instruments" && (
               <>
                 {/* SIP */}
-                <BlockLabel>Investments — SIP / FD / RD ({sipItems.length}/{MAX_SLOTS})</BlockLabel>
+                <BlockLabel>Investments — SIP / FD / RD ({sipItems.length}/{fmtLim("sip")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => sipItems.length < MAX_SLOTS && onAddSip?.()} disabled={sipItems.length >= MAX_SLOTS}
-                    title={sipItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
+                  <button onClick={() => sipItems.length < lim("sip") && onAddSip?.()} disabled={sipItems.length >= lim("sip")}
+                    title={sipItems.length >= lim("sip") ? `Maximum ${fmtLim("sip")} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
-                      cursor: sipItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: sipItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
-                      color: sipItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
-                      border: sipItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
-                      opacity: sipItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {sipItems.length >= MAX_SLOTS ? `Investment (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Investment (${sipItems.length}/${MAX_SLOTS})`}
+                      cursor: sipItems.length >= lim("sip") ? "not-allowed" : "pointer",
+                      background: sipItems.length >= lim("sip") ? "var(--chip-bg)" : "var(--accent-primary)",
+                      color: sipItems.length >= lim("sip") ? "var(--text-disabled)" : "var(--button-text)",
+                      border: sipItems.length >= lim("sip") ? "1px solid var(--card-border)" : "none",
+                      opacity: sipItems.length >= lim("sip") ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {sipItems.length >= lim("sip") ? `Investment (${fmtLim("sip")}/${fmtLim("sip")} full)` : `+ Add Investment (${sipItems.length}/${fmtLim("sip")})`}
                   </button>
+                  {sipItems.length >= lim("sip") && <UpgradePrompt feature="investments" freeLimit={lim("sip")} proLimit={25} />}
                 </div>
                 {sipItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -5406,18 +5432,19 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 )}
 
                 {/* SWP */}
-                <BlockLabel>SWP Withdrawals ({swpItems.length}/{MAX_SLOTS})</BlockLabel>
+                <BlockLabel>SWP Withdrawals ({swpItems.length}/{fmtLim("swp")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => swpItems.length < MAX_SLOTS && onAddSwp?.()} disabled={swpItems.length >= MAX_SLOTS}
-                    title={swpItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
+                  <button onClick={() => swpItems.length < lim("swp") && onAddSwp?.()} disabled={swpItems.length >= lim("swp")}
+                    title={swpItems.length >= lim("swp") ? `Maximum ${fmtLim("swp")} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
-                      cursor: swpItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: swpItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
-                      color: swpItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
-                      border: swpItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
-                      opacity: swpItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {swpItems.length >= MAX_SLOTS ? `SWP (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add SWP (${swpItems.length}/${MAX_SLOTS})`}
+                      cursor: swpItems.length >= lim("swp") ? "not-allowed" : "pointer",
+                      background: swpItems.length >= lim("swp") ? "var(--chip-bg)" : "var(--accent-primary)",
+                      color: swpItems.length >= lim("swp") ? "var(--text-disabled)" : "var(--button-text)",
+                      border: swpItems.length >= lim("swp") ? "1px solid var(--card-border)" : "none",
+                      opacity: swpItems.length >= lim("swp") ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {swpItems.length >= lim("swp") ? `SWP (${fmtLim("swp")}/${fmtLim("swp")} full)` : `+ Add SWP (${swpItems.length}/${fmtLim("swp")})`}
                   </button>
+                  {swpItems.length >= lim("swp") && <UpgradePrompt feature="SWP plans" freeLimit={lim("swp")} proLimit={15} />}
                 </div>
                 {swpItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -5432,18 +5459,19 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 )}
 
                 {/* Loans */}
-                <BlockLabel>Loans &amp; EMIs ({loanItems.length}/{MAX_SLOTS})</BlockLabel>
+                <BlockLabel>Loans &amp; EMIs ({loanItems.length}/{fmtLim("loan")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
-                  <button onClick={() => loanItems.length < MAX_SLOTS && onAddLoan?.()} disabled={loanItems.length >= MAX_SLOTS}
-                    title={loanItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
+                  <button onClick={() => loanItems.length < lim("loan") && onAddLoan?.()} disabled={loanItems.length >= lim("loan")}
+                    title={loanItems.length >= lim("loan") ? `Maximum ${fmtLim("loan")} reached — remove one to add more` : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
-                      cursor: loanItems.length >= MAX_SLOTS ? "not-allowed" : "pointer",
-                      background: loanItems.length >= MAX_SLOTS ? "var(--chip-bg)" : "var(--accent-primary)",
-                      color: loanItems.length >= MAX_SLOTS ? "var(--text-disabled)" : "var(--button-text)",
-                      border: loanItems.length >= MAX_SLOTS ? "1px solid var(--card-border)" : "none",
-                      opacity: loanItems.length >= MAX_SLOTS ? 0.5 : 1, transition: "opacity 0.2s" }}>
-                    {loanItems.length >= MAX_SLOTS ? `Loan (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Loan (${loanItems.length}/${MAX_SLOTS})`}
+                      cursor: loanItems.length >= lim("loan") ? "not-allowed" : "pointer",
+                      background: loanItems.length >= lim("loan") ? "var(--chip-bg)" : "var(--accent-primary)",
+                      color: loanItems.length >= lim("loan") ? "var(--text-disabled)" : "var(--button-text)",
+                      border: loanItems.length >= lim("loan") ? "1px solid var(--card-border)" : "none",
+                      opacity: loanItems.length >= lim("loan") ? 0.5 : 1, transition: "opacity 0.2s" }}>
+                    {loanItems.length >= lim("loan") ? `Loan (${fmtLim("loan")}/${fmtLim("loan")} full)` : `+ Add Loan (${loanItems.length}/${fmtLim("loan")})`}
                   </button>
+                  {loanItems.length >= lim("loan") && <UpgradePrompt feature="loans" freeLimit={lim("loan")} proLimit={25} />}
                 </div>
                 {loanItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -5458,16 +5486,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 )}
 
                 {/* Policy / Insurance Plans */}
-                <BlockLabel>Policy / Insurance Plans ({policyItems.length}/{MAX_SLOTS})</BlockLabel>
+                <BlockLabel>Policy / Insurance Plans ({policyItems.length}/{fmtLim("policy")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
                   <PrimaryButton
                     onClick={() => onAddPolicy?.()}
-                    disabled={policyItems.length >= MAX_SLOTS}
-                    title={policyItems.length >= MAX_SLOTS ? `Maximum ${MAX_SLOTS} reached — remove one to add more` : undefined}
+                    disabled={policyItems.length >= lim("policy")}
+                    title={policyItems.length >= lim("policy") ? `Maximum ${fmtLim("policy")} reached — remove one to add more` : undefined}
                     size="sm"
                   >
-                    {policyItems.length >= MAX_SLOTS ? `Policy (${MAX_SLOTS}/${MAX_SLOTS} full)` : `+ Add Policy (${policyItems.length}/${MAX_SLOTS})`}
+                    {policyItems.length >= lim("policy") ? `Policy (${fmtLim("policy")}/${fmtLim("policy")} full)` : `+ Add Policy (${policyItems.length}/${fmtLim("policy")})`}
                   </PrimaryButton>
+                  {policyItems.length >= lim("policy") && <UpgradePrompt feature="policies" freeLimit={lim("policy")} proLimit={15} />}
                 </div>
                 {policyItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>

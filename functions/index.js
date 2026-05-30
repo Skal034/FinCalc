@@ -49,6 +49,9 @@ const GEMINI_API_KEY     = defineSecret("GEMINI_API_KEY");
 const CRYPTO_NINJAS_KEY  = defineSecret("CRYPTO_NINJAS_KEY");
 const GOLD_API_KEY       = defineSecret("GOLD_API_KEY");
 
+// ── Tier limits (edit functions/limits.config.js — no code changes needed) ────
+const LIMITS = require("./limits.config");
+
 // ── Firebase Admin ────────────────────────────────────────────────────────────
 admin.initializeApp();
 const db = admin.firestore();
@@ -72,6 +75,22 @@ async function isAdminUid(uid) {
     // Keep stale cache on error — don't strip existing admins
   }
   return _adminCache.uids.has(uid);
+}
+
+// ── Pro list (Firestore config/pro → { uids: ["uid1", ...] }) ─────────────────
+// Same 5-minute cache pattern as admin list.
+// To upgrade a user: add their UID to config/pro via the Firebase console.
+let _proCache = { uids: new Set(), fetchedAt: 0 };
+async function isProUid(uid) {
+  const now = Date.now();
+  if (now - _proCache.fetchedAt < 5 * 60 * 1000) return _proCache.uids.has(uid);
+  try {
+    const snap = await db.collection("config").doc("pro").get();
+    _proCache = { uids: new Set(snap.exists ? (snap.data().uids || []) : []), fetchedAt: now };
+  } catch (err) {
+    console.error("Could not refresh pro list:", err);
+  }
+  return _proCache.uids.has(uid);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,31 +133,59 @@ function validateCalcInput(body) {
 }
 
 // ── AI rate limiter (Firestore-backed, persists across cold starts) ───────────
-const AI_MAX_PER_HOUR = 25;
-const AI_WINDOW_MS    = 60 * 60 * 1000;
-async function checkAiRateLimit(uid, isAdmin = false) {
-  if (isAdmin) return true; // admins have unlimited AI access
-  const ref = db.collection("aiUsage").doc(uid);
-  const now = Date.now();
+// Enforces both an hourly rolling window and a monthly cap per tier.
+// Limits are read from limits.config.js — edit that file to adjust caps.
+const AI_HOUR_MS = 60 * 60 * 1000;
+async function checkAiRateLimit(uid, isAdmin = false, isPro = false) {
+  if (isAdmin) return { allowed: true };
+  const lim   = isPro ? LIMITS.pro : LIMITS.free;
+  const ref   = db.collection("aiUsage").doc(uid);
+  const now   = Date.now();
+  const month = new Date().toISOString().slice(0, 7); // "YYYY-MM"
   try {
     return await db.runTransaction(async txn => {
       const snap = await txn.get(ref);
-      if (!snap.exists) {
-        txn.set(ref, { count: 1, windowStart: now });
-        return true;
-      }
-      const { count, windowStart } = snap.data();
-      if (now - windowStart > AI_WINDOW_MS) {
-        txn.set(ref, { count: 1, windowStart: now });
-        return true;
-      }
-      if (count >= AI_MAX_PER_HOUR) return false;
-      txn.update(ref, { count: count + 1 });
+      const data = snap.exists ? snap.data() : {};
+      // Hourly rolling window
+      const winStart  = data.windowStart ?? 0;
+      const hourCount = (now - winStart > AI_HOUR_MS) ? 0 : (data.count ?? 0);
+      if (hourCount >= lim.aiPerHour) return { allowed: false, reason: "hourly" };
+      // Monthly cap
+      const monthCount = (data.month === month) ? (data.monthCount ?? 0) : 0;
+      if (monthCount >= lim.aiPerMonth) return { allowed: false, reason: "monthly" };
+      // Persist updated counters
+      txn.set(ref, {
+        count:       (now - winStart > AI_HOUR_MS) ? 1 : hourCount + 1,
+        windowStart: (now - winStart > AI_HOUR_MS) ? now : winStart,
+        month,
+        monthCount:  monthCount + 1,
+      });
+      return { allowed: true };
+    });
+  } catch (err) {
+    console.error("AI rate limit check failed:", err);
+    return { allowed: true }; // fail open
+  }
+}
+
+// ── Live price rate limiter (daily cap per tier) ───────────────────────────────
+// Protects paid third-party price APIs (Gold, Crypto, Stock) from abuse.
+async function checkPriceRateLimit(uid, isAdmin = false, isPro = false) {
+  if (isAdmin) return true;
+  const lim = (isPro ? LIMITS.pro : LIMITS.free).pricePerDay;
+  const day = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+  const ref = db.collection("priceUsage").doc(`${uid}_${day}`);
+  try {
+    return await db.runTransaction(async txn => {
+      const snap  = await txn.get(ref);
+      const count = snap.exists ? (snap.data().count ?? 0) : 0;
+      if (count >= lim) return false;
+      txn.set(ref, { count: count + 1 }, { merge: true });
       return true;
     });
   } catch (err) {
-    console.error("Rate limit check failed:", err);
-    return true; // fail open rather than blocking users on Firestore errors
+    console.error("Price rate limit check failed:", err);
+    return true; // fail open
   }
 }
 
@@ -153,6 +200,7 @@ async function verifyAuth(req, res, next) {
     const decoded = await admin.auth().verifyIdToken(idToken);
     req.uid       = decoded.uid;
     req.isAdmin   = await isAdminUid(decoded.uid);
+    req.isPro     = req.isAdmin || await isProUid(decoded.uid); // admin always implies pro
     next();
   } catch (err) {
     console.error("verifyIdToken error:", err.message);
@@ -267,6 +315,9 @@ app.post("/api/calc/dashboard", (req, res) => {
 // done on the frontend. Rate-limited client-side (24h localStorage cache).
 // Secret: GOLD_API_KEY  (firebase functions:secrets:set GOLD_API_KEY)
 app.get("/api/gold/price", verifyAuth, async (req, res) => {
+  if (!await checkPriceRateLimit(req.uid, req.isAdmin, req.isPro)) {
+    return res.status(429).json({ error: "Daily price lookup limit reached. Upgrade to Pro for more." });
+  }
   try {
     const resp = await fetch("https://www.goldapi.io/api/XAU/INR", {
       headers: { "x-access-token": GOLD_API_KEY.value(), "Content-Type": "application/json" },
@@ -291,6 +342,9 @@ app.get("/api/gold/price", verifyAuth, async (req, res) => {
 // Rate-limited on the client side (24h localStorage cache per symbol).
 // Secret: CRYPTO_NINJAS_KEY  (firebase functions:secrets:set CRYPTO_NINJAS_KEY)
 app.get("/api/crypto/price", verifyAuth, async (req, res) => {
+  if (!await checkPriceRateLimit(req.uid, req.isAdmin, req.isPro)) {
+    return res.status(429).json({ error: "Daily price lookup limit reached. Upgrade to Pro for more." });
+  }
   const sym = (req.query.symbol || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!sym) return res.status(400).json({ error: "symbol required" });
   const pair = sym.endsWith("USD") ? sym : `${sym}USD`;
@@ -340,7 +394,10 @@ app.get("/api/stock/search", async (req, res) => {
 });
 
 // GET /api/stock/price?symbol={ticker}
-app.get("/api/stock/price", async (req, res) => {
+app.get("/api/stock/price", verifyAuth, async (req, res) => {
+  if (!await checkPriceRateLimit(req.uid, req.isAdmin, req.isPro)) {
+    return res.status(429).json({ error: "Daily price lookup limit reached. Upgrade to Pro for more." });
+  }
   const symbol = (req.query.symbol || "").trim();
   if (!symbol) return res.status(400).json({ error: "symbol required" });
   try {
@@ -421,14 +478,20 @@ app.get("/api/mf/search", async (req, res) => {
   }
 });
 
-// ── Identity endpoint — lets the client know if the user is an admin ──────────
+// ── Identity endpoint — returns tier flags + applicable limits to the client ───
 app.get("/api/me", verifyAuth, (req, res) => {
-  res.json({ uid: req.uid, isAdmin: req.isAdmin });
+  // Admin users get limits: null → frontend treats all caps as Infinity
+  const limits = req.isAdmin ? null : (req.isPro ? LIMITS.pro : LIMITS.free);
+  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, limits });
 });
 
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {
-  if (!await checkAiRateLimit(req.uid, req.isAdmin)) {
-    return res.status(429).json({ error: "Too many AI requests. Please wait an hour before trying again." });
+  const rl = await checkAiRateLimit(req.uid, req.isAdmin, req.isPro);
+  if (!rl.allowed) {
+    const msg = rl.reason === "monthly"
+      ? "Monthly AI limit reached. Upgrade to Pro for more insights."
+      : "Too many AI requests this hour. Please wait before trying again.";
+    return res.status(429).json({ error: msg });
   }
 
   const apiKey = GEMINI_API_KEY.value();

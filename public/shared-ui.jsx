@@ -8,6 +8,7 @@ import { usePWAInstall } from "./pwa-utils";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
+import { useAuth } from "./auth-context";
 import { useIsMobile } from "./use-mobile";
 import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target, Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase, BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign, Calendar, Gift, HeartPulse, Car, BookOpen, Mail } from "lucide-react";
 import { MILESTONES, HABITS } from "./progression.js";
@@ -1137,6 +1138,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
   const [user,         setUser]         = useState(undefined);
   const navigate = useNavigate();
   const { canInstall, install } = usePWAInstall();
+  const { isAdmin, isPro } = useAuth();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
@@ -1167,6 +1169,8 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
           style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"4px 10px 4px 5px", cursor:"pointer", userSelect:"none" }}>
           <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
           <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{initials}</span>
+          {isAdmin && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.5, color:"var(--button-text)", background:"var(--color-orange)", borderRadius:"var(--radius-full)", padding:"1px 5px", lineHeight:1.6 }}>ADMIN</span>}
+          {!isAdmin && isPro && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.5, color:"var(--button-text)", background:"var(--accent-primary)", borderRadius:"var(--radius-full)", padding:"1px 5px", lineHeight:1.6 }}>PRO</span>}
         </div>
       )}
 
@@ -1210,6 +1214,11 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
               <img src={user.photoURL} referrerPolicy="no-referrer" alt="" style={{ width:28, height:28, borderRadius:"50%", flexShrink:0 }} />
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13, fontWeight:700, color:"var(--text-primary)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.displayName}</div>
+                <div style={{ display:"flex", gap:5, marginTop:3 }}>
+                  {isAdmin && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.6, color:"var(--button-text)", background:"var(--color-orange)", borderRadius:"var(--radius-full)", padding:"1px 6px", lineHeight:1.6 }}>ADMIN</span>}
+                  {!isAdmin && isPro && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.6, color:"var(--button-text)", background:"var(--accent-primary)", borderRadius:"var(--radius-full)", padding:"1px 6px", lineHeight:1.6 }}>PRO</span>}
+                  {!isAdmin && !isPro && <span style={{ fontSize:9, fontWeight:600, color:"var(--text-faint)", letterSpacing:0.4 }}>Free plan</span>}
+                </div>
               </div>
             </div>
           )}
@@ -1333,6 +1342,26 @@ export function SmartTip({ type = "tip", children, style }) {
     }}>
       <Icon size={14} color={text} style={{ flexShrink: 0, marginTop: 1 }} />
       <span style={{ fontSize: 12, color: text, lineHeight: 1.6 }}>{children}</span>
+    </div>
+  );
+}
+
+// UPGRADE PROMPT — shown inline when a tier limit is hit ──────────────────────
+export function UpgradePrompt({ feature, freeLimit, proLimit }) {
+  const limitText = freeLimit === Infinity ? "" : ` (${freeLimit} on Free, ${proLimit} on Pro)`;
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", gap: 8, padding: "7px 11px",
+      background: "rgba(var(--accent-primary-rgb),0.07)",
+      border: "1px solid rgba(var(--accent-primary-rgb),0.22)",
+      borderRadius: "var(--radius-md)", marginTop: 6,
+    }}>
+      <span style={{ fontSize: 11, color: "var(--text-secondary)", flex: 1, lineHeight: 1.5 }}>
+        Free limit reached for {feature}{limitText}. Upgrade to Pro for higher limits.
+      </span>
+      <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-primary)", whiteSpace: "nowrap" }}>
+        Pro →
+      </span>
     </div>
   );
 }
