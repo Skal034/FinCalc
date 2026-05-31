@@ -46,7 +46,9 @@ async function fetchWithRetry(path, options, attempt = 0) {
       try { message = (await response.json()).error || message; } catch (_) {}
       // HTTP errors (4xx / 5xx) are definitive — do not retry.
       apiLog.warn(`← ${response.status} ${path}: ${message}`);
-      throw new Error(message);
+      const err = new Error(message);
+      err.status = response.status;
+      throw err;
     }
 
     apiLog.debug(`← ${response.status} ${path}`);
@@ -123,7 +125,9 @@ export async function apiFetchStream(path, body, onChunk) {
     let message = response.statusText;
     try { message = (await response.json()).error || message; } catch (_) {}
     apiLog.warn(`← ${response.status} ${path}: ${message}`);
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = response.status;
+    throw err;
   }
 
   const reader  = response.body.getReader();

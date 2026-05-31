@@ -135,6 +135,7 @@ export default function AIInsightsCard({
   const [insights,     setInsights]     = useState("");
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState(null);
+  const [quotaError,   setQuotaError]   = useState(null); // server message when 429 received
   const [done,         setDone]         = useState(false);
   const [cooldown,     setCooldown]     = useState(0); // seconds remaining
   const [cachedAt,     setCachedAt]     = useState(null); // Date.now() of cached response
@@ -147,6 +148,7 @@ export default function AIInsightsCard({
     setInsights("");
     setDone(false);
     setError(null);
+    setQuotaError(null);
     setCachedAt(null);
     setAgeStr("");
     setCooldown(0);
@@ -187,6 +189,7 @@ export default function AIInsightsCard({
     if (loading || cooldown > 0) return;
     setLoading(true);
     setError(null);
+    setQuotaError(null);
     setInsights("");
     setDone(false);
     setCachedAt(null);
@@ -210,14 +213,15 @@ export default function AIInsightsCard({
       setAgeStr("just now");
       onInsightGenerated?.();
     } catch (e) {
-      setError(e?.message || "Unknown error");
+      if (e?.status === 429) setQuotaError(e?.message || "AI insight limit reached.");
+      else setError(e?.message || "Unknown error");
     } finally {
       setLoading(false);
     }
   };
 
-  const hasContent = insights || loading || error;
-  const btnDisabled = loading || cooldown > 0;
+  const hasContent = insights || loading || error || quotaError;
+  const btnDisabled = loading || cooldown > 0 || !!quotaError;
 
   return (
     <Card style={{ marginBottom: 8 }}>
@@ -263,7 +267,7 @@ export default function AIInsightsCard({
             transition: "all 0.2s", flexShrink: 0, minWidth: 120, textAlign: "center",
           }}
         >
-          {loading ? "Analyzing\u2026" : cooldown > 0 ? `Wait ${cooldown}s` : done ? "Regenerate" : "Get Insights"}
+          {loading ? "Analyzing\u2026" : quotaError ? "Limit Reached" : cooldown > 0 ? `Wait ${cooldown}s` : done ? "Regenerate" : "Get Insights"}
         </button>
       </div>
 
@@ -336,7 +340,24 @@ export default function AIInsightsCard({
         </div>
       )}
 
-      {/* Error */}
+      {/* Quota exceeded */}
+      {quotaError && (
+        <div style={{
+          background: "rgba(var(--color-orange-rgb),0.07)", border: "1px solid rgba(var(--color-orange-rgb),0.28)",
+          borderRadius: "var(--radius-md)", padding: "12px 14px", marginTop: 10,
+          display: "flex", alignItems: "flex-start", gap: 10,
+        }}>
+          <AlertTriangle size={16} color="var(--color-orange)" style={{ flexShrink: 0, marginTop: 1 }} />
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--color-orange-dark)", marginBottom: 3 }}>
+              {quotaError.toLowerCase().includes("month") ? "Monthly limit reached" : "Hourly limit reached"}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>{quotaError}</div>
+          </div>
+        </div>
+      )}
+
+      {/* General error */}
       {error && (
         <div style={{
           background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)",

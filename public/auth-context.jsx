@@ -501,6 +501,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [isAdmin,     setIsAdmin]     = useState(false);
   const [isPro,       setIsPro]       = useState(false);
   const [limits,      setLimits]      = useState(null); // null → admin bypass (Infinity for all caps)
+  const [usage,       setUsage]       = useState(null); // { sip, loan, swp, policy, goal, stock, crypto, reports } — set by Dashboard
   const [saveError,   setSaveError]   = useState(null); // shown as transient toast
   const [loadError,   setLoadError]   = useState(null); // shown inside the loading overlay
   const saveErrTimer = useRef(null);
@@ -629,6 +630,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
         setIsAdmin(false);
         setIsPro(false);
         setLimits(null);
+        setUsage(null);
         setLoadError(null);
         onLoadedRef.current(DEFAULTS.dashboard);
       }
@@ -665,7 +667,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, [showSaveError]);
 
   return (
-    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, limits, dataLoading }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, limits, usage, setUsage, dataLoading }}>
       {(!authLoaded || (dataLoading && !cryptoPhase) || !!loadError) && (
         <LoadingOverlay
           error={loadError}

@@ -10,7 +10,7 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import { FUND_CATEGORIES } from "./sip-calculator";
-import { useCalcResult } from "./api";
+import { useCalcResult, apiFetch } from "./api";
 import { useAuth } from "./auth-context";
 import { logger } from "./logger";
 import {
@@ -314,7 +314,8 @@ function cryptoCacheSet(symbol, entry) {
   try { localStorage.setItem(`cryptoCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
 }
 function useCryptoData(symbols) {
-  const [cryptoMap, setCryptoMap] = useState({});
+  const [cryptoMap,   setCryptoMap]   = useState({});
+  const [cryptoQuota, setCryptoQuota] = useState(false);
   const key = [...symbols].sort().join(",");
   useEffect(() => {
     if (!symbols.length) return;
@@ -323,23 +324,26 @@ function useCryptoData(symbols) {
       const cached = cryptoCacheGet(symbol);
       if (cached) return [symbol, cached];
       try {
-        const res   = await fetch(`/api/crypto/price?symbol=${encodeURIComponent(symbol)}`);
-        const entry = await res.json();
+        const entry = await apiFetch(`/api/crypto/price?symbol=${encodeURIComponent(symbol)}`);
         if (!entry || !entry.priceINR) return null;
         cryptoCacheSet(symbol, entry);
         return [symbol, entry];
-      } catch { return null; }
+      } catch (err) {
+        if (err?.status === 429) return false; // quota marker
+        return null;
+      }
     })).then(results => {
       if (!alive) return;
+      if (results.some(r => r === false)) setCryptoQuota(true);
       setCryptoMap(prev => {
         const next = { ...prev };
-        results.forEach(r => { if (r) next[r[0]] = r[1]; });
+        results.forEach(r => { if (Array.isArray(r)) next[r[0]] = r[1]; });
         return next;
       });
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return cryptoMap;
+  return { cryptoMap, cryptoQuota };
 }
 const GOLD_CACHE_TTL    = 24 * 60 * 60 * 1000;
 const GOLD_TROY_TO_GRAM = 31.1035;
@@ -357,23 +361,23 @@ function goldCacheSet(entry) {
   try { localStorage.setItem("goldCache", JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
 }
 function useGoldData(enabled) {
-  const [goldData, setGoldData] = useState(() => goldCacheGet());
+  const [goldData,  setGoldData]  = useState(() => goldCacheGet());
+  const [goldQuota, setGoldQuota] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     const cached = goldCacheGet();
     if (cached) { setGoldData(cached); return; }
     let alive = true;
-    fetch("/api/gold/price")
-      .then(r => r.json())
+    apiFetch("/api/gold/price")
       .then(data => {
         if (!alive || !data?.pricePerOz) return;
         goldCacheSet(data);
         setGoldData(data);
       })
-      .catch(() => {});
+      .catch(err => { if (alive && err?.status === 429) setGoldQuota(true); });
     return () => { alive = false; };
   }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
-  return goldData;
+  return { goldData, goldQuota };
 }
 function useNavData(codes) {
   const [navMap,   setNavMap]   = useState({});
@@ -417,6 +421,7 @@ function useNavData(codes) {
 function useStockData(symbols) {
   const [stockMap,   setStockMap]   = useState({});
   const [stockError, setStockError] = useState(false);
+  const [stockQuota, setStockQuota] = useState(false);
   const key = [...symbols].sort().join(",");
   useEffect(() => {
     if (!symbols.length) return;
@@ -426,8 +431,7 @@ function useStockData(symbols) {
       const cached = stockCacheGet(symbol);
       if (cached) return [symbol, cached];
       try {
-        const res   = await fetch(`/api/stock/price?symbol=${encodeURIComponent(symbol)}`);
-        const entry = await res.json();
+        const entry = await apiFetch(`/api/stock/price?symbol=${encodeURIComponent(symbol)}`);
         if (!entry || !entry.price) {
           dashLog.warn(`Stock fetch: no price for ${symbol}`, entry);
           return null;
@@ -435,22 +439,24 @@ function useStockData(symbols) {
         stockCacheSet(symbol, entry);
         return [symbol, entry];
       } catch (err) {
+        if (err?.status === 429) return false; // quota marker
         dashLog.warn(`Stock fetch failed for ${symbol}`, err.message);
       }
       return null;
     })).then(results => {
       if (!alive) return;
+      if (results.some(r => r === false)) setStockQuota(true);
       const failed = results.some(r => r === null);
       if (failed) setStockError(true);
       setStockMap(prev => {
         const next = { ...prev };
-        results.forEach(r => { if (r) next[r[0]] = r[1]; });
+        results.forEach(r => { if (Array.isArray(r)) next[r[0]] = r[1]; });
         return next;
       });
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { stockMap, stockError };
+  return { stockMap, stockError, stockQuota };
 }
 
 // bankCurrentValue and effectiveMonthlyRate are imported from ./calc-engine.js
@@ -2690,8 +2696,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       return;
     }
     setBsPriceLoading(true);
-    fetch(`/api/stock/price?symbol=${encodeURIComponent(sym)}`)
-      .then(r => r.json())
+    apiFetch(`/api/stock/price?symbol=${encodeURIComponent(sym)}`)
       .then(entry => { if (entry?.priceINR) setBsStockAvgCost(String(Math.round(entry.priceINR * 100) / 100)); })
       .catch(() => {})
       .finally(() => setBsPriceLoading(false));
@@ -4222,7 +4227,7 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onViewPolicy, onAddSip, onAddSwp, onAddLoan, onAddPolicy, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { isAdmin, isPro, limits, user, authLoaded, dataLoading } = useAuth();
+  const { isAdmin, isPro, limits, setUsage, user, authLoaded, dataLoading } = useAuth();
   // Safe cap getter — admins get Infinity, others read from server-supplied limits
   const lim = (key) => (isAdmin || !limits) ? Infinity : (limits[key] ?? Infinity);
   const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
@@ -4239,6 +4244,26 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const handlePolicyResult = useCallback((polId, result) => {
     setPolicyResults(prev => prev[polId] === result ? prev : { ...prev, [polId]: result });
   }, []);
+
+  // ── Sync usage counts into auth context so sidebar panel can display them ──
+  useEffect(() => {
+    if (!user) return;
+    const today = new Date().toISOString().slice(0, 7);
+    const rMonth = dashboardState.reportGenMonth ?? "";
+    const rCount = dashboardState.reportGenCount ?? 0;
+    setUsage({
+      sip:     sipItems.length,
+      loan:    loanItems.length,
+      swp:     swpItems.length,
+      policy:  policyItems.length,
+      goal:    goals.length,
+      stock:   (holdings.stocks  || []).length,
+      crypto:  (holdings.cryptos || []).length,
+      reports: rMonth === today ? rCount : 0,
+    });
+  }, [user, sipItems.length, loanItems.length, swpItems.length, policyItems.length,
+      goals.length, (holdings.stocks || []).length, (holdings.cryptos || []).length,
+      dashboardState.reportGenCount, dashboardState.reportGenMonth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Progression state ──────────────────────────────────────────────────────
   const [toastQueue,      setToastQueue]      = useState([]);
@@ -4314,10 +4339,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
   const linkedCryptoSymbols = useMemo(() => [...new Set((holdings.cryptos || []).map(c => c.symbol).filter(Boolean))], [holdings.cryptos]);
   const hasGoldHoldings = (holdings.golds || []).length > 0;
-  const { navMap, navError }             = useNavData(linkedCodes);
-  const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
-  const cryptoPriceMap = useCryptoData(linkedCryptoSymbols);
-  const goldData       = useGoldData(hasGoldHoldings);
+  const { navMap, navError }                               = useNavData(linkedCodes);
+  const { stockMap: stockPriceMap, stockError, stockQuota } = useStockData(linkedSymbols);
+  const { cryptoMap: cryptoPriceMap, cryptoQuota }          = useCryptoData(linkedCryptoSymbols);
+  const { goldData, goldQuota }                             = useGoldData(hasGoldHoldings);
+  const priceQuotaExceeded = stockQuota || cryptoQuota || goldQuota;
 
   function handleRemoveStock(stockId) {
     setDashboardState(p => ({
@@ -5138,7 +5164,13 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       )}
 
       <CalcStatusBar loading={dashLoading} error={dashError} />
-      {(navError || stockError) && !dashError && (
+      {priceQuotaExceeded && !dashError && (
+        <div style={{ background:"rgba(var(--accent-danger-rgb),0.06)", borderBottom:"1px solid rgba(var(--accent-danger-rgb),0.18)", padding:"6px 24px", fontSize:12, color:"var(--accent-danger)", fontWeight:600, display:"flex", alignItems:"center", gap:6 }}>
+          <AlertTriangle size={13} />
+          Daily price lookup limit reached — showing cached values.{!isPro && " Upgrade to Pro for more."}
+        </div>
+      )}
+      {(navError || stockError) && !priceQuotaExceeded && !dashError && (
         <div style={{ background:"rgba(var(--color-orange-rgb),0.07)", borderBottom:"1px solid rgba(var(--color-orange-rgb),0.15)", padding:"6px 24px", fontSize:12, color:"var(--color-orange)", fontWeight:600, display:"flex", alignItems:"center", gap:6 }}>
           <AlertTriangle size={13} />
           Live price data unavailable — showing last cached values

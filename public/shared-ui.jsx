@@ -1131,14 +1131,15 @@ const MENU_PRIVACY_ITEMS = [
 ];
 
 export function UnifiedMenuPanel({ lightMode, setLightMode }) {
-  const [open,         setOpen]         = useState(false);
-  const [privacyOpen,  setPrivacyOpen]  = useState(false);
-  const [expandedQ,    setExpandedQ]    = useState(null);
-  const [confirmOut,   setConfirmOut]   = useState(false);
+  const [open,            setOpen]            = useState(false);
+  const [privacyOpen,     setPrivacyOpen]     = useState(false);
+  const [usageLimitsOpen, setUsageLimitsOpen] = useState(false);
+  const [expandedQ,       setExpandedQ]       = useState(null);
+  const [confirmOut,      setConfirmOut]      = useState(false);
   const [user,         setUser]         = useState(undefined);
   const navigate = useNavigate();
   const { canInstall, install } = usePWAInstall();
-  const { isAdmin, isPro } = useAuth();
+  const { isAdmin, isPro, limits, usage } = useAuth();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
@@ -1220,6 +1221,64 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
                   {!isAdmin && !isPro && <span style={{ fontSize:9, fontWeight:600, color:"var(--text-faint)", letterSpacing:0.4 }}>Free plan</span>}
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Usage & Limits */}
+          {user && (
+            <div>
+              <button onClick={() => setUsageLimitsOpen(o => !o)}
+                style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between", background:"none", border:"none", padding:"0 0 10px 0", cursor:"pointer" }}>
+                <span style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)" }}>Usage &amp; Limits</span>
+                <span style={{ color:"var(--text-muted)" }}>
+                  {usageLimitsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </span>
+              </button>
+              {usageLimitsOpen && (isAdmin ? (
+                <div style={{ background:"rgba(var(--color-orange-rgb),0.08)", border:"1px solid rgba(var(--color-orange-rgb),0.28)", borderRadius:"var(--radius-md)", padding:"10px 14px", fontSize:12, color:"var(--color-orange-dark)", fontWeight:600, lineHeight:1.5 }}>
+                  Admin account — all limits bypassed
+                </div>
+              ) : (
+                <div style={{ background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"12px 14px", display:"flex", flexDirection:"column", gap:9 }}>
+                  {[
+                    { key:"sip",     label:"SIP / FD / RD" },
+                    { key:"loan",    label:"Loans" },
+                    { key:"swp",     label:"SWP Plans" },
+                    { key:"policy",  label:"Insurance" },
+                    { key:"goal",    label:"Goals" },
+                    { key:"stock",   label:"Stocks" },
+                    { key:"crypto",  label:"Crypto" },
+                    { key:"reports", label:"PDF Reports" },
+                  ].map(({ key, label }) => {
+                    const cap  = limits?.[key] ?? 0;
+                    const used = usage?.[key] ?? null;
+                    const pct  = (cap > 0 && used !== null) ? Math.min(used / cap, 1) : 0;
+                    const barColor = pct >= 1 ? "var(--accent-danger)" : pct >= 0.8 ? "var(--color-orange)" : "var(--accent-primary)";
+                    const countColor = pct >= 1 ? "var(--accent-danger)" : pct >= 0.8 ? "var(--color-orange)" : "var(--text-muted)";
+                    return (
+                      <div key={key}>
+                        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:4 }}>
+                          <span style={{ fontSize:11, color:"var(--text-secondary)", fontWeight:600 }}>{label}</span>
+                          <span style={{ fontSize:11, fontWeight:700, color:countColor }}>
+                            {used !== null ? used : "—"} / {cap}
+                          </span>
+                        </div>
+                        <div style={{ height:3, borderRadius:2, background:"var(--row-border)", overflow:"hidden" }}>
+                          <div style={{ height:"100%", width:`${pct * 100}%`, background:barColor, borderRadius:2, transition:"width 0.4s ease" }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {!isPro && (
+                    <div style={{ marginTop:4, paddingTop:10, borderTop:"1px solid var(--row-border)", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+                      <span style={{ fontSize:11, color:"var(--text-secondary)", lineHeight:1.5 }}>
+                        Upgrade to <strong style={{ color:"var(--accent-primary)" }}>Pro</strong> for higher limits on all features.
+                      </span>
+                      <ArrowRight size={14} color="var(--accent-primary)" style={{ flexShrink:0 }} />
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           )}
 
