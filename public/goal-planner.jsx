@@ -13,7 +13,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } fr
 import { cur, lakh, Card, Input, Slider, SmartTip, PrimaryButton, SecondaryButton, AddItemButton, Badge } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
 import { ChevronRight, ChevronDown, ChevronUp, Pencil, X, CheckCircle2, Info } from "lucide-react";
-import { effectiveMonthlyRate, bankCurrentValue } from "./calc-engine.js";
+import { effectiveMonthlyRate, bankCurrentValue, compoundGrowth, growingAnnuityPV, monthlyToFundGoal, stepUpCorpus } from "./calc-engine.js";
 
 // Goal color cycle (one per goal, wraps around).
 // Hex values must stay in sync with their CSS var counterparts in finance-planner.jsx
@@ -51,40 +51,26 @@ export const DEFAULT_GOAL = {
 
 // ── shared: PF/NPS corpus projection ─────────────────────────────────────────
 // Mirrors the logic in HoldingsCard so the Dashboard can pass values downstream.
-export function computeRetirementCorpora(holdings, _winner, sipItems = [], now = new Date()) {
+export function computeRetirementCorpora(holdings, _winner, sipItems = [], now = new Date(), constants = {}) {
   const h    = holdings ?? {};
   const epfItem = sipItems.find(i => i.id === "__epf_auto__");
   const npsItem = sipItems.find(i => i.id === "__nps_auto__");
 
-  // Per-item salary growth (stepUp) with fallback to legacy holdings field
-  const pfSalG  = ((epfItem?.stepUp ?? h.salaryGrowth ?? 8)) / 100;
-  const npsSalG = ((npsItem?.stepUp ?? h.salaryGrowth ?? 8)) / 100;
-  // Per-item projection horizon with fallback to legacy holdings field
-  const pfYrs   = Math.max(1, epfItem?.years ?? h.retirementYears ?? 30);
-  const npsYrs  = Math.max(1, npsItem?.years ?? h.retirementYears ?? 30);
+  const pfSalGPct  = epfItem?.stepUp ?? h.salaryGrowth ?? 8;
+  const npsSalGPct = npsItem?.stepUp ?? h.salaryGrowth ?? 8;
+  const pfYrs      = Math.max(1, epfItem?.years ?? h.retirementYears ?? 30);
+  const npsYrs     = Math.max(1, npsItem?.years ?? h.retirementYears ?? 30);
 
-  // EPF and NPS compound yearly by default — pass "yearly" as the fallback compounding
   const pfCurrentValue  = epfItem ? bankCurrentValue(epfItem, now, "yearly") : 0;
   const npsCurrentValue = npsItem ? bankCurrentValue(npsItem, now, "yearly") : 0;
 
-  const pfRate    = (epfItem?.returnRate ?? 8.25) / 100;
-  const npsRate   = (npsItem?.returnRate ?? 10) / 100;
-  const annualEPF = (epfItem?.monthlySIP ?? 0) * 12;
-  const annualNPS = (npsItem?.monthlySIP ?? 0) * 12;
+  const pfReturnPct  = epfItem?.returnRate ?? constants?.epfRate ?? 8.25;
+  const npsReturnPct = npsItem?.returnRate ?? constants?.npsRate ?? 10;
+  const annualEPF    = (epfItem?.monthlySIP ?? 0) * 12;
+  const annualNPS    = (npsItem?.monthlySIP ?? 0) * 12;
 
-  let pf = pfCurrentValue;
-  if (epfItem) {
-    for (let y = 0; y < pfYrs; y++) {
-      pf = (pf + annualEPF * Math.pow(1 + pfSalG, y)) * (1 + pfRate);
-    }
-  }
-
-  let nps = npsCurrentValue;
-  if (npsItem) {
-    for (let y = 0; y < npsYrs; y++) {
-      nps = (nps + annualNPS * Math.pow(1 + npsSalG, y)) * (1 + npsRate);
-    }
-  }
+  const pf  = epfItem ? stepUpCorpus(pfCurrentValue,  annualEPF, pfSalGPct,  pfReturnPct,  pfYrs)  : 0;
+  const nps = npsItem ? stepUpCorpus(npsCurrentValue, annualNPS, npsSalGPct, npsReturnPct, npsYrs) : 0;
 
   return { pfCorpus: pf, npsCorpus: nps, pfCurrentValue, npsCurrentValue };
 }
@@ -96,7 +82,7 @@ export function computeRetirementCorpora(holdings, _winner, sipItems = [], now =
 // monthlyIncome is in today's ₹; we first inflate it to retirement start date
 // so the corpus reflects the actual nominal withdrawals needed at that point.
 function requiredRetirementCorpus(goal, now = new Date()) {
-  const annualInfl = (goal.inflationRate || 6) / 100;
+  const annualInflPct = goal.inflationRate || 6;
   let yrsToRet;
   if (goal.retirementDate) {
     const [y, m] = goal.retirementDate.split("-").map(Number);
@@ -105,18 +91,15 @@ function requiredRetirementCorpus(goal, now = new Date()) {
     yrsToRet = goal.yearsToRetirement || 25;
   }
   // Inflate today's income to the nominal first withdrawal at retirement
-  const W = (goal.monthlyIncome || 0) * Math.pow(1 + annualInfl, yrsToRet);
-  const r = (goal.returnRate    || 10) / 100 / 12;
-  const g = annualInfl / 12;   // monthly step-up during the withdrawal phase
+  const W = compoundGrowth(goal.monthlyIncome || 0, annualInflPct, yrsToRet);
   const n = (goal.retirementYears || 25) * 12;
-  if (Math.abs(r - g) < 1e-10) return W * n;
-  return W * (1 - Math.pow((1 + g) / (1 + r), n)) / (r - g);
+  return growingAnnuityPV(W, annualInflPct, goal.returnRate || 10, n);
 }
 
 // SIP corpus at evalYear, net of capital gains tax on a hypothetical full liquidation.
 // If evalYear exceeds the SIP's configured duration, the matured corpus is compounded
 // forward at the SIP's own return rate with no new contributions.
-function sipNetValueAtYear(sipResult, sipItem, evalYear) {
+function sipNetValueAtYear(sipResult, sipItem, evalYear, _constants = {}) {
   if (!sipResult || evalYear <= 0) return 0;
 
   // Bank mode (RD / FD / PPF): backend provides monthlyRows — look up the exact month.
@@ -148,8 +131,7 @@ function sipNetValueAtYear(sipResult, sipItem, evalYear) {
       gross = lastRow.endValue;
     } else {
       const extraYears = evalYear - sipYears;
-      const annualRate = (sipItem?.returnRate ?? 12) / 100;
-      gross = lastRow.endValue * Math.pow(1 + annualRate, extraYears);
+      gross = compoundGrowth(lastRow.endValue, sipItem?.returnRate ?? 12, extraYears);
     }
     totalInvested = lastRow.totalInvested;
   } else {
@@ -162,26 +144,25 @@ function sipNetValueAtYear(sipResult, sipItem, evalYear) {
 
   const gain = Math.max(0, gross - totalInvested);
   if (isDebt || gain <= 0) return gross;
-  const ltcgFrac = evalYear > 1 ? Math.min((evalYear * 12 - 12) / (evalYear * 12), 1) : 0;
-  const ltcg     = gain * ltcgFrac;
-  const stcg     = gain * (1 - ltcgFrac);
-  const cgTax    = Math.max(0, ltcg - 125000) * 0.125 + stcg * 0.20;
+  const ltcgFrac    = evalYear > 1 ? Math.min((evalYear * 12 - 12) / (evalYear * 12), 1) : 0;
+  const ltcg        = gain * ltcgFrac;
+  const stcg        = gain * (1 - ltcgFrac);
+  const ltcgExempt  = _constants.ltcgExemption ?? 125000;
+  const ltcgRateFrac = (_constants.ltcgRate ?? 12.5) / 100;
+  const stcgRateFrac = (_constants.stcgRate ?? 20) / 100;
+  const cgTax       = Math.max(0, ltcg - ltcgExempt) * ltcgRateFrac + stcg * stcgRateFrac;
   return Math.max(0, gross - cgTax);
 }
 
 // Holding value projected forward at its category-default growth rate
 function holdingProjectedValue(item, years) {
-  const growth = item.growthRate ?? (HOLDING_GROWTH[item.category ?? "other"] ?? 7);
-  return (item.amount || 0) * Math.pow(1 + growth / 100, years);
+  const growthPct = item.growthRate ?? (HOLDING_GROWTH[item.category ?? "other"] ?? 7);
+  return compoundGrowth(item.amount || 0, growthPct, years);
 }
 
 // Monthly SIP needed to accumulate `shortfall` more in `years` at `returnRate`%
 function monthlyToClose(shortfall, years, returnRate) {
-  if (shortfall <= 0 || years <= 0) return 0;
-  const r = returnRate / 100 / 12;
-  const n = years * 12;
-  if (r === 0) return shortfall / n;
-  return shortfall / ((Math.pow(1 + r, n) - 1) / r);
+  return monthlyToFundGoal(shortfall, returnRate, years);
 }
 
 // ── Auto-Allocate All Goals ───────────────────────────────────────────────────
@@ -358,7 +339,7 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
 }
 
 // Main goal-progress function — exported so dashboard can display summaries
-export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}) {
+export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, constants = {}) {
   const GOLD_TROY_TO_GRAM = 31.1035;
   const GOLD_IMPORT_DUTY  = 1.15;
   const now = new Date();
@@ -391,7 +372,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
     const d          = stockPriceMap?.[st.symbol];
     const pricePerSh = d ? d.priceINR : (st.avgCostINR || 0);
     const allocVal   = alloc.shares * pricePerSh;
-    const rawGross   = allocVal * Math.pow(1 + (st.growthRate ?? HOLDING_GROWTH.stocks) / 100, goalYears);
+    const rawGross   = compoundGrowth(allocVal, st.growthRate ?? HOLDING_GROWTH.stocks, goalYears);
     // CGT only when both purchase date AND avg cost are known
     let isLTCG = goalYears >= 1;  // fallback
     let gain = 0;
@@ -407,9 +388,11 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
     if (hasCGTData && isLTCG) totalLTCGGain += gain;
   }
 
-  // Aggregate LTCG exemption: ₹1.25L applied once across all LTCG gains
-  const netLTCGGain = Math.max(0, totalLTCGGain - 125000);
-  // Each LTCG allocation's taxable gain is proportional to its share of total LTCG
+  // Aggregate LTCG exemption applied once across all LTCG gains
+  const _ltcgExempt  = constants?.ltcgExemption ?? 125000;
+  const _ltcgRate    = (constants?.ltcgRate  ?? 12.5) / 100;
+  const _stcgRate    = (constants?.stcgRate  ?? 20) / 100;
+  const netLTCGGain  = Math.max(0, totalLTCGGain - _ltcgExempt);
   const ltcgExemptionRatio = totalLTCGGain > 0 ? netLTCGGain / totalLTCGGain : 0;
 
   let totalCovered = 0;
@@ -434,7 +417,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         const sipItem = sipItems[idx];
         const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
         const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
-        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12);
+        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12, constants);
         currentGross = sipCurrentValues[idx] ?? 0;
         label = sipItem.name;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
@@ -482,8 +465,8 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         let cgTax = 0;
         if (hasCGTData) {
           cgTax = isLTCG
-            ? gain * ltcgExemptionRatio * 0.125   // LTCG: proportional share of net taxable gain
-            : gain * 0.20;                         // STCG: 20% flat, no exemption
+            ? gain * ltcgExemptionRatio * _ltcgRate
+            : gain * _stcgRate;
         }
         grossValue   = rawGross - cgTax;
         currentGross = allocVal;
@@ -498,7 +481,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
           ? (pricePerOz / GOLD_TROY_TO_GRAM) * ((g.karat ?? 24) / 24) * GOLD_IMPORT_DUTY
           : 0;
         currentGross = (g.grams ?? 0) * pricePerGram;
-        grossValue   = currentGross * Math.pow(1 + HOLDING_GROWTH.gold / 100, goalYears);
+        grossValue   = compoundGrowth(currentGross, HOLDING_GROWTH.gold, goalYears);
         label        = g.label || `Gold ${g.karat ?? 24}kt`;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
@@ -507,7 +490,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       if (c) {
         const d = (cryptoPriceMap || {})[c.symbol];
         currentGross = d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0;
-        grossValue   = currentGross * Math.pow(1 + HOLDING_GROWTH.crypto / 100, goalYears);
+        grossValue   = compoundGrowth(currentGross, HOLDING_GROWTH.crypto, goalYears);
         label        = c.label || c.symbol;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }

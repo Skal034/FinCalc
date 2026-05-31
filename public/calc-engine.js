@@ -72,3 +72,62 @@ export function loanOutstandingBalance(principal, annualRatePct, totalMonths, pa
   const emi = computeEMI(principal, annualRatePct, totalMonths);
   return Math.max(0, principal * Math.pow(1 + r, paidMonths) - emi * (Math.pow(1 + r, paidMonths) - 1) / r);
 }
+
+/**
+ * Compound growth of a lump-sum amount over `years` at `annualRatePct`% p.a.
+ * Formula: amount × (1 + r)^years
+ */
+export function compoundGrowth(amount, annualRatePct, years) {
+  if (!amount || !years) return amount || 0;
+  return amount * Math.pow(1 + annualRatePct / 100, years);
+}
+
+/**
+ * Future value of a regular SIP after `months` at `annualRatePct`% p.a.
+ * Formula: monthly × ((1+r)^n − 1) / r  (annuity-due variant)
+ */
+export function sipFutureValue(monthly, annualRatePct, months) {
+  if (!monthly || !months) return 0;
+  const r = annualRatePct / 100 / 12;
+  if (r === 0) return monthly * months;
+  return monthly * (Math.pow(1 + r, months) - 1) / r;
+}
+
+/**
+ * Present value of a growing annuity (monthly payments that step up at `annualGrowthPct`% p.a.).
+ * Used for the retirement corpus requirement calculation.
+ * Formula: W × (1 − ((1+g)/(1+r))^n) / (r − g)
+ */
+export function growingAnnuityPV(monthlyPayment, annualGrowthPct, annualReturnPct, months) {
+  const r = annualReturnPct / 100 / 12;
+  const g = annualGrowthPct / 100 / 12;
+  if (Math.abs(r - g) < 1e-10) return monthlyPayment * months;
+  return monthlyPayment * (1 - Math.pow((1 + g) / (1 + r), months)) / (r - g);
+}
+
+/**
+ * Monthly SIP amount needed to accumulate `shortfall` over `years` at `annualRatePct`% p.a.
+ * Inverse of sipFutureValue.
+ */
+export function monthlyToFundGoal(shortfall, annualRatePct, years) {
+  if (shortfall <= 0 || years <= 0) return 0;
+  const r = annualRatePct / 100 / 12;
+  const n = years * 12;
+  if (r === 0) return shortfall / n;
+  return shortfall / ((Math.pow(1 + r, n) - 1) / r);
+}
+
+/**
+ * Projects a corpus that grows at `annualReturnPct`% p.a. while receiving annual contributions
+ * that increase at `salaryGrowthPct`% p.a. (EPF/NPS step-up model).
+ * Formula: iterates year by year: corpus = (corpus + contrib × (1+g)^y) × (1+r)
+ */
+export function stepUpCorpus(currentValue, annualContrib, salaryGrowthPct, annualReturnPct, years) {
+  let corpus = currentValue;
+  const r = annualReturnPct / 100;
+  const g = salaryGrowthPct / 100;
+  for (let y = 0; y < years; y++) {
+    corpus = (corpus + annualContrib * Math.pow(1 + g, y)) * (1 + r);
+  }
+  return corpus;
+}

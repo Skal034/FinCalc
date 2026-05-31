@@ -34,7 +34,7 @@ import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
 import { HELP } from "./help-content";
-import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance } from "./calc-engine.js";
+import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth } from "./calc-engine.js";
 
 const dashLog = logger.child("dashboard");
 
@@ -86,9 +86,8 @@ const COMMON_CRYPTOS = [
 
 // ── Impact computation helpers (client-side estimates for celebration panel) ───
 function estimateSipLinkImpact(sip, amount) {
-  const r = (sip.rate || 12) / 12 / 100;
   const years = sip.years || 10;
-  const futureValue = Math.round(amount * Math.pow(1 + r, years * 12));
+  const futureValue = Math.round(compoundGrowth(amount, sip.rate || 12, years));
   return { type: "sip", amount, name: sip.name, futureValue, gain: futureValue - amount, years, rate: sip.rate || 12 };
 }
 
@@ -2198,7 +2197,7 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
     const nav = item.schemeCode ? navMap[item.schemeCode]?.nav : null;
     // EPF credits interest once a year at end of financial year (March). NPS is market-linked — no fixed rate.
     const isEPF = item.id === "__epf_auto__";
-    const epfAnnualRate = isEPF ? (item.returnRate || 8.25) / 100 : 0;
+    const epfAnnualRate = isEPF ? (item.returnRate || constants?.epfRate || 8.25) / 100 : 0;
 
     for (const m of missedMonths) {
       const [y, mo] = m.split("-").map(Number);
@@ -4227,7 +4226,7 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onViewPolicy, onAddSip, onAddSwp, onAddLoan, onAddPolicy, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { isAdmin, isPro, limits, setUsage, user, authLoaded, dataLoading } = useAuth();
+  const { isAdmin, isPro, limits, constants, setUsage, user, authLoaded, dataLoading } = useAuth();
   // Safe cap getter — admins get Infinity, others read from server-supplied limits
   const lim = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
   const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
@@ -4506,7 +4505,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
   const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
     const d = new Date(effectiveNow + "-01");
-    return computeRetirementCorpora(holdings, null, sipItems, d);
+    return computeRetirementCorpora(holdings, null, sipItems, d, constants);
   }, [holdings, sipItems, effectiveNow]);
 
   const sipCurrentValues = useMemo(() => {
@@ -4586,7 +4585,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       const prog = computeGoalProgress(
         g, sipItems, sipResults, holdings.items || [], holdings.stocks || [],
         stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue,
-        sipCurrentValues, holdings.golds || [], goldData, holdings.cryptos || [], cryptoPriceMap
+        sipCurrentValues, holdings.golds || [], goldData, holdings.cryptos || [], cryptoPriceMap, constants
       );
       return prog.percent / 100; // normalize 0–100 → 0–1
     });

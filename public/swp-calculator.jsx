@@ -23,7 +23,7 @@ import {
   CollapsibleSection,
 } from "./shared-ui";
 import { HELP } from "./help-content";
-import { X, Pencil, TextCursorInput } from "lucide-react";
+import { X, Pencil, TextCursorInput, AlertTriangle, CheckCircle } from "lucide-react";
 
 const GRAD   = "var(--accent-primary)";
 const ACCENT = "var(--accent-primary)";
@@ -228,7 +228,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const hasExtras     = withdrawals.length > 0 || investments.length > 0;
   const extrasCount   = withdrawals.length + investments.length;
   const corpusHealthy = finalValue > 0;
-  const depletionMsg  = depletionYear ? `⚠ Corpus depletes in Year ${depletionYear}` : `Corpus survives all ${s.years} years`;
+  const depletionMsg  = depletionYear ? `Corpus depletes in Year ${depletionYear}` : `Corpus survives all ${s.years} years`;
   const zeroYear = rows.find(r => r.endValue <= 0)?.year;
 
   const chartData = rows.map(r => ({
@@ -264,7 +264,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         <div style={{ background: corpusHealthy ? "rgba(var(--accent-primary-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)",
           border: `1px solid ${corpusHealthy ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
           borderRadius: "var(--radius-md)", padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ fontSize: 22 }}>{corpusHealthy ? "✅" : "⚠️"}</div>
+          <div style={{ fontSize: 22 }}>{corpusHealthy ? <CheckCircle size={22} color={C_GRN} /> : <AlertTriangle size={22} color={C_RED} />}</div>
           <div>
             <div style={{ color: corpusHealthy ? C_GRN : C_RED, fontWeight: 700, fontSize: 14 }}>{depletionMsg}</div>
             <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
@@ -328,8 +328,8 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   Corpus impact: <b style={{ color: corpusDelta >= 0 ? C_GRN : C_RED }}>{corpusDelta >= 0 ? "+" : ""}{lakh(corpusDelta)}</b>
                 </div>
                 {baseline.depletionYear === null && depletionYear !== null && (
-                  <div style={{ color: C_RED, fontSize: 12, fontWeight: 700, marginTop: 4 }}>
-                    ⚠ Extra withdrawals cause depletion in Year {depletionYear}
+                  <div style={{ color: C_RED, fontSize: 12, fontWeight: 700, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    <AlertTriangle size={13} /> Extra withdrawals cause depletion in Year {depletionYear}
                   </div>
                 )}
                 {baseline.depletionYear !== null && depletionYear !== null && baseline.depletionYear !== depletionYear && (
@@ -398,7 +398,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         : "—";
                   return (
                     <tr key={row.year} style={{ background: depleted ? "rgba(var(--accent-danger-rgb),0.06)" : hasRowExtra ? "rgba(var(--color-orange-rgb),0.05)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: 700 }}>{row.year}{depleted && " ⚠"}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: 700 }}>{row.year}{depleted && <AlertTriangle size={12} style={{ marginLeft: 4, verticalAlign: "middle" }} />}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlyWithdrawal)}</td>
                       {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>

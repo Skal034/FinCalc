@@ -49,8 +49,8 @@ const GEMINI_API_KEY     = defineSecret("GEMINI_API_KEY");
 const CRYPTO_NINJAS_KEY  = defineSecret("CRYPTO_NINJAS_KEY");
 const GOLD_API_KEY       = defineSecret("GOLD_API_KEY");
 
-// ── Tier limits (edit functions/limits.config.js — no code changes needed) ────
-const LIMITS = require("./limits.config");
+// ── Application values (edit functions/values.config.js — no code changes needed) ──
+const VALUES = require("./values.config");
 
 // ── Firebase Admin ────────────────────────────────────────────────────────────
 admin.initializeApp();
@@ -134,10 +134,10 @@ function validateCalcInput(body) {
 
 // ── AI rate limiter (Firestore-backed, persists across cold starts) ───────────
 // Enforces both an hourly rolling window and a monthly cap per tier.
-// Limits are read from limits.config.js — edit that file to adjust caps.
+// Limits are read from values.config.js — edit that file to adjust caps.
 const AI_HOUR_MS = 60 * 60 * 1000;
 async function checkAiRateLimit(uid, isAdmin = false, isPro = false) {
-  const lim = isAdmin ? LIMITS.admin : isPro ? LIMITS.pro : LIMITS.free;
+  const lim = isAdmin ? VALUES.admin : isPro ? VALUES.pro : VALUES.free;
   const ref   = db.collection("aiUsage").doc(uid);
   const now   = Date.now();
   const month = new Date().toISOString().slice(0, 7); // "YYYY-MM"
@@ -170,7 +170,7 @@ async function checkAiRateLimit(uid, isAdmin = false, isPro = false) {
 // ── Live price rate limiter (daily cap per tier) ───────────────────────────────
 // Protects paid third-party price APIs (Gold, Crypto, Stock) from abuse.
 async function checkPriceRateLimit(uid, isAdmin = false, isPro = false) {
-  const lim = (isAdmin ? LIMITS.admin : isPro ? LIMITS.pro : LIMITS.free).pricePerDay;
+  const lim = (isAdmin ? VALUES.admin : isPro ? VALUES.pro : VALUES.free).pricePerDay;
   const day = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
   const ref = db.collection("priceUsage").doc(`${uid}_${day}`);
   try {
@@ -479,8 +479,8 @@ app.get("/api/mf/search", async (req, res) => {
 // ── Identity endpoint — returns tier flags + applicable limits to the client ───
 app.get("/api/me", verifyAuth, (req, res) => {
   // Admin users get limits: null → frontend treats all caps as Infinity
-  const limits = req.isAdmin ? LIMITS.admin : req.isPro ? LIMITS.pro : LIMITS.free;
-  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, limits });
+  const limits = req.isAdmin ? VALUES.admin : req.isPro ? VALUES.pro : VALUES.free;
+  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, limits, constants: VALUES.constants });
 });
 
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {

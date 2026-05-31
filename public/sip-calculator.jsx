@@ -23,7 +23,7 @@ import {
   CollapsibleSection,
 } from "./shared-ui";
 import { HELP } from "./help-content";
-import { X, Pencil, TextCursorInput } from "lucide-react";
+import { X, Pencil, TextCursorInput, Link2 } from "lucide-react";
 
 const GRAD   = "var(--accent-primary)";
 const ACCENT = "var(--accent-primary)";
@@ -616,7 +616,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                     <button
                       onClick={() => setSchemeSearch({ query: "", results: [], loading: false })}
                       style={{ background: "none", border: "1px solid rgba(var(--accent-primary-rgb),0.35)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--accent-primary)", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
-                      🔗 Link to mutual fund scheme (optional)
+                      <Link2 size={12} style={{ marginRight: 4, verticalAlign: "middle" }} />Link to mutual fund scheme (optional)
                     </button>
                     <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
                       Link a scheme to get live NAV — units × NAV will sync with Starting Balance.

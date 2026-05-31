@@ -77,6 +77,29 @@ const MODE_LABELS = { sip: "Mutual Fund SIP", fd: "Fixed Deposit", rd: "Recurrin
 // ── Inline SVG print icon ─────────────────────────────────────────────────────
 const PRINT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
 
+// ── Report color palette (standalone HTML — cannot use CSS vars) ──────────────
+const REPORT_COLORS = {
+  textDark:       "#0f172a",
+  textBody:       "#1e293b",
+  textSecondary:  "#475569",
+  textMuted:      "#64748b",
+  textFaint:      "#94a3b8",
+  bg:             "#ffffff",
+  bgSubtle:       "#f8fafc",
+  bgHeader:       "#f1f5f9",
+  border:         "#e2e8f0",
+  accent:         "#6366f1",
+  accentHover:    "#4f46e5",
+  green:          "#10b981",
+  red:            "#ef4444",
+  badgeGreenBg:   "#d1fae5",
+  badgeGreenText: "#065f46",
+  badgeRedBg:     "#fee2e2",
+  badgeRedText:   "#991b1b",
+  white:          "#ffffff",
+};
+const RC = REPORT_COLORS;
+
 // ── Shared CSS ────────────────────────────────────────────────────────────────
 function getStyles() {
   return `
@@ -84,37 +107,37 @@ function getStyles() {
     body {
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       font-size: 13px;
-      color: #1e293b;
-      background: #ffffff;
+      color: ${RC.textBody};
+      background: ${RC.bg};
       line-height: 1.5;
       padding: 32px 40px 48px;
       max-width: 960px;
       margin: 0 auto;
     }
-    h1 { font-size: 26px; font-weight: 900; color: #0f172a; letter-spacing: -0.5px; }
+    h1 { font-size: 26px; font-weight: 900; color: ${RC.textDark}; letter-spacing: -0.5px; }
     h2 {
       font-size: 11px; font-weight: 800; text-transform: uppercase;
-      letter-spacing: 0.07em; color: #6366f1;
-      border-bottom: 2px solid #6366f1; padding-bottom: 6px; margin-bottom: 16px;
+      letter-spacing: 0.07em; color: ${RC.accent};
+      border-bottom: 2px solid ${RC.accent}; padding-bottom: 6px; margin-bottom: 16px;
     }
-    .subtitle { color: #64748b; font-size: 13px; margin-top: 4px; }
-    .date-line { color: #94a3b8; font-size: 12px; margin-top: 8px; }
+    .subtitle { color: ${RC.textMuted}; font-size: 13px; margin-top: 4px; }
+    .date-line { color: ${RC.textFaint}; font-size: 12px; margin-top: 8px; }
     .section { margin-bottom: 36px; }
     .page-break { page-break-before: always; padding-top: 32px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th {
-      background: #f1f5f9; color: #475569; font-weight: 700;
-      text-align: left; padding: 8px 10px; border-bottom: 1.5px solid #e2e8f0;
+      background: ${RC.bgHeader}; color: ${RC.textSecondary}; font-weight: 700;
+      text-align: left; padding: 8px 10px; border-bottom: 1.5px solid ${RC.border};
       font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
     }
-    td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    td { padding: 8px 10px; border-bottom: 1px solid ${RC.bgHeader}; vertical-align: middle; }
     tr:last-child td { border-bottom: none; }
-    tr:nth-child(even) td { background: #f8fafc; }
-    .tbl-wrap { border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin-top: 10px; }
-    .tbl-footer td { background: #f1f5f9 !important; font-weight: 700; color: #0f172a; border-top: 1.5px solid #e2e8f0; }
-    .green { color: #10b981; font-weight: 700; }
-    .red { color: #ef4444; font-weight: 700; }
-    .muted { color: #94a3b8; }
+    tr:nth-child(even) td { background: ${RC.bgSubtle}; }
+    .tbl-wrap { border: 1px solid ${RC.border}; border-radius: 10px; overflow: hidden; margin-top: 10px; }
+    .tbl-footer td { background: ${RC.bgHeader} !important; font-weight: 700; color: ${RC.textDark}; border-top: 1.5px solid ${RC.border}; }
+    .green { color: ${RC.green}; font-weight: 700; }
+    .red { color: ${RC.red}; font-weight: 700; }
+    .muted { color: ${RC.textFaint}; }
     .bold { font-weight: 700; }
     .stat-grid {
       display: grid;
@@ -123,37 +146,37 @@ function getStyles() {
     }
     .stat-grid-2 { grid-template-columns: 1fr 1fr; }
     .stat-box {
-      border: 1px solid #e2e8f0; border-radius: 12px;
-      padding: 18px 20px; background: #f8fafc;
+      border: 1px solid ${RC.border}; border-radius: 12px;
+      padding: 18px 20px; background: ${RC.bgSubtle};
     }
-    .stat-label { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
-    .stat-value { font-size: 26px; font-weight: 900; color: #0f172a; letter-spacing: -0.5px; }
-    .stat-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
-    .bar-track { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-    .bar-fill { height: 100%; border-radius: 99px; background: #6366f1; }
-    .bar-fill-green { background: #10b981; }
-    .bar-fill-red { background: #ef4444; }
+    .stat-label { font-size: 11px; font-weight: 600; color: ${RC.textMuted}; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .stat-value { font-size: 26px; font-weight: 900; color: ${RC.textDark}; letter-spacing: -0.5px; }
+    .stat-sub { font-size: 11px; color: ${RC.textFaint}; margin-top: 4px; }
+    .bar-track { height: 8px; background: ${RC.border}; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 99px; background: ${RC.accent}; }
+    .bar-fill-green { background: ${RC.green}; }
+    .bar-fill-red { background: ${RC.red}; }
     .net-worth-bar-wrap { display: flex; gap: 0; border-radius: 10px; overflow: hidden; height: 28px; margin: 14px 0; }
-    .net-worth-bar-assets { background: #6366f1; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
-    .net-worth-bar-liabilities { background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
+    .net-worth-bar-assets { background: ${RC.accent}; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: ${RC.white}; }
+    .net-worth-bar-liabilities { background: ${RC.red}; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: ${RC.white}; }
     .nw-legend { display: flex; gap: 20px; margin-top: 10px; font-size: 12px; }
     .nw-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: middle; }
     .regime-badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
-    .badge-green { background: #d1fae5; color: #065f46; }
-    .badge-red { background: #fee2e2; color: #991b1b; }
-    .goal-bar-track { height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden; min-width: 80px; display: inline-block; vertical-align: middle; margin-right: 6px; }
-    .goal-bar-fill { height: 100%; background: #6366f1; border-radius: 99px; }
+    .badge-green { background: ${RC.badgeGreenBg}; color: ${RC.badgeGreenText}; }
+    .badge-red { background: ${RC.badgeRedBg}; color: ${RC.badgeRedText}; }
+    .goal-bar-track { height: 6px; background: ${RC.border}; border-radius: 99px; overflow: hidden; min-width: 80px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .goal-bar-fill { height: 100%; background: ${RC.accent}; border-radius: 99px; }
     .print-btn {
       position: fixed; top: 16px; right: 16px;
-      background: #6366f1; color: #fff; border: none;
+      background: ${RC.accent}; color: ${RC.white}; border: none;
       border-radius: 8px; padding: 9px 18px; font-size: 13px; font-weight: 700;
       cursor: pointer; display: flex; align-items: center; gap: 6px;
       box-shadow: 0 2px 8px rgba(99,102,241,0.3);
     }
-    .print-btn:hover { background: #4f46e5; }
+    .print-btn:hover { background: ${RC.accentHover}; }
     .header-bar { display: flex; align-items: flex-start; justify-content: space-between; }
-    .logo-mark { font-size: 12px; font-weight: 900; color: #6366f1; letter-spacing: -0.3px; padding: 4px 10px; border: 2px solid #6366f1; border-radius: 6px; display: inline-block; }
-    .sub-section-label { font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; margin: 20px 0 8px; }
+    .logo-mark { font-size: 12px; font-weight: 900; color: ${RC.accent}; letter-spacing: -0.3px; padding: 4px 10px; border: 2px solid ${RC.accent}; border-radius: 6px; display: inline-block; }
+    .sub-section-label { font-size: 11px; font-weight: 700; color: ${RC.textSecondary}; text-transform: uppercase; letter-spacing: 0.05em; margin: 20px 0 8px; }
     @media print {
       .print-btn { display: none !important; }
       body { padding: 20px 28px 32px; }
@@ -198,7 +221,7 @@ function coverSection(data) {
       <div class="stat-grid stat-grid-2" style="margin-top:28px">
         <div class="stat-box">
           <div class="stat-label">Net Worth</div>
-          <div class="stat-value" style="color:${nw.netWorth >= 0 ? "#0f172a" : "#ef4444"}">${fmt(nw.netWorth)}</div>
+          <div class="stat-value" style="color:${nw.netWorth >= 0 ? RC.textDark : RC.red}">${fmt(nw.netWorth)}</div>
           <div class="stat-sub">Assets ${fmt(nw.sipTotal + nw.stocksTotal + nw.holdingsTotal + nw.bankBalance)} &nbsp;·&nbsp; Liabilities ${fmt(nw.loanBalance)}</div>
         </div>
         <div class="stat-box">
@@ -375,8 +398,8 @@ function holdingsSection(data) {
       ${liabPct > 0 ? `<div class="net-worth-bar-liabilities" style="width:${liabPct}%">${liabPct > 10 ? "Loans" : ""}</div>` : ""}
     </div>
     <div class="nw-legend">
-      <span><span class="nw-dot" style="background:#6366f1"></span>Assets <strong>${fmt(totalAssets)}</strong></span>
-      ${totalLiab > 0 ? `<span><span class="nw-dot" style="background:#ef4444"></span>Liabilities <strong>${fmt(totalLiab)}</strong></span>` : ""}
+      <span><span class="nw-dot" style="background:${RC.accent}"></span>Assets <strong>${fmt(totalAssets)}</strong></span>
+      ${totalLiab > 0 ? `<span><span class="nw-dot" style="background:${RC.red}"></span>Liabilities <strong>${fmt(totalLiab)}</strong></span>` : ""}
       <span><strong>Net Worth: ${fmt(nw.netWorth)}</strong></span>
     </div>
   `;

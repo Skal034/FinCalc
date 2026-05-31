@@ -4,7 +4,8 @@
 
 // Pure function: upserts __epf_auto__ and __nps_auto__ based on winning salary regime.
 // Returns a new sip array. Safe to call whenever dashState changes due to salary save/delete.
-function syncAutoInstruments(dashState) {
+// constants come from /api/me (values.config.js) — rate fallbacks used when constants are null.
+function syncAutoInstruments(dashState, constants = {}) {
   const sip = (dashState.sip || []).filter(
     i => i.id !== "__epf_auto__" && i.id !== "__nps_auto__"
   );
@@ -37,7 +38,7 @@ function syncAutoInstruments(dashState) {
     mode: "rd",
     instrumentType: "epf",
     monthlySIP: monthlyEPF,
-    returnRate: 8.25,
+    returnRate: constants?.epfRate ?? 8.25,
     compounding: "yearly",
   });
 
@@ -63,7 +64,7 @@ function syncAutoInstruments(dashState) {
     lumpsum: 0,
     startDate: `3-${new Date().getFullYear()}`,
     years: 30,
-    returnRate: 10,
+    returnRate: constants?.npsRate ?? 10,
     stepUp: 5,
     inflationRate: 5,
     taxSlab: 0,
@@ -171,6 +172,8 @@ const THEME_STYLE = `
     --color-resilience:      #22c55e;
     --color-resilience-dark: #16a34a;
     --color-slate-dark:      #475569;
+    /* Google-brand gradient used for Gemini AI surfaces — not a semantic token */
+    --gemini-gradient: linear-gradient(135deg, #34A853 0%, #427ae4 30%, #3859be 70%, #EA4335 90%, #FBBC04 100%);
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
@@ -697,8 +700,8 @@ function genId() {
 
 function AppInner({ states, setters }) {
   const navigate = useNavigate();
-  const { saveStates, user, isAdmin } = useAuth();
-  const MAX_SLOTS = isAdmin ? 50 : 10;
+  const { saveStates, user, isAdmin, limits, constants } = useAuth();
+  const MAX_SLOTS = limits?.sip ?? (isAdmin ? 50 : 10);
   const [lightMode, setLightMode] = useState(() => localStorage.getItem("fc_theme") === "light");
 
   useEffect(() => {
@@ -725,7 +728,7 @@ function AppInner({ states, setters }) {
         const { step: _s, ...clean } = calcState;
         const existingId = prev[type]?.id;
         const next = { ...prev, [type]: { id: existingId || genId(), savedAt: Date.now(), ...clean } };
-        return { ...next, sip: syncAutoInstruments(next) };
+        return { ...next, sip: syncAutoInstruments(next, constants) };
       }
       // sip / swp / loan / policy — update in place if id already exists
       const existingIdx = prev[type].findIndex(i => i.id === calcState.id);
@@ -938,7 +941,7 @@ function AppInner({ states, setters }) {
             ? <Dashboard
                 dashboardState={states.dashboardState}
                 setDashboardState={setters.setDashboardState}
-                onSyncAuto={syncAutoInstruments}
+                onSyncAuto={(state) => syncAutoInstruments(state, constants)}
                 onEditNewTax={() => {
                   setters.setNewTaxState({ ...states.dashboardState.newTax, step: 3 });
                   navigate("/new-tax");

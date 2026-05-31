@@ -8,8 +8,7 @@
 import { useState, useEffect, useRef } from "react";
 import { apiFetchStream } from "./api";
 
-// Intentional Google-brand palette — matches ai-insights.jsx, do not replace with CSS vars
-const DASH_GRAD = "linear-gradient(135deg, #34A853 0%, #427ae4 30%, #3859be 70%, #EA4335 90%, #FBBC04 100%)";
+const DASH_GRAD = "var(--gemini-gradient)";
 
 // ── Simple markdown renderer (mirrors ai-insights.jsx AiText — not exported there) ──
 function AiText({ text }) {

@@ -403,7 +403,6 @@ FodyWeavers.xsd
 !.vscode/launch.json
 !.vscode/extensions.json
 !.vscode/*.code-snippets
-.claude/
 .github/
 .firebase/
 

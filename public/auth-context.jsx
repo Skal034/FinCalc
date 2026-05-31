@@ -501,6 +501,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [isAdmin,     setIsAdmin]     = useState(false);
   const [isPro,       setIsPro]       = useState(false);
   const [limits,      setLimits]      = useState(null); // null → admin bypass (Infinity for all caps)
+  const [constants,   setConstants]   = useState(null); // financial constants from /api/me
   const [usage,       setUsage]       = useState(null); // { sip, loan, swp, policy, goal, stock, crypto, reports } — set by Dashboard
   const [saveError,   setSaveError]   = useState(null); // shown as transient toast
   const [loadError,   setLoadError]   = useState(null); // shown inside the loading overlay
@@ -589,6 +590,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
       setIsAdmin(admin);
       setIsPro(admin || !!me?.isPro); // admin always implies pro
       setLimits(me?.limits ?? null);
+      setConstants(me?.constants ?? null);
     }).catch(() => {});
     try {
       const snap = await apiFetch("/api/state");
@@ -667,7 +669,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, [showSaveError]);
 
   return (
-    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, limits, usage, setUsage, dataLoading }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, limits, constants, usage, setUsage, dataLoading }}>
       {(!authLoaded || (dataLoading && !cryptoPhase) || !!loadError) && (
         <LoadingOverlay
           error={loadError}
@@ -694,7 +696,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
           display:"flex", alignItems:"center", gap:10, maxWidth:"90vw",
           animation:"_fincalc_fadein 0.2s ease",
         }}>
-          <span style={{ fontSize:16 }}>⚠</span>
+          <AlertTriangle size={16} />
           <span>{saveError}</span>
           <button
             onClick={() => setSaveError(null)}

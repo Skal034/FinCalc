@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useRef, useEffect } from "react";
+import { AlertTriangle } from "lucide-react";
 
 export function NameInputModal({ isOpen, title = "Name Your Item", placeholder = "e.g., Aggressive SIP", initialValue = "", onConfirm, onCancel, existingNames = [] }) {
   const [name, setName] = useState("");
@@ -127,8 +128,11 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
             fontSize: "12px",
             fontWeight: 600,
             marginBottom: 16,
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
           }}>
-            ⚠ {error}
+            <AlertTriangle size={13} /> {error}
           </div>
         )}
 

@@ -168,7 +168,7 @@ export const HELP = {
       },
       {
         heading: "Corpus Depletion",
-        body: "If your monthly withdrawal exceeds what the corpus earns, the balance gradually falls and eventually hits zero — depletion.\n\nExample: ₹50 lakh at 8% annually earns ~₹33,333/month. If you withdraw ₹40,000 the shortfall of ₹6,667 comes from principal each month — corpus depletes in roughly 11 years.\n\nGreen ✓ = corpus survives the full duration. Orange ⚠ = it depletes and shows in which year.",
+        body: "If your monthly withdrawal exceeds what the corpus earns, the balance gradually falls and eventually hits zero — depletion.\n\nExample: ₹50 lakh at 8% annually earns ~₹33,333/month. If you withdraw ₹40,000 the shortfall of ₹6,667 comes from principal each month — corpus depletes in roughly 11 years.\n\nGreen (check) = corpus survives the full duration. Orange (warning) = it depletes and shows in which year.",
       },
       {
         heading: "Step-Up Withdrawal",

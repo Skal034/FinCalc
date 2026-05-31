@@ -21,7 +21,8 @@ import {
   FloatingAddToDashboard,
 } from "./shared-ui";
 import { HELP } from "./help-content";
-import { X } from "lucide-react";
+import { useAuth } from "./auth-context";
+import { X, AlertTriangle } from "lucide-react";
 
 const GRAD   = "var(--accent-primary)";
 const ACCENT = "var(--accent-primary)";
@@ -56,13 +57,13 @@ const BONUS_FISCAL_MONTHS = [
 ];
 
 // ── Bonus Management Component ──────────────────────────────────────────────
-function BonusPanel({ bonuses=[], setBonuses, accent }) {
+function BonusPanel({ bonuses=[], setBonuses, accent, maxBonuses=5 }) {
   const [label,       setLabel]       = useState("");
   const [fiscalMonth, setFiscalMonth] = useState(1);
   const [amount,      setAmount]      = useState("");
 
   const add = () => {
-    if (!label.trim() || !amount || bonuses.length >= 5) return;
+    if (!label.trim() || !amount || bonuses.length >= maxBonuses) return;
     const val = parseFloat(amount.replace(/,/g, ""));
     if (!val) return;
     setBonuses([...bonuses, { id: Date.now(), label: label.trim(), amount: val, fiscalMonth }]);
@@ -74,9 +75,9 @@ function BonusPanel({ bonuses=[], setBonuses, accent }) {
   return (
     <div style={{ background:"var(--card-bg-subtle)", borderRadius:"var(--radius-md)", padding:"12px 14px", border:"1px solid var(--row-border)", marginTop:16 }}>
       <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>
-        Optional Annual Bonuses (Max 5)
+        Optional Annual Bonuses (Max {maxBonuses})
       </div>
-      {bonuses.length < 5 && (
+      {bonuses.length < maxBonuses && (
         <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
           <div style={{ display:"flex", gap:8 }}>
             <input
@@ -142,6 +143,8 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
   const setStep = v => setState(p => ({ ...p, step: v }));
   const step    = state.step || 0;
   const isMobile = useIsMobile();
+  const { constants } = useAuth();
+  const maxBonuses = constants?.maxBonuses ?? 5;
   const { result: r, loading, error } = useCalcResult("/api/calc/old-tax", s, DEFAULT_OLD_TAX_RESULT);
 
   const isBasic = (s.salaryMode ?? "ctc") === "basic";
@@ -261,8 +264,8 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} />
                 <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
                 {r.flexP < 0 && (
-                  <div style={{ color:"var(--accent-danger)", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(var(--accent-danger-rgb),0.08)", borderRadius: "var(--radius-md)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)" }}>
-                    ⚠ Component percentages exceed 100% — reduce Base % or HRA %.
+                  <div style={{ color:"var(--accent-danger)", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(var(--accent-danger-rgb),0.08)", borderRadius: "var(--radius-md)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)", display:"flex", alignItems:"center", gap:6 }}>
+                    <AlertTriangle size={13} /> Component percentages exceed 100% — reduce Base % or HRA %.
                   </div>
                 )}
               </Card>
@@ -298,7 +301,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                  <div style={{ fontSize:12, color:"var(--text-secondary)", marginBottom:4, lineHeight:1.4 }}>
                     Add irregular income components (e.g., Performance Bonus). These are taxed at your highest slab rate (Marginal Tax).
                  </div>
-                 <BonusPanel bonuses={s.bonuses||[]} setBonuses={v => set("bonuses")(v)} accent={ACCENT} />
+                 <BonusPanel bonuses={s.bonuses||[]} setBonuses={v => set("bonuses")(v)} accent={ACCENT} maxBonuses={maxBonuses} />
               </Card>
             </div>
 
@@ -330,7 +333,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                     ["Tuition fees (2 children)",    "Full-time education in India"],
                   ].map(([item, note]) => (
                     <div key={item} style={{ display:"flex", gap:8, borderBottom:"1px solid var(--row-border)", paddingBottom:4, marginBottom:4 }}>
-                      <span style={{ color:ACCENT, fontWeight:700, minWidth:8 }}>•</span>
+                      <span style={{ color:ACCENT, fontWeight:700, minWidth:8 }}>-</span>
                       <span><b style={{ color:"var(--text-primary)" }}>{item}</b> — {note}</span>
                     </div>
                   ))}

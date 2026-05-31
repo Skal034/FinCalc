@@ -1,0 +1,64 @@
+// ── Application values — edit this file freely; no other file needs to change ──
+//
+// Tier limits (free/pro/admin) are exposed to the frontend via GET /api/me.
+// constants are financial rates and caps shared between backend logic and frontend display.
+//
+// Admin limits are enforced the same way as pro/free — no bypasses.
+module.exports = {
+  free: {
+    sip:         6,   // SIP / FD / RD items
+    loan:        2,   // loan entries
+    swp:         2,   // SWP entries
+    policy:      2,   // insurance policy entries
+    goal:        2,   // financial goals
+    stock:       5,   // stock / ETF holdings
+    crypto:      2,   // crypto holdings
+    aiPerHour:   1,   // AI insight calls per rolling hour
+    aiPerMonth:  10,  // AI insight calls per calendar month
+    reports:     1,   // PDF financial reports per calendar month
+    history:     12,  // months of monthly-records history kept
+    pricePerDay: 20,  // live price API calls (stock/crypto/gold) per calendar day
+  },
+  pro: {
+    sip:         50,
+    loan:        50,
+    swp:         50,
+    policy:      50,
+    goal:        20,
+    stock:       100,
+    crypto:      15,
+    aiPerHour:   10,
+    aiPerMonth:  50,
+    reports:     10,
+    history:     12,
+    pricePerDay: 100,
+  },
+  admin: {
+    sip:         50,
+    loan:        50,
+    swp:         50,
+    policy:      50,
+    goal:        20,
+    stock:       100,
+    crypto:      15,
+    aiPerHour:   10,
+    aiPerMonth:  50,
+    reports:     10,
+    history:     12,
+    pricePerDay: 100,
+  },
+  constants: {
+    epfRate:         8.25,    // % p.a. — EPF interest rate (EPFO notified, FY 2023-24)
+    npsRate:         10,      // % p.a. — conservative equity NPS return assumption
+    vpfRate:         8.25,    // % p.a. — Voluntary PF (tracks EPF rate)
+    gpfRate:         8.0,     // % p.a. — Government Provident Fund
+    maxBonuses:      5,       // max bonus entries in tax calculator form
+    stdDedNew:       75000,   // standard deduction — new regime (Finance Act 2024)
+    rebateLimitNew:  1200000, // Section 87A rebate ceiling — new regime
+    rebateLimitOld:  500000,  // Section 87A rebate ceiling — old regime
+    ltcgRate:        12.5,    // % — LTCG on equity/MF (Finance Act 2024)
+    stcgRate:        20,      // % — STCG on equity/MF (Finance Act 2024)
+    ltcgExemption:   125000,  // ₹/year — LTCG annual exemption (Finance Act 2024)
+    cess:            4,       // % — Health & Education Cess on (tax + surcharge)
+  },
+};
