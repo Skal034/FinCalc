@@ -1234,11 +1234,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
                   {usageLimitsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </span>
               </button>
-              {usageLimitsOpen && (isAdmin ? (
-                <div style={{ background:"rgba(var(--color-orange-rgb),0.08)", border:"1px solid rgba(var(--color-orange-rgb),0.28)", borderRadius:"var(--radius-md)", padding:"10px 14px", fontSize:12, color:"var(--color-orange-dark)", fontWeight:600, lineHeight:1.5 }}>
-                  Admin account — all limits bypassed
-                </div>
-              ) : (
+              {usageLimitsOpen && (
                 <div style={{ background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"12px 14px", display:"flex", flexDirection:"column", gap:9 }}>
                   {[
                     { key:"sip",     label:"SIP / FD / RD" },
@@ -1278,7 +1274,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
                     </div>
                   )}
                 </div>
-              ))}
+              )}
             </div>
           )}
 

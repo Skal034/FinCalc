@@ -4229,7 +4229,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const isMobile = useIsMobile();
   const { isAdmin, isPro, limits, setUsage, user, authLoaded, dataLoading } = useAuth();
   // Safe cap getter — admins get Infinity, others read from server-supplied limits
-  const lim = (key) => (isAdmin || !limits) ? Infinity : (limits[key] ?? Infinity);
+  const lim = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
   const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
   const [activeTab, setActiveTab] = useState("overview");
   const [dismissedRollover,  setDismissedRollover]  = useState(false);

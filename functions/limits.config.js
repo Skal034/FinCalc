@@ -1,8 +1,8 @@
 // ── Tier limits — edit this file freely; no other file needs to change ─────────
-// free : limits for unauthenticated or basic (free) users
-// pro  : limits for users whose UID is in Firestore config/pro → { uids: [...] }
-// Admin UIDs (config/admins) bypass all limits server-side and receive limits: null
-//   from /api/me, which the frontend interprets as Infinity for every cap.
+// free  : limits for unauthenticated or basic (free) users
+// pro   : limits for users whose UID is in Firestore config/pro → { uids: [...] }
+// admin : limits for users whose UID is in Firestore config/admins → { uids: [...] }
+//         Admin limits are enforced the same way as pro/free — no bypasses.
 module.exports = {
   free: {
     sip:         6,   // SIP / FD / RD items
@@ -19,6 +19,20 @@ module.exports = {
     pricePerDay: 20,  // live price API calls (stock/crypto/gold) per calendar day
   },
   pro: {
+    sip:         50,
+    loan:        50,
+    swp:         50,
+    policy:      50,
+    goal:        20,
+    stock:       100,
+    crypto:      15,
+    aiPerHour:   10,
+    aiPerMonth:  50,
+    reports:     10,
+    history:     12,
+    pricePerDay: 100,
+  },
+  admin: {
     sip:         50,
     loan:        50,
     swp:         50,

@@ -137,8 +137,7 @@ function validateCalcInput(body) {
 // Limits are read from limits.config.js — edit that file to adjust caps.
 const AI_HOUR_MS = 60 * 60 * 1000;
 async function checkAiRateLimit(uid, isAdmin = false, isPro = false) {
-  if (isAdmin) return { allowed: true };
-  const lim   = isPro ? LIMITS.pro : LIMITS.free;
+  const lim = isAdmin ? LIMITS.admin : isPro ? LIMITS.pro : LIMITS.free;
   const ref   = db.collection("aiUsage").doc(uid);
   const now   = Date.now();
   const month = new Date().toISOString().slice(0, 7); // "YYYY-MM"
@@ -171,8 +170,7 @@ async function checkAiRateLimit(uid, isAdmin = false, isPro = false) {
 // ── Live price rate limiter (daily cap per tier) ───────────────────────────────
 // Protects paid third-party price APIs (Gold, Crypto, Stock) from abuse.
 async function checkPriceRateLimit(uid, isAdmin = false, isPro = false) {
-  if (isAdmin) return true;
-  const lim = (isPro ? LIMITS.pro : LIMITS.free).pricePerDay;
+  const lim = (isAdmin ? LIMITS.admin : isPro ? LIMITS.pro : LIMITS.free).pricePerDay;
   const day = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
   const ref = db.collection("priceUsage").doc(`${uid}_${day}`);
   try {
@@ -481,7 +479,7 @@ app.get("/api/mf/search", async (req, res) => {
 // ── Identity endpoint — returns tier flags + applicable limits to the client ───
 app.get("/api/me", verifyAuth, (req, res) => {
   // Admin users get limits: null → frontend treats all caps as Infinity
-  const limits = req.isAdmin ? null : (req.isPro ? LIMITS.pro : LIMITS.free);
+  const limits = req.isAdmin ? LIMITS.admin : req.isPro ? LIMITS.pro : LIMITS.free;
   res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, limits });
 });
 
