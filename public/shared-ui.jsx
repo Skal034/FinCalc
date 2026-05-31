@@ -1170,8 +1170,6 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
           style={{ display:"flex", alignItems:"center", gap:8, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-full)", padding:"4px 10px 4px 5px", cursor:"pointer", userSelect:"none" }}>
           <img src={user.photoURL} referrerPolicy="no-referrer" alt={user.displayName} style={{ width:24, height:24, borderRadius:"50%", flexShrink:0 }} />
           <span style={{ fontSize:12, fontWeight:700, color:"var(--text-primary)" }}>{initials}</span>
-          {isAdmin && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.5, color:"var(--button-text)", background:"var(--color-orange)", borderRadius:"var(--radius-full)", padding:"1px 5px", lineHeight:1.6 }}>ADMIN</span>}
-          {!isAdmin && isPro && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.5, color:"var(--button-text)", background:"var(--accent-primary)", borderRadius:"var(--radius-full)", padding:"1px 5px", lineHeight:1.6 }}>PRO</span>}
         </div>
       )}
 
