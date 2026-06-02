@@ -1152,8 +1152,11 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] } }) {
-  const now = effectiveNow ? new Date(effectiveNow + "-01") : new Date();
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] } }) {
+  // Use last rolled-over month as the reference date so auto-calculated values
+  // (RD/FD balances, loan remaining) stay in sync with rollover-based items.
+  // Fall back to current date only for new users (lastRolledOverMonth === null/undefined).
+  const now = lastRolledOverMonth ? new Date(lastRolledOverMonth + "-01") : new Date();
   const h   = holdings ?? { items: [] };
   const upd = fn => onHoldingsChange(fn(h));
   const [labelInput,   setLabelInput]   = useState("");
@@ -2005,7 +2008,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           {secToggle("loans", "Outstanding Loan Balances", "AUTO · EST.", C_BLUE, totalLiabilities, C_RED)}
           {secOpen.loans && (
             <>
-              <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal based on loan start date and today's date.</div>
+              <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 8 }}>Estimated remaining principal as of last rollover.</div>
               {loanBalances.map((lb, idx) => (
                 <KVRow key={idx} label={lb.name} value={lb.remaining > 0 ? `−${lakh(lb.remaining)}` : "Paid off"} col={lb.remaining > 0 ? C_RED : C_GRN} />
               ))}
@@ -4489,14 +4492,14 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   }, [sipItems]);
 
   const { pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue } = useMemo(() => {
-    const d = new Date(effectiveNow + "-01");
+    const d = lastRolledOverMonth ? new Date(lastRolledOverMonth + "-01") : new Date();
     return computeRetirementCorpora(holdings, null, sipItems, d, constants);
-  }, [holdings, sipItems, effectiveNow]);
+  }, [holdings, sipItems, lastRolledOverMonth]);
 
   const sipCurrentValues = useMemo(() => {
-    const d = new Date(effectiveNow + "-01");
+    const d = lastRolledOverMonth ? new Date(lastRolledOverMonth + "-01") : new Date();
     return sipItems.map(item => sipCurrentValue(item, navMap, d));
-  }, [sipItems, navMap, effectiveNow]);
+  }, [sipItems, navMap, lastRolledOverMonth]);
 
   function openReport() {
     const today = new Date().toISOString().slice(0, 7); // "YYYY-MM"
@@ -5366,6 +5369,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   cryptoPriceMap={cryptoPriceMap}
                   goldData={goldData}
                   effectiveNow={effectiveNow}
+                  lastRolledOverMonth={lastRolledOverMonth}
                   priceHistory={priceHistory}
                 />
               </>
@@ -5395,6 +5399,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   goldData={goldData}
                   cryptoItems={holdings.cryptos || []}
                   cryptoPriceMap={cryptoPriceMap}
+                  snapshotNow={lastRolledOverMonth ? new Date(lastRolledOverMonth + "-01") : new Date()}
                 />
                 <TabInsightCard
                   topic="goals"

@@ -339,10 +339,10 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
 }
 
 // Main goal-progress function — exported so dashboard can display summaries
-export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, constants = {}) {
+export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, constants = {}, snapshotNow = new Date()) {
   const GOLD_TROY_TO_GRAM = 31.1035;
   const GOLD_IMPORT_DUTY  = 1.15;
-  const now = new Date();
+  const now = new Date();   // real today — used only for goal time-remaining & corpus inflation
   const nowM = now.getFullYear() * 12 + now.getMonth();
 
   // Compute remaining time from absolute target/retirement date with fallback to old fields
@@ -416,7 +416,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       if (idx >= 0) {
         const sipItem = sipItems[idx];
         const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
-        const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+        const elapsed   = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
         grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12, constants);
         currentGross = sipCurrentValues[idx] ?? 0;
         label = sipItem.name;
@@ -436,7 +436,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       if (epfIdx >= 0) {
         const epfItem = sipItems[epfIdx];
         const [sM, sY] = (epfItem.startDate || "0-2026").split("-").map(Number);
-        const elapsed  = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+        const elapsed  = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
         grossValue   = sipNetValueAtYear(sipResults?.[epfIdx], epfItem, (elapsed + Math.round(goalYears * 12)) / 12);
         currentGross = sipCurrentValues[epfIdx] ?? pfCurrentValue ?? 0;
       } else {
@@ -450,7 +450,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       if (npsIdx >= 0) {
         const npsItem = sipItems[npsIdx];
         const [sM, sY] = (npsItem.startDate || "0-2026").split("-").map(Number);
-        const elapsed  = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
+        const elapsed  = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
         grossValue   = sipNetValueAtYear(sipResults?.[npsIdx], npsItem, (elapsed + Math.round(goalYears * 12)) / 12);
         currentGross = sipCurrentValues[npsIdx] ?? npsCurrentValue ?? 0;
       } else {
@@ -875,7 +875,7 @@ const formatGoalDate = d => {
   return `${GOAL_DATE_MONTHS[m] ?? ""} ${y}`;
 };
 
-function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, onSave, onClose }) {
+function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, snapshotNow = new Date(), onSave, onClose }) {
   const [goal, setGoal] = useState(() => {
     if (initialGoal) return { ...initialGoal };
     const n = new Date();
@@ -977,7 +977,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     });
   };
 
-  const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap);
+  const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap, {}, snapshotNow);
 
   return (
     <div
@@ -1349,7 +1349,7 @@ function PriorityModal({ goals, onConfirm, onClose }) {
 }
 
 // ── Goal Section — rendered inside Dashboard ──────────────────────────────────
-export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {} }) {
+export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sipResults, holdingItems, stockItems = [], stockPriceMap = {}, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, snapshotNow = new Date() }) {
   const isMobile = useIsMobile();
   const [editingGoal,      setEditingGoal]      = useState(null);
   const [showModal,        setShowModal]        = useState(false);
@@ -1413,6 +1413,7 @@ export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sip
           goldData={goldData}
           cryptoItems={cryptoItems}
           cryptoPriceMap={cryptoPriceMap}
+          snapshotNow={snapshotNow}
           onSave={saveGoal}
           onClose={() => setShowModal(false)}
         />
@@ -1472,7 +1473,7 @@ export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sip
       {/* Underfunded goals warning */}
       {goals.length > 0 && (() => {
         const progresses = goals.map(g =>
-          computeGoalProgress(g, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap)
+          computeGoalProgress(g, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap, {}, snapshotNow)
         );
         const underfunded = progresses.filter(p => p.percent < 30).length;
         if (underfunded > goals.length / 2) {
@@ -1488,7 +1489,7 @@ export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sip
       {/* Goal list + Add button */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {goals.map((goal, i) => {
-          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap);
+          const progress = computeGoalProgress(goal, sipItems, sipResults || [], holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldItems, goldData, cryptoItems, cryptoPriceMap, {}, snapshotNow);
           return (
             <GoalCard
               key={goal.id}
