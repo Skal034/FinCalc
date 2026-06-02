@@ -1,0 +1,4 @@
+# Decrypted data and working files — never commit
+*.json
+*.b64
+*.txt

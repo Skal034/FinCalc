@@ -31,7 +31,7 @@ import AIInsightsCard from "./ai-insights.jsx";
 import TabInsightCard from "./tab-insights.jsx";
 import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass, RefreshCw } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
 import { HELP } from "./help-content";
 import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth } from "./calc-engine.js";
@@ -1182,9 +1182,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     if (!res?.rows?.length) return { name: item.name, remaining: item.loanAmount };
     const [sm, sy] = (item.startDate || "0-2025").split("-").map(Number);
     const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
-    if (elapsed <= 0) return { name: item.name, remaining: item.loanAmount };
+    if (elapsed < 0) return { name: item.name, remaining: item.loanAmount };
     if (elapsed >= res.rows.length) return { name: item.name, remaining: 0 };
-    return { name: item.name, remaining: res.rows[Math.min(elapsed - 1, res.rows.length - 1)].remaining };
+    return { name: item.name, remaining: res.rows[Math.min(elapsed, res.rows.length - 1)].remaining };
   });
   const totalLiabilities = loanBalances.reduce((s, l) => s + l.remaining, 0);
 
@@ -2448,30 +2448,13 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
         </div>
 
         {/* What will be updated */}
-        {(retiralContribs.length > 0 || sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || loanPrepayPreviews.length > 0) && (
+        {(sipContribs.length > 0 || rdContribs.length > 0 || loanEmiPreviews.length > 0 || extraPreviews.length > 0 || wdrPreviews.length > 0 || loanPrepayPreviews.length > 0) && (
           <div style={{ marginTop: 16 }}>
             <div style={sectionHead}>What will be updated</div>
 
-            {retiralContribs.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
-                  EPF / NPS contributions {n > 1 ? `(×${n} months, with interest)` : "(with interest)"}
-                </div>
-                {retiralContribs.map((s, i) => (
-                  <div key={i} style={rowStyle}>
-                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{s.name}</span>
-                    <span style={{ color: "var(--color-green)", fontWeight: 700, fontSize: 12, textAlign: "right" }}>
-                      +{fmtAmt(s.totalAmt)}
-                      <br /><span style={{ color: "var(--text-muted)", fontWeight: 400 }}>compounded into corpus</span>
-                    </span>
-                  </div>
-                ))}
-              </>
-            )}
-
             {sipContribs.length > 0 && (
               <>
-                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: retiralContribs.length > 0 ? 10 : 0, marginBottom: 4 }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
                   SIP monthly contributions {n > 1 ? `(×${n} months)` : ""}
                 </div>
                 {sipContribs.map((s, i) => (
@@ -4232,6 +4215,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
   const [activeTab, setActiveTab] = useState("overview");
   const [dismissedRollover,  setDismissedRollover]  = useState(false);
+  const [manualRolloverOpen, setManualRolloverOpen] = useState(false);
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
@@ -4301,7 +4285,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // makes the intent clear and prevents any timing race on first mount.
   const today = new Date().toISOString().slice(0, 10);
   const isSnoozed = !!rolloverSnoozedAt && today < rolloverSnoozedAt;
-  const needsRollover = !dataLoading && missedMonths.length > 0 && !dismissedRollover && !isSnoozed;
+  const rolloverPending = !dataLoading && missedMonths.length > 0;
+  const needsRollover = rolloverPending && (!dismissedRollover && !isSnoozed || manualRolloverOpen);
 
   const removeNewTax = () => setDashboardState(p => {
     const next = { ...p, newTax: null };
@@ -5102,9 +5087,11 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
               };
             });
             setDismissedRollover(true);
+            setManualRolloverOpen(false);
           }}
           onDismiss={() => {
             setDismissedRollover(true);
+            setManualRolloverOpen(false);
             const snoozeUntil = new Date();
             snoozeUntil.setDate(snoozeUntil.getDate() + 1);
             setDashboardState(p => ({ ...p, rolloverSnoozedAt: snoozeUntil.toISOString().slice(0, 10) }));
@@ -5232,11 +5219,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
             {/* ── Overview tab ────────────────────────────────────────── */}
             {activeTab === "overview" && (
               <>
-                {/* Export button — top-right of Overview, always accessible */}
-                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                {/* Overview toolbar — rollover button (left) + export button (right) */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <button
+                    onClick={() => { setManualRolloverOpen(true); setDismissedRollover(false); }}
+                    disabled={!rolloverPending}
+                    style={{ display: "flex", alignItems: "center", gap: 6, padding: isMobile ? "7px 12px" : "7px 14px", fontSize: 12, fontWeight: 700, borderRadius: "var(--radius-md)", border: "none", background: rolloverPending ? "var(--accent-primary)" : "var(--chip-bg)", color: rolloverPending ? "var(--button-text)" : "var(--text-faint)", cursor: rolloverPending ? "pointer" : "not-allowed", opacity: rolloverPending ? 1 : 0.5, transition: "opacity 0.15s, background 0.15s" }}>
+                    <RefreshCw size={13} />
+                    Rollover to current month
+                  </button>
                   <button
                     onClick={() => setExportModalOpen(true)}
-                    style={{ display: "flex", alignItems: "center", gap: 6, padding: isMobile ? "7px 12px" : "7px 14px", fontSize: isMobile ? 12 : 12, fontWeight: 700, borderRadius: "var(--radius-md)", border: "1px solid var(--row-border)", background: "var(--card-bg-subtle)", color: "var(--text-secondary)", cursor: "pointer", transition: "border-color 0.15s, color 0.15s" }}
+                    style={{ display: "flex", alignItems: "center", gap: 6, padding: isMobile ? "7px 12px" : "7px 14px", fontSize: 12, fontWeight: 700, borderRadius: "var(--radius-md)", border: "1px solid var(--row-border)", background: "var(--card-bg-subtle)", color: "var(--text-secondary)", cursor: "pointer", transition: "border-color 0.15s, color 0.15s" }}
                     onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--accent-primary)"; e.currentTarget.style.color = "var(--text-primary)"; }}
                     onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--row-border)"; e.currentTarget.style.color = "var(--text-secondary)"; }}>
                     <FileDown size={14} />

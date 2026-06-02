@@ -282,6 +282,10 @@ export const HELP = {
         body: "Click the download icon at the top of the Dashboard to open the export panel. You can choose to include or exclude your goal projections from the report.\n\nClicking 'Generate Report' opens a formatted financial document in a new browser tab. The document includes:\n- Income and tax comparison (new vs old regime)\n- All investment projections (SIPs, FDs, RDs, SWP)\n- Retiral projections (EPF and NPS)\n- Loan summary and amortisation overview\n- Holdings and net worth breakdown\n- Goal coverage (if included)\n\nUse your browser's built-in Print function (Ctrl+P / Cmd+P) and choose 'Save as PDF' to produce a portable document. The report is generated entirely in your browser — no data is uploaded to any server.",
       },
       {
+        heading: "Monthly Rollover",
+        body: "Each month, FinCalc performs a rollover to record the outgoing month in your history and advance your financial snapshot to the current month. The rollover modal appears automatically on your first visit of a new month.\n\nIf you dismiss the modal (snooze), it will not appear again until the next day. To trigger the rollover manually without waiting, use the 'Rollover to current month' button at the top-left of the Overview tab.\n\nThe button is active (accent colour) only when a rollover is pending — i.e. at least one month has not yet been processed. Once the rollover is completed for the current month, the button becomes inactive until the next calendar month begins.\n\nThe manual button shows the exact same rollover modal — no separate flow or data entry is needed.",
+      },
+      {
         heading: "Pinning Calculators",
         body: "Any calculator result can be saved to the Dashboard by clicking 'Add to Dashboard'. Supported items and their limits:\n- 1 tax calculation (new and old regime are always compared together)\n- Up to 10 SIPs\n- Up to 10 SWPs\n- Up to 10 Loans\n- Up to 8 Goals\n\nTo edit a pinned item, navigate to that calculator via the Dashboard link — the calculator opens in editing mode showing your saved inputs. Make changes and click 'Update Dashboard' to save.",
       },

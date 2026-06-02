@@ -388,13 +388,25 @@ The winning regime (lower tax) is highlighted. Both regimes run in parallel and 
 
 ### 5.8 Monthly Records & Rollover
 
-On the first visit of each new month:
-1. The system detects that the current month is after `lastRolledOverMonth`.
-2. It snapshots the current month's: cash flow, savings rate, EMI ratio, extra investments, prepayments.
-3. Appends to `monthlyRecords[]` array (capped at `limits.history` months — 12 for free, 12 for pro).
-4. Sets `lastRolledOverMonth` to current month.
+On the first visit of each new month, a rollover modal is shown automatically:
+1. The system detects that the current month is after `lastRolledOverMonth` (computed as `missedMonths = months between lastRolledOverMonth+1 and effectiveNow`).
+2. The `MonthRolloverModal` prompts the user to confirm. On confirmation it:
+   - Snapshots the outgoing month's cash flow, savings rate, EMI ratio, extra investments, prepayments.
+   - Appends to `monthlyRecords[]` (capped at `limits.history` months — 12 for free, 12 for pro).
+   - Updates SIP NAV balances and applies any FD maturities or policy changes for the missed months.
+   - Sets `lastRolledOverMonth` to `effectiveNow` and clears `rolloverSnoozedAt`.
+3. If the user dismisses the modal, `rolloverSnoozedAt` is set to tomorrow's date and the modal is suppressed until then.
 
 These records power the consecutive-field milestone checks (savingsAbove10, emiBelow30, positiveCashFlow, etc.).
+
+#### Manual Rollover Button
+
+A **"Rollover to current month"** button appears at the top-left of the Overview tab in the dashboard. It solves the case where a user dismisses the auto-popup and needs to perform the rollover without waiting until the next day.
+
+- **Active** (accent colour, clickable): when `rolloverPending` is true — i.e. `missedMonths.length > 0` and data has finished loading.
+- **Inactive** (greyed out, disabled): once the rollover for the current month is complete (`missedMonths` is empty), remaining inactive until the next calendar month.
+
+Clicking the button sets `manualRolloverOpen = true` and clears `dismissedRollover`, which forces `needsRollover` to `true` and shows the existing `MonthRolloverModal`. No separate flow or component is used — the same modal and confirm/dismiss handlers are reused exactly.
 
 ---
 
@@ -1308,6 +1320,65 @@ After migration, the new schema version is set and the state is saved back. Miss
 | Standard Deduction (new) | ₹75,000 | Finance Act 2024 |
 | Rebate limit (new) | ₹12,00,000 | Finance Act 2024 |
 | Rebate limit (old) | ₹5,00,000 | Section 87A |
+
+---
+
+## 22. Developer Tools
+
+### 22.1 Firestore Crypto Helper
+
+**File**: [tools/firestore-crypto.js](tools/firestore-crypto.js)
+
+A standalone Node.js 18+ CLI tool for manually decrypting and re-encrypting a user's Firestore blob outside the browser app. Useful for data migrations, corruption fixes, or direct schema patches that would be impractical through the UI.
+
+Uses the **identical algorithm** as [public/crypto-utils.jsx](public/crypto-utils.jsx):
+
+| Parameter | Value |
+|---|---|
+| Key derivation | PBKDF2, SHA-256, 250 000 iterations |
+| Salt | Firebase Auth UID (UTF-8 encoded) |
+| Cipher | AES-256-GCM |
+| IV | 12 bytes (random per encryption) |
+| Wire format | `base64( IV[12] \|\| ciphertext+authTag[N+16] )` |
+
+#### Usage
+
+```bash
+# Decrypt a blob to JSON
+node tools/firestore-crypto.js decrypt [--in tools/input.b64] [--out tools/output.json]
+
+# Re-encrypt edited JSON to a new blob
+node tools/firestore-crypto.js encrypt [--in tools/input.json] [--out tools/output.b64]
+```
+
+Credentials are read from environment variables or prompted interactively:
+
+```bash
+# Optional: set credentials in env to skip prompts
+FINCALC_UID=<firebase-uid> FINCALC_PASS=<passphrase> node tools/firestore-crypto.js decrypt
+```
+
+#### Step-by-step Workflow
+
+**Decrypt:**
+1. Firebase console → Firestore → `users/{uid}` → copy the value of `clientEncryptedData`
+2. Paste it into `tools/input.b64` (plain text file)
+3. `node tools/firestore-crypto.js decrypt`
+4. Edit `tools/output.json` as needed
+
+**Re-encrypt and write back:**
+1. `node tools/firestore-crypto.js encrypt --in tools/output.json --out tools/output.b64`
+2. Open `tools/output.b64`, copy its entire contents
+3. Firebase console → Firestore → `users/{uid}` → edit `clientEncryptedData` → paste → Save
+4. Delete `tools/input.b64`, `tools/output.json`, `tools/output.b64`
+
+#### Security
+
+- The `tools/` directory has its own `.gitignore` that excludes `*.json`, `*.b64`, and `*.txt` — output files are never committed.
+- The script makes **no network calls** — it is entirely offline.
+- The derived key lives only in process memory and is never written to disk.
+- Do not set `FINCALC_PASS` in shell history; use the interactive prompt or a secrets manager.
+- Delete all working files immediately after use — decrypted output contains full plaintext financial data.
 
 ---
 
