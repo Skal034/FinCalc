@@ -28,6 +28,12 @@ const authLog = logger.child("auth");
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
+// ── Current month helpers for default start dates ─────────────────────────────
+const _d  = new Date();
+const _cm = _d.getMonth();       // 0-indexed current month
+const _cy = _d.getFullYear();
+const _curMonthStr = `${_cm}-${_cy}`; // e.g. "5-2026" for June 2026
+
 // ── Calculator initial states — used by finance-planner to init transient useState ──
 export const CALC_DEFAULTS = {
   newTax: {
@@ -55,23 +61,23 @@ export const CALC_DEFAULTS = {
   },
   sip: {
     mode: "sip", monthlySIP: 10000, stepUp: 0, returnRate: 10, category: "index",
-    inflationRate: 5, lumpsum: 0, years: 30, startDate: "0-2026",
+    inflationRate: 5, lumpsum: 0, years: 30, startDate: _curMonthStr,
     compounding: "quarterly", taxSlab: 30,
     schemeCode: null, units: 0,
     extraInvestments: [], extraWithdrawals: [],
   },
   swp: {
     lumpsum: 10000000, monthlyWithdrawal: 30000, stepUp: 10,
-    returnRate: 10, inflationRate: 5, years: 30, startDate: "0-2026",
+    returnRate: 10, inflationRate: 5, years: 30, startDate: _curMonthStr,
     extraWithdrawals: [], extraInvestments: [],
   },
   loan: {
     loanAmount: 5000000, years: 10, annualRate: 10,
-    startDate: "0-2026", extraPayments: [],
+    startDate: _curMonthStr, extraPayments: [],
   },
   returns: {
-    invStartM: 0, invStartY: 2026, invCount: 10, frequency: "Yearly",
-    invAmount: 10000, withStartM: 0, withStartY: 2027,
+    invStartM: _cm, invStartY: _cy, invCount: 10, frequency: "Yearly",
+    invAmount: 10000, withStartM: _cm, withStartY: _cy + 1,
     withFrequency: "Yearly", withCount: 0, withAmount: 0,
     maturityAmount: 120000, policyType: "endowment",
   },

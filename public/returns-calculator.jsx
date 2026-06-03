@@ -62,7 +62,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
     return { month: ((total % 12) + 12) % 12, year: y + Math.floor(total / 12) };
   };
   const lastInvDate  = addMonths(s.invStartM,  s.invStartY,  (s.invCount  - 1) * freqMonths(s.frequency));
-  const lastWithDate = s.withCount > 0 && s.withAmount > 0
+  const lastWithDate = s.withCount > 0
     ? addMonths(s.withStartM, s.withStartY, (s.withCount - 1) * freqMonths(s.withFrequency))
     : null;
 
@@ -167,7 +167,7 @@ const { result, loading, error } = useCalcResult("/api/calc/returns", s, DEFAULT
               {[
                 ["First investment", fmtMonth(s.invStartM,  s.invStartY),                     ACCENT],
                 ["Last payment",     fmtMonth(lastInvDate.month, lastInvDate.year),            C_PUR],
-                ...(lastWithDate ? [
+                ...(lastWithDate && s.withAmount > 0 ? [
                   ["First withdrawal", fmtMonth(s.withStartM, s.withStartY), C_GRN],
                   ["Last withdrawal",  fmtMonth(lastWithDate.month, lastWithDate.year), C_GRN],
                 ] : []),

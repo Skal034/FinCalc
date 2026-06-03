@@ -832,17 +832,21 @@ function calcReturns(s) {
   const calculatedMaturityDate = (() => {
     const invDates = addPeriods(s.invStartM, s.invStartY, s.invCount, s.frequency);
     const lastInv  = invDates[invDates.length - 1];
-    let lastWith   = lastInv;
-    if (s.withAmount > 0 && s.withCount > 0) {
+    let lastDate = lastInv;
+    if (s.withCount > 0) {
+      // Use withdrawal period for maturity even when amount is 0 — zero-amount
+      // withdrawals define the timeline without adding cash-flow rows.
       const wDates = addPeriods(s.withStartM, s.withStartY, s.withCount, s.withFrequency);
-      lastWith = wDates[wDates.length - 1];
+      const lastW  = wDates[wDates.length - 1];
+      // Compare using integer epoch to avoid floating-point rounding errors
+      if (lastW.year * 12 + lastW.month > lastDate.year * 12 + lastDate.month)
+        lastDate = lastW;
     }
-    const invDY  = dateToDecimalYear(lastInv.month, lastInv.year);
-    const withDY = dateToDecimalYear(lastWith.month, lastWith.year);
-    const maxDY  = Math.max(invDY, withDY);
-    let m = Math.floor((maxDY % 1) * 12) + 1, y = Math.floor(maxDY);
-    if (m >= 12) { m = 0; y++; }
-    return { month: m, year: y };
+    // Maturity = one month after the last investment or withdrawal date
+    const m = lastDate.month + 1;
+    return m < 12
+      ? { month: m, year: lastDate.year }
+      : { month: 0, year: lastDate.year + 1 };
   })();
 
   const rows = [];
