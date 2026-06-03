@@ -2632,7 +2632,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, isAdmin, onRolloverTo, onLinkExpense }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, lastRolledOverMonth = null, isAdmin, onRolloverTo, onLinkExpense }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -2698,7 +2698,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   const isFuture       = monthDiff(selectedMonthId) > 0;
   const isCurrentMonth = selectedMonthId === effectiveNow;
   const isPastMonth    = !isYearly && selectedMonthId < effectiveNow;
-  const hasHistory     = useMemo(() => monthlyRecords.some(r => r.id < effectiveNow), [monthlyRecords, effectiveNow]);
+  // Allow past navigation if actual past records exist OR if a rollover has ever occurred
+  // (lastRolledOverMonth being non-null). The latter covers the edge case where the past
+  // record snapshot was lost due to the history-limit pruning bug — the user should still
+  // be able to navigate back even if those months show as empty.
+  const hasHistory     = useMemo(() => monthlyRecords.some(r => r.id < effectiveNow) || lastRolledOverMonth !== null, [monthlyRecords, effectiveNow, lastRolledOverMonth]);
 
   // ── Salary source ──────────────────────────────────────────────────────────
   const salarySource = useMemo(() => {
@@ -5074,10 +5078,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                     : r);
                 }
               }
-              // Prune history to the tier's limit (older records dropped first)
+              // Prune to the tier's history limit, keeping past records over future projections.
+              // Future records are projections that auto-regenerate when navigated to;
+              // past records are actual history snapshots that cannot be reconstructed.
               const historyLimit = lim("history");
               if (finalRecords.length > historyLimit) {
-                finalRecords = finalRecords.slice(-historyLimit);
+                const sorted = [...finalRecords].sort((a, b) => a.id < b.id ? -1 : 1);
+                const pastAndCurrent = sorted.filter(r => r.id <= effectiveNow);
+                const future = sorted.filter(r => r.id > effectiveNow);
+                const keepPast = pastAndCurrent.slice(-historyLimit);
+                const futureSlots = Math.max(0, historyLimit - keepPast.length);
+                finalRecords = [...keepPast, ...future.slice(0, futureSlots)];
               }
               return {
                 ...p,
@@ -5297,6 +5308,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   holdings={holdings}
                   onHoldingsChange={fn => setDashboardState(p => ({ ...p, holdings: fn(p.holdings ?? {}) }))}
                   effectiveNow={effectiveNow}
+                  lastRolledOverMonth={lastRolledOverMonth}
                   isAdmin={isAdmin}
                   stockPriceMap={stockPriceMap}
                   onRolloverTo={monthId => {
