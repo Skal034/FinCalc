@@ -379,13 +379,15 @@ function useGoldData(enabled) {
   return { goldData, goldQuota };
 }
 function useNavData(codes) {
-  const [navMap,   setNavMap]   = useState({});
-  const [navError, setNavError] = useState(false);
+  const [navMap,    setNavMap]    = useState({});
+  const [navError,  setNavError]  = useState(false);
+  const [navLoading, setNavLoading] = useState(false);
   const key = [...codes].sort().join(",");
   useEffect(() => {
     if (!codes.length) return;
     let alive = true;
     setNavError(false);
+    setNavLoading(true);
     Promise.all(codes.map(async code => {
       const cached = navCacheGet(code);
       if (cached) return [code, cached];
@@ -406,6 +408,7 @@ function useNavData(codes) {
       if (!alive) return;
       const failed = results.some(r => r === null);
       if (failed) setNavError(true);
+      setNavLoading(false);
       setNavMap(prev => {
         const next = { ...prev };
         results.forEach(r => { if (r) next[r[0]] = r[1]; });
@@ -414,7 +417,7 @@ function useNavData(codes) {
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { navMap, navError };
+  return { navMap, navError, navLoading };
 }
 
 function useStockData(symbols) {
@@ -2299,9 +2302,24 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
-export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, policyItems = [], policyResults = {} }) {
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, navLoading = false, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, policyItems = [], policyResults = {} }) {
   const n = missedMonths.length;
   const curLabel = monthLabel(effectiveNow ?? currentMonthId());
+
+  // Determine which linked MF scheme codes are required for this rollover.
+  // A code is "required" if at least one active SIP with that scheme has contributions in the missed months.
+  const requiredNavCodes = useMemo(() => {
+    const codes = new Set();
+    for (const item of sipItems) {
+      if (!item.schemeCode || item.mode === "fd" || item.mode === "rd") continue;
+      if (missedMonths.some(m => isActiveInMonth(item, m))) codes.add(item.schemeCode);
+    }
+    return [...codes];
+  }, [sipItems, missedMonths]);
+
+  const pendingNavCodes = requiredNavCodes.filter(code => !navMap[code]);
+  const navPending = navLoading || pendingNavCodes.length > 0;
+  const canConfirm = !navPending;
 
   // EPF / NPS shown separately from regular SIPs
   const retiralContribs = sipItems.filter(item =>
@@ -2588,10 +2606,26 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
           </div>
         )}
 
+        {/* NAV loading indicator — shown when live prices are still being fetched */}
+        {navPending && requiredNavCodes.length > 0 && (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 18, background: "rgba(var(--accent-primary-rgb),0.07)", border: "1px solid rgba(var(--accent-primary-rgb),0.22)", borderRadius: "var(--radius-md)", padding: "10px 14px" }}>
+            <RefreshCw size={14} style={{ flexShrink: 0, color: "var(--accent-primary)", animation: "_fincalc_spin 1.2s linear infinite" }} />
+            <span style={{ fontSize: 12, color: "var(--text-secondary)", flex: 1 }}>
+              Fetching live NAV prices for {requiredNavCodes.length} linked fund{requiredNavCodes.length > 1 ? "s" : ""}
+              {pendingNavCodes.length > 0 && requiredNavCodes.length !== pendingNavCodes.length
+                ? ` — ${pendingNavCodes.length} remaining`
+                : ""
+              }. Rollover will unlock once prices are ready.
+            </span>
+          </div>
+        )}
+
         {/* Actions */}
-        <div style={{ display: "flex", gap: 10, marginTop: 22, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: 10, marginTop: 16, justifyContent: "flex-end" }}>
           <SecondaryButton onClick={onDismiss}>Remind me later</SecondaryButton>
-          <PrimaryButton onClick={handleConfirm}>Complete Rollover</PrimaryButton>
+          <PrimaryButton onClick={handleConfirm} disabled={!canConfirm}>
+            {navPending && requiredNavCodes.length > 0 ? "Waiting for prices..." : "Complete Rollover"}
+          </PrimaryButton>
         </div>
       </div>
     </div>
@@ -4330,7 +4364,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
   const linkedCryptoSymbols = useMemo(() => [...new Set((holdings.cryptos || []).map(c => c.symbol).filter(Boolean))], [holdings.cryptos]);
   const hasGoldHoldings = (holdings.golds || []).length > 0;
-  const { navMap, navError }                               = useNavData(linkedCodes);
+  const { navMap, navError, navLoading }                   = useNavData(linkedCodes);
   const { stockMap: stockPriceMap, stockError, stockQuota } = useStockData(linkedSymbols);
   const { cryptoMap: cryptoPriceMap, cryptoQuota }          = useCryptoData(linkedCryptoSymbols);
   const { goldData, goldQuota }                             = useGoldData(hasGoldHoldings);
@@ -4998,6 +5032,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
           loanItems={loanItems}
           loanResults={loanResults}
           navMap={navMap}
+          navLoading={navLoading}
           monthlyRecords={monthlyRecords}
           holdings={holdings}
           effectiveNow={effectiveNow}
