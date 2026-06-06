@@ -640,34 +640,38 @@ export function AllocationMapCard({ goals, sipItems, holdingItems, stockItems = 
 
       <div ref={containerRef} style={{ position: "relative" }}>
         {/* Two-column layout — SVG is rendered after this so it sits on top */}
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "stretch" }}>
           {/* Sources column */}
-          <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
-            <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>Sources</div>
-            {sources.length === 0 && (
-              <div style={{ color: "var(--text-muted)", fontSize: 12 }}>Add SIPs or holdings to link</div>
-            )}
-            {sources.map(src => (
-              <div key={src.key} ref={el => sourceRefs.current[src.key] = el}
-                style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "7px 10px", fontSize: 11, color: "var(--text-secondary)", fontWeight: 600, display: "flex", alignItems: "center" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</span>
-              </div>
-            ))}
+          <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", padding: "4px 0" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>Sources</div>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
+              {sources.length === 0 && (
+                <div style={{ color: "var(--text-muted)", fontSize: 12 }}>Add SIPs or holdings to link</div>
+              )}
+              {sources.map(src => (
+                <div key={src.key} ref={el => sourceRefs.current[src.key] = el}
+                  style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "7px 10px", fontSize: 11, color: "var(--text-secondary)", fontWeight: 600, display: "flex", alignItems: "center" }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Goals column */}
-          <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
-            <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2, textAlign: "right" }}>Goals</div>
-            {goals.map((goal, gi) => {
-              const col = GOAL_COLORS[gi % GOAL_COLORS.length];
-              return (
-                <div key={goal.id} ref={el => goalRefs.current[goal.id] = el}
-                  onClick={() => onEditGoal(goal)}
-                  style={{ background: col + "18", border: `1.5px solid ${col}44`, borderRadius: "var(--radius-md)", padding: "7px 10px", fontSize: 11, color: "var(--text-primary)", fontWeight: 700, display: "flex", alignItems: "center", cursor: "pointer", justifyContent: "flex-end" }}>
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</span>
-                </div>
-              );
-            })}
+          {/* Goals column — items spread to match the full height of the sources stack */}
+          <div style={{ width: "38%", flexShrink: 0, display: "flex", flexDirection: "column", padding: "4px 0" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10, textAlign: "right" }}>Goals</div>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              {goals.map((goal, gi) => {
+                const col = GOAL_COLORS[gi % GOAL_COLORS.length];
+                return (
+                  <div key={goal.id} ref={el => goalRefs.current[goal.id] = el}
+                    onClick={() => onEditGoal(goal)}
+                    style={{ background: col + "18", border: `1.5px solid ${col}44`, borderRadius: "var(--radius-md)", padding: "7px 10px", fontSize: 11, color: "var(--text-primary)", fontWeight: 700, display: "flex", alignItems: "center", cursor: "pointer", justifyContent: "flex-end" }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal.name}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
