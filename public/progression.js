@@ -13,7 +13,7 @@ const MILESTONES_MAP = Object.fromEntries(MILESTONES.map(m => [m.id, m]));
 // ── Habit definitions ─────────────────────────────────────────────────────────
 export const HABITS = [
   { id: "review_budget",  label: "Review your budget",  description: "Open the monthly summary",  autoTrigger: "overview_tab"  },
-  { id: "log_expenses",   label: "Log expenses",        description: "Log 3+ expenses this week",  autoTrigger: "expense_count" },
+  { id: "log_expenses",   label: "Log expenses",        description: "Add an expense this week",    autoTrigger: "expense_entry" },
   { id: "check_networth", label: "Check net worth",     description: "Visit the Net Worth tab",    autoTrigger: "networth_tab"  },
   { id: "check_goals",    label: "Review a goal",       description: "Visit the Goals tab",        autoTrigger: "goals_tab"     },
 ];

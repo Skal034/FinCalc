@@ -4966,26 +4966,26 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       return { ...p, habits: { ...h, checked: [...h.checked, habitId] } };
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, authLoaded, user]);
+  }, [activeTab, authLoaded, user, habits.weekStart]);
 
-  // ── Auto-tick log_expenses when ≥3 monthly expenses are logged ──────────
-  // Uses currentMonthId() + monthlyRecords from Dashboard scope; selectedRecord
-  // lives inside BudgetSummaryCard and is not accessible here.
+  // ── Auto-tick log_expenses when user manually adds an expense this week ──
+  // Triggered by lastExpenseEntry changing, which only updates in onExpensesChange
+  // when the user explicitly adds an item — not when template expenses are
+  // copied into a new month record.
   useEffect(() => {
     if (!authLoaded || !user) return;
-    const nowMonthId = currentMonthId();
-    const nowRecord  = (monthlyRecords ?? []).find(r => r.id === nowMonthId);
-    if ((nowRecord?.expenses ?? []).length < 3) return;
-    const today      = new Date().toISOString().slice(0, 10);
-    const thisMonday = getISOWeekMonday(today);
+    if (!lastExpenseEntry) return;
+    const today    = new Date().toISOString().slice(0, 10);
+    const thisWeek = getISOWeekMonday(today);
+    if (getISOWeekMonday(lastExpenseEntry) !== thisWeek) return;
     setDashboardState(p => {
       const h = p.habits ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
-      if (h.weekStart !== thisMonday) return p;
+      if (h.weekStart !== thisWeek) return p;
       if (h.checked.includes("log_expenses")) return p;
       return { ...p, habits: { ...h, checked: [...h.checked, "log_expenses"] } };
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoaded, user, dashboardState.monthlyRecords]);
+  }, [authLoaded, user, lastExpenseEntry, habits.weekStart]);
 
   // ── Habit completion toast ───────────────────────────────────────────────
   // Fires when a habit transitions from unchecked → checked in the current week.

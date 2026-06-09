@@ -173,7 +173,7 @@ function ProximityChallenges({ hints }) {
 }
 
 // ── StreakRow ─────────────────────────────────────────────────────────────────
-function StreakRow({ streakDays, expenseStreakWeeks }) {
+function StreakRow({ streakDays, perfectWeekCount = 0 }) {
   return (
     <Card style={{ marginBottom: 14 }}>
       <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)", marginBottom: 12 }}>Active Streaks</div>
@@ -186,10 +186,10 @@ function StreakRow({ streakDays, expenseStreakWeeks }) {
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <BookOpen size={18} color={expenseStreakWeeks >= 4 ? "var(--accent-secondary)" : "var(--text-muted)"} />
+          <Trophy size={18} color={perfectWeekCount >= 4 ? "var(--accent-primary)" : "var(--text-muted)"} />
           <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>{expenseStreakWeeks}</div>
-            <div style={{ fontSize: 10, color: "var(--text-muted)" }}>week expense streak</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>{perfectWeekCount}</div>
+            <div style={{ fontSize: 10, color: "var(--text-muted)" }}>perfect week streak</div>
           </div>
         </div>
       </div>
@@ -367,7 +367,7 @@ export function JourneyTab({
 
   return (
     <>
-      <StreakRow streakDays={streakDays} expenseStreakWeeks={expenseStreakWeeks} />
+      <StreakRow streakDays={streakDays} perfectWeekCount={habits?.perfectWeekCount ?? 0} />
       <HabitBoard habits={habits} onHabitTick={onHabitTick} />
       <ProximityChallenges hints={proximityHints} />
 
