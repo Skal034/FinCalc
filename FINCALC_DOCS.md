@@ -356,9 +356,20 @@ The winning regime (lower tax) is highlighted. Both regimes run in parallel and 
 **Bonus TDS** is computed sequentially (see Tax Calculator section).
 
 **EPF Auto-Instrument**: When salary data exists, an EPF SIP is automatically created with:
-- Monthly = (Employee EPF % + Employer EPF %) × actual basic / 12
-- Return rate = 8.25% (current EPF rate)
+- Monthly = Employer EPF + Employee EPF + VPF (all go into the same EPFO account)
+- Breakup stored as `_empEPFMonthly`, `_empPFMonthly`, `_vpfMonthly` on the instrument (display-only)
+- Return rate = 8.25% (current EPF rate), compounding yearly in March
 - Step-up follows salary growth
+
+**VPF (Voluntary Provident Fund)**:
+- Entered as an annual amount in both salary calculators (Step 2 — Employee Salary Deductions)
+- Deducted from take-home in both regimes (same as mandatory EPF)
+- Old regime: auto-included in ₹1.5L §80C aggregate (alongside GPF and own NPS)
+- New regime: no tax deduction — pure in-hand deduction and retirement investment
+- Folded into the EPF auto-instrument's `monthlySIP` since it goes to the same EPFO account
+- Displayed as a "VPF" chip in the salary card's Monthly Contributions grid
+- Shown as "incl. VPF ₹X/mo" sub-line on the retirals card when non-zero
+- EPF instrument contribution breakup (Employer EPF / Employee EPF / VPF) visible in SIP calculator
 
 **NPS Auto-Instrument**: When NPS is configured in salary:
 - Monthly = employee NPS self + employee 1B contribution + employer NPS
@@ -505,7 +516,7 @@ Gross (before tax) = actualBase + DA + HRA + annualTA + annualOther
 ```
 Tax            = calculateTaxLiabilityNewRegime(taxableIncome)
 After-Tax      = Gross − Tax
-Take-Home      = After-Tax − empPF − empNPS_self − empNPS_1B − profTax − otherCharges
+Take-Home      = After-Tax − empPF − vpf − empNPS_self − empNPS_1B − profTax − otherCharges
 ```
 
 ### 6.2 Old Tax Regime Calculator

@@ -748,13 +748,14 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
           </div>
         ))}
       </div>      {/* Retirement contributions */}
-      {(r.empEPF > 0 || r.empPF > 0 || (r.empNPS ?? 0) > 0) && (<>
+      {(r.empEPF > 0 || r.empPF > 0 || (r.empNPS ?? 0) > 0 || (r.vpf ?? 0) > 0) && (<>
         <div style={{ height:1, background:"var(--row-border)", margin:"4px 0 10px" }} />
         <div style={{ color:"var(--text-muted)", fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Monthly Contributions</div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:6 }}>
           {[
             {label:"Employer EPF", val:r.empEPF/12},
             {label:"Employee PF",  val:r.empPF/12},
+            {label:"VPF",          val:(r.vpf??0)/12},
             {label:"Employer NPS", val:(r.empNPS??0)/12},
           ].filter(x=>x.val>0).map(({label,val})=>(
             <div key={label} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding:"7px 9px" }}>
@@ -1455,6 +1456,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                       <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
                         {cur(item.monthlySIP || 0)}/mo · {item.years ?? 30}yr horizon
                       </div>
+                      {(item._vpfMonthly ?? 0) > 0 && (
+                        <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>
+                          incl. VPF {cur(item._vpfMonthly)}/mo
+                        </div>
+                      )}
                     </div>
                     <div style={{ flexShrink: 0, textAlign: "right" }}>
                       <div style={{ color: accentCol, fontWeight: 800, fontSize: 14 }}>{lakh(currentVal)}</div>

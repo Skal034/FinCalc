@@ -540,6 +540,19 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   {cur(s.monthlySIP || 0)}
                   <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11, marginLeft: 8 }}>locked — set by salary</span>
                 </div>
+                {isEPF && (s._empEPFMonthly > 0 || s._empPFMonthly > 0 || s._vpfMonthly > 0) && (
+                  <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+                    {[
+                      { label: "Employer EPF", val: s._empEPFMonthly },
+                      { label: "Employee EPF", val: s._empPFMonthly  },
+                      { label: "VPF",          val: s._vpfMonthly    },
+                    ].filter(x => (x.val ?? 0) > 0).map(({ label, val }) => (
+                      <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-muted)" }}>
+                        <span>{label}</span><span style={{ fontWeight: 600 }}>{cur(val)}/mo</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <>

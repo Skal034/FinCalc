@@ -23,7 +23,10 @@ function syncAutoInstruments(dashState, constants = {}) {
     : (s.monthlyBasic ?? 0) * 12;
 
   // EPF
-  const monthlyEPF = actualBase * ((s.empEPFp ?? 0) + (s.empPFp ?? 0)) / 100 / 12;
+  const empEPFMonthly = actualBase * (s.empEPFp ?? 0) / 100 / 12;
+  const empPFMonthly  = actualBase * (s.empPFp  ?? 0) / 100 / 12;
+  const vpfMonthly    = (s.vpf ?? 0) / 12;
+  const monthlyEPF    = empEPFMonthly + empPFMonthly + vpfMonthly;
   const existingEPF = (dashState.sip || []).find(i => i.id === "__epf_auto__");
   sip.push({
     lumpsum: 0,
@@ -40,6 +43,9 @@ function syncAutoInstruments(dashState, constants = {}) {
     monthlySIP: monthlyEPF,
     returnRate: constants?.epfRate ?? 8.25,
     compounding: "yearly",
+    _empEPFMonthly: empEPFMonthly,
+    _empPFMonthly:  empPFMonthly,
+    _vpfMonthly:    vpfMonthly,
   });
 
   // NPS

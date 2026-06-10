@@ -314,6 +314,9 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
             <Card>
               <SectionTitle accent={ACCENT}>Employee Salary Deductions</SectionTitle>
               <Input label="Employee PF % of Basic"    value={s.empPFp}       onChange={set("empPFp")}       prefix="" suffix="%" accent={ACCENT} />
+              <Input label="VPF — Voluntary PF (Annual)" value={s.vpf ?? 0} onChange={set("vpf")}
+                hint="voluntary extra into same EPF account · 8.25% p.a. · no upper limit · no §80C benefit in new regime"
+                tip="VPF is deposited into your EPFO account alongside mandatory EPF and earns the same 8.25% p.a. In the new regime it gives no tax deduction — it is a pure in-hand deduction and retirement investment. Combined employee contributions (EPF + VPF) above ₹2.5 lakh/year will have interest taxed." accent={ACCENT} />
               <Input label="Own NPS §80CCD(1) (Annual)" value={s.empNPSSelf ?? 0} onChange={set("empNPSSelf")}
                 hint={`max ₹${Math.round((r.actualBase||0)*0.10/100)*100 || "10% of basic"} · in-hand deduction only (no tax benefit in new regime)`} accent={ACCENT} />
               <Input label="Own NPS §80CCD(1B) (Annual)" value={s.empNPS1B ?? 0} onChange={set("empNPS1B")}
@@ -415,6 +418,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Take-Home</div>
                   <Row label="Income After Tax"     value={lakh(r.incomeAfterTax)} />
                   <Row label="Employee PF"          value={`– ${cur(r.empPF)}`} />
+                  {(r.vpf ?? 0) > 0 && <Row label="VPF (Voluntary PF)" value={`– ${cur(r.vpf)}`} />}
                   {r.nps > 0 && <Row label="Employer NPS §80CCD(2)" value={`– ${cur(r.nps)}`} />}
                   {(r.empNPSSelf ?? 0) > 0 && <Row label="Own NPS §80CCD(1)" value={`– ${cur(r.empNPSSelf)}`} />}
                   {(r.empNPS1B ?? 0) > 0 && <Row label="Own NPS §80CCD(1B)" value={`– ${cur(r.empNPS1B)}`} />}
@@ -429,6 +433,7 @@ function NewTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                     <Row label="Gross Monthly"              value={cur(r.beforeTax / 12)} />
                     <Row label="Income Tax"                 value={`– ${cur(r.monthly.totalTax)}`}          highlight="red" sub />
                     <Row label="Employee PF"                value={`– ${cur(r.empPF / 12)}`}                sub />
+                    {(r.vpf ?? 0) > 0 && <Row label="VPF"                   value={`– ${cur(r.vpf / 12)}`}           sub />}
                     {r.nps > 0       && <Row label="Employer NPS §80CCD(2)"  value={`– ${cur(r.nps / 12)}`}          sub />}
                     {(r.empNPSSelf ?? 0) > 0 && <Row label="Own NPS §80CCD(1)"       value={`– ${cur(r.empNPSSelf / 12)}`}    sub />}
                     {(r.empNPS1B ?? 0) > 0   && <Row label="Own NPS §80CCD(1B)"      value={`– ${cur(r.empNPS1B / 12)}`}     sub />}
