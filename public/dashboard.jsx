@@ -2672,7 +2672,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, lastRolledOverMonth = null, isAdmin, onRolloverTo, onLinkExpense }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, lastRolledOverMonth = null, isAdmin, onRolloverTo, onLinkExpense, onManualExpenseAdded }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -2972,6 +2972,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     if (!labelInput.trim() || !amt || amt <= 0) return;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
     updateSelectedRecord(rec => ({ ...rec, expenses: [...(rec.expenses ?? []), { id, label: labelInput.trim(), amount: amt, isInvestment: addAsInvest, isLoanRepayment: addAsLoanRepay }] }));
+    onManualExpenseAdded?.();
     setLabelInput(""); setRawAmt(""); setAddAsInvest(false); setAddAsLoanRepay(false);
   };
   const addExpense = () => {
@@ -5360,6 +5361,10 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   onLinkExpense={impactData => {
                     setCelebrationData(impactData ?? null);
                   }}
+                  onManualExpenseAdded={() => setDashboardState(p => {
+                    const streakUpdate = updateExpenseStreak(p.lastExpenseEntry, p.expenseStreakWeeks ?? 0);
+                    return { ...p, expenseStreakWeeks: streakUpdate.expenseStreakWeeks, lastExpenseEntry: new Date().toISOString().slice(0, 10) };
+                  })}
                 />
                 {smartAlerts.length > 0 && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 8 }}>
