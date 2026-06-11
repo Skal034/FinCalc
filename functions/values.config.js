@@ -55,6 +55,7 @@ module.exports = {
     npsRate:         10,      // % p.a. — conservative equity NPS return assumption
     vpfRate:         8.25,    // % p.a. — Voluntary PF (tracks EPF rate)
     gpfRate:         8.0,     // % p.a. — Government Provident Fund
+    goldImportDuty:  1.15,    // multiplier — Indian gold import duty (~15%); applied to spot price to get retail INR price
     maxBonuses:      5,       // max bonus entries in tax calculator form
     stdDedNew:       75000,   // standard deduction — new regime (Finance Act 2024)
     rebateLimitNew:  1200000, // Section 87A rebate ceiling — new regime

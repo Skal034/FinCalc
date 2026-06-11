@@ -341,7 +341,7 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
 // Main goal-progress function — exported so dashboard can display summaries
 export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, stockItems, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues = [], goldItems = [], goldData = null, cryptoItems = [], cryptoPriceMap = {}, constants = {}, snapshotNow = new Date()) {
   const GOLD_TROY_TO_GRAM = 31.1035;
-  const GOLD_IMPORT_DUTY  = 1.15;
+  const GOLD_IMPORT_DUTY  = constants?.goldImportDuty ?? 1.15;
   const now = new Date();   // real today — used only for goal time-remaining & corpus inflation
   const nowM = now.getFullYear() * 12 + now.getMonth();
 

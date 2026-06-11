@@ -344,7 +344,6 @@ function useCryptoData(symbols) {
   return { cryptoMap, cryptoQuota };
 }
 const GOLD_TROY_TO_GRAM = 31.1035;
-const GOLD_IMPORT_DUTY  = 1.15;
 function goldCacheGet() {
   try {
     const raw = localStorage.getItem("goldCache");
@@ -1212,7 +1211,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   }, 0);
   const goldsTotal       = (h.golds || []).reduce((sum, g) => {
     if (!goldData?.pricePerOz) return sum;
-    const ppg = (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY;
+    const ppg = (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty;
     return sum + (g.grams || 0) * ppg;
   }, 0);
   const totalAssets     = sipCurrentTotal + stocksTotal + cryptosTotal + goldsTotal + otherAssets;
@@ -1717,11 +1716,11 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
             {(h.golds || []).map(g => {
               const ppg = goldData?.pricePerOz
-                ? (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY
+                ? (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty
                 : null;
               const currentVal = ppg != null ? (g.grams || 0) * ppg : null;
               const goldHist   = priceHistory.gold || [];
-              const gPurityFactor = (g.karat / 24) * GOLD_IMPORT_DUTY;
+              const gPurityFactor = (g.karat / 24) * goldImportDuty;
               const gDelta = goldHist.length >= 2
                 ? (g.grams || 0) * gPurityFactor * (goldHist[1].priceGram24k - goldHist[0].priceGram24k)
                 : null;
@@ -1816,7 +1815,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             {goldData && goldGrams && parseFloat(goldGrams) > 0 && (
               <div style={{ marginTop: 8, padding: "6px 10px", background: "rgba(var(--accent-primary-rgb),0.06)", borderRadius: "var(--radius-sm)", fontSize: 11, color: "var(--text-secondary)" }}>
                 Estimated value: <strong style={{ color: "var(--text-primary)" }}>
-                  {lakh(parseFloat(goldGrams) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (goldKarat / 24) * GOLD_IMPORT_DUTY)}
+                  {lakh(parseFloat(goldGrams) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (goldKarat / 24) * goldImportDuty)}
                 </strong>
                 {" "}(spot ₹{Math.round(goldData.priceGram24k).toLocaleString("en-IN")}/g 24kt · {goldKarat}kt purity · +15% import duty)
               </div>
@@ -2046,7 +2045,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         }, 0);
         const goldHist = priceHistory.gold || [];
         const _goldDelta = goldHist.length < 2 ? 0 : (h.golds || []).reduce((sum, g) => {
-          const purityFactor = (g.karat / 24) * GOLD_IMPORT_DUTY;
+          const purityFactor = (g.karat / 24) * goldImportDuty;
           return sum + (g.grams || 0) * purityFactor * (goldHist[goldHist.length - 1].priceGram24k - goldHist[goldHist.length - 2].priceGram24k);
         }, 0);
         const nwDelta = _navDelta + _stockDelta + _cryptoDelta + _goldDelta;
@@ -4211,7 +4210,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 // ══════════════════════════════════════════════════════════════════════════════
 // WATCHLIST CARD
 // ══════════════════════════════════════════════════════════════════════════════
-function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}, navMap = {}, goldData, priceHistory = {}, priceQuotaExceeded, onWatchlistChange, isMobile, limits }) {
+function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}, navMap = {}, goldData, priceHistory = {}, priceQuotaExceeded, onWatchlistChange, isMobile, limits, goldImportDuty = 1.15 }) {
   const limW = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
 
   const [modalOpen,     setModalOpen]     = useState(false);
@@ -4253,7 +4252,7 @@ function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}
     if (item.type === "stock")  return stockPriceMap[item.symbol]?.priceINR  ?? null;
     if (item.type === "crypto") return cryptoPriceMap[item.symbol]?.priceINR ?? null;
     if (item.type === "mf")     return navMap[item.schemeCode]?.nav           ?? null;
-    if (item.type === "gold")   return goldData?.priceGram24k ? goldData.priceGram24k * GOLD_IMPORT_DUTY : null;
+    if (item.type === "gold")   return goldData?.priceGram24k ? goldData.priceGram24k * goldImportDuty : null;
     return null;
   };
 
@@ -4274,7 +4273,7 @@ function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}
 
   const fmtHistPrice = (entry, type) => {
     if (type === "mf")   return entry.nav         != null ? `NAV ₹${entry.nav.toFixed(4)}`                                         : "—";
-    if (type === "gold") return entry.priceGram24k != null ? `₹${(entry.priceGram24k * GOLD_IMPORT_DUTY).toFixed(2)}/g (24kt)`      : "—";
+    if (type === "gold") return entry.priceGram24k != null ? `₹${(entry.priceGram24k * goldImportDuty).toFixed(2)}/g (24kt)`      : "—";
     return entry.priceINR != null ? `₹${entry.priceINR.toFixed(2)}` : "—";
   };
 
@@ -4345,7 +4344,7 @@ function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}
             {hist.map((entry, i) => {
               const isLatest    = i === hist.length - 1 && hist.length > 1;
               const rawDelta    = entry.delta;
-              const priceDelta  = (isGold && rawDelta != null) ? rawDelta * GOLD_IMPORT_DUTY : rawDelta;
+              const priceDelta  = (isGold && rawDelta != null) ? rawDelta * goldImportDuty : rawDelta;
               return (
                 <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
                   <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
@@ -4651,6 +4650,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // Safe cap getter — admins get Infinity, others read from server-supplied limits
   const lim = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
   const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
+  const goldImportDuty = constants?.goldImportDuty ?? 1.15;
   const [activeTab, setActiveTab] = useState("overview");
   const [dismissedRollover,  setDismissedRollover]  = useState(false);
   const [manualRolloverOpen, setManualRolloverOpen] = useState(false);
@@ -4854,7 +4854,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       if      (item.type === "stock"  && stockPriceMap[item.symbol]?.priceINR)  { price = stockPriceMap[item.symbol].priceINR;                          priceDate = stockPriceMap[item.symbol].date; }
       else if (item.type === "crypto" && cryptoPriceMap[item.symbol]?.priceINR) { price = cryptoPriceMap[item.symbol].priceINR;                         priceDate = cryptoPriceMap[item.symbol].date; }
       else if (item.type === "mf"     && navMap[item.schemeCode]?.nav)           { price = navMap[item.schemeCode].nav;                                  priceDate = navMap[item.schemeCode].date; }
-      else if (item.type === "gold"   && goldData?.priceGram24k)                 { price = goldData.priceGram24k * GOLD_IMPORT_DUTY;                     priceDate = goldData.date; }
+      else if (item.type === "gold"   && goldData?.priceGram24k)                 { price = goldData.priceGram24k * goldImportDuty;                     priceDate = goldData.date; }
       if (price == null) continue;
       const date = priceDate || new Date().toISOString().slice(0, 10);
       const patch = {};
@@ -5060,7 +5060,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     }, 0);
     const goldTotal = (holdings.golds || []).reduce((s, g) => {
       if (!goldData?.pricePerOz) return s;
-      return s + (g.grams || 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY;
+      return s + (g.grams || 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty;
     }, 0);
     const otherAssets = (holdings.items || []).reduce((s, it) => s + (it.amount || 0), 0);
     const totalAssets = sipTotal + stockTotal + cryptoTotal + goldTotal + otherAssets;
@@ -5212,7 +5212,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     holdingByCategory.gold = (holdingByCategory.gold ?? 0) +
       (dashboardState.holdings?.golds ?? []).reduce((s, g) => {
         if (!goldData?.pricePerOz) return s;
-        return s + (g.grams ?? 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * GOLD_IMPORT_DUTY;
+        return s + (g.grams ?? 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty;
       }, 0);
 
     const allLoanItems = dashboardState.loan ?? [];
@@ -6133,6 +6133,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 onWatchlistChange={newList => setDashboardState(p => ({ ...p, watchlist: newList }))}
                 isMobile={isMobile}
                 limits={limits}
+                goldImportDuty={goldImportDuty}
               />
             )}
 

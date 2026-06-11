@@ -4,6 +4,8 @@
 // No React, no browser APIs — just plain Node.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
+const VALUES = require("./values.config");
+
 // ── Fund categories (used for AI prompt building) ────────────────────────────
 const FUND_CATEGORIES = [
   { value: "index",         label: "Index Fund",            risk: "Low-Med"    },
@@ -1031,7 +1033,7 @@ function buildAiPrompt({ newR, oldR, sipItems, swpItems, loanItems, expenseItems
 
   // ── Improved Net Worth ────────────────────────────────────────────────────────
   const GOLD_TROY_TO_GRAM = 31.1035;
-  const GOLD_IMPORT_DUTY  = 1.15;
+  const GOLD_IMPORT_DUTY  = VALUES.constants.goldImportDuty;
   const nwSipCap     = (sipItems  || []).reduce((s, i) => s + (i.lumpsum || 0), 0);
   const nwHoldings   = holdings?.items   || [];
   const nwStocks     = holdings?.stocks  || [];
@@ -1209,7 +1211,7 @@ function buildPortfolioPrompt({ sipItems = [], holdings = {}, bankBalance = 0,
   cryptoPriceMap = {}, goldData = null, newR, oldR, ageGroup, riskAppetite }) {
 
   const fmt = n => `₹${Math.round(n).toLocaleString("en-IN")}`;
-  const GOLD_TROY_TO_GRAM = 31.1035, GOLD_IMPORT_DUTY = 1.15;
+  const GOLD_TROY_TO_GRAM = 31.1035, GOLD_IMPORT_DUTY = VALUES.constants.goldImportDuty;
 
   // ── Classify each sipItem by true instrument type — never default non-MF items to equity ──
   const EQUITY_CATS = new Set(["index","large_cap","mid_cap","small_cap","multi_cap","elss","international"]);
