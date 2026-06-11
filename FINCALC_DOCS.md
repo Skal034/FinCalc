@@ -296,14 +296,12 @@ The dashboard ([dashboard.jsx](public/dashboard.jsx)) is the primary screen afte
 | Tab | Content |
 |---|---|
 | **Overview** | Net worth summary, income vs expenses, cash flow, quick nav tiles |
-| **Income & Tax** | Salary entry, tax regime comparison, bonus TDS, other income |
-| **Investments** | SIP/FD/RD/SWP list, EPF/NPS auto-instruments |
-| **Fixed Deposits** | Subset of investments with FD/RD mode |
-| **Loans** | All loan entries with EMI and outstanding tracking |
-| **Holdings** | Stocks, crypto, gold, property, cash, emergency fund |
+| **Net Worth** | Holdings: stocks, crypto, gold, SIPs, loans, EPF/NPS, goals |
+| **Watchlist** | Track live prices of assets not yet in the portfolio (see §5.9) |
 | **Goals** | Goal progress, funding percentages, projections |
-| **Expenses** | Monthly and yearly expense tracking |
-| **Health Score** | Habit board, milestones, streaks, gamification |
+| **Instruments** | SIP/FD/RD/SWP/loan entries, EPF/NPS auto-instruments |
+| **Tax & Salary** | Salary entry, tax regime comparison, bonus TDS, other income |
+| **Journey** | Habit board, milestones, streaks, gamification |
 
 ### 5.2 Net Worth Calculation
 
@@ -418,6 +416,33 @@ A **"Rollover to current month"** button appears at the top-left of the Overview
 - **Inactive** (greyed out, disabled): once the rollover for the current month is complete (`missedMonths` is empty), remaining inactive until the next calendar month.
 
 Clicking the button sets `manualRolloverOpen = true` and clears `dismissedRollover`, which forces `needsRollover` to `true` and shows the existing `MonthRolloverModal`. No separate flow or component is used — the same modal and confirm/dismiss handlers are reused exactly.
+
+### 5.9 Watchlist
+
+The Watchlist tab (`WatchlistCard` component in [dashboard.jsx](public/dashboard.jsx)) lets users track live prices of assets they are monitoring but do not yet hold in their portfolio.
+
+**Data structure** — stored as `dashboardState.watchlist[]`:
+```javascript
+{
+  id:            string,           // unique id
+  type:          "stock" | "crypto" | "mf" | "gold",
+  symbol?:       string,           // stocks and crypto
+  schemeCode?:   string,           // mutual funds (AMFI code)
+  name:          string,
+  addedAt:       string,           // "YYYY-MM-DD" — date item was added
+  addedPriceINR: number | null,    // price at time of addition; null until first fetch
+}
+```
+
+**Price fetching** — watchlist symbols are merged into the same `useMemo` arrays (`linkedSymbols`, `linkedCryptoSymbols`, `linkedCodes`) as holdings, so they share the same `useStockData` / `useCryptoData` / `useNavData` / `useGoldData` price hooks. No extra API calls or hooks are introduced.
+
+**3-day price history** — the existing price history rotation (`priceHistory.stocks`, `.crypto`, `.nav`, `.gold`) records entries for every symbol returned by the price hooks. Because watchlist symbols are now included in those hooks, history is stored automatically with no additional code.
+
+**`addedPriceINR` backfill** — set to `null` on add; filled by a `useEffect` that watches the price maps and patches the first non-null price for any item that still has `null`. This ensures the "change since added" comparison is always anchored to the actual market price at time of addition, not a stale cached value.
+
+**Tier limits** — `watchlistCount` in [functions/values.config.js](functions/values.config.js): free 10, pro/admin 30. Exposed via `/api/me` and read client-side with `lim("watchlistCount")`.
+
+**Duplicate prevention** — same `symbol` / `schemeCode` / gold type cannot be added twice. Only 1 gold entry is allowed (single global 24kt/gram price feed).
 
 ---
 

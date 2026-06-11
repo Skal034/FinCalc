@@ -31,7 +31,7 @@ import AIInsightsCard from "./ai-insights.jsx";
 import TabInsightCard from "./tab-insights.jsx";
 import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass, RefreshCw } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass, RefreshCw, Bookmark } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
 import { HELP } from "./help-content";
 import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth } from "./calc-engine.js";
@@ -273,14 +273,14 @@ function usePersistentToggle(key, defaultValue = false) {
   return [val, toggle];
 }
 
-// ── NAV live-data hook — 12 h localStorage cache per scheme code ─────────────
-const NAV_TTL = 12 * 60 * 60 * 1000;
+// ── Price hooks — 24 h localStorage cache for all asset types ────────────────
+const PRICE_CACHE_TTL = 24 * 60 * 60 * 1000;
 function navCacheGet(code) {
   try {
     const raw = localStorage.getItem(`navCache_${code}`);
     if (!raw) return null;
     const e = JSON.parse(raw);
-    if (Date.now() - e.fetchedAt > NAV_TTL) return null;
+    if (Date.now() - e.fetchedAt > PRICE_CACHE_TTL) return null;
     return e;
   } catch { return null; }
 }
@@ -292,20 +292,19 @@ function stockCacheGet(symbol) {
     const raw = localStorage.getItem(`stockCache_${symbol}`);
     if (!raw) return null;
     const e = JSON.parse(raw);
-    if (Date.now() - e.fetchedAt > NAV_TTL) return null;
+    if (Date.now() - e.fetchedAt > PRICE_CACHE_TTL) return null;
     return e;
   } catch { return null; }
 }
 function stockCacheSet(symbol, entry) {
   try { localStorage.setItem(`stockCache_${symbol}`, JSON.stringify({ ...entry, fetchedAt: Date.now() })); } catch {}
 }
-const CRYPTO_CACHE_TTL = 24 * 60 * 60 * 1000; // 1 price fetch per day
 function cryptoCacheGet(symbol) {
   try {
     const raw = localStorage.getItem(`cryptoCache_${symbol}`);
     if (!raw) return null;
     const e = JSON.parse(raw);
-    if (Date.now() - e.fetchedAt > CRYPTO_CACHE_TTL) return null;
+    if (Date.now() - e.fetchedAt > PRICE_CACHE_TTL) return null;
     return e;
   } catch { return null; }
 }
@@ -344,7 +343,6 @@ function useCryptoData(symbols) {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return { cryptoMap, cryptoQuota };
 }
-const GOLD_CACHE_TTL    = 24 * 60 * 60 * 1000;
 const GOLD_TROY_TO_GRAM = 31.1035;
 const GOLD_IMPORT_DUTY  = 1.15;
 function goldCacheGet() {
@@ -352,7 +350,7 @@ function goldCacheGet() {
     const raw = localStorage.getItem("goldCache");
     if (!raw) return null;
     const e = JSON.parse(raw);
-    if (Date.now() - e.fetchedAt > GOLD_CACHE_TTL) return null;
+    if (Date.now() - e.fetchedAt > PRICE_CACHE_TTL) return null;
     return e;
   } catch { return null; }
 }
@@ -4211,15 +4209,407 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// WATCHLIST CARD
+// ══════════════════════════════════════════════════════════════════════════════
+function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}, navMap = {}, goldData, priceHistory = {}, priceQuotaExceeded, onWatchlistChange, isMobile, limits }) {
+  const limW = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
+
+  const [modalOpen,     setModalOpen]     = useState(false);
+  const [modalType,     setModalType]     = useState("stock");
+  const [stockSearch,   setStockSearch]   = useState(null); // { query, loading, results }
+  const [mfSearch,      setMfSearch]      = useState(null);
+  const [selCrypto,     setSelCrypto]     = useState("");
+  const [customCrypto,  setCustomCrypto]  = useState("");
+  const [addError,      setAddError]      = useState("");
+  const stockTimer = useRef(null);
+  const mfTimer    = useRef(null);
+
+  const openModal = () => { setModalOpen(true); setAddError(""); setStockSearch(null); setMfSearch(null); setSelCrypto(""); setCustomCrypto(""); };
+  const closeModal = () => { setModalOpen(false); setAddError(""); setStockSearch(null); setMfSearch(null); };
+
+  const addItem = (item) => {
+    const max = limW("watchlistCount");
+    if (watchlist.length >= max) { setAddError(`Watchlist limit reached (${max} items). Upgrade to Pro for more.`); return; }
+    const isDupe = watchlist.some(w =>
+      (w.symbol    && w.symbol    === item.symbol)    ||
+      (w.schemeCode && w.schemeCode === item.schemeCode) ||
+      (w.type === "gold" && item.type === "gold")
+    );
+    if (isDupe) { setAddError("This item is already in your watchlist."); return; }
+    onWatchlistChange([...watchlist, {
+      ...item,
+      id:           Date.now().toString(36) + Math.random().toString(36).slice(2),
+      addedAt:      new Date().toISOString().slice(0, 10),
+      addedPriceINR: null,
+      allTimeHigh:  null,
+      allTimeLow:   null,
+    }]);
+    closeModal();
+  };
+
+  const removeItem = (id) => onWatchlistChange(watchlist.filter(w => w.id !== id));
+
+  const getCurrentPrice = (item) => {
+    if (item.type === "stock")  return stockPriceMap[item.symbol]?.priceINR  ?? null;
+    if (item.type === "crypto") return cryptoPriceMap[item.symbol]?.priceINR ?? null;
+    if (item.type === "mf")     return navMap[item.schemeCode]?.nav           ?? null;
+    if (item.type === "gold")   return goldData?.priceGram24k ? goldData.priceGram24k * GOLD_IMPORT_DUTY : null;
+    return null;
+  };
+
+  const getHistory = (item) => {
+    if (item.type === "stock")  return (priceHistory.stocks || {})[item.symbol]    || [];
+    if (item.type === "crypto") return (priceHistory.crypto || {})[item.symbol]    || [];
+    if (item.type === "mf")     return (priceHistory.nav    || {})[item.schemeCode] || [];
+    if (item.type === "gold")   return priceHistory.gold || [];
+    return [];
+  };
+
+  const fmtPrice = (price, type) => {
+    if (price == null) return "—";
+    if (type === "mf")   return `₹${price.toFixed(4)}`;
+    if (type === "gold") return `₹${price.toFixed(2)}/g`;
+    return lakh(price);
+  };
+
+  const fmtHistPrice = (entry, type) => {
+    if (type === "mf")   return entry.nav         != null ? `NAV ₹${entry.nav.toFixed(4)}`                                         : "—";
+    if (type === "gold") return entry.priceGram24k != null ? `₹${(entry.priceGram24k * GOLD_IMPORT_DUTY).toFixed(2)}/g (24kt)`      : "—";
+    return entry.priceINR != null ? `₹${entry.priceINR.toFixed(2)}` : "—";
+  };
+
+  const itemCard = (item) => {
+    const currentPrice = getCurrentPrice(item);
+    const hist         = getHistory(item);
+    const changeINR    = (currentPrice != null && item.addedPriceINR != null) ? currentPrice - item.addedPriceINR : null;
+    const changePct    = (changeINR != null && item.addedPriceINR > 0) ? (changeINR / item.addedPriceINR) * 100 : null;
+    const isMF         = item.type === "mf";
+    const isGold       = item.type === "gold";
+    const decimals     = isMF ? 4 : 2;
+
+    return (
+      <div key={item.id} style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderLeft: "3px solid var(--accent-primary)", borderRadius: "var(--radius-md)", padding: "10px 12px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 13 }}>{item.name}</span>
+              {item.symbol   && <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{item.symbol}</span>}
+              {item.exchange && <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>{item.exchange}</span>}
+              {isGold        && <span style={{ background: "rgba(var(--accent-primary-rgb),0.12)", color: "var(--accent-primary)", fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-md)" }}>per gram · incl. 15% duty</span>}
+            </div>
+            <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+              Added {item.addedAt}
+              {item.addedPriceINR != null && <> · was {fmtPrice(item.addedPriceINR, item.type)}</>}
+            </div>
+            {changeINR != null && (
+              <div style={{ fontSize: 11, marginTop: 2, color: changeINR >= 0 ? C_GRN : C_RED, fontWeight: 600 }}>
+                {changeINR >= 0 ? "+" : "−"}₹{Math.abs(changeINR).toFixed(decimals)}
+                {changePct != null && <> ({changePct >= 0 ? "+" : ""}{changePct.toFixed(1)}%)</>}
+                <span style={{ color: "var(--text-muted)", fontWeight: 400 }}> since added</span>
+              </div>
+            )}
+          </div>
+          <div style={{ flexShrink: 0, textAlign: "right" }}>
+            <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{fmtPrice(currentPrice, item.type)}</div>
+            {currentPrice != null && <div style={{ color: "var(--text-muted)", fontSize: 10 }}>live</div>}
+          </div>
+          <RemovePill onClick={() => removeItem(item.id)} />
+        </div>
+        {/* Gold: 22kt and 18kt prices */}
+        {isGold && currentPrice != null && (
+          <div style={{ marginTop: 6, display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>22kt: <strong>₹{(currentPrice * 22 / 24).toFixed(2)}/g</strong></span>
+            <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>18kt: <strong>₹{(currentPrice * 18 / 24).toFixed(2)}/g</strong></span>
+          </div>
+        )}
+        {/* All-time high / low */}
+        {(item.allTimeHigh || item.allTimeLow) && (
+          <div style={{ marginTop: 5, display: "flex", gap: 12, flexWrap: "wrap" }}>
+            {item.allTimeHigh && (
+              <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
+                ATH: <span style={{ color: C_GRN, fontWeight: 700 }}>{fmtPrice(item.allTimeHigh.price, item.type)}</span>
+                {item.allTimeHigh.date && <span style={{ color: "var(--text-faint)" }}> · {fmtHistDate(item.allTimeHigh.date)}</span>}
+              </span>
+            )}
+            {item.allTimeLow && (
+              <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
+                ATL: <span style={{ color: C_RED, fontWeight: 700 }}>{fmtPrice(item.allTimeLow.price, item.type)}</span>
+                {item.allTimeLow.date && <span style={{ color: "var(--text-faint)" }}> · {fmtHistDate(item.allTimeLow.date)}</span>}
+              </span>
+            )}
+          </div>
+        )}
+        {/* 3-day price history */}
+        {hist.length > 0 && (
+          <div style={{ marginTop: 7, borderTop: "1px solid var(--row-border)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 2 }}>
+            {hist.map((entry, i) => {
+              const isLatest    = i === hist.length - 1 && hist.length > 1;
+              const rawDelta    = entry.delta;
+              const priceDelta  = (isGold && rawDelta != null) ? rawDelta * GOLD_IMPORT_DUTY : rawDelta;
+              return (
+                <div key={entry.date} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
+                  <span style={{ minWidth: 78, color: "var(--text-faint)", fontWeight: 600 }}>
+                    {fmtHistDate(entry.date)}{isLatest && <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}> · now</span>}
+                  </span>
+                  <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>{fmtHistPrice(entry, item.type)}</span>
+                  {priceDelta != null && (
+                    <span style={{ color: priceDelta >= 0 ? C_GRN : C_RED, fontWeight: 700 }}>
+                      {priceDelta >= 0 ? "+" : "−"}₹{Math.abs(priceDelta).toFixed(decimals)}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const stocks = watchlist.filter(w => w.type === "stock");
+  const mfs    = watchlist.filter(w => w.type === "mf");
+  const cryptos = watchlist.filter(w => w.type === "crypto");
+  const golds  = watchlist.filter(w => w.type === "gold");
+
+  const sectionLabel = (text) => (
+    <div style={{ fontWeight: 700, fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>{text}</div>
+  );
+
+  const doMFSearch = (q) => {
+    clearTimeout(mfTimer.current);
+    if (!q.trim()) { setMfSearch(p => p && ({ ...p, loading: false, results: [] })); return; }
+    setMfSearch(p => p && ({ ...p, loading: true }));
+    mfTimer.current = setTimeout(async () => {
+      try {
+        const res  = await fetch(`/api/mf/search?q=${encodeURIComponent(q.trim())}`);
+        const data = await res.json();
+        setMfSearch(p => p && ({ ...p, loading: false, results: Array.isArray(data) ? data.slice(0, 8) : [] }));
+      } catch { setMfSearch(p => p && ({ ...p, loading: false, results: [] })); }
+    }, 400);
+  };
+
+  const inputStyle = { width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "9px 10px", outline: "none", boxSizing: "border-box" };
+  const resultBtnStyle = { width: "100%", textAlign: "left", padding: "9px 12px", background: "var(--card-bg-subtle)", border: "none", borderBottom: "1px solid var(--row-border)", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16, animation: "fadeSlideUp 0.18s ease" }}>
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+        <div>
+          <div style={{ fontWeight: 800, fontSize: 17, color: "var(--text-primary)", marginBottom: 4 }}>Watchlist</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 12 }}>Track prices of assets you want to monitor without adding them to your portfolio.</div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
+          <PrimaryButton onClick={openModal} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Plus size={13} /> Add
+          </PrimaryButton>
+          <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{watchlist.length}/{limW("watchlistCount") === Infinity ? "∞" : limW("watchlistCount")} items</div>
+        </div>
+      </div>
+
+      {priceQuotaExceeded && (
+        <div style={{ background: "rgba(var(--accent-warning-rgb),0.08)", border: "1px solid var(--color-orange)", borderRadius: "var(--radius-md)", padding: "8px 12px", fontSize: 12, color: "var(--text-muted)" }}>
+          Daily price lookup limit reached. Showing last cached prices.
+        </div>
+      )}
+
+      {watchlist.length === 0 && (
+        <Card>
+          <div style={{ padding: "32px 16px", textAlign: "center" }}>
+            <Bookmark size={28} style={{ color: "var(--text-muted)", marginBottom: 12, opacity: 0.5 }} />
+            <div style={{ color: "var(--text-secondary)", fontSize: 14, fontWeight: 700, marginBottom: 6 }}>Your watchlist is empty</div>
+            <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 16, maxWidth: 300, margin: "0 auto 16px" }}>Add stocks, mutual funds, crypto, or gold to track live prices and changes over time.</div>
+            <PrimaryButton onClick={openModal} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Plus size={13} /> Add your first item
+            </PrimaryButton>
+          </div>
+        </Card>
+      )}
+
+      {stocks.length > 0 && (
+        <Card>
+          {sectionLabel("Stocks & ETFs")}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{stocks.map(itemCard)}</div>
+        </Card>
+      )}
+
+      {mfs.length > 0 && (
+        <Card>
+          {sectionLabel("Mutual Funds")}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{mfs.map(itemCard)}</div>
+        </Card>
+      )}
+
+      {cryptos.length > 0 && (
+        <Card>
+          {sectionLabel("Crypto")}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{cryptos.map(itemCard)}</div>
+        </Card>
+      )}
+
+      {golds.length > 0 && (
+        <Card>
+          {sectionLabel("Gold")}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{golds.map(itemCard)}</div>
+        </Card>
+      )}
+
+      {/* ── Add Modal ── */}
+      {modalOpen && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9990, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+          onClick={e => { if (e.target === e.currentTarget) closeModal(); }}>
+          <div style={{ background: "var(--card-bg)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-lg)", padding: "24px", width: 420, maxWidth: "100%", maxHeight: "80vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.28)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+              <div style={{ fontWeight: 800, fontSize: 15, color: "var(--text-primary)" }}>Add to Watchlist</div>
+              <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", display: "flex", alignItems: "center", padding: 4 }}><X size={16} /></button>
+            </div>
+
+            {/* Type selector */}
+            <div style={{ display: "flex", gap: 3, marginBottom: 18, background: "var(--card-bg-subtle)", borderRadius: "var(--radius-md)", padding: 4 }}>
+              {[
+                { id: "stock", label: "Stock" },
+                { id: "mf",    label: "Mutual Fund" },
+                { id: "crypto",label: "Crypto" },
+                { id: "gold",  label: "Gold" },
+              ].map(t => (
+                <button key={t.id} onClick={() => { setModalType(t.id); setAddError(""); setStockSearch(null); setMfSearch(null); setSelCrypto(""); setCustomCrypto(""); }}
+                  style={{ flex: 1, padding: "6px 4px", fontSize: isMobile ? 10 : 11, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "none", cursor: "pointer", whiteSpace: "nowrap",
+                    background: modalType === t.id ? "var(--accent-primary)" : "transparent",
+                    color: modalType === t.id ? "var(--button-text)" : "var(--text-secondary)",
+                    transition: "background 0.15s, color 0.15s" }}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Stock search */}
+            {modalType === "stock" && (
+              <div>
+                <input
+                  placeholder="Search by name or symbol (e.g. Infosys, INFY)"
+                  style={inputStyle}
+                  value={stockSearch?.query ?? ""}
+                  onChange={e => {
+                    const q = e.target.value;
+                    setStockSearch({ query: q, loading: false, results: [] });
+                    doStockSearch(q, setStockSearch, stockTimer);
+                  }}
+                  autoFocus
+                />
+                {stockSearch?.loading && <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 6 }}>Searching…</div>}
+                {(stockSearch?.results || []).length > 0 && (
+                  <div style={{ marginTop: 6, border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>
+                    {stockSearch.results.map(r => (
+                      <button key={r.symbol} onClick={() => addItem({ type: "stock", symbol: r.symbol, name: r.name, exchange: r.exchange })} style={resultBtnStyle}>
+                        <span style={{ fontWeight: 700, fontSize: 12, color: "var(--text-primary)", flexShrink: 0 }}>{r.symbol}</span>
+                        <span style={{ fontSize: 11, color: "var(--text-muted)", flex: 1 }}>{r.name}</span>
+                        {r.exchange && <span style={{ fontSize: 10, color: "var(--accent-primary)", fontWeight: 700, flexShrink: 0 }}>{r.exchange}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {stockSearch?.query && !stockSearch.loading && (stockSearch.results || []).length === 0 && (
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 6 }}>No results found.</div>
+                )}
+              </div>
+            )}
+
+            {/* MF search */}
+            {modalType === "mf" && (
+              <div>
+                <input
+                  placeholder="Search by fund name (e.g. Axis Bluechip)"
+                  style={inputStyle}
+                  value={mfSearch?.query ?? ""}
+                  onChange={e => {
+                    const q = e.target.value;
+                    setMfSearch({ query: q, loading: false, results: [] });
+                    doMFSearch(q);
+                  }}
+                  autoFocus
+                />
+                {mfSearch?.loading && <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 6 }}>Searching…</div>}
+                {(mfSearch?.results || []).length > 0 && (
+                  <div style={{ marginTop: 6, border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", overflow: "hidden", maxHeight: 260, overflowY: "auto" }}>
+                    {mfSearch.results.map(r => (
+                      <button key={r.schemeCode} onClick={() => addItem({ type: "mf", schemeCode: String(r.schemeCode), name: r.schemeName })} style={{ ...resultBtnStyle, display: "block" }}>
+                        <div style={{ fontWeight: 600, fontSize: 12, color: "var(--text-primary)" }}>{r.schemeName}</div>
+                        <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 2 }}>Code: {r.schemeCode}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {mfSearch?.query && !mfSearch.loading && (mfSearch.results || []).length === 0 && (
+                  <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 6 }}>No results found.</div>
+                )}
+              </div>
+            )}
+
+            {/* Crypto */}
+            {modalType === "crypto" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <select value={selCrypto} onChange={e => { setSelCrypto(e.target.value); setCustomCrypto(""); setAddError(""); }}
+                  style={{ background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: selCrypto ? "var(--text-primary)" : "var(--text-muted)", fontSize: 12, fontWeight: 600, padding: "9px 10px", outline: "none" }}>
+                  <option value="">Select a cryptocurrency…</option>
+                  {COMMON_CRYPTOS.map(c => <option key={c.symbol} value={c.symbol}>{c.name} ({c.symbol})</option>)}
+                  <option value="other">Other (enter symbol manually)</option>
+                </select>
+                {selCrypto === "other" && (
+                  <input placeholder="Symbol (e.g. SHIB, PEPE)" value={customCrypto}
+                    onChange={e => setCustomCrypto(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                    style={inputStyle} autoFocus />
+                )}
+                {selCrypto && selCrypto !== "other" && (
+                  <PrimaryButton onClick={() => {
+                    const c = COMMON_CRYPTOS.find(x => x.symbol === selCrypto);
+                    addItem({ type: "crypto", symbol: selCrypto, name: c?.name ?? selCrypto });
+                  }}>Add {selCrypto}</PrimaryButton>
+                )}
+                {selCrypto === "other" && customCrypto.trim().length > 0 && (
+                  <PrimaryButton onClick={() => addItem({ type: "crypto", symbol: customCrypto.trim(), name: customCrypto.trim() })}>
+                    Add {customCrypto.trim()}
+                  </PrimaryButton>
+                )}
+              </div>
+            )}
+
+            {/* Gold */}
+            {modalType === "gold" && (
+              <div>
+                {golds.length > 0 ? (
+                  <div style={{ color: "var(--text-muted)", fontSize: 12, padding: "8px 0" }}>
+                    Gold is already in your watchlist. Only one gold price tracker is needed since all gold tracks the same 24kt/gram price.
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ color: "var(--text-secondary)", fontSize: 12, marginBottom: 14, lineHeight: 1.5 }}>
+                      Tracks the live 24kt gold price per gram in INR (goldapi.io, includes import duty premium). Shared with the Net Worth gold price feed.
+                    </div>
+                    <PrimaryButton onClick={() => addItem({ type: "gold", name: "Gold" })}>Add Gold Tracker</PrimaryButton>
+                  </>
+                )}
+              </div>
+            )}
+
+            {addError && <div style={{ color: "var(--accent-danger)", fontSize: 12, marginTop: 10 }}>{addError}</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // MAIN DASHBOARD PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 const DASH_TABS = [
-  { id: "overview",     label: "Overview",     Icon: LayoutDashboard },
-  { id: "networth",     label: "Net Worth",    Icon: BarChart2       },
-  { id: "goals",        label: "Goals",        Icon: Target          },
-  { id: "instruments",  label: "Instruments",  Icon: Layers          },
-  { id: "tax",          label: "Tax & Salary", Icon: Calculator      },
-  { id: "progress",     label: "Journey",      Icon: Compass         },
+  { id: "overview",    label: "Overview",     Icon: LayoutDashboard },
+  { id: "networth",    label: "Net Worth",    Icon: BarChart2       },
+  { id: "watchlist",   label: "Watchlist",    Icon: Bookmark        },
+  { id: "goals",       label: "Goals",        Icon: Target          },
+  { id: "instruments", label: "Instruments",  Icon: Layers          },
+  { id: "tax",         label: "Tax & Salary", Icon: Calculator      },
+  { id: "progress",    label: "Journey",      Icon: Compass         },
 ];
 
 function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, onGenerate }) {
@@ -4267,7 +4657,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, rolloverSnoozedAt = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, rolloverSnoozedAt = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null, watchlist = [] } = dashboardState;
   const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
   const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, savingsAbove10: 0, savingsAbove20: 0, savingsAbove30: 0, emiBelow30: 0, emergencyAbove3m: 0, emergencyAbove6m: 0, emergencyAbove12m: 0, lastMonthId: null, lastConsecutiveUpdateMonth: null };
   const policyItems = dashboardState.policy ?? [];
@@ -4366,11 +4756,15 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // Policy handlers
   const removePolicy = id  => setDashboardState(p => ({ ...p, policy: (p.policy || []).filter(i => i.id !== id) }));
   const renamePolicy = (id, name) => setDashboardState(p => ({ ...p, policy: (p.policy || []).map(i => i.id === id ? { ...i, name } : i) }));
-  // Collect unique codes/symbols for live price fetching
-  const linkedCodes   = useMemo(() => [...new Set(sipItems.map(i => i.schemeCode).filter(Boolean))], [sipItems]);
-  const linkedSymbols = useMemo(() => [...new Set((holdings.stocks || []).map(s => s.symbol).filter(Boolean))], [holdings.stocks]);
-  const linkedCryptoSymbols = useMemo(() => [...new Set((holdings.cryptos || []).map(c => c.symbol).filter(Boolean))], [holdings.cryptos]);
-  const hasGoldHoldings = (holdings.golds || []).length > 0;
+  // Collect unique codes/symbols for live price fetching (holdings + watchlist)
+  const watchlistStockSymbols  = useMemo(() => (watchlist||[]).filter(w=>w.type==="stock").map(w=>w.symbol).filter(Boolean),    [watchlist]);
+  const watchlistCryptoSymbols = useMemo(() => (watchlist||[]).filter(w=>w.type==="crypto").map(w=>w.symbol).filter(Boolean),   [watchlist]);
+  const watchlistMFCodes       = useMemo(() => (watchlist||[]).filter(w=>w.type==="mf").map(w=>w.schemeCode).filter(Boolean),   [watchlist]);
+  const hasGoldWatch           = (watchlist||[]).some(w => w.type === "gold");
+  const linkedCodes            = useMemo(() => [...new Set([...sipItems.map(i=>i.schemeCode), ...watchlistMFCodes].filter(Boolean))],                                   [sipItems, watchlistMFCodes]);
+  const linkedSymbols          = useMemo(() => [...new Set([...(holdings.stocks||[]).map(s=>s.symbol), ...watchlistStockSymbols].filter(Boolean))],                     [holdings.stocks, watchlistStockSymbols]);
+  const linkedCryptoSymbols    = useMemo(() => [...new Set([...(holdings.cryptos||[]).map(c=>c.symbol), ...watchlistCryptoSymbols].filter(Boolean))],                   [holdings.cryptos, watchlistCryptoSymbols]);
+  const hasGoldHoldings        = (holdings.golds || []).length > 0 || hasGoldWatch;
   const { navMap, navError, navLoading }                   = useNavData(linkedCodes);
   const { stockMap: stockPriceMap, stockError, stockQuota } = useStockData(linkedSymbols);
   const { cryptoMap: cryptoPriceMap, cryptoQuota }          = useCryptoData(linkedCryptoSymbols);
@@ -4447,6 +4841,35 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       return { ...prev, priceHistory: { nav: newNavHist, stocks: newStockHist, crypto: newCryptoHist, gold: newGoldHist } };
     });
   }, [navMap, stockPriceMap, cryptoPriceMap, goldData, authLoaded, user]);
+
+  // ── Backfill addedPriceINR and update all-time high/low for watchlist items ──
+  // Gold prices include 15% import duty to match India market reality.
+  useEffect(() => {
+    const items = watchlist || [];
+    if (!items.length) return;
+    const updates = {};
+    for (const item of items) {
+      let price = null;
+      let priceDate = null;
+      if      (item.type === "stock"  && stockPriceMap[item.symbol]?.priceINR)  { price = stockPriceMap[item.symbol].priceINR;                          priceDate = stockPriceMap[item.symbol].date; }
+      else if (item.type === "crypto" && cryptoPriceMap[item.symbol]?.priceINR) { price = cryptoPriceMap[item.symbol].priceINR;                         priceDate = cryptoPriceMap[item.symbol].date; }
+      else if (item.type === "mf"     && navMap[item.schemeCode]?.nav)           { price = navMap[item.schemeCode].nav;                                  priceDate = navMap[item.schemeCode].date; }
+      else if (item.type === "gold"   && goldData?.priceGram24k)                 { price = goldData.priceGram24k * GOLD_IMPORT_DUTY;                     priceDate = goldData.date; }
+      if (price == null) continue;
+      const date = priceDate || new Date().toISOString().slice(0, 10);
+      const patch = {};
+      if (item.addedPriceINR == null)                                                  patch.addedPriceINR = price;
+      if (!item.allTimeHigh || price > item.allTimeHigh.price)                         patch.allTimeHigh   = { price, date };
+      if (!item.allTimeLow  || price < item.allTimeLow.price)                          patch.allTimeLow    = { price, date };
+      if (Object.keys(patch).length) updates[item.id] = patch;
+    }
+    if (!Object.keys(updates).length) return;
+    setDashboardState(p => ({
+      ...p,
+      watchlist: (p.watchlist||[]).map(w => updates[w.id] ? { ...w, ...updates[w.id] } : w),
+    }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockPriceMap, cryptoPriceMap, navMap, goldData]);
 
   // Auto-apply past/current one-time SIP extras into item.units / item.lumpsum.
   // Runs when navMap loads (covers linked SIPs) and when sipItems changes (covers
@@ -5695,6 +6118,22 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   onRiskChange={v => setDashboardState(p => ({ ...p, riskAppetite: v }))}
                 />
               </>
+            )}
+
+            {/* ── Watchlist tab ────────────────────────────────────────────── */}
+            {activeTab === "watchlist" && (
+              <WatchlistCard
+                watchlist={watchlist}
+                stockPriceMap={stockPriceMap}
+                cryptoPriceMap={cryptoPriceMap}
+                navMap={navMap}
+                goldData={goldData}
+                priceHistory={priceHistory}
+                priceQuotaExceeded={priceQuotaExceeded}
+                onWatchlistChange={newList => setDashboardState(p => ({ ...p, watchlist: newList }))}
+                isMobile={isMobile}
+                limits={limits}
+              />
             )}
 
             {/* ── Journey tab ──────────────────────────────────────────────── */}

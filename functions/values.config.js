@@ -6,46 +6,49 @@
 // Admin limits are enforced the same way as pro/free — no bypasses.
 module.exports = {
   free: {
-    sip:         6,   // SIP / FD / RD items
-    loan:        2,   // loan entries
-    swp:         2,   // SWP entries
-    policy:      2,   // insurance policy entries
-    goal:        2,   // financial goals
-    stock:       5,   // stock / ETF holdings
-    crypto:      2,   // crypto holdings
-    aiPerHour:   1,   // AI insight calls per rolling hour
-    aiPerMonth:  10,  // AI insight calls per calendar month
-    reports:     1,   // PDF financial reports per calendar month
-    history:     12,  // months of monthly-records history kept
-    pricePerDay: 20,  // live price API calls (stock/crypto/gold) per calendar day
+    sip:            6,   // SIP / FD / RD items
+    loan:           2,   // loan entries
+    swp:            2,   // SWP entries
+    policy:         2,   // insurance policy entries
+    goal:           2,   // financial goals
+    stock:          5,   // stock / ETF holdings
+    crypto:         2,   // crypto holdings
+    aiPerHour:      1,   // AI insight calls per rolling hour
+    aiPerMonth:     10,  // AI insight calls per calendar month
+    reports:        1,   // PDF financial reports per calendar month
+    history:        12,  // months of monthly-records history kept
+    pricePerDay:    20,  // live price API calls (stock/crypto/gold) per calendar day
+    watchlistCount: 10,  // watchlist items (stocks, MF, crypto, gold)
   },
   pro: {
-    sip:         50,
-    loan:        50,
-    swp:         50,
-    policy:      50,
-    goal:        20,
-    stock:       100,
-    crypto:      15,
-    aiPerHour:   10,
-    aiPerMonth:  50,
-    reports:     10,
-    history:     12,
-    pricePerDay: 100,
+    sip:            50,
+    loan:           50,
+    swp:            50,
+    policy:         50,
+    goal:           20,
+    stock:          100,
+    crypto:         15,
+    aiPerHour:      10,
+    aiPerMonth:     50,
+    reports:        10,
+    history:        12,
+    pricePerDay:    100,
+    watchlistCount: 30,
   },
   admin: {
-    sip:         50,
-    loan:        50,
-    swp:         50,
-    policy:      50,
-    goal:        20,
-    stock:       100,
-    crypto:      15,
-    aiPerHour:   10,
-    aiPerMonth:  50,
-    reports:     10,
-    history:     12,
-    pricePerDay: 100,
+    sip:            50,
+    loan:           50,
+    swp:            50,
+    policy:         50,
+    goal:           20,
+    stock:          100,
+    crypto:         15,
+    aiPerHour:      10,
+    aiPerMonth:     50,
+    reports:        10,
+    history:        12,
+    pricePerDay:    100,
+    watchlistCount: 30,
   },
   constants: {
     epfRate:         8.25,    // % p.a. — EPF interest rate (EPFO notified, FY 2023-24)
