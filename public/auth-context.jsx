@@ -504,10 +504,13 @@ export function AuthProvider({ children, onStatesLoaded }) {
   const [authLoaded,  setAuthLoaded]  = useState(false);
   const [cryptoPhase, setCryptoPhase] = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
-  const [isAdmin,     setIsAdmin]     = useState(false);
-  const [isPro,       setIsPro]       = useState(false);
-  const [limits,      setLimits]      = useState(null); // null → admin bypass (Infinity for all caps)
-  const [constants,   setConstants]   = useState(null); // financial constants from /api/me
+  const [isAdmin,       setIsAdmin]       = useState(false);
+  const [isPro,         setIsPro]         = useState(false);
+  const [proExpiresAt,  setProExpiresAt]  = useState(null); // ISO string or null
+  const [proPlan,       setProPlan]       = useState(null); // { pricePaise, priceINR, durationDays }
+  const [limits,        setLimits]        = useState(null); // null → admin bypass (Infinity for all caps)
+  const [tierLimits,    setTierLimits]    = useState(null); // { free: {...}, pro: {...} } — for plan comparison page
+  const [constants,     setConstants]     = useState(null); // financial constants from /api/me
   const [usage,       setUsage]       = useState(null); // { sip, loan, swp, policy, goal, stock, crypto, reports } — set by Dashboard
   const [saveError,   setSaveError]   = useState(null); // shown as transient toast
   const [loadError,   setLoadError]   = useState(null); // shown inside the loading overlay
@@ -595,7 +598,10 @@ export function AuthProvider({ children, onStatesLoaded }) {
       const admin = !!me?.isAdmin;
       setIsAdmin(admin);
       setIsPro(admin || !!me?.isPro); // admin always implies pro
+      setProExpiresAt(me?.proExpiresAt ?? null);
+      setProPlan(me?.proPlan ?? null);
       setLimits(me?.limits ?? null);
+      setTierLimits(me?.tierLimits ?? null);
       setConstants(me?.constants ?? null);
     }).catch(() => {});
     try {
@@ -646,6 +652,22 @@ export function AuthProvider({ children, onStatesLoaded }) {
     return unsub;
   }, [loadUserState]);
 
+  // ── Refresh pro status without full page reload (called after payment) ───
+  const refreshProStatus = useCallback(async () => {
+    if (!userRef.current) return;
+    try {
+      const me = await apiFetch("/api/me?nocache=1");
+      const admin = !!me?.isAdmin;
+      setIsAdmin(admin);
+      setIsPro(admin || !!me?.isPro);
+      setProExpiresAt(me?.proExpiresAt ?? null);
+      setProPlan(me?.proPlan ?? null);
+      setLimits(me?.limits ?? null);
+      setTierLimits(me?.tierLimits ?? null);
+      setConstants(me?.constants ?? null);
+    } catch {}
+  }, []);
+
   // ── Sign in / sign out ────────────────────────────────────────────────────
   const login  = useCallback(() => signInWithPopup(auth, googleProvider), []);
   const logout = useCallback(() => signOut(auth), []);
@@ -675,7 +697,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
   }, [showSaveError]);
 
   return (
-    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, limits, constants, usage, setUsage, dataLoading }}>
+    <AuthContext.Provider value={{ user, authLoaded, login, logout, saveStates, isAdmin, isPro, proExpiresAt, proPlan, limits, tierLimits, constants, usage, setUsage, dataLoading, refreshProStatus }}>
       {(!authLoaded || (dataLoading && !cryptoPhase) || !!loadError) && (
         <LoadingOverlay
           error={loadError}

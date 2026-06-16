@@ -48,6 +48,9 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 const GEMINI_API_KEY     = defineSecret("GEMINI_API_KEY");
 const CRYPTO_NINJAS_KEY  = defineSecret("CRYPTO_NINJAS_KEY");
 const GOLD_API_KEY       = defineSecret("GOLD_API_KEY");
+const RAZORPAY_KEY_ID       = defineSecret("RAZORPAY_KEY_ID");
+const RAZORPAY_KEY_SECRET   = defineSecret("RAZORPAY_KEY_SECRET");
+const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
 
 // ── Application values (edit functions/values.config.js — no code changes needed) ──
 const VALUES = require("./values.config");
@@ -77,20 +80,30 @@ async function isAdminUid(uid) {
   return _adminCache.uids.has(uid);
 }
 
-// ── Pro list (Firestore config/pro → { uids: ["uid1", ...] }) ─────────────────
-// Same 5-minute cache pattern as admin list.
-// To upgrade a user: add their UID to config/pro via the Firebase console.
-let _proCache = { uids: new Set(), fetchedAt: 0 };
-async function isProUid(uid) {
-  const now = Date.now();
-  if (now - _proCache.fetchedAt < 5 * 60 * 1000) return _proCache.uids.has(uid);
+// ── Pro access (Firestore proAccess/{uid} → { expiresAt, grantedAt, lastPaymentId }) ──
+// Per-uid cache: avoids loading all pro users on every request.
+// To manually grant Pro: create proAccess/{uid} with expiresAt set to a future ISO date.
+const _proCache = new Map(); // uid → { expiresAt: number (ms), fetchedAt: number (ms) }
+const PRO_CACHE_TTL    = 30 * 1000; // 30s — short window so multi-instance stale cache clears quickly
+const PRO_DURATION_MS  = VALUES.proPlan.durationDays * 24 * 60 * 60 * 1000;
+
+async function getProExpiry(uid, skipCache = false) {
+  const now    = Date.now();
+  const cached = _proCache.get(uid);
+  if (!skipCache && cached && now - cached.fetchedAt < PRO_CACHE_TTL) return cached.expiresAt;
   try {
-    const snap = await db.collection("config").doc("pro").get();
-    _proCache = { uids: new Set(snap.exists ? (snap.data().uids || []) : []), fetchedAt: now };
+    const snap      = await db.collection("proAccess").doc(uid).get();
+    const expiresAt = snap.exists ? new Date(snap.data().expiresAt).getTime() : 0;
+    _proCache.set(uid, { expiresAt, fetchedAt: now });
+    return expiresAt;
   } catch (err) {
-    console.error("Could not refresh pro list:", err);
+    console.error("Could not refresh pro status:", err);
+    return cached?.expiresAt ?? 0;
   }
-  return _proCache.uids.has(uid);
+}
+
+async function isProUid(uid) {
+  return (await getProExpiry(uid)) > Date.now();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -108,6 +121,70 @@ const CORS_ALLOWED = (origin, callback) => {
   callback(ok ? null : new Error("CORS: origin not allowed"), ok);
 };
 app.use(cors({ origin: CORS_ALLOWED, credentials: true }));
+
+// ── Razorpay webhook — MUST precede express.json() to receive the raw body ───
+// Razorpay calls this directly; it is not protected by verifyAuth.
+// Signature is verified using RAZORPAY_WEBHOOK_SECRET (set in Firebase Secret Manager).
+// Handles payment.captured as a fallback when the client-side verify-payment call
+// cannot complete (network drop, browser crash after payment).
+app.post("/api/razorpay/webhook", express.raw({ type: "*/*" }), async (req, res) => {
+  const crypto        = require("crypto");
+  const signature     = req.headers["x-razorpay-signature"];
+  const webhookSecret = RAZORPAY_WEBHOOK_SECRET.value() || process.env.RAZORPAY_WEBHOOK_SECRET;
+
+  if (!signature || !webhookSecret) {
+    console.warn("Webhook: missing signature header or secret not configured");
+    return res.status(400).json({ error: "Webhook not configured" });
+  }
+
+  const expected = crypto.createHmac("sha256", webhookSecret)
+    .update(req.body)
+    .digest("hex");
+  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) {
+    console.warn("Webhook: signature mismatch");
+    return res.status(400).json({ error: "Invalid webhook signature" });
+  }
+
+  let event;
+  try { event = JSON.parse(req.body.toString()); }
+  catch { return res.status(400).json({ error: "Invalid JSON payload" }); }
+
+  // Acknowledge events we don't handle — Razorpay expects a 200
+  if (event.event !== "payment.captured") return res.json({ received: true });
+
+  const payment   = event.payload?.payment?.entity;
+  const paymentId = payment?.id;
+  const uid       = payment?.notes?.uid;
+
+  if (!paymentId || !uid) {
+    console.error("Webhook payment.captured: missing paymentId or uid in notes", { paymentId, uid });
+    return res.status(400).json({ error: "Missing payment id or uid" });
+  }
+
+  try {
+    const now     = Date.now();
+    const proRef  = db.collection("proAccess").doc(uid);
+    const usedRef = db.collection("usedPayments").doc(paymentId);
+    let   expiresAt;
+
+    await db.runTransaction(async t => {
+      const [proSnap, usedSnap] = await Promise.all([t.get(proRef), t.get(usedRef)]);
+      if (usedSnap.exists) return; // already applied by verify-payment — idempotent
+      const current = proSnap.exists ? new Date(proSnap.data().expiresAt).getTime() : 0;
+      const base    = current > now ? current : now;
+      expiresAt     = new Date(base + PRO_DURATION_MS).toISOString();
+      t.set(usedRef, { uid, usedAt: new Date(now).toISOString(), source: "webhook" });
+      t.set(proRef,  { expiresAt, grantedAt: new Date(now).toISOString(), lastPaymentId: paymentId }, { merge: true });
+    });
+
+    if (expiresAt) _proCache.delete(uid);
+    res.json({ received: true });
+  } catch (err) {
+    console.error("Webhook payment.captured error:", err);
+    res.status(500).json({ error: "Pro activation failed" }); // 500 triggers Razorpay retry
+  }
+});
+
 app.use(express.json({ limit: "256kb" }));
 
 // ── Input validation ──────────────────────────────────────────────────────────
@@ -196,9 +273,12 @@ async function verifyAuth(req, res, next) {
   const idToken = header.slice(7);
   try {
     const decoded = await admin.auth().verifyIdToken(idToken);
-    req.uid       = decoded.uid;
-    req.isAdmin   = await isAdminUid(decoded.uid);
-    req.isPro     = req.isAdmin || await isProUid(decoded.uid); // admin always implies pro
+    req.uid          = decoded.uid;
+    req.isAdmin      = await isAdminUid(decoded.uid);
+    const skipProCache = req.query?.nocache === "1";
+    const proExpiry  = req.isAdmin ? Infinity : await getProExpiry(decoded.uid, skipProCache);
+    req.isPro        = req.isAdmin || proExpiry > Date.now();
+    req.proExpiresAt = req.isAdmin ? null : (proExpiry > 0 ? new Date(proExpiry).toISOString() : null);
     next();
   } catch (err) {
     console.error("verifyIdToken error:", err.message);
@@ -480,7 +560,8 @@ app.get("/api/mf/search", async (req, res) => {
 app.get("/api/me", verifyAuth, (req, res) => {
   // Admin users get limits: null → frontend treats all caps as Infinity
   const limits = req.isAdmin ? VALUES.admin : req.isPro ? VALUES.pro : VALUES.free;
-  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, limits, constants: VALUES.constants });
+  const { pricePaise: _, ...clientProPlan } = VALUES.proPlan; // strip server-only pricePaise
+  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, proExpiresAt: req.proExpiresAt, limits, constants: VALUES.constants, proPlan: clientProPlan, tierLimits: { free: VALUES.free, pro: VALUES.pro } });
 });
 
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {
@@ -588,12 +669,103 @@ app.post("/api/state/reset", verifyAuth, async (req, res) => {
   }
 });
 
+// ── Razorpay payment endpoints ────────────────────────────────────────────────
+const PRO_AMOUNT_PAISE = VALUES.proPlan.pricePaise;
+
+// Simple in-memory rate limit: max 3 create-order calls per uid per 10 minutes.
+const _orderRateLimit = new Map(); // uid → { count, windowStart }
+function checkOrderRateLimit(uid) {
+  const now    = Date.now();
+  const window = 10 * 60 * 1000;
+  const entry  = _orderRateLimit.get(uid) || { count: 0, windowStart: now };
+  if (now - entry.windowStart > window) { entry.count = 0; entry.windowStart = now; }
+  if (entry.count >= 3) return false;
+  entry.count++;
+  _orderRateLimit.set(uid, entry);
+  return true;
+}
+
+app.post("/api/razorpay/create-order", verifyAuth, async (req, res) => {
+  if (req.isAdmin) {
+    return res.status(400).json({ error: "Admins have Pro access by default" });
+  }
+  if (!checkOrderRateLimit(req.uid)) {
+    return res.status(429).json({ error: "Too many payment attempts. Please wait a few minutes." });
+  }
+  try {
+    const Razorpay = require("razorpay");
+    const keyId     = RAZORPAY_KEY_ID.value()     || process.env.RAZORPAY_KEY_ID;
+    const keySecret = RAZORPAY_KEY_SECRET.value() || process.env.RAZORPAY_KEY_SECRET;
+    const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const order = await rzp.orders.create({
+      amount:   PRO_AMOUNT_PAISE,
+      currency: "INR",
+      receipt:  `pro_${req.uid.slice(-10)}_${Date.now().toString(36)}`,
+      notes:    { uid: req.uid }, // used by webhook to identify user when client can't call verify-payment
+    });
+    res.json({ order_id: order.id, amount: order.amount, currency: order.currency });
+  } catch (err) {
+    console.error("POST /api/razorpay/create-order error:", err.message || err);
+    res.status(500).json({ error: "Failed to create payment order" });
+  }
+});
+
+app.post("/api/razorpay/verify-payment", verifyAuth, async (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ error: "Missing payment verification fields" });
+  }
+
+  // ── Signature verification — proves Razorpay processed this exact payment ────
+  const crypto    = require("crypto");
+  const keySecret = RAZORPAY_KEY_SECRET.value() || process.env.RAZORPAY_KEY_SECRET;
+  const expected  = crypto
+    .createHmac("sha256", keySecret)
+    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+    .digest("hex");
+  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpay_signature))) {
+    console.warn("Razorpay signature mismatch — uid:", req.uid, "order:", razorpay_order_id);
+    return res.status(400).json({ error: "Payment verification failed — signature mismatch" });
+  }
+
+  try {
+    // ── Replay protection + race-safe grant — all in one transaction ─────────
+    const now        = Date.now();
+    const proRef     = db.collection("proAccess").doc(req.uid);
+    const usedRef    = db.collection("usedPayments").doc(razorpay_payment_id);
+    let   expiresAt;
+
+    await db.runTransaction(async t => {
+      const [proSnap, usedSnap] = await Promise.all([t.get(proRef), t.get(usedRef)]);
+
+      // Reject replayed payment IDs
+      if (usedSnap.exists) throw Object.assign(new Error("already_used"), { status: 409 });
+
+      const current = proSnap.exists ? new Date(proSnap.data().expiresAt).getTime() : 0;
+      const base    = current > now ? current : now;
+      expiresAt     = new Date(base + PRO_DURATION_MS).toISOString();
+
+      t.set(usedRef, { uid: req.uid, usedAt: new Date(now).toISOString() });
+      t.set(proRef,  { expiresAt, grantedAt: new Date(now).toISOString(), lastPaymentId: razorpay_payment_id }, { merge: true });
+    });
+
+    _proCache.delete(req.uid);
+    res.json({ success: true, expiresAt });
+  } catch (err) {
+    if (err.message === "already_used") {
+      return res.status(409).json({ error: "This payment has already been applied." });
+    }
+    console.error("POST /api/razorpay/verify-payment error:", err);
+    res.status(500).json({ error: "Payment verified but Pro activation failed — contact support" });
+  }
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Export as Firebase Cloud Function v2
 // ─────────────────────────────────────────────────────────────────────────────
 exports.api = onRequest(
   {
-    secrets:  [GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY],
+    secrets:  [GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET],
     cors:     true,
     region:   "us-central1",
     invoker:  "public",

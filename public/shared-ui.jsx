@@ -10,8 +10,9 @@ import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider } from "./firebase-config";
 import { useAuth } from "./auth-context";
 import { useIsMobile } from "./use-mobile";
-import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target, Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase, BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign, Calendar, Gift, HeartPulse, Car, BookOpen, Mail } from "lucide-react";
+import { AlertTriangle, Check, Calculator, Delete, Copy, X, BarChart3, TextCursorInput, Pencil, Plus, ChevronDown, ChevronUp, ChevronRight, Pen, Info, AlertOctagon, CheckCircle2, Lightbulb, Menu, ReceiptIndianRupee, Shield, Zap, Trophy, Flame, Award, Heart, Sparkles, CheckCircle, TrendingUp, PieChart, ShieldCheck, Star, Target, Sunrise, RefreshCw, ArrowDownCircle, Lock, FileText, Briefcase, BarChart2, Home, Cpu, Umbrella, ArrowRight, FileDown, DollarSign, Calendar, Gift, HeartPulse, Car, BookOpen, Mail, Crown } from "lucide-react";
 import { MILESTONES, HABITS } from "./progression.js";
+import { useRazorpayCheckout } from "./razorpay-checkout.jsx";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 export const inr = n =>
@@ -1139,7 +1140,8 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
   const [user,         setUser]         = useState(undefined);
   const navigate = useNavigate();
   const { canInstall, install } = usePWAInstall();
-  const { isAdmin, isPro, limits, usage } = useAuth();
+  const { isAdmin, isPro, proExpiresAt, proPlan, limits, usage, refreshProStatus } = useAuth();
+  const { initiateCheckout, loading: renewLoading } = useRazorpayCheckout({ onSuccess: () => refreshProStatus() });
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => setUser(u ?? null));
@@ -1213,9 +1215,15 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
               <img src={user.photoURL} referrerPolicy="no-referrer" alt="" style={{ width:28, height:28, borderRadius:"50%", flexShrink:0 }} />
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13, fontWeight:700, color:"var(--text-primary)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.displayName}</div>
-                <div style={{ display:"flex", gap:5, marginTop:3 }}>
+                <div style={{ display:"flex", gap:5, marginTop:3, flexWrap:"wrap", alignItems:"center" }}>
                   {isAdmin && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.6, color:"var(--button-text)", background:"var(--color-orange)", borderRadius:"var(--radius-full)", padding:"1px 6px", lineHeight:1.6 }}>ADMIN</span>}
                   {!isAdmin && isPro && <span style={{ fontSize:9, fontWeight:800, letterSpacing:0.6, color:"var(--button-text)", background:"var(--accent-primary)", borderRadius:"var(--radius-full)", padding:"1px 6px", lineHeight:1.6 }}>PRO</span>}
+                  {!isAdmin && isPro && proExpiresAt && (() => {
+                    const exp      = new Date(proExpiresAt);
+                    const daysLeft = Math.ceil((exp - Date.now()) / 86_400_000);
+                    const soon     = daysLeft <= 7;
+                    return <span style={{ fontSize:9, fontWeight: soon ? 700 : 500, color: soon ? "var(--color-orange)" : "var(--text-faint)" }}>until {exp.toLocaleDateString("en-IN", { day:"numeric", month:"short" })}</span>;
+                  })()}
                   {!isAdmin && !isPro && <span style={{ fontSize:9, fontWeight:600, color:"var(--text-faint)", letterSpacing:0.4 }}>Free plan</span>}
                 </div>
               </div>
@@ -1264,13 +1272,34 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
                     );
                   })}
                   {!isPro && (
-                    <div style={{ marginTop:4, paddingTop:10, borderTop:"1px solid var(--row-border)", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+                    <button
+                      onClick={() => { navigate("/plans"); close(); }}
+                      style={{ marginTop:4, paddingTop:10, borderTop:"1px solid var(--row-border)", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, background:"none", border:"none", cursor:"pointer", padding:"10px 0 0 0", width:"100%", textAlign:"left" }}
+                    >
                       <span style={{ fontSize:11, color:"var(--text-secondary)", lineHeight:1.5 }}>
                         Upgrade to <strong style={{ color:"var(--accent-primary)" }}>Pro</strong> for higher limits on all features.
                       </span>
                       <ArrowRight size={14} color="var(--accent-primary)" style={{ flexShrink:0 }} />
-                    </div>
+                    </button>
                   )}
+                  {isPro && !isAdmin && proExpiresAt && (() => {
+                    const daysLeft = Math.ceil((new Date(proExpiresAt) - Date.now()) / 86_400_000);
+                    if (daysLeft > 7) return null;
+                    return (
+                      <div style={{ marginTop:4, paddingTop:10, borderTop:"1px solid var(--row-border)" }}>
+                        <div style={{ fontSize:11, color:"var(--color-orange)", fontWeight:600, marginBottom:8 }}>
+                          Pro expires in {daysLeft <= 0 ? "less than a day" : `${daysLeft} day${daysLeft === 1 ? "" : "s"}`}
+                        </div>
+                        <button
+                          onClick={() => initiateCheckout()}
+                          disabled={renewLoading}
+                          style={{ width:"100%", padding:"9px 0", borderRadius:"var(--radius-md)", border:"1px solid var(--color-orange)", background:"transparent", color:"var(--color-orange)", fontWeight:700, fontSize:12, cursor: renewLoading ? "not-allowed" : "pointer", opacity: renewLoading ? 0.7 : 1 }}
+                        >
+                          {renewLoading ? "Processing..." : `Renew Pro — ₹${proPlan?.priceINR ?? 99}`}
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -1279,6 +1308,12 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
           {/* Resources */}
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
             <div style={{ fontSize:10, fontWeight:700, letterSpacing:0.8, textTransform:"uppercase", color:"var(--text-muted)", marginBottom:2 }}>Resources</div>
+            <button onClick={() => { navigate("/plans"); close(); }}
+              style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
+              <Crown size={18} />
+              Plans &amp; Pricing
+              <span style={{ marginLeft:"auto", color:"var(--text-muted)" }}><ChevronRight size={18} /></span>
+            </button>
             <button onClick={() => { navigate("/learn"); close(); }}
               style={{ width:"100%", display:"flex", alignItems:"center", gap:10, background:"var(--chip-bg)", border:"1px solid var(--card-border)", borderRadius:"var(--radius-md)", padding:"11px 14px", cursor:"pointer", fontSize:13, fontWeight:600, color:"var(--text-secondary)", textAlign:"left" }}>
               <ReceiptIndianRupee size={18} />
@@ -1401,20 +1436,40 @@ export function SmartTip({ type = "tip", children, style }) {
 
 // UPGRADE PROMPT — shown inline when a tier limit is hit ──────────────────────
 export function UpgradePrompt({ feature, freeLimit, proLimit }) {
+  const { user, proPlan, refreshProStatus } = useAuth();
+  const price    = proPlan?.priceINR     ?? 99;
+  const duration = proPlan?.durationDays ?? 30;
+  const { initiateCheckout, loading, error } = useRazorpayCheckout({
+    onSuccess: () => refreshProStatus(),
+  });
   const limitText = freeLimit === Infinity ? "" : ` (${freeLimit} on Free, ${proLimit} on Pro)`;
   return (
     <div style={{
-      display: "flex", alignItems: "center", gap: 8, padding: "7px 11px",
+      display: "flex", alignItems: "flex-start", gap: 8, padding: "7px 11px",
       background: "rgba(var(--accent-primary-rgb),0.07)",
       border: "1px solid rgba(var(--accent-primary-rgb),0.22)",
-      borderRadius: "var(--radius-md)", marginTop: 6,
+      borderRadius: "var(--radius-md)", marginTop: 6, flexDirection: "column",
     }}>
-      <span style={{ fontSize: 11, color: "var(--text-secondary)", flex: 1, lineHeight: 1.5 }}>
-        Free limit reached for {feature}{limitText}. Upgrade to Pro for higher limits.
-      </span>
-      <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-primary)", whiteSpace: "nowrap" }}>
-        Pro →
-      </span>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
+        <span style={{ fontSize: 11, color: "var(--text-secondary)", flex: 1, lineHeight: 1.5 }}>
+          Free limit reached for {feature}{limitText}. Get Pro for {duration} days at <strong>₹{price}</strong> — no subscription, pay only when you need it.
+        </span>
+        <button
+          onClick={() => initiateCheckout({ name: user?.displayName || "", email: user?.email || "" })}
+          disabled={loading}
+          style={{
+            fontSize: 11, fontWeight: 700, color: "var(--button-text)",
+            background: loading ? "var(--text-muted)" : "var(--accent-primary)",
+            border: "none", borderRadius: "var(--radius-md)", padding: "4px 10px",
+            cursor: loading ? "not-allowed" : "pointer", whiteSpace: "nowrap", flexShrink: 0,
+          }}
+        >
+          {loading ? "Processing..." : `Get Pro — ₹${price}`}
+        </button>
+      </div>
+      {error && (
+        <span style={{ fontSize: 10, color: "var(--danger)", lineHeight: 1.4 }}>{error}</span>
+      )}
     </div>
   );
 }

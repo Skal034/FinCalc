@@ -21,19 +21,19 @@ module.exports = {
     watchlistCount: 10,  // watchlist items (stocks, MF, crypto, gold)
   },
   pro: {
-    sip:            50,
-    loan:           50,
-    swp:            50,
-    policy:         50,
-    goal:           20,
-    stock:          100,
-    crypto:         15,
-    aiPerHour:      10,
-    aiPerMonth:     50,
-    reports:        10,
+    sip:            25,
+    loan:           10,
+    swp:            10,
+    policy:         10,
+    goal:           5,
+    stock:          50,
+    crypto:         5,
+    aiPerHour:      3,
+    aiPerMonth:     20,
+    reports:        5,
     history:        12,
     pricePerDay:    100,
-    watchlistCount: 30,
+    watchlistCount: 20,
   },
   admin: {
     sip:            50,
@@ -49,6 +49,11 @@ module.exports = {
     history:        12,
     pricePerDay:    100,
     watchlistCount: 30,
+  },
+  proPlan: {
+    pricePaise:   9900, // Razorpay order amount in paise (100 paise = ₹1)
+    priceINR:     99,   // display price in rupees
+    durationDays: 30,   // access duration granted per payment
   },
   constants: {
     epfRate:         8.25,    // % p.a. — EPF interest rate (EPFO notified, FY 2023-24)

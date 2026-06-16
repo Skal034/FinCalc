@@ -97,6 +97,7 @@ import LoanCalculator               from "./loan-calculator";
 import ReturnsCalculator            from "./returns-calculator";
 import LearnPage                    from "./learn-page";
 import TermsPage                    from "./terms-page";
+import PlansPage                    from "./plans";
 import Dashboard, { DashboardHeroCard } from "./dashboard";
 import { NameInputModal }            from "./name-input-modal";
 import { analytics }                 from "./firebase-config";
@@ -1083,6 +1084,7 @@ function AppInner({ states, setters }) {
         })()} />
         <Route path="/learn" element={<LearnPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/plans" element={<PlansPage />} />
         <Route path="/" element={
           <LandingPage
             onNavigate={id => {
