@@ -405,6 +405,7 @@ FodyWeavers.xsd
 !.vscode/*.code-snippets
 .github/
 .firebase/
+dist/
 
 # Local History for Visual Studio Code
 .history/
