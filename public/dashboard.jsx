@@ -1153,13 +1153,18 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] } }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, limits }) {
   // Use last rolled-over month as the reference date so auto-calculated values
   // (RD/FD balances, loan remaining) stay in sync with rollover-based items.
   // Fall back to current date only for new users (lastRolledOverMonth === null/undefined).
   const now = lastRolledOverMonth ? new Date(lastRolledOverMonth + "-01") : new Date();
-  const h   = holdings ?? { items: [] };
-  const upd = fn => onHoldingsChange(fn(h));
+  const h      = holdings ?? { items: [] };
+  const upd    = fn => onHoldingsChange(fn(h));
+  const limH   = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
+  const fmtLimH = (key) => limH(key) === Infinity ? "∞" : limH(key);
+  const limMsgH = (count, key) => count > limH(key)
+    ? `${count} items preserved from your Pro plan — free limit is ${fmtLimH(key)}. Upgrade to add more.`
+    : `Maximum ${fmtLimH(key)} reached — upgrade or remove one to add more`;
   const [labelInput,   setLabelInput]   = useState("");
   const [rawAmt,       setRawAmt]       = useState("");
   const [holdCat,      setHoldCat]      = useState("savings");
@@ -1228,7 +1233,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     setLabelInput(""); setRawAmt(""); setHoldCat("savings");
   };
   const addCrypto = () => {
-    if ((holdings.cryptos || []).length >= lim("crypto")) return;
+    if ((holdings.cryptos || []).length >= limH("crypto")) return;
     const sym = (cryptoSymbol === "custom" ? cryptoCustomSymbol : cryptoSymbol).trim().toUpperCase();
     if (!sym) return;
     const units = parseFloat(cryptoUnits);
@@ -1248,7 +1253,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const runStockSearch = query => doStockSearch(query, setStockSearch, stockSearchTimer);
 
   const addStock = () => {
-    if ((holdings.stocks || []).length >= lim("stock")) return;
+    if ((holdings.stocks || []).length >= limH("stock")) return;
     if (!pendingStock?.symbol) return;
     const units = parseInt(stockUnits, 10) || 0;
     if (!units) return;
@@ -1643,11 +1648,21 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
         </div>
       )}
       {/* Add stock: search → pick → enter units + optional avg cost */}
-      {!pendingStock && !stockSearch && (
-        <AddItemButton onClick={() => setStockSearch({ query: "", results: [], loading: false })} style={{ marginBottom: 4 }}>
-          + Add Stock / ETF
-        </AddItemButton>
-      )}
+      {(holdings.stocks || []).length >= limH("stock") ? (
+        <>
+          <AddItemButton disabled style={{ marginBottom: 4 }}
+            title={limMsgH((holdings.stocks||[]).length, "stock")}>
+            Stock / ETF ({(holdings.stocks||[]).length}/{fmtLimH("stock")} full)
+          </AddItemButton>
+          <UpgradePrompt feature="stocks" freeLimit={limH("stock")} proLimit={50} />
+        </>
+      ) : (
+        <>
+        {!pendingStock && !stockSearch && (
+          <AddItemButton onClick={() => setStockSearch({ query: "", results: [], loading: false })} style={{ marginBottom: 4 }}>
+            + Add Stock / ETF
+          </AddItemButton>
+        )}
       {stockSearch && !pendingStock && (
         <div style={{ marginBottom: 10 }}>
           <input autoFocus type="text" placeholder="Search by name or symbol (e.g. INFY, Apple…)"
@@ -1702,6 +1717,8 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             </SecondaryButton>
           </div>
         </div>
+      )}
+        </>
       )}
       </>}
 
@@ -1900,7 +1917,15 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             {(h.cryptos || []).length > 1 && <KVRow label="Total Crypto Value" value={lakh(cryptosTotal)} col="var(--text-primary)" />}
           </div>
         )}
-        {!showCryptoForm ? (
+        {(h.cryptos || []).length >= limH("crypto") ? (
+          <>
+            <AddItemButton disabled style={{ marginBottom: 4 }}
+              title={limMsgH((h.cryptos||[]).length, "crypto")}>
+              Crypto ({(h.cryptos||[]).length}/{fmtLimH("crypto")} full)
+            </AddItemButton>
+            <UpgradePrompt feature="crypto" freeLimit={limH("crypto")} proLimit={5} />
+          </>
+        ) : !showCryptoForm ? (
           <AddItemButton onClick={() => setShowCryptoForm(true)} style={{ marginBottom: 4 }}>+ Add Crypto</AddItemButton>
         ) : (
           <div style={{ background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", marginBottom: 10, padding: "10px 12px" }}>
@@ -4399,7 +4424,15 @@ function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}
           <div style={{ color: "var(--text-muted)", fontSize: 12 }}>Track prices of assets you want to monitor without adding them to your portfolio.</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-          <PrimaryButton onClick={openModal} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <PrimaryButton
+            onClick={watchlist.length >= limW("watchlistCount") ? undefined : openModal}
+            disabled={watchlist.length >= limW("watchlistCount")}
+            title={watchlist.length >= limW("watchlistCount")
+              ? (watchlist.length > limW("watchlistCount")
+                ? `${watchlist.length} items preserved from your Pro plan — free limit is ${limW("watchlistCount")}. Upgrade to add more.`
+                : `Maximum ${limW("watchlistCount")} reached — upgrade to add more.`)
+              : undefined}
+            style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <Plus size={13} /> Add
           </PrimaryButton>
           <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{watchlist.length}/{limW("watchlistCount") === Infinity ? "∞" : limW("watchlistCount")} items</div>
@@ -4650,6 +4683,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   // Safe cap getter — admins get Infinity, others read from server-supplied limits
   const lim = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
   const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
+  const limMsg = (count, key) => count > lim(key)
+    ? `${count} items preserved from your Pro plan — free limit is ${fmtLim(key)}. Upgrade to add more.`
+    : `Maximum ${fmtLim(key)} reached — upgrade or remove one to add more`;
   const goldImportDuty = constants?.goldImportDuty ?? 1.15;
   const [activeTab, setActiveTab] = useState("overview");
   const [dismissedRollover,  setDismissedRollover]  = useState(false);
@@ -5852,6 +5888,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   effectiveNow={effectiveNow}
                   lastRolledOverMonth={lastRolledOverMonth}
                   priceHistory={priceHistory}
+                  limits={limits}
                 />
               </>
             )}
@@ -5916,7 +5953,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 <BlockLabel>Investments — SIP / FD / RD ({sipItems.length}/{fmtLim("sip")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
                   <button onClick={() => sipItems.length < lim("sip") && onAddSip?.()} disabled={sipItems.length >= lim("sip")}
-                    title={sipItems.length >= lim("sip") ? `Maximum ${fmtLim("sip")} reached — remove one to add more` : undefined}
+                    title={sipItems.length >= lim("sip") ? limMsg(sipItems.length, "sip") : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
                       cursor: sipItems.length >= lim("sip") ? "not-allowed" : "pointer",
                       background: sipItems.length >= lim("sip") ? "var(--chip-bg)" : "var(--accent-primary)",
@@ -5946,7 +5983,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 <BlockLabel>SWP Withdrawals ({swpItems.length}/{fmtLim("swp")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
                   <button onClick={() => swpItems.length < lim("swp") && onAddSwp?.()} disabled={swpItems.length >= lim("swp")}
-                    title={swpItems.length >= lim("swp") ? `Maximum ${fmtLim("swp")} reached — remove one to add more` : undefined}
+                    title={swpItems.length >= lim("swp") ? limMsg(swpItems.length, "swp") : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
                       cursor: swpItems.length >= lim("swp") ? "not-allowed" : "pointer",
                       background: swpItems.length >= lim("swp") ? "var(--chip-bg)" : "var(--accent-primary)",
@@ -5973,7 +6010,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 <BlockLabel>Loans &amp; EMIs ({loanItems.length}/{fmtLim("loan")})</BlockLabel>
                 <div style={{ marginBottom: 16 }}>
                   <button onClick={() => loanItems.length < lim("loan") && onAddLoan?.()} disabled={loanItems.length >= lim("loan")}
-                    title={loanItems.length >= lim("loan") ? `Maximum ${fmtLim("loan")} reached — remove one to add more` : undefined}
+                    title={loanItems.length >= lim("loan") ? limMsg(loanItems.length, "loan") : undefined}
                     style={{ padding: "7px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700,
                       cursor: loanItems.length >= lim("loan") ? "not-allowed" : "pointer",
                       background: loanItems.length >= lim("loan") ? "var(--chip-bg)" : "var(--accent-primary)",
@@ -6002,7 +6039,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   <PrimaryButton
                     onClick={() => onAddPolicy?.()}
                     disabled={policyItems.length >= lim("policy")}
-                    title={policyItems.length >= lim("policy") ? `Maximum ${fmtLim("policy")} reached — remove one to add more` : undefined}
+                    title={policyItems.length >= lim("policy") ? limMsg(policyItems.length, "policy") : undefined}
                     size="sm"
                   >
                     {policyItems.length >= lim("policy") ? `Policy (${fmtLim("policy")}/${fmtLim("policy")} full)` : `+ Add Policy (${policyItems.length}/${fmtLim("policy")})`}

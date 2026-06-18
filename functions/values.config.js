@@ -6,7 +6,7 @@
 // Admin limits are enforced the same way as pro/free — no bypasses.
 module.exports = {
   free: {
-    sip:            6,   // SIP / FD / RD items
+    sip:            7,   // SIP / FD / RD items
     loan:           2,   // loan entries
     swp:            2,   // SWP entries
     policy:         2,   // insurance policy entries
@@ -51,8 +51,8 @@ module.exports = {
     watchlistCount: 30,
   },
   proPlan: {
-    pricePaise:   500, // Razorpay order amount in paise (100 paise = ₹1)
-    priceINR:     5,   // display price in rupees
+    pricePaise:   7900, // Razorpay order amount in paise (100 paise = ₹1)
+    priceINR:     79,   // display price in rupees
     durationDays: 30,   // access duration granted per payment
   },
   constants: {

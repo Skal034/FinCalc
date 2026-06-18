@@ -182,18 +182,21 @@ export function SecondaryButton({ children, onClick, disabled, style, type = "bu
 }
 
 /** Dashed outline "+ Add …" button used for adding new list items. */
-export function AddItemButton({ children, onClick, style }) {
+export function AddItemButton({ children, onClick, style, disabled, title }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      title={title}
       style={{
         display: "inline-flex", alignItems: "center", gap: 6,
-        background: "rgba(var(--accent-primary-rgb),0.07)",
-        border: "1.5px dashed var(--accent-primary)",
+        background: disabled ? "var(--chip-bg)" : "rgba(var(--accent-primary-rgb),0.07)",
+        border: disabled ? "1.5px dashed var(--card-border)" : "1.5px dashed var(--accent-primary)",
         borderRadius: "var(--radius-md)",
-        color: "var(--accent-primary)",
-        cursor: "pointer",
+        color: disabled ? "var(--text-disabled)" : "var(--accent-primary)",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.5 : 1,
         fontSize: 12, fontWeight: 700,
         padding: "7px 14px",
         ...style,
