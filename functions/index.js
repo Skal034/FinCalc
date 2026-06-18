@@ -703,7 +703,7 @@ app.post("/api/razorpay/create-order", verifyAuth, async (req, res) => {
       receipt:  `pro_${req.uid.slice(-10)}_${Date.now().toString(36)}`,
       notes:    { uid: req.uid }, // used by webhook to identify user when client can't call verify-payment
     });
-    res.json({ order_id: order.id, amount: order.amount, currency: order.currency });
+    res.json({ order_id: order.id, amount: order.amount, currency: order.currency, keyId });
   } catch (err) {
     console.error("POST /api/razorpay/create-order error:", err.message || err);
     res.status(500).json({ error: "Failed to create payment order" });

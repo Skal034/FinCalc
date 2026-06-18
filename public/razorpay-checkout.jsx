@@ -10,7 +10,6 @@ import { useState, useCallback } from "react";
 import { apiFetch } from "./api.js";
 import { useAuth } from "./auth-context.jsx";
 
-const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID;
 
 function loadRazorpayScript() {
   return new Promise(resolve => {
@@ -58,7 +57,7 @@ export function useRazorpayCheckout({ onSuccess, onError } = {}) {
 
       await new Promise((resolve, reject) => {
         const rzp = new window.Razorpay({
-          key:         RAZORPAY_KEY_ID,
+          key:         order.keyId,
           amount:      order.amount,
           currency:    order.currency,
           order_id:    order.order_id,

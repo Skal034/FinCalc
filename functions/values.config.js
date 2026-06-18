@@ -51,8 +51,8 @@ module.exports = {
     watchlistCount: 30,
   },
   proPlan: {
-    pricePaise:   9900, // Razorpay order amount in paise (100 paise = ₹1)
-    priceINR:     99,   // display price in rupees
+    pricePaise:   500, // Razorpay order amount in paise (100 paise = ₹1)
+    priceINR:     5,   // display price in rupees
     durationDays: 30,   // access duration granted per payment
   },
   constants: {
