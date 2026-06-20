@@ -69,7 +69,7 @@ const DEFAULT_SIP_RESULT = {
 
 
 // ── Extra Transactions UI (investments + withdrawals) ─────────────────────────
-function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate, currentNAV, schemeCode }) {
+function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setWithdrawals, years, accent, startDate, currentNAV, schemeCode, onRemoveInv, onRemoveWdr }) {
   const [startM, startY] = (startDate || "0-2026").split("-").map(Number);
   const today = new Date();
   const todayY = today.getFullYear();
@@ -105,8 +105,10 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
     setRawAmt("");
     setRawUnits("");
   };
-  const removeInv = id => setInvestments(p => p.filter(e => e.id !== id));
-  const removeWdr = id => setWithdrawals(p => p.filter(e => e.id !== id));
+  // Prefer parent-supplied smart removers (handle applied + expenseId correctly).
+  // Falls back to a plain filter when used outside the dashboard context.
+  const removeInv = onRemoveInv || (id => setInvestments(p => p.filter(e => e.id !== id)));
+  const removeWdr = onRemoveWdr || (id => setWithdrawals(p => p.filter(e => e.id !== id)));
 
   const yOpts = Array.from({ length: years }, (_, i) => [String(startY + i), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
@@ -304,8 +306,18 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
                   <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isI ? "+" : "–"}{cur(e.amount)}</span>
-                  <button onClick={() => isI ? removeInv(e.id) : removeWdr(e.id)}
-                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
+                  {/* Expense-linked entries can only be removed from the budget
+                      (the budget removal cascades back to clear this entry).
+                      Show a disabled X with a tooltip explaining how. */}
+                  {e.expenseId ? (
+                    <span title="Linked to a budget expense — remove from the budget to clear this"
+                      style={{ color: "var(--text-disabled)", fontSize: 16, lineHeight: 1, padding: "0 2px", cursor: "not-allowed" }}>
+                      <X size={20} />
+                    </span>
+                  ) : (
+                    <button onClick={() => isI ? removeInv(e.id) : removeWdr(e.id)}
+                      style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
+                  )}
                 </div>
               </div>
             );
@@ -343,6 +355,31 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
   const set = k => v => setState(p => ({ ...p, [k]: v }));
   const setInvestments = fn => setState(p => ({ ...p, extraInvestments: fn(p.extraInvestments || []) }));
   const setWithdrawals = fn => setState(p => ({ ...p, extraWithdrawals: fn(p.extraWithdrawals || []) }));
+  // Smart removers — when removing an `applied:true` entry (already baked into
+  // units/lumpsum by rollover or auto-apply), also reverse the baked-in value.
+  // Expense-linked entries (with expenseId) cannot be removed here — they must
+  // be unlinked from the budget side which cascades back via cleanExpenseLinks.
+  const removeInv = id => setState(p => {
+    const entry = (p.extraInvestments || []).find(e => e.id === id);
+    if (!entry || entry.expenseId) return p;
+    let units = p.units || 0, lumpsum = p.lumpsum || 0;
+    if (entry.applied) {
+      if (p.schemeCode) units = Math.max(0, units - (entry.units || 0));
+      else              lumpsum = Math.max(0, lumpsum - (entry.amount || 0));
+    }
+    return { ...p, units, lumpsum, extraInvestments: (p.extraInvestments || []).filter(e => e.id !== id) };
+  });
+  const removeWdr = id => setState(p => {
+    const entry = (p.extraWithdrawals || []).find(e => e.id === id);
+    if (!entry || entry.expenseId) return p;
+    let units = p.units || 0, lumpsum = p.lumpsum || 0;
+    if (entry.applied) {
+      // Reversing a withdrawal puts the value BACK
+      if (p.schemeCode) units += (entry.units || 0);
+      else              lumpsum += (entry.amount || 0);
+    }
+    return { ...p, units, lumpsum, extraWithdrawals: (p.extraWithdrawals || []).filter(e => e.id !== id) };
+  });
   const isMobile = useIsMobile();
   const investments = s.extraInvestments || [];
   const withdrawals = s.extraWithdrawals || [];
@@ -575,12 +612,12 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               </>
             ))}
             {/* Principal / starting balance — not for RD (EPF/NPS lumpsum always editable) */}
-            {(isAutoInstrument || !isRD) && <Input label={isAutoInstrument ? "Current Balance (Starting Corpus)" : isFD ? "Principal Amount" : "Starting Balance / Existing Corpus / Lumpsum Investment"} value={s.lumpsum} onChange={v => {
+            {(isAutoInstrument || !isRD) && <Input label={isAutoInstrument ? "Current Balance" : isFD ? "Principal Amount" : "Starting Balance / Existing Corpus / Lumpsum Investment"} value={s.lumpsum} onChange={v => {
               if (!isBankMode && currentNAV && s.schemeCode) {
                 const lv = Number(v) || 0;
                 setState(p => ({ ...p, lumpsum: lv, units: +(lv / currentNAV.nav).toFixed(4) }));
               } else { set("lumpsum")(v); }
-            }} accent={ACCENT} tip={isFD ? "The one-time lump-sum amount you deposit in the Fixed Deposit." : "The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. Enter 0 to model a fresh start."} />}
+            }} accent={ACCENT} tip={isFD ? "The one-time lump-sum amount you deposit in the Fixed Deposit." : isAutoInstrument ? "Your actual current EPF/NPS balance today. Each monthly contribution is added directly to this when you roll over to a new month — no projection math, just running totals." : "The amount already working for you today — a one-time lumpsum you invested, or the current market value of SIPs you've been running. Enter 0 to model a fresh start."} />}
 
             {/* ── Units + Scheme link (SIP / mutual fund mode only) ─────────── */}
             {!isBankMode && !isAutoInstrument && (
@@ -831,6 +868,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <ExtraTransactionsPanel
                 investments={investments} setInvestments={setInvestments}
                 withdrawals={withdrawals}  setWithdrawals={setWithdrawals}
+                onRemoveInv={removeInv} onRemoveWdr={removeWdr}
                 years={s.years} accent={ACCENT} startDate={s.startDate || "0-2026"}
                 currentNAV={currentNAV} schemeCode={s.schemeCode}
               />

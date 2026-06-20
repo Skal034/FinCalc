@@ -87,7 +87,7 @@ export const CALC_DEFAULTS = {
 // newTax / oldTax: single saved instance (or null)
 // sip / swp / loan: array of saved instances, up to 10 each
 export const DEFAULTS = {
-  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], policy: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], bankBalance: 0, monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null, xp: 0, prevDayXp: 0, xpLog: { date: "", byType: {} }, level: 0, achievements: [], streakDays: 0, lastCheckIn: null, healthScoreHistory: [], aiInsightCount: 0, hasGeneratedReport: false, reportGenCount: 0, reportGenMonth: "", ageGroup: null, riskAppetite: null, watchlist: [] },
+  dashboard: { newTax: null, oldTax: null, sip: [], swp: [], loan: [], policy: [], expenses: [], yearlyExpenses: [], holdings: { items: [], stocks: [] }, otherIncomes: [], yearlyOtherIncomes: [], goals: [], monthlyRecords: [], yearStartMonth: 1, lastRolledOverMonth: null, xp: 0, prevDayXp: 0, xpLog: { date: "", byType: {} }, level: 0, achievements: [], streakDays: 0, lastCheckIn: null, healthScoreHistory: [], aiInsightCount: 0, hasGeneratedReport: false, reportGenCount: 0, reportGenMonth: "", ageGroup: null, riskAppetite: null, watchlist: [] },
 };
 
 // ── Schema versioning ─────────────────────────────────────────────────────────

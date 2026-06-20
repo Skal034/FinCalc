@@ -419,7 +419,12 @@ function calcOldTax(s) {
 
 // ── SIP CALCULATOR ────────────────────────────────────────────────────────────
 
+// Skips entries already baked into the simulation's starting balance (applied:true).
+// The dashboard's auto-apply effect and performRollover both set applied:true on
+// one-time extras whose date has passed; without this guard, calcSIP would
+// re-add the amount on top of the already-incremented lumpsum, double-counting it.
 function matchExtra(e, yr, m) {
+  if (e.applied)              return false;
   if (e.type === "onetime")   return e.year === yr && e.month === m;
   if (e.type === "recurring") return e.recMonth === m && yr >= e.fromYear && yr <= e.toYear;
   return false;

@@ -34,7 +34,7 @@ import { NameInputModal } from "./name-input-modal";
 import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, ArrowDown, ArrowUp, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass, RefreshCw, Bookmark } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
 import { HELP } from "./help-content";
-import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth, sipFutureValue } from "./calc-engine.js";
+import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth, sipFutureValue, sipCurrentValue, aggregateNetWorth, projectFromCurrentValue, remainingMonthsToMaturity, bankMaturityAfterTax, loanCurrentBalance } from "./calc-engine.js";
 
 const dashLog = logger.child("dashboard");
 
@@ -460,26 +460,9 @@ function useStockData(symbols) {
 
 // bankCurrentValue and effectiveMonthlyRate are imported from ./calc-engine.js
 
-// ── Current value of any SIP/FD/RD item (used in net worth) ──────────────────
-function sipCurrentValue(item, navMap, now = new Date()) {
-  const itype = item.instrumentType;
-  if (itype === "epf" || itype === "nps") return item.lumpsum || 0;
-  const mode = item.mode ?? "sip";
-  if (mode === "fd" || mode === "rd") return bankCurrentValue(item, now);
-  const ty = now.getFullYear(), tm = now.getMonth() + 1;
-  const pastEntries = (item.extraInvestments || []).filter(
-    e => e.type === "onetime" && !e.applied && (e.year < ty || (e.year === ty && e.month <= tm))
-  );
-  if (item.schemeCode && navMap[item.schemeCode]) {
-    const nav = navMap[item.schemeCode].nav;
-    // Count stored units regardless of inputMode — both "units" and "amount" entries
-    // pre-compute units when a scheme is present. Fall back to amount/nav for old entries.
-    const extraUnits = pastEntries.reduce((s, e) => s + (e.units || (e.amount ? e.amount / nav : 0)), 0);
-    return ((item.units || 0) + extraUnits) * nav;
-  }
-  const extraAmounts = pastEntries.reduce((s, e) => s + (e.amount || 0), 0);
-  return (item.lumpsum || 0) + extraAmounts;
-}
+// sipCurrentValue moved to calc-engine.js — imported above for use throughout
+// this file. The same helper is now consumed by HoldingsCard, aggregateNetWorth,
+// and the milestones effect, ensuring a single source of truth.
 
 // ── Price history date formatter ──────────────────────────────────────────────
 const HIST_MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -625,8 +608,10 @@ export function DashboardHeroCard({ onNavigate, newTaxState, oldTaxState }) {
   const { result: newR, error: newTaxError } = useCalcResult("/api/calc/new-tax", newTaxState, DEFAULT_TAX_RESULT);
   const { result: oldR, error: oldTaxError } = useCalcResult("/api/calc/old-tax", oldTaxState, DEFAULT_TAX_RESULT);
 
-  const newWins     = newR.monthly.finalInHand >= oldR.monthly.finalInHand;
-  const diff        = Math.abs(newR.monthly.finalInHand - oldR.monthly.finalInHand);
+  // Compare annual in-hand (matches syncAutoInstruments in finance-planner.jsx).
+  // Annual includes bonuses so it's the truer "which regime wins overall" pick.
+  const newWins     = newR.finalInHand >= oldR.finalInHand;
+  const diff        = Math.abs(newR.finalInHand - oldR.finalInHand);
   const winnerLabel = newWins ? "New Tax Regime" : "Old Tax Regime";
   const winnerAcc   = newWins ? NEW_ACC : OLD_ACC;
 
@@ -768,14 +753,25 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // INSTANCE CARDS — SIP, SWP, Loan
 // ══════════════════════════════════════════════════════════════════════════════
-function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename }) {
+function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename, currentValue, now }) {
   const r          = result;
   const mode       = item.mode ?? "sip";
   const isRD       = mode === "rd";
   const isFD       = mode === "fd";
   const isBankMode = isRD || isFD;
+  const isAuto     = item.id === "__epf_auto__" || item.id === "__nps_auto__";
+  // Project from TODAY'S corpus for everything EXCEPT real FD/RD items
+  // (whose lumpsum is the original principal and never inflates). This covers:
+  //   • SIP-mode (MF-linked or unlinked) — current value reflects baked-in extras
+  //   • EPF/NPS auto-instruments — lumpsum IS today's balance per rollover semantics
+  // Real FD/RD keep using the calc's result (simulation from startDate is correct
+  // because their lumpsum represents the original principal at deposit time).
+  const useFromNow = currentValue != null && (!isBankMode || isAuto);
+  const displayFinalValue = useFromNow
+    ? projectFromCurrentValue(currentValue, item.monthlySIP || 0, item.returnRate || 0, remainingMonthsToMaturity(item, now))
+    : r.finalValue;
   const cat = !isBankMode ? FUND_CATEGORIES.find(c => c.value === (item.category ?? "index")) : null;
-  const corpusLabel = isFD ? "Maturity Amount" : isRD ? "Maturity Value" : "Projected Corpus";
+  const corpusLabel = isAuto ? "Projected Corpus" : isFD ? "Maturity Amount" : isRD ? "Maturity Value" : "Projected Corpus";
   const gainLabel   = isBankMode ? "Total Interest" : "Total Gain";
   const gainValue   = isBankMode ? r.totalBankInterest : r.totalGain;
   const rateLabel   = isBankMode ? "Interest Rate" : "Return Rate";
@@ -802,8 +798,17 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
         </div>
         <div style={{ marginBottom: 12 }}>
           <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>{corpusLabel}</div>
-          <div style={{ color: C_GRN, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{lakh(r.finalValue)}</div>
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>after {item.years} yr{item.years !== 1 ? "s" : ""}{item.extraMonths > 0 ? ` ${item.extraMonths} mo` : ""}</div>
+          <div style={{ color: C_GRN, fontWeight: 900, fontSize: 26, lineHeight: 1 }}>{lakh(displayFinalValue)}</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>
+            {useFromNow ? (() => {
+              const rm = remainingMonthsToMaturity(item, now);
+              if (rm <= 0) return "matured";
+              const ry = Math.floor(rm / 12), rmm = rm % 12;
+              return `${ry > 0 ? `${ry} yr${ry !== 1 ? "s" : ""}` : ""}${ry > 0 && rmm > 0 ? " " : ""}${rmm > 0 ? `${rmm} mo` : ""} to maturity`;
+            })() : (
+              `after ${item.years} yr${item.years !== 1 ? "s" : ""}${item.extraMonths > 0 ? ` ${item.extraMonths} mo` : ""}`
+            )}
+          </div>
         </div>
         {isFD  && <KVRow first label="Principal"            value={lakh(item.lumpsum)} />}
         {isRD  && <KVRow first label="Monthly Installment"  value={cur(item.monthlySIP)} />}
@@ -812,10 +817,12 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
         <KVRow label={gainLabel}      value={lakh(gainValue)} col={C_GRN} />
         <KVRow label={rateLabel}      value={`${item.returnRate}% p.a.`} />
 
-        {/* +₹500/mo boost delta — MF/SIP only */}
-        {!isBankMode && r.finalValue > 0 && item.years > 0 && (() => {
+        {/* +₹500/mo boost delta — MF/SIP only. Project over REMAINING duration
+            when using the from-now view, otherwise the full original duration. */}
+        {!isBankMode && displayFinalValue > 0 && item.years > 0 && (() => {
           const rate = item.returnRate || 10;
-          const n  = ((item.years || 0) * 12) + (item.extraMonths || 0);
+          const n  = useFromNow ? remainingMonthsToMaturity(item, now) : (((item.years || 0) * 12) + (item.extraMonths || 0));
+          if (n <= 0) return null;
           // Annuity-due: end-of-period SIP FV * (1 + r/month) — shared helper for the FV core
           const rm = rate / 100 / 12;
           const deltaFV = rm > 0 ? sipFutureValue(500, rate, n) * (1 + rm) : 500 * n;
@@ -1155,7 +1162,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, limits, tierLimits }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, limits, tierLimits, goldImportDuty = 1.15 }) {
   // Use last rolled-over month as the reference date so auto-calculated values
   // (RD/FD balances, loan remaining) stay in sync with rollover-based items.
   // Fall back to current date only for new users (lastRolledOverMonth === null/undefined).
@@ -1189,7 +1196,19 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const [goldGrams,         setGoldGrams]         = useState("");
   const [goldKarat,         setGoldKarat]         = useState(22);
 
-  // ── Auto-detected: remaining loan balances (from batch API result rows) ─────
+  // ── Single source of truth for net-worth aggregation ──────────────────────
+  // Used here for the visible Net Worth card, and elsewhere by hsNetWorth and
+  // the milestones effect. Any change to what counts as an asset/liability is a
+  // single edit in calc-engine.js.
+  const agg = aggregateNetWorth({
+    sipItems, navMap, holdings: h,
+    stockPriceMap, cryptoPriceMap, goldData, goldImportDuty,
+    loanItems, loanResults, now,
+  });
+  const { sipTotal: sipCurrentTotal, stockTotal: stocksTotal, cryptoTotal: cryptosTotal,
+          goldTotal: goldsTotal, otherAssets, totalAssets, totalLiab: totalLiabilities, netWorth } = agg;
+
+  // Per-item loan balances are still needed for the breakdown row UI below.
   const loanBalances = loanItems.map((item, i) => {
     const res = loanResults[i];
     if (!res?.rows?.length) return { name: item.name, remaining: item.loanAmount };
@@ -1197,34 +1216,16 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
     const elapsed = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
     if (elapsed < 0) return { name: item.name, remaining: item.loanAmount };
     if (elapsed >= res.rows.length) return { name: item.name, remaining: 0 };
-    return { name: item.name, remaining: res.rows[Math.min(elapsed, res.rows.length - 1)].remaining };
+    return { name: item.name, remaining: res.rows[elapsed].remaining };
   });
-  const totalLiabilities = loanBalances.reduce((s, l) => s + l.remaining, 0);
 
-  // ── Totals ─────────────────────────────────────────────────────────────────
-  const otherAssets     = (h.items || []).reduce((s, it) => s + (it.amount || 0), 0);
-  const sipCurrentTotal  = sipItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
-  const fdItems          = sipItems.filter(i => i.mode === "fd");
-  const nonFdSipItems    = sipItems.filter(i => i.mode !== "fd" && i.id !== "__epf_auto__" && i.id !== "__nps_auto__");
-  const retiralsItems    = sipItems.filter(i => i.id === "__epf_auto__" || i.id === "__nps_auto__");
-  const fdTotal          = fdItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
-  const nonFdSipTotal    = nonFdSipItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
-  const retiralsTotal    = retiralsItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
-  const stocksTotal      = (h.stocks || []).reduce((sum, st) => {
-    const d = stockPriceMap[st.symbol];
-    return sum + (d ? (st.units || 0) * d.priceINR : 0);
-  }, 0);
-  const cryptosTotal     = (h.cryptos || []).reduce((sum, c) => {
-    const d = cryptoPriceMap[c.symbol];
-    return sum + (d ? (c.units || 0) * d.priceINR : 0);
-  }, 0);
-  const goldsTotal       = (h.golds || []).reduce((sum, g) => {
-    if (!goldData?.pricePerOz) return sum;
-    const ppg = (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty;
-    return sum + (g.grams || 0) * ppg;
-  }, 0);
-  const totalAssets     = sipCurrentTotal + stocksTotal + cryptosTotal + goldsTotal + otherAssets;
-  const netWorth        = totalAssets - totalLiabilities;
+  // SIP sub-totals (still needed for FD / non-FD / retirals breakdowns in the UI)
+  const fdItems         = sipItems.filter(i => i.mode === "fd");
+  const nonFdSipItems   = sipItems.filter(i => i.mode !== "fd" && i.id !== "__epf_auto__" && i.id !== "__nps_auto__");
+  const retiralsItems   = sipItems.filter(i => i.id === "__epf_auto__" || i.id === "__nps_auto__");
+  const fdTotal         = fdItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
+  const nonFdSipTotal   = nonFdSipItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
+  const retiralsTotal   = retiralsItems.reduce((s, i) => s + sipCurrentValue(i, navMap, now), 0);
 
   // ── Auto retirement instruments ────────────────────────────────────────────
   const epfItem = retiralsItems.find(i => i.id === "__epf_auto__");
@@ -2217,7 +2218,7 @@ function monthDiff(id) {
 }
 
 // ── Month rollover helpers ─────────────────────────────────────────────────────
-function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, policyItems = [], policyResults = {} }) {
+function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, policyItems = [], policyResults = {}, constants = {} }) {
   let obAdjustment = 0;
   const missedWithdrawals = {}; // { [monthId]: [{ name, amount }] }
   const missedMaturities  = []; // [{ name, amount, monthId }]
@@ -2253,15 +2254,25 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
         lumpsum *= (1 + epfAnnualRate);
       }
 
+      // Apply one-time extras whose date matches this missed month. Mark them
+      // applied:true (do NOT delete) so:
+      //   1. Unlink-after-rollover can still find the entry to reverse the lumpsum/units bump
+      //   2. The expense linkage stays intact for the read-only-in-budget UX
+      //   3. calcSIP sees applied:true via matchExtra and skips re-applying it
+      const appliedInvIds = new Set();
       const toApply = extraInvestments.filter(e => e.type === "onetime" && !e.applied && e.year === y && e.month === mo);
       for (const e of toApply) {
         if (nav) units += e.units || (e.amount ? e.amount / nav : 0);
         else     lumpsum += e.amount || 0;
         // Non-expense-linked investments reduce cash: subtract from OB
         if (!e.expenseId) obAdjustment -= e.amount || 0;
+        appliedInvIds.add(e.id);
       }
-      extraInvestments = extraInvestments.filter(e => !(e.type === "onetime" && !e.applied && e.year === y && e.month === mo));
+      extraInvestments = extraInvestments.map(e =>
+        appliedInvIds.has(e.id) ? { ...e, applied: true } : e
+      );
 
+      const appliedWdrIds = new Set();
       const toWithdraw = extraWithdrawals.filter(e => e.type === "onetime" && e.year === y && e.month === mo && !e.applied);
       for (const e of toWithdraw) {
         let cashAmount = e.amount || 0;
@@ -2279,38 +2290,55 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
         obAdjustment += cashAmount;
         if (!missedWithdrawals[m]) missedWithdrawals[m] = [];
         missedWithdrawals[m].push({ name: item.name, amount: cashAmount });
+        appliedWdrIds.add(e.id);
       }
-      extraWithdrawals = extraWithdrawals.filter(e => !(e.type === "onetime" && e.year === y && e.month === mo));
+      extraWithdrawals = extraWithdrawals.map(e =>
+        appliedWdrIds.has(e.id) ? { ...e, applied: true } : e
+      );
     }
     return { ...item, units, lumpsum, extraInvestments, extraWithdrawals };
   });
 
   // ── Maturity pass for FD / RD ──────────────────────────────────────────────
+  // Detects maturities both within `missedMonths` AND in any past month <= effectiveNow
+  // that hasn't been processed yet. The latter covers the edge case where an FD/RD
+  // was added with a backdated startDate that puts the maturity before lastRolledOverMonth
+  // (e.g., user adds an old FD they forgot about). Without this, the maturity would be
+  // silently skipped because it's not in the current rollover scope.
+  //
+  // The maturity payout is recorded NET of tax — interest is taxed at the user's
+  // marginal rate (item.taxSlab, default 30%) via bankMaturityAfterTax.
+  const effectiveNowAsId = effectiveNow || (missedMonths.length > 0 ? missedMonths[missedMonths.length - 1] : null);
   for (const item of sipItems) {
     if (item.mode !== "fd" && item.mode !== "rd") continue;
-    // Duration is stored as years/extraMonths (from SIP calculator state)
     const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
     if (!totalMonths) continue;
     const maturityEpoch = instrumentStartEpoch(item.startDate) + totalMonths;
     const matM = maturityEpoch % 12 || 12;
     const matY = (maturityEpoch - matM) / 12;
     const matMonthId = toMonthId(matY, matM);
-    if (!missedMonths.includes(matMonthId)) continue;
+    const inScope    = missedMonths.includes(matMonthId);
+    const inPast     = effectiveNowAsId && matMonthId <= effectiveNowAsId;
+    if (!inScope && !inPast) continue;
     const matDate = new Date(matY, matM - 1, 1); // JS month is 0-based
-    const maturityVal = bankCurrentValue(item, matDate); // capped at totalMonths by bankCurrentValue fix
-    obAdjustment += maturityVal;
-    missedMaturities.push({ name: item.name, amount: maturityVal, monthId: matMonthId });
+    const { net, gross, tax } = bankMaturityAfterTax(item, matDate);
+    obAdjustment += net;
+    missedMaturities.push({ name: item.name, amount: net, gross, tax, monthId: matMonthId });
     maturedSipIds.add(item.id);
   }
 
   // ── Maturity pass for Policies ─────────────────────────────────────────────
+  // Same out-of-scope detection as FD/RD: also catches policy maturities that
+  // fall in any past month <= effectiveNow (e.g., backdated policies).
   for (const pol of policyItems) {
     const result = policyResults[pol.id];
     if (!result?.calculatedMaturityDate) continue;
     const { month: matM0, year: matY } = result.calculatedMaturityDate;
     if (!matY) continue; // default sentinel { month:0, year:0 } means not yet computed
     const matMonthId = toMonthId(matY, matM0 + 1); // matM0 is 0-based
-    if (!missedMonths.includes(matMonthId)) continue;
+    const inScope = missedMonths.includes(matMonthId);
+    const inPast  = effectiveNowAsId && matMonthId <= effectiveNowAsId;
+    if (!inScope && !inPast) continue;
     const maturityVal = pol.maturityAmount || 0;
     if (!maturityVal) continue;
     obAdjustment += maturityVal;
@@ -2334,7 +2362,7 @@ function performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effec
 }
 
 // ── Month Rollover Modal ───────────────────────────────────────────────────────
-export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, navLoading = false, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, policyItems = [], policyResults = {} }) {
+export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResults = [], navMap, navLoading = false, monthlyRecords, onConfirm, onDismiss, effectiveNow, holdings, policyItems = [], policyResults = {}, constants = {} }) {
   const n = missedMonths.length;
   const curLabel = monthLabel(effectiveNow ?? currentMonthId());
 
@@ -2462,7 +2490,7 @@ export function MonthRolloverModal({ missedMonths, sipItems, loanItems, loanResu
   }
 
   const handleConfirm = () => {
-    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, policyItems, policyResults });
+    const { updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies } = performRollover({ sipItems, monthlyRecords, navMap, missedMonths, effectiveNow, holdings, policyItems, policyResults, constants });
     onConfirm(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies);
   };
 
@@ -2698,7 +2726,7 @@ function makeEmptyRecord(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 // BUDGET SUMMARY CARD  •  Monthly / Yearly toggle
 // ══════════════════════════════════════════════════════════════════════════════
-function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, bankBalance = 0, monthlyRecords = [], onBankBalanceChange, onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, lastRolledOverMonth = null, isAdmin, onRolloverTo, onLinkExpense, onManualExpenseAdded }) {
+function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loanResults = [], sipResults = [], swpResults = [], policyItems = [], policyResults = {}, expenseItems, yearlyExpenses = [], epfMonthly = 0, npsMonthly = 0, onExpensesChange, onYearlyExpensesChange, otherIncomes = [], yearlyOtherIncomes = [], onOtherIncomesChange, onYearlyOtherIncomesChange, monthlyRecords = [], onMonthlyRecordChange, onSipItemsChange, navMap = {}, onAddSipPrefilled, onLoanItemsChange, holdings = {}, onHoldingsChange, stockPriceMap = {}, effectiveNow, lastRolledOverMonth = null, isAdmin, onRolloverTo, onLinkExpense, onManualExpenseAdded }) {
   const isMobile = useIsMobile();
   const [view, setView]               = useState("monthly");
   const [labelInput, setLabelInput]   = useState("");
@@ -2786,7 +2814,9 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
         bonusTaxFactor: r.totalBonus > 0 ? (r.netBonus || 0) / r.totalBonus : 1,
       };
     };
-    if (newR && oldR) return newR.monthly.finalInHand >= oldR.monthly.finalInHand ? get(newR, "Salary · New Regime") : get(oldR, "Salary · Old Regime");
+    // Annual winner pick (matches TaxComparisonCard and syncAutoInstruments).
+    // The monthly figure is still what flows into the budget — only the WINNER PICK uses annual.
+    if (newR && oldR) return newR.finalInHand >= oldR.finalInHand ? get(newR, "Salary · New Regime") : get(oldR, "Salary · Old Regime");
     if (newR) return get(newR, "Salary · New Regime");
     if (oldR) return get(oldR, "Salary · Old Regime");
     return null;
@@ -2816,6 +2846,10 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       for (const entry of (sip.extraInvestments || [])) {
         if (entry.type !== "onetime" || entry.year !== viewY || entry.month !== viewM) continue;
         if (entry.expenseId) continue;
+        // Applied extras for past months are already in the snapshotted
+        // monthlyRecord.expenses — don't render them again as virtual entries
+        // or the closing balance would deduct them twice.
+        if (entry.applied) continue;
         items.push({
           id: `_x_sip_${entry.id}`,
           label: `Extra investment ${monthStr}`,
@@ -2829,6 +2863,8 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
       for (const entry of (loan.extraPayments || [])) {
         if (entry.type !== "onetime" || entry.year !== viewY || entry.month !== viewM - 1) continue;
         if (entry.expenseId) continue;
+        // Loan applied extras: same rationale as above.
+        if (entry.applied) continue;
         items.push({
           id: `_x_loan_${entry.id}`,
           label: `Extra payment ${monthStr}`,
@@ -3127,11 +3163,17 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     const linked = sipItems.find(s => s.id === sipId);
     if (!expItem || !linked) return;
     if (onSipItemsChange) {
-      const today = new Date();
+      // Derive month/year from the expense's actual record month, NOT today.
+      // Linking is only exposed in the current-month view (per design), so
+      // selectedMonthId is always the right anchor. For past months this
+      // ensures the extra is recorded in its real period — important so the
+      // auto-apply effect (which checks "isPast") and calcSIP both see it at
+      // the correct date.
+      const [linkY, linkM] = selectedMonthId.split("-").map(Number);
       const navEntry = linked.schemeCode ? navMap[linked.schemeCode] : null;
       const entry = {
         id: Date.now(), type: "onetime",
-        month: today.getMonth() + 1, year: today.getFullYear(), expenseId: expId,
+        month: linkM, year: linkY, expenseId: expId,
         ...(navEntry
           ? { inputMode: "units", units: expItem.amount / navEntry.nav, amount: expItem.amount }
           : { inputMode: "amount", amount: expItem.amount, units: 0 }),
@@ -3147,7 +3189,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     else onExpensesChange(expenseItems.map(updater));
     setLinkingExpId(null); setLinkingExpList(null);
     onLinkExpense?.(estimateSipLinkImpact(linked, expItem.amount));
-  }, [expenseItems, yearlyExpenses, sipItems, navMap, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense]);
+  }, [expenseItems, yearlyExpenses, sipItems, navMap, onSipItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense, selectedMonthId]);
 
   const unlinkSip = useCallback((expId, expList, effectiveExpensesArg) => {
     const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
@@ -3237,9 +3279,11 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     const expItem = lookupArr.find(e => e.id === expId);
     const loan = loanItems.find(l => l.id === loanId);
     if (!expItem || !loan || !onLoanItemsChange) return;
-    const today = new Date();
+    // Derive month/year from the expense's actual record month, NOT today.
+    // Loan calc.js uses 0-indexed months (curM = totalM % 12) — match that.
+    const [linkY, linkM] = selectedMonthId.split("-").map(Number);
     const paymentId = Date.now();
-    const entry = { id: paymentId, type: "onetime", amount: expItem.amount, mode: "shorten", month: today.getMonth(), year: today.getFullYear(), expenseId: expId };
+    const entry = { id: paymentId, type: "onetime", amount: expItem.amount, mode: "shorten", month: linkM - 1, year: linkY, expenseId: expId };
     onLoanItemsChange(loanItems.map(l => l.id === loanId
       ? { ...l, extraPayments: [...(l.extraPayments || []), entry], linkedExpenseId: expId }
       : l
@@ -3250,7 +3294,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
     else onExpensesChange(expenseItems.map(updater));
     setLinkingLoanExpId(null); setLinkingLoanExpList(null);
     onLinkExpense?.(estimateLoanLinkImpact(loan, expItem.amount));
-  }, [expenseItems, yearlyExpenses, loanItems, onLoanItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense]);
+  }, [expenseItems, yearlyExpenses, loanItems, onLoanItemsChange, onExpensesChange, onYearlyExpensesChange, updateSelectedRecord, onLinkExpense, selectedMonthId]);
 
   const unlinkLoan = useCallback((expId, expList, effectiveExpensesArg) => {
     const lookupArr = expList === "month" ? (effectiveExpensesArg || []) : expList === "yearly" ? yearlyExpenses : expenseItems;
@@ -3270,11 +3314,22 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
   // ── Auto-derived extra outflow handlers ──────────────────────────────────
   const removeAutoExtra = useCallback((autoExtra) => {
     if (autoExtra.type === "sip" && onSipItemsChange) {
-      onSipItemsChange(sipItems.map(s => s.id === autoExtra.sipId
-        ? { ...s, extraInvestments: (s.extraInvestments || []).filter(e => e.id !== autoExtra.entryId) }
-        : s
-      ));
+      onSipItemsChange(sipItems.map(s => {
+        if (s.id !== autoExtra.sipId) return s;
+        // If the entry was already applied (post-rollover), reverse the
+        // baked-in units/lumpsum so the corpus drops back. For unapplied
+        // (future-scheduled) entries, just remove from the array.
+        const entry = (s.extraInvestments || []).find(e => e.id === autoExtra.entryId);
+        let units = s.units || 0, lumpsum = s.lumpsum || 0;
+        if (entry?.applied) {
+          if (s.schemeCode) units = Math.max(0, units - (entry.units || 0));
+          else              lumpsum = Math.max(0, lumpsum - (entry.amount || 0));
+        }
+        return { ...s, units, lumpsum, extraInvestments: (s.extraInvestments || []).filter(e => e.id !== autoExtra.entryId) };
+      }));
     } else if (autoExtra.type === "loan" && onLoanItemsChange) {
+      // Loans are amortization-derived — just remove the prepayment entry;
+      // the next /api/calc/loan run gives the correct outstanding balance.
       onLoanItemsChange(loanItems.map(l => l.id === autoExtra.loanId
         ? { ...l, extraPayments: (l.extraPayments || []).filter(e => e.id !== autoExtra.entryId) }
         : l
@@ -3822,7 +3877,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                             {!needsTwoRows && tagEl}
                             {!needsTwoRows && linkEl}
                             <span style={{ color: e.isInvestment ? "var(--accent-primary)" : "var(--text-primary)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span>
-                            <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month", ...(e._autoExtra ? { _autoExtra: e._autoExtra } : {}) })} />
+                            {/* Linked expenses are read-only — edit would create a stale extra
+                                on the instrument side. Removal still works and cascades to
+                                clear the linked instrument's extra entry (cleanExpenseLinks). */}
+                            {!(e.linkedSipId || e.linkedLoanId) && (
+                              <RenamePill onClick={() => setEditingExp({ id: e.id, label: e.label, rawAmt: fmtINR(String(e.amount)), list: "month", ...(e._autoExtra ? { _autoExtra: e._autoExtra } : {}) })} />
+                            )}
                             <RemovePill onClick={() => e._autoExtra ? removeAutoExtra(e._autoExtra) : removeMonthExpense(e.id, e)} />
                           </div>
                           {needsTwoRows && (
@@ -4701,7 +4761,12 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const [mockCurrentMonth,   setMockCurrentMonth]   = useState(null);
   const [rolloverSnapshot,   setRolloverSnapshot]   = useState(null);
 
-  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], bankBalance = 0, monthlyRecords = [], lastRolledOverMonth = null, rolloverSnoozedAt = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null, watchlist = [] } = dashboardState;
+  const { newTax, oldTax, sip: sipItems, swp: swpItems, loan: loanItems, expenses: expenseItems = [], yearlyExpenses = [], holdings = { items: [] }, otherIncomes = [], yearlyOtherIncomes = [], goals = [], monthlyRecords = [], lastRolledOverMonth = null, rolloverSnoozedAt = null, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, milestones = [], streakDays = 0, lastCheckIn = null, aiInsightCount = 0, expenseStreakWeeks = 0, lastExpenseEntry = null, ageGroup = null, riskAppetite = null, watchlist = [] } = dashboardState;
+  // Liquid cash is auto-synced from the monthly budget's closing balance into
+  // holdings.items[__liquid_cash__] (see line ~3424). Reading it here gives a
+  // single source of truth — the old top-level `bankBalance` field was orphaned
+  // (defaulted to 0 forever, never set by any UI) and is no longer used.
+  const liquidCash = (holdings.items || []).find(it => it.id === "__liquid_cash__")?.amount || 0;
   const habits           = dashboardState.habits           ?? { weekStart: null, checked: [], perfectWeekCount: 0 };
   const consecutiveCounts = dashboardState.consecutiveCounts ?? { negativeCashFlow: 0, positiveCashFlow: 0, extraInvest: 0, prepayment: 0, highEmi: 0, savingsAbove10: 0, savingsAbove20: 0, savingsAbove30: 0, emiBelow30: 0, emergencyAbove3m: 0, emergencyAbove6m: 0, emergencyAbove12m: 0, lastMonthId: null, lastConsecutiveUpdateMonth: null };
   const policyItems = dashboardState.policy ?? [];
@@ -4962,12 +5027,18 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
         if (!processedInvIds.size && !processedWdrIds.size) return item;
         changed = true;
+        // Mark all processed entries applied:true (keep them visible on the instrument).
+        // The user can remove them from the instrument card; for expense-linked ones
+        // that cascade-removes the linked budget expense too. Entries stay in the array
+        // so calcSIP's matchExtra (now filters !e.applied) won't re-apply them.
         return {
           ...item, units, lumpsum,
-          extraInvestments: (item.extraInvestments || [])
-            .filter(e => !processedInvIds.has(e.id) || e.expenseId)
-            .map(e => processedInvIds.has(e.id) && e.expenseId ? { ...e, applied: true } : e),
-          extraWithdrawals: (item.extraWithdrawals || []).filter(e => !processedWdrIds.has(e.id) && !(e.applied && isPast(e))),
+          extraInvestments: (item.extraInvestments || []).map(e =>
+            processedInvIds.has(e.id) ? { ...e, applied: true } : e
+          ),
+          extraWithdrawals: (item.extraWithdrawals || []).map(e =>
+            processedWdrIds.has(e.id) ? { ...e, applied: true } : e
+          ),
         };
       });
       return changed ? { ...prev, sip: updatedSip } : prev;
@@ -5024,7 +5095,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       return;
     }
     const html = generateFinancialReport({
-      sipItems, loanItems, swpItems, policyItems, holdings, bankBalance, goals,
+      sipItems, loanItems, swpItems, policyItems, holdings, bankBalance: liquidCash, goals,
       newTax, oldTax, newR, oldR,
       sipResults, loanResults, swpResults, policyResults,
       navMap, stockPriceMap,
@@ -5046,8 +5117,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
   // ── Health Score inputs ────────────────────────────────────────────────────
   const hsIncome = useMemo(() => {
+    // Annual winner pick — see TaxComparisonCard / salarySource for rationale.
     const r = (newR && oldR)
-      ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? newR : oldR)
+      ? (newR.finalInHand >= oldR.finalInHand ? newR : oldR)
       : (newR || oldR);
     let annualSalary = 0;
     if (r) {
@@ -5091,31 +5163,16 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     });
   }, [goals, sipItems, sipResults, holdings, stockPriceMap, pfCorpus, npsCorpus, pfCurrentValue, npsCurrentValue, sipCurrentValues, goldData, cryptoPriceMap]);
 
-  // Net worth (duplicated from HoldingsCard for health score use)
+  // Net worth — shares the aggregateNetWorth helper with HoldingsCard and the
+  // milestones effect, so all three sites display the same number.
   const hsNetWorth = useMemo(() => {
-    const sipTotal   = sipCurrentValues.reduce((s, v) => s + v, 0);
-    const stockTotal = (holdings.stocks || []).reduce((s, st) => {
-      const d = stockPriceMap[st.symbol];
-      return s + (d ? (st.units || 0) * d.priceINR : 0);
-    }, 0);
-    const cryptoTotal = (holdings.cryptos || []).reduce((s, c) => {
-      const d = cryptoPriceMap[c.symbol];
-      return s + (d ? (c.units || 0) * d.priceINR : 0);
-    }, 0);
-    const goldTotal = (holdings.golds || []).reduce((s, g) => {
-      if (!goldData?.pricePerOz) return s;
-      return s + (g.grams || 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty;
-    }, 0);
-    const otherAssets = (holdings.items || []).reduce((s, it) => s + (it.amount || 0), 0);
-    const totalAssets = sipTotal + stockTotal + cryptoTotal + goldTotal + otherAssets;
-    const totalLiab   = loanResults.reduce((s, r, i) => {
-      const rows = r?.rows;
-      if (!rows?.length) return s + (loanItems[i]?.loanAmount || 0);
-      const last = rows[rows.length - 1];
-      return s + (last.balance ?? 0);
-    }, 0);
-    return totalAssets - totalLiab;
-  }, [sipCurrentValues, holdings, stockPriceMap, cryptoPriceMap, goldData, loanResults, loanItems]);
+    const nowDate = lastRolledOverMonth ? new Date(lastRolledOverMonth + "-01") : new Date();
+    return aggregateNetWorth({
+      sipItems, navMap, holdings,
+      stockPriceMap, cryptoPriceMap, goldData, goldImportDuty,
+      loanItems, loanResults, now: nowDate,
+    }).netWorth;
+  }, [sipItems, navMap, holdings, stockPriceMap, cryptoPriceMap, goldData, goldImportDuty, loanResults, loanItems, lastRolledOverMonth]);
 
   // ── Smart contextual alerts — surfaced inline in the Overview tab ──────────
   const smartAlerts = useMemo(() => {
@@ -5138,7 +5195,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     }
 
     if (hsMonthlyExpenses > 0) {
-      const idleMonths = (bankBalance || 0) / hsMonthlyExpenses;
+      const idleMonths = liquidCash / hsMonthlyExpenses;
       if (idleMonths > 6) {
         alerts.push({ id: "idle_money", type: "tip",
           msg: `You have ${idleMonths.toFixed(1)} months of expenses in the bank — beyond the recommended 6-month emergency fund. Consider putting the surplus to work in an investment.` });
@@ -5170,7 +5227,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
 
     // Emergency fund 3–6 months (only if idle money tip did not already fire)
     if (!idleMoneyFired && hsMonthlyExpenses > 0) {
-      const emgMonths = (bankBalance || 0) / hsMonthlyExpenses;
+      const emgMonths = liquidCash / hsMonthlyExpenses;
       if (emgMonths >= 3 && emgMonths <= 6) {
         positives.push({ id: "good_emergency", type: "success",
           msg: `${emgMonths.toFixed(1)} months of expenses covered — you are well protected against short-term shocks.` });
@@ -5199,7 +5256,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     }
 
     return alerts;
-  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, hsMonthlySip, epfMonthly, npsMonthly, bankBalance, loanItems.length, goals.length, hsGoalFunding]);
+  }, [hsIncome, hsMonthlyExpenses, hsMonthlyEMI, hsMonthlySip, epfMonthly, npsMonthly, liquidCash, loanItems.length, goals.length, hsGoalFunding]);
 
   // ── Progression effect — runs on session load and state changes ───────────
   useEffect(() => {
@@ -5234,30 +5291,17 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
     const insSet       = new Set(allExpenses.filter(e => e.insuranceType).map(e => e.insuranceType));
     const nonAutoSips  = (dashboardState.sip ?? []).filter(i => i.mode !== "fd" && i.id !== "__epf_auto__" && i.id !== "__nps_auto__");
     const fdSips       = (dashboardState.sip ?? []).filter(i => i.mode === "fd");
-    const holdItems    = (dashboardState.holdings?.items ?? []);
-    const holdStocks   = (dashboardState.holdings?.stocks ?? []);
 
-    // Holdings value by category
-    const holdingByCategory = {};
-    for (const it of holdItems) holdingByCategory[it.category] = (holdingByCategory[it.category] ?? 0) + (it.amount ?? 0);
-    // Add stocks total under "stocks"
-    holdingByCategory.stocks = (holdingByCategory.stocks ?? 0) +
-      holdStocks.reduce((s, st) => {
-        const d = stockPriceMap[st.symbol];
-        return s + (d ? (d.priceINR ?? 0) * (st.units ?? 0) : 0);
-      }, 0);
-    // Add live crypto total under "crypto"
-    holdingByCategory.crypto = (holdingByCategory.crypto ?? 0) +
-      (dashboardState.holdings?.cryptos ?? []).reduce((s, c) => {
-        const d = cryptoPriceMap[c.symbol];
-        return s + (d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0);
-      }, 0);
-    // Add live gold total under "gold"
-    holdingByCategory.gold = (holdingByCategory.gold ?? 0) +
-      (dashboardState.holdings?.golds ?? []).reduce((s, g) => {
-        if (!goldData?.pricePerOz) return s;
-        return s + (g.grams ?? 0) * (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * (g.karat / 24) * goldImportDuty;
-      }, 0);
+    // Per-category holdings totals (incl. live-priced stocks/crypto/gold) come
+    // straight from the shared aggregator — same numbers as Net Worth + Health Score.
+    const { byCategory: holdingByCategory } = aggregateNetWorth({
+      sipItems:      dashboardState.sip ?? [],
+      navMap,
+      holdings:      dashboardState.holdings ?? {},
+      stockPriceMap, cryptoPriceMap, goldData, goldImportDuty,
+      loanItems:     dashboardState.loan ?? [],
+      loanResults,
+    });
 
     const allLoanItems = dashboardState.loan ?? [];
     const totalInstruments = nonAutoSips.length + (dashboardState.swp ?? []).length + allLoanItems.length + fdSips.length + (dashboardState.policy ?? []).length;
@@ -5512,6 +5556,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
           effectiveNow={effectiveNow}
           policyItems={policyItems}
           policyResults={policyResults}
+          constants={constants}
           onConfirm={(updatedSips, trimmedRecords, updatedHoldings, obAdjustment, missedWithdrawals, missedMaturities, updatedPolicies) => {
             // Snapshot the outgoing month so it appears in history
             const outgoingId = lastRolledOverMonth;
@@ -5519,8 +5564,9 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
             if (outgoingId) {
               // Build a full dead-data snapshot of the outgoing month
               const getSal = (r, label) => ({ amount: r.monthly.finalInHand, label });
+              // Annual winner pick — consistent with salarySource and syncAutoInstruments
               const salarySnap = newR && oldR
-                ? (newR.monthly.finalInHand >= oldR.monthly.finalInHand ? getSal(newR, "Salary · New Regime") : getSal(oldR, "Salary · Old Regime"))
+                ? (newR.finalInHand >= oldR.finalInHand ? getSal(newR, "Salary · New Regime") : getSal(oldR, "Salary · Old Regime"))
                 : newR ? getSal(newR, "Salary · New Regime")
                 : oldR ? getSal(oldR, "Salary · Old Regime")
                 : null;
@@ -5599,9 +5645,21 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 const futureSlots = Math.max(0, historyLimit - keepPast.length);
                 finalRecords = [...keepPast, ...future.slice(0, futureSlots)];
               }
+              // Sweep loans that are now fully paid off as of effectiveNow.
+              // Without this, paid-off loans linger in the list forever (occupying
+              // a tier-cap slot and cluttering the instruments tab). Uses the same
+              // loanCurrentBalance helper as the net-worth aggregator so "paid off"
+              // means the exact same thing across the app.
+              const sweepNow = new Date(effectiveNow + "-01");
+              const survivingLoans = (p.loan || []).filter((item, i) => {
+                const remaining = loanCurrentBalance(item, loanResults?.[i], sweepNow);
+                return remaining > 0.5; // <₹0.50 rounding tolerance
+              });
+
               return {
                 ...p,
                 sip: updatedSips,
+                loan: survivingLoans,
                 monthlyRecords: finalRecords,
                 holdings: updatedHoldings ?? p.holdings,
                 ...(updatedPolicies ? { policy: updatedPolicies } : {}),
@@ -5806,9 +5864,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   yearlyOtherIncomes={yearlyOtherIncomes}
                   onOtherIncomesChange={newInc => setDashboardState(p => ({ ...p, otherIncomes: newInc }))}
                   onYearlyOtherIncomesChange={newYInc => setDashboardState(p => ({ ...p, yearlyOtherIncomes: newYInc }))}
-                  bankBalance={bankBalance}
                   monthlyRecords={monthlyRecords}
-                  onBankBalanceChange={v => setDashboardState(p => ({ ...p, bankBalance: v }))}
                   onMonthlyRecordChange={recs => setDashboardState(p => ({ ...p, monthlyRecords: recs }))}
                   onSipItemsChange={newSips => setDashboardState(p => ({ ...p, sip: newSips }))}
                   onLoanItemsChange={newLoans => setDashboardState(p => ({ ...p, loan: newLoans }))}
@@ -5852,7 +5908,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   otherIncomes={otherIncomes}
                   yearlyOtherIncomes={yearlyOtherIncomes}
                   goals={goals}
-                  bankBalance={bankBalance}
+                  bankBalance={liquidCash}
                   goalFundingPcts={hsGoalFunding}
                   cryptoPriceMap={cryptoPriceMap}
                   goldData={goldData}
@@ -5898,6 +5954,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   priceHistory={priceHistory}
                   limits={limits}
                   tierLimits={tierLimits}
+                  goldImportDuty={goldImportDuty}
                 />
               </>
             )}
@@ -5946,7 +6003,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   description="Corpus projection, FIRE analysis, and monthly shortfall"
 
                   userId={user?.uid}
-                  payload={{ sipItems, holdings, goals, expenseItems, yearlyExpenses, bankBalance, newR, oldR, ageGroup, riskAppetite }}
+                  payload={{ sipItems, holdings, goals, expenseItems, yearlyExpenses, bankBalance: liquidCash, newR, oldR, ageGroup, riskAppetite }}
                   ageGroup={ageGroup}
                   riskAppetite={riskAppetite}
                   onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
@@ -5977,6 +6034,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
                     {sipItems.map((item, i) => (
                       <SIPCard key={item.id} item={item} result={sipResults?.[i] ?? DEFAULT_SIP_RESULT}
+                        currentValue={sipCurrentValues?.[i]}
+                        now={effectiveNow ? new Date(effectiveNow + "-01") : undefined}
                         onRemove={item.id === "__epf_auto__" || item.id === "__nps_auto__" ? undefined : () => removeSip(item.id)}
                         onView={onViewSip ? () => onViewSip(item) : undefined}
                         onRename={item.id === "__epf_auto__" || item.id === "__nps_auto__" ? undefined : () => setRenameTarget({ type: "sip", id: item.id, currentName: item.name })} />
@@ -6077,7 +6136,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   description="Deep-dive: equity LTCG/STCG, MF category mix, rebalancing"
 
                   userId={user?.uid}
-                  payload={{ sipItems, holdings, bankBalance, cryptoPriceMap, goldData, newR, oldR, ageGroup, riskAppetite }}
+                  payload={{ sipItems, holdings, bankBalance: liquidCash, cryptoPriceMap, goldData, newR, oldR, ageGroup, riskAppetite }}
                   ageGroup={ageGroup}
                   riskAppetite={riskAppetite}
                   onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}
@@ -6089,7 +6148,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   description="DTI, avalanche vs snowball, prepayment ROI"
 
                   userId={user?.uid}
-                  payload={{ loanItems, newR, oldR, bankBalance, ageGroup, riskAppetite }}
+                  payload={{ loanItems, newR, oldR, bankBalance: liquidCash, ageGroup, riskAppetite }}
                   ageGroup={ageGroup}
                   riskAppetite={riskAppetite}
                   onAgeGroupChange={v => setDashboardState(p => ({ ...p, ageGroup: v }))}

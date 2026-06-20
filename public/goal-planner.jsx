@@ -13,7 +13,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } fr
 import { cur, lakh, Card, Input, Slider, SmartTip, PrimaryButton, SecondaryButton, AddItemButton, Badge } from "./shared-ui";
 import { useIsMobile } from "./use-mobile";
 import { ChevronRight, ChevronDown, ChevronUp, Pencil, X, CheckCircle2, Info } from "lucide-react";
-import { effectiveMonthlyRate, bankCurrentValue, compoundGrowth, growingAnnuityPV, monthlyToFundGoal, stepUpCorpus } from "./calc-engine.js";
+import { effectiveMonthlyRate, bankCurrentValue, compoundGrowth, growingAnnuityPV, monthlyToFundGoal, stepUpCorpus, projectFromCurrentValue } from "./calc-engine.js";
 
 // Goal color cycle (one per goal, wraps around).
 // Hex values must stay in sync with their CSS var counterparts in finance-planner.jsx
@@ -61,8 +61,11 @@ export function computeRetirementCorpora(holdings, _winner, sipItems = [], now =
   const pfYrs      = Math.max(1, epfItem?.years ?? h.retirementYears ?? 30);
   const npsYrs     = Math.max(1, npsItem?.years ?? h.retirementYears ?? 30);
 
-  const pfCurrentValue  = epfItem ? bankCurrentValue(epfItem, now, "yearly") : 0;
-  const npsCurrentValue = npsItem ? bankCurrentValue(npsItem, now, "yearly") : 0;
+  // EPF/NPS: lumpsum is the user's actual current balance (rollover updates it
+  // each month). Use it directly so net worth, retirals, and goal projections
+  // all show the same value.
+  const pfCurrentValue  = epfItem?.lumpsum  || 0;
+  const npsCurrentValue = npsItem?.lumpsum  || 0;
 
   const pfReturnPct  = epfItem?.returnRate ?? constants?.epfRate ?? 8.25;
   const npsReturnPct = npsItem?.returnRate ?? constants?.npsRate ?? 10;
@@ -215,7 +218,14 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
   const newGoals = goals.map(g => ({ ...g, allocations: [] }));
 
   // ── Projected value helpers ───────────────────────────────────────────────
+  // Mirror computeGoalProgress: SIP-mode → project from current value forward;
+  // FD/RD → use the calc result's time-series (already correct from startDate).
   const sipProjValue = (item, idx, yearsAway) => {
+    const isBank = item.mode === "fd" || item.mode === "rd";
+    if (!isBank) {
+      const currentValue = sipCurrentValues[idx] ?? 0;
+      return projectFromCurrentValue(currentValue, item.monthlySIP || 0, item.returnRate || 0, Math.round(yearsAway * 12));
+    }
     const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
     const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
     return sipNetValueAtYear(sipResults?.[idx], item, (elapsed + Math.round(yearsAway * 12)) / 12);
@@ -415,10 +425,21 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       const idx = sipItems.findIndex(s => String(s.id) === String(alloc.sourceId));
       if (idx >= 0) {
         const sipItem = sipItems[idx];
-        const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
-        const elapsed   = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
-        grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12, constants);
         currentGross = sipCurrentValues[idx] ?? 0;
+        const isBank = sipItem.mode === "fd" || sipItem.mode === "rd";
+        // For SIP-mode (non-bank) items, project FROM the current value forward
+        // for goalYears. This is the only correct path for MF-linked SIPs (calc
+        // has no NAV awareness) and avoids over-projection for SIPs whose
+        // lumpsum was inflated by past extras. FD/RD already project correctly
+        // from startDate so we keep sipNetValueAtYear for them.
+        if (!isBank) {
+          const goalMonths = Math.round(goalYears * 12);
+          grossValue = projectFromCurrentValue(currentGross, sipItem.monthlySIP || 0, sipItem.returnRate || 0, goalMonths);
+        } else {
+          const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
+          const elapsed   = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
+          grossValue   = sipNetValueAtYear(sipResults?.[idx], sipItem, (elapsed + Math.round(goalYears * 12)) / 12, constants);
+        }
         label = sipItem.name;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
@@ -434,11 +455,12 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       label = "EPF / PF";
       const epfIdx = sipItems.findIndex(s => s.id === "__epf_auto__");
       if (epfIdx >= 0) {
+        // Project EPF from today's lumpsum forward — same model as net worth
+        // (rollover-anchored running total + future monthly contributions).
         const epfItem = sipItems[epfIdx];
-        const [sM, sY] = (epfItem.startDate || "0-2026").split("-").map(Number);
-        const elapsed  = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
-        grossValue   = sipNetValueAtYear(sipResults?.[epfIdx], epfItem, (elapsed + Math.round(goalYears * 12)) / 12);
         currentGross = sipCurrentValues[epfIdx] ?? pfCurrentValue ?? 0;
+        const goalMonths = Math.round(goalYears * 12);
+        grossValue   = projectFromCurrentValue(currentGross, epfItem.monthlySIP || 0, epfItem.returnRate || 0, goalMonths);
       } else {
         grossValue   = pfCorpus  || 0;
         currentGross = pfCurrentValue ?? pfCorpus ?? 0;
@@ -448,11 +470,11 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       label = "NPS";
       const npsIdx = sipItems.findIndex(s => s.id === "__nps_auto__");
       if (npsIdx >= 0) {
+        // Project NPS from today's lumpsum forward — same model as net worth.
         const npsItem = sipItems[npsIdx];
-        const [sM, sY] = (npsItem.startDate || "0-2026").split("-").map(Number);
-        const elapsed  = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
-        grossValue   = sipNetValueAtYear(sipResults?.[npsIdx], npsItem, (elapsed + Math.round(goalYears * 12)) / 12);
         currentGross = sipCurrentValues[npsIdx] ?? npsCurrentValue ?? 0;
+        const goalMonths = Math.round(goalYears * 12);
+        grossValue   = projectFromCurrentValue(currentGross, npsItem.monthlySIP || 0, npsItem.returnRate || 0, goalMonths);
       } else {
         grossValue   = npsCorpus || 0;
         currentGross = npsCurrentValue ?? npsCorpus ?? 0;
@@ -481,7 +503,9 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
           ? (pricePerOz / GOLD_TROY_TO_GRAM) * ((g.karat ?? 24) / 24) * GOLD_IMPORT_DUTY
           : 0;
         currentGross = (g.grams ?? 0) * pricePerGram;
-        grossValue   = compoundGrowth(currentGross, HOLDING_GROWTH.gold, goalYears);
+        // Honour per-item growthRate if set (future-proof for when the gold
+        // holdings UI gains a growth-rate input). Stocks already do this at L467.
+        grossValue   = compoundGrowth(currentGross, g.growthRate ?? HOLDING_GROWTH.gold, goalYears);
         label        = g.label || `Gold ${g.karat ?? 24}kt`;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }
@@ -490,7 +514,8 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
       if (c) {
         const d = (cryptoPriceMap || {})[c.symbol];
         currentGross = d ? (d.priceINR ?? 0) * (c.units ?? 0) : 0;
-        grossValue   = compoundGrowth(currentGross, HOLDING_GROWTH.crypto, goalYears);
+        // Honour per-item growthRate if set — symmetric with stocks (L467) and gold (above).
+        grossValue   = compoundGrowth(currentGross, c.growthRate ?? HOLDING_GROWTH.crypto, goalYears);
         label        = c.label || c.symbol;
         breakdownSub = `${alloc.percent}% of ${lakh(grossValue)}`;
       }

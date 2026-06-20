@@ -55,6 +55,31 @@ export function fdMaturityValue(lumpsum, annualRate, totalMonths, compounding = 
 }
 
 /**
+ * Net maturity payout for an FD or RD after deducting tax on interest earned.
+ * Interest is taxed at the user's marginal rate (item.taxSlab, default 30%).
+ *
+ *   FD: principal contributions = lumpsum
+ *   RD: principal contributions = lumpsum + monthlySIP × totalMonths
+ *   interest = gross maturity − principal contributions
+ *   tax = max(0, interest) × (taxSlab / 100)
+ *   net = gross − tax
+ *
+ * Returns { gross, principal, interest, tax, net } so callers can render the
+ * breakdown if needed.
+ */
+export function bankMaturityAfterTax(item, matDate = new Date()) {
+  const gross = bankCurrentValue(item, matDate);
+  const totalMonths = (item.years || item.durationYears || 0) * 12 + (item.extraMonths || item.durationMonths || 0);
+  const principal = item.mode === "fd"
+    ? (item.lumpsum || 0)
+    : (item.lumpsum || 0) + (item.monthlySIP || 0) * totalMonths;
+  const interest = Math.max(0, gross - principal);
+  const taxRate  = (item.taxSlab ?? 30) / 100;
+  const tax      = interest * taxRate;
+  return { gross, principal, interest, tax, net: gross - tax };
+}
+
+/**
  * Standard EMI formula.
  * Returns 0 when principal or months are zero.
  */
@@ -91,6 +116,175 @@ export function compoundGrowth(amount, annualRatePct, years) {
 export function stepUpAmount(base, annualGrowthPct, year) {
   if (!base || year <= 1) return base || 0;
   return base * Math.pow(1 + annualGrowthPct / 100, year - 1);
+}
+
+/**
+ * Future value of a SIP-style instrument projected FROM NOW (not from its
+ * original startDate). Used for MF-linked SIPs (where the calculator has no
+ * NAV awareness) and any SIP whose lumpsum has been inflated by applied
+ * extras from rollover/auto-apply (which would over-project if grown for the
+ * full original term).
+ *
+ *   future = currentValue × (1+r)^n + monthlySIP × ((1+r)^n − 1) / r
+ *
+ * Where n is the REMAINING months to maturity (not the full duration).
+ *
+ * @param {number} currentValue   Today's corpus (units × NAV for MF; lumpsum+applied for unlinked)
+ * @param {number} monthlySIP     Recurring monthly contribution (₹)
+ * @param {number} annualRatePct  Expected return rate, e.g. 12 for 12% p.a.
+ * @param {number} remainingMonths  Months from now to maturity
+ */
+export function projectFromCurrentValue(currentValue, monthlySIP, annualRatePct, remainingMonths) {
+  if (!remainingMonths || remainingMonths <= 0) return currentValue || 0;
+  const r = (annualRatePct || 0) / 100 / 12;
+  const cv = currentValue || 0;
+  const ms = monthlySIP || 0;
+  if (r === 0) return cv + ms * remainingMonths;
+  const lumpsumFV = cv * Math.pow(1 + r, remainingMonths);
+  const sipFV     = ms * (Math.pow(1 + r, remainingMonths) - 1) / r;
+  return lumpsumFV + sipFV;
+}
+
+/**
+ * Compute remaining months until an instrument's maturity, relative to `now`.
+ * Returns 0 if already matured. Returns full term if not yet started.
+ */
+export function remainingMonthsToMaturity(item, now = new Date()) {
+  const [sM, sY] = (item.startDate || "1-2026").split("-").map(Number);
+  const totalMonths = (item.years || 0) * 12 + (item.extraMonths || 0);
+  if (!totalMonths) return 0;
+  const elapsedMonths = (now.getFullYear() - sY) * 12 + (now.getMonth() - sM);
+  if (elapsedMonths <= 0) return totalMonths; // not yet started
+  return Math.max(0, totalMonths - elapsedMonths);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Constants used by the net-worth aggregator and EPF/NPS handling.
+// ─────────────────────────────────────────────────────────────────────────────
+const GOLD_TROY_TO_GRAM = 31.1035;
+
+/**
+ * Current value of any SIP/FD/RD/EPF/NPS item as of `now`. Used by the dashboard
+ * net worth and by `aggregateNetWorth` below.
+ *
+ * EPF/NPS auto-instruments: bankCurrentValue with yearly compounding. The
+ * rollover handler (dashboard.jsx performRollover) updates startDate to the
+ * last rolled-over month so this formula doesn't double-count contributions
+ * already accumulated into lumpsum.
+ *
+ * MF-linked SIPs (with schemeCode + navMap entry): units × current NAV.
+ *
+ * Unlinked SIPs: lumpsum + sum of past one-off contributions.
+ */
+export function sipCurrentValue(item, navMap = {}, now = new Date()) {
+  const itype = item.instrumentType;
+  // EPF/NPS: `lumpsum` IS the user's actual current balance (today). Rollover
+  // adds each month's contribution + March interest credit directly into
+  // lumpsum, so it stays correct over time without any projection math.
+  if (itype === "epf" || itype === "nps") return item.lumpsum || 0;
+  const mode = item.mode ?? "sip";
+  if (mode === "fd" || mode === "rd") return bankCurrentValue(item, now);
+  const ty = now.getFullYear(), tm = now.getMonth() + 1;
+  const pastEntries = (item.extraInvestments || []).filter(
+    e => e.type === "onetime" && !e.applied && (e.year < ty || (e.year === ty && e.month <= tm))
+  );
+  if (item.schemeCode && navMap[item.schemeCode]) {
+    const nav = navMap[item.schemeCode].nav;
+    const extraUnits = pastEntries.reduce((s, e) => s + (e.units || (e.amount ? e.amount / nav : 0)), 0);
+    return ((item.units || 0) + extraUnits) * nav;
+  }
+  const extraAmounts = pastEntries.reduce((s, e) => s + (e.amount || 0), 0);
+  return (item.lumpsum || 0) + extraAmounts;
+}
+
+/**
+ * Current outstanding balance for a loan as of `now`, looked up from the
+ * batched /api/calc/loan result rows. Indexes by elapsed months since the
+ * loan's startDate — NOT by "last row" (which is always 0 = matured).
+ */
+export function loanCurrentBalance(item, loanResult, now = new Date()) {
+  if (!loanResult?.rows?.length) return item.loanAmount || 0;
+  const [sm, sy] = (item.startDate || "0-2025").split("-").map(Number);
+  const elapsed  = (now.getFullYear() - sy) * 12 + (now.getMonth() - sm);
+  if (elapsed < 0) return item.loanAmount || 0;
+  if (elapsed >= loanResult.rows.length) return 0; // matured
+  return loanResult.rows[elapsed].remaining ?? 0;
+}
+
+/**
+ * Aggregate a user's complete net worth picture from already-fetched live data.
+ * One source of truth for: HoldingsCard (visible net worth), hsNetWorth
+ * (health score input), and milestones (per-category breakdown).
+ *
+ * Returns:
+ *   sipCurrentValues  - per-item current value (in same order as sipItems)
+ *   sipTotal          - sum of sipCurrentValues
+ *   stockTotal, cryptoTotal, goldTotal - live-priced totals
+ *   otherAssets       - sum of holdings.items[].amount
+ *   byCategory        - holdings.items grouped by category, plus stocks/crypto/gold
+ *   totalAssets, totalLiab, netWorth
+ */
+export function aggregateNetWorth({
+  sipItems        = [],
+  navMap          = {},
+  holdings        = {},
+  stockPriceMap   = {},
+  cryptoPriceMap  = {},
+  goldData        = null,
+  goldImportDuty  = 1.15,
+  loanItems       = [],
+  loanResults     = [],
+  now             = new Date(),
+}) {
+  const items = holdings.items   || [];
+  const stocks  = holdings.stocks  || [];
+  const cryptos = holdings.cryptos || [];
+  const golds   = holdings.golds   || [];
+
+  const stockTotal = stocks.reduce((s, st) => {
+    const d = stockPriceMap[st.symbol];
+    return s + (d ? (st.units || 0) * (d.priceINR ?? 0) : 0);
+  }, 0);
+
+  const cryptoTotal = cryptos.reduce((s, c) => {
+    const d = cryptoPriceMap[c.symbol];
+    return s + (d ? (c.units || 0) * (d.priceINR ?? 0) : 0);
+  }, 0);
+
+  const goldTotal = golds.reduce((s, g) => {
+    if (!goldData?.pricePerOz) return s;
+    const ppg = (goldData.pricePerOz / GOLD_TROY_TO_GRAM) * ((g.karat || 24) / 24) * goldImportDuty;
+    return s + (g.grams || 0) * ppg;
+  }, 0);
+
+  const itemsByCategory = {};
+  for (const it of items) {
+    itemsByCategory[it.category] = (itemsByCategory[it.category] || 0) + (it.amount || 0);
+  }
+  const otherAssets = items.reduce((s, it) => s + (it.amount || 0), 0);
+  // byCategory merges holdings.items categories with the three live-priced totals
+  // so milestone checks like "stocks >= X" or "diversification across N categories"
+  // see the same numbers as the visible Net Worth card.
+  const byCategory = {
+    ...itemsByCategory,
+    stocks: (itemsByCategory.stocks || 0) + stockTotal,
+    crypto: (itemsByCategory.crypto || 0) + cryptoTotal,
+    gold:   (itemsByCategory.gold   || 0) + goldTotal,
+  };
+
+  const sipCurrentValues = sipItems.map(i => sipCurrentValue(i, navMap, now));
+  const sipTotal         = sipCurrentValues.reduce((s, v) => s + v, 0);
+
+  const totalLiab = loanItems.reduce((s, item, i) => s + loanCurrentBalance(item, loanResults[i], now), 0);
+  const totalAssets = sipTotal + stockTotal + cryptoTotal + goldTotal + otherAssets;
+
+  return {
+    sipCurrentValues, sipTotal,
+    stockTotal, cryptoTotal, goldTotal,
+    otherAssets, byCategory,
+    totalAssets, totalLiab,
+    netWorth: totalAssets - totalLiab,
+  };
 }
 
 /**
