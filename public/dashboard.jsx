@@ -31,10 +31,10 @@ import AIInsightsCard from "./ai-insights.jsx";
 import TabInsightCard from "./tab-insights.jsx";
 import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
 import { NameInputModal } from "./name-input-modal";
-import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass, RefreshCw, Bookmark } from "lucide-react";
+import { BarChart3, TextCursorInput, Pencil, X, Plus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Wallet, TrendingUp, Banknote, Percent, CalendarPlus, AlertTriangle, Trophy, Check, Circle, Info, Flame, Star, ShieldCheck, CheckCircle2, ArrowRight, ArrowDown, ArrowUp, FileDown, LayoutDashboard, BarChart2, Target, Layers, Calculator, Compass, RefreshCw, Bookmark } from "lucide-react";
 import { generateFinancialReport } from "./report-generator.js";
 import { HELP } from "./help-content";
-import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth } from "./calc-engine.js";
+import { effectiveMonthlyRate, bankCurrentValue, fdMaturityValue, computeEMI, loanOutstandingBalance, compoundGrowth, sipFutureValue } from "./calc-engine.js";
 
 const dashLog = logger.child("dashboard");
 
@@ -814,9 +814,11 @@ function SIPCard({ item, result = DEFAULT_SIP_RESULT, onRemove, onView, onRename
 
         {/* +₹500/mo boost delta — MF/SIP only */}
         {!isBankMode && r.finalValue > 0 && item.years > 0 && (() => {
-          const rm = (item.returnRate || 10) / 100 / 12;
+          const rate = item.returnRate || 10;
           const n  = ((item.years || 0) * 12) + (item.extraMonths || 0);
-          const deltaFV = rm > 0 ? 500 * ((Math.pow(1 + rm, n) - 1) / rm) * (1 + rm) : 500 * n;
+          // Annuity-due: end-of-period SIP FV * (1 + r/month) — shared helper for the FV core
+          const rm = rate / 100 / 12;
+          const deltaFV = rm > 0 ? sipFutureValue(500, rate, n) * (1 + rm) : 500 * n;
           return (
             <div style={{ marginTop: 10, background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
               <div style={{ fontSize: 10, color: "var(--text-muted)", marginBottom: 2 }}>If you boost by +₹500/mo</div>
@@ -1115,7 +1117,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
                 );
               })}
               <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
-                ✱ Year numbers are relative to the investment start date.
+                * Year numbers are relative to the investment start date.
               </div>
             </div>
           )}
@@ -1140,7 +1142,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
                 </div>
               ))}
               <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
-                ✱ Loan dates are calendar month/year. All prepayments factor into the amortisation schedule.
+                * Loan dates are calendar month/year. All prepayments factor into the amortisation schedule.
               </div>
             </div>
           )}
@@ -1153,7 +1155,7 @@ function ScheduledTransactionsCard({ sipItems, loanItems, sipResults = [], effec
 // ══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL SNAPSHOT  •  Net Worth at a Glance
 // ══════════════════════════════════════════════════════════════════════════════
-function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, limits }) {
+function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdings, onHoldingsChange, onSipItemChange, onRemoveStock, navMap = {}, stockPriceMap = {}, cryptoPriceMap = {}, goldData = null, effectiveNow, lastRolledOverMonth, priceHistory = { nav: {}, stocks: {}, crypto: {}, gold: [] }, limits, tierLimits }) {
   // Use last rolled-over month as the reference date so auto-calculated values
   // (RD/FD balances, loan remaining) stay in sync with rollover-based items.
   // Fall back to current date only for new users (lastRolledOverMonth === null/undefined).
@@ -1161,7 +1163,9 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
   const h      = holdings ?? { items: [] };
   const upd    = fn => onHoldingsChange(fn(h));
   const limH   = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
-  const fmtLimH = (key) => limH(key) === Infinity ? "∞" : limH(key);
+  const fmtLimH = (key) => limH(key) === Infinity ? "Unlimited" : limH(key);
+  const freeLimH = (key) => tierLimits?.free?.[key] ?? 0;
+  const proLimH  = (key) => tierLimits?.pro?.[key]  ?? 0;
   const limMsgH = (count, key) => count > limH(key)
     ? `${count} items preserved from your Pro plan — free limit is ${fmtLimH(key)}. Upgrade to add more.`
     : `Maximum ${fmtLimH(key)} reached — upgrade or remove one to add more`;
@@ -1505,7 +1509,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
                       {st.purchaseDate && (() => { const [y,m] = st.purchaseDate.split("-"); return ` · bought ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m-1]} ${y}`; })()}
                       {d ? (d.currency === "INR"
                         ? ` · ₹${d.price.toFixed(2)}/sh · ${d.date}`
-                        : ` · ${d.currency} ${d.price.toFixed(2)} → ₹${d.priceINR.toFixed(2)}/sh · 1 ${d.currency} = ₹${d.fxRate.toFixed(2)} · ${d.date}`)
+                        : ` · ${d.currency} ${d.price.toFixed(2)} (₹${d.priceINR.toFixed(2)}/sh) · 1 ${d.currency} = ₹${d.fxRate.toFixed(2)} · ${d.date}`)
                       : " · fetching price…"}
                     </div>
                     {pnl != null && (
@@ -1654,7 +1658,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
             title={limMsgH((holdings.stocks||[]).length, "stock")}>
             Stock / ETF ({(holdings.stocks||[]).length}/{fmtLimH("stock")} full)
           </AddItemButton>
-          <UpgradePrompt feature="stocks" freeLimit={limH("stock")} proLimit={50} />
+          <UpgradePrompt feature="stocks" freeLimit={freeLimH("stock")} proLimit={proLimH("stock")} />
         </>
       ) : (
         <>
@@ -1923,7 +1927,7 @@ function HoldingsCard({ sipItems, loanItems, loanResults = [], newR, oldR, holdi
               title={limMsgH((h.cryptos||[]).length, "crypto")}>
               Crypto ({(h.cryptos||[]).length}/{fmtLimH("crypto")} full)
             </AddItemButton>
-            <UpgradePrompt feature="crypto" freeLimit={limH("crypto")} proLimit={5} />
+            <UpgradePrompt feature="crypto" freeLimit={freeLimH("crypto")} proLimit={proLimH("crypto")} />
           </>
         ) : !showCryptoForm ? (
           <AddItemButton onClick={() => setShowCryptoForm(true)} style={{ marginBottom: 4 }}>+ Add Crypto</AddItemButton>
@@ -4118,12 +4122,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                               {checked && <span style={{ color: "var(--button-text)", fontSize: 9, fontWeight: 900 }}><Check size={13} /></span>}
                             </div>
                             <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                            {!isMobile && <><span style={{ color: e.isInvestment ? "var(--color-green)" : "var(--accent-danger)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↓ Expense</span></>}
+                            {!isMobile && <><span style={{ color: e.isInvestment ? "var(--color-green)" : "var(--accent-danger)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10, display: "inline-flex", alignItems: "center", gap: 2 }}><ArrowDown size={10} /> Expense</span></>}
                           </div>
                           {isMobile && (
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
                               <span style={{ color: e.isInvestment ? "var(--color-green)" : "var(--accent-danger)", fontSize: 12, fontWeight: 700 }}>{cur(e.amount)}</span>
-                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↓ Expense</span>
+                              <span style={{ color: "var(--text-faint)", fontSize: 10, display: "inline-flex", alignItems: "center", gap: 2 }}><ArrowDown size={10} /> Expense</span>
                             </div>
                           )}
                         </div>
@@ -4138,12 +4142,12 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                               {checked && <span style={{ color: "var(--button-text)", fontSize: 9, fontWeight: 900 }}><Check size={13} /></span>}
                             </div>
                             <span style={{ flex: 1, color: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}>{e.label}</span>
-                            {!isMobile && <><span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span></>}
+                            {!isMobile && <><span style={{ color: C_GRN, fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{cur(e.amount)}</span><span style={{ color: "var(--text-faint)", fontSize: 10, display: "inline-flex", alignItems: "center", gap: 2 }}><ArrowUp size={10} /> Income</span></>}
                           </div>
                           {isMobile && (
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, width: "100%" }}>
                               <span style={{ color: C_GRN, fontSize: 12, fontWeight: 700 }}>{cur(e.amount)}</span>
-                              <span style={{ color: "var(--text-faint)", fontSize: 10 }}>↑ Income</span>
+                              <span style={{ color: "var(--text-faint)", fontSize: 10, display: "inline-flex", alignItems: "center", gap: 2 }}><ArrowUp size={10} /> Income</span>
                             </div>
                           )}
                         </div>
@@ -4158,13 +4162,13 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
                               {checked && <span style={{ color:"var(--button-text)", fontSize:9, fontWeight:900 }}><Check size={13} /></span>}
                             </div>
                             <span style={{ flex:1, color:"var(--text-primary)", fontSize:12, fontWeight:600 }}>{b.label}</span>
-                            {!isMobile && <><span style={{ color:"var(--text-faint)", fontSize:10, marginRight:4 }}>gross {cur(b.amount)}</span><span style={{ color:"var(--color-green)", fontSize:12, fontWeight:700, flexShrink:0 }}>{cur(b.netAmount)}</span><span style={{ color:"var(--text-faint)", fontSize:10 }}>↑ Bonus</span></>}
+                            {!isMobile && <><span style={{ color:"var(--text-faint)", fontSize:10, marginRight:4 }}>gross {cur(b.amount)}</span><span style={{ color:"var(--color-green)", fontSize:12, fontWeight:700, flexShrink:0 }}>{cur(b.netAmount)}</span><span style={{ color:"var(--text-faint)", fontSize:10, display:"inline-flex", alignItems:"center", gap:2 }}><ArrowUp size={10} /> Bonus</span></>}
                           </div>
                           {isMobile && (
                             <div style={{ display:"flex", alignItems:"center", justifyContent:"flex-end", gap:8, width:"100%" }}>
                               <span style={{ color:"var(--text-faint)", fontSize:10 }}>gross {cur(b.amount)}</span>
                               <span style={{ color:"var(--color-green)", fontSize:12, fontWeight:700 }}>{cur(b.netAmount)}</span>
-                              <span style={{ color:"var(--text-faint)", fontSize:10 }}>↑ Bonus</span>
+                              <span style={{ color:"var(--text-faint)", fontSize:10, display:"inline-flex", alignItems:"center", gap:2 }}><ArrowUp size={10} /> Bonus</span>
                             </div>
                           )}
                         </div>
@@ -4435,7 +4439,7 @@ function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}
             style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <Plus size={13} /> Add
           </PrimaryButton>
-          <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{watchlist.length}/{limW("watchlistCount") === Infinity ? "∞" : limW("watchlistCount")} items</div>
+          <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{watchlist.length}/{limW("watchlistCount") === Infinity ? "Unlimited" : limW("watchlistCount")} items</div>
         </div>
       </div>
 
@@ -4679,10 +4683,14 @@ function ExportModal({ open, onClose, includeGoals, onToggleGoals, goalsCount, o
 export default function Dashboard({ dashboardState, setDashboardState, onSyncAuto, onEditNewTax, onEditOldTax, onViewSip, onViewSwp, onViewLoan, onViewPolicy, onAddSip, onAddSwp, onAddLoan, onAddPolicy, onAddSipPrefilled, lightMode, setLightMode }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { isAdmin, isPro, limits, constants, setUsage, user, authLoaded, dataLoading } = useAuth();
+  const { isAdmin, isPro, limits, tierLimits, constants, setUsage, user, authLoaded, dataLoading } = useAuth();
   // Safe cap getter — admins get Infinity, others read from server-supplied limits
   const lim = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
-  const fmtLim = (key) => lim(key) === Infinity ? "∞" : lim(key);
+  const fmtLim = (key) => lim(key) === Infinity ? "Unlimited" : lim(key);
+  // Canonical free/pro limits from tierLimits (server-supplied), used by UpgradePrompt
+  // so the displayed numbers never drift from values.config.js.
+  const freeLim = (key) => tierLimits?.free?.[key] ?? 0;
+  const proLim  = (key) => tierLimits?.pro?.[key]  ?? 0;
   const limMsg = (count, key) => count > lim(key)
     ? `${count} items preserved from your Pro plan — free limit is ${fmtLim(key)}. Upgrade to add more.`
     : `Maximum ${fmtLim(key)} reached — upgrade or remove one to add more`;
@@ -5724,8 +5732,8 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                       setDismissedRollover(false);
                     }}
                     title="Restore state from before the rollover test"
-                    style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", background: "rgba(var(--accent-danger-rgb),0.07)", color: "var(--accent-danger)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    ↺ Reset Test (back to {monthLabel(currentMonthId())})
+                    style={{ marginBottom: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, borderRadius: "var(--radius-sm)", border: "1px solid rgba(var(--accent-danger-rgb),0.25)", background: "rgba(var(--accent-danger-rgb),0.07)", color: "var(--accent-danger)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <RefreshCw size={11} /> Reset Test (back to {monthLabel(currentMonthId())})
                   </button>
                 )}
               </div>
@@ -5889,6 +5897,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   lastRolledOverMonth={lastRolledOverMonth}
                   priceHistory={priceHistory}
                   limits={limits}
+                  tierLimits={tierLimits}
                 />
               </>
             )}
@@ -5962,7 +5971,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                       opacity: sipItems.length >= lim("sip") ? 0.5 : 1, transition: "opacity 0.2s" }}>
                     {sipItems.length >= lim("sip") ? `Investment (${fmtLim("sip")}/${fmtLim("sip")} full)` : `+ Add Investment (${sipItems.length}/${fmtLim("sip")})`}
                   </button>
-                  {sipItems.length >= lim("sip") && <UpgradePrompt feature="investments" freeLimit={lim("sip")} proLimit={25} />}
+                  {sipItems.length >= lim("sip") && <UpgradePrompt feature="investments" freeLimit={freeLim("sip")} proLimit={proLim("sip")} />}
                 </div>
                 {sipItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -5992,7 +6001,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                       opacity: swpItems.length >= lim("swp") ? 0.5 : 1, transition: "opacity 0.2s" }}>
                     {swpItems.length >= lim("swp") ? `SWP (${fmtLim("swp")}/${fmtLim("swp")} full)` : `+ Add SWP (${swpItems.length}/${fmtLim("swp")})`}
                   </button>
-                  {swpItems.length >= lim("swp") && <UpgradePrompt feature="SWP plans" freeLimit={lim("swp")} proLimit={15} />}
+                  {swpItems.length >= lim("swp") && <UpgradePrompt feature="SWP plans" freeLimit={freeLim("swp")} proLimit={proLim("swp")} />}
                 </div>
                 {swpItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -6019,7 +6028,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                       opacity: loanItems.length >= lim("loan") ? 0.5 : 1, transition: "opacity 0.2s" }}>
                     {loanItems.length >= lim("loan") ? `Loan (${fmtLim("loan")}/${fmtLim("loan")} full)` : `+ Add Loan (${loanItems.length}/${fmtLim("loan")})`}
                   </button>
-                  {loanItems.length >= lim("loan") && <UpgradePrompt feature="loans" freeLimit={lim("loan")} proLimit={25} />}
+                  {loanItems.length >= lim("loan") && <UpgradePrompt feature="loans" freeLimit={freeLim("loan")} proLimit={proLim("loan")} />}
                 </div>
                 {loanItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>
@@ -6044,7 +6053,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                   >
                     {policyItems.length >= lim("policy") ? `Policy (${fmtLim("policy")}/${fmtLim("policy")} full)` : `+ Add Policy (${policyItems.length}/${fmtLim("policy")})`}
                   </PrimaryButton>
-                  {policyItems.length >= lim("policy") && <UpgradePrompt feature="policies" freeLimit={lim("policy")} proLimit={15} />}
+                  {policyItems.length >= lim("policy") && <UpgradePrompt feature="policies" freeLimit={freeLim("policy")} proLimit={proLim("policy")} />}
                 </div>
                 {policyItems.length > 0 ? (
                   <div style={{ overflowX: "auto", display: "flex", gap: 16, paddingBottom: 16 }}>

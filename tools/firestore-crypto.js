@@ -44,15 +44,16 @@ const { subtle } = webcrypto;
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 
 // ── Constants (must match public/crypto-utils.jsx exactly) ───────────────────
-const PBKDF2_ITER = 250_000;
+const PBKDF2_ITER_CURRENT = 600_000;
+const PBKDF2_ITER_LEGACY  = 250_000;
 
 // ── Crypto helpers ────────────────────────────────────────────────────────────
 
-async function deriveKey(uid, passphrase) {
+async function deriveOneKey(uid, passphrase, iterations) {
   const enc  = new TextEncoder();
   const base = await subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
   return subtle.deriveKey(
-    { name: "PBKDF2", salt: enc.encode(uid), iterations: PBKDF2_ITER, hash: "SHA-256" },
+    { name: "PBKDF2", salt: enc.encode(uid), iterations, hash: "SHA-256" },
     base,
     { name: "AES-GCM", length: 256 },
     false,
@@ -60,23 +61,36 @@ async function deriveKey(uid, passphrase) {
   );
 }
 
-async function decryptBlob(b64, key) {
+async function deriveKey(uid, passphrase) {
+  const [current, legacy] = await Promise.all([
+    deriveOneKey(uid, passphrase, PBKDF2_ITER_CURRENT),
+    deriveOneKey(uid, passphrase, PBKDF2_ITER_LEGACY),
+  ]);
+  return { current, legacy };
+}
+
+async function decryptBlob(b64, keyObj) {
   const bytes      = Buffer.from(b64, "base64");
   const iv         = bytes.subarray(0, 12);
   const ciphertext = bytes.subarray(12);
+  // Try current iteration count first; fall back to legacy for old blobs.
   let plain;
   try {
-    plain = await subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    plain = await subtle.decrypt({ name: "AES-GCM", iv }, keyObj.current, ciphertext);
   } catch {
-    throw new Error("Decryption failed — wrong passphrase or corrupted blob.");
+    try {
+      plain = await subtle.decrypt({ name: "AES-GCM", iv }, keyObj.legacy, ciphertext);
+    } catch {
+      throw new Error("Decryption failed — wrong passphrase or corrupted blob.");
+    }
   }
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
-async function encryptData(data, key) {
+async function encryptData(data, keyObj) {
   const iv        = webcrypto.getRandomValues(new Uint8Array(12));
   const plaintext = new TextEncoder().encode(JSON.stringify(data));
-  const cipher    = await subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext);
+  const cipher    = await subtle.encrypt({ name: "AES-GCM", iv }, keyObj.current, plaintext);
   const combined  = Buffer.concat([Buffer.from(iv), Buffer.from(cipher)]);
   return combined.toString("base64");
 }

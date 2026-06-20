@@ -23,7 +23,7 @@ const GOAL_COLORS = [
   "#3b82f6", // --color-blue
   "#f59e0b", // --accent-warning
   "#06b6d4", // --color-teal
-  "#f43f5e", // --accent-danger
+  "#f43f5e", // --accent-danger (hex required for SVG stroke + opacity suffix concat)
   "#f97316", // --color-orange-alt
   "#38bdf8", // --color-cyan
   "#94a3b8", // --color-slate-muted
@@ -778,7 +778,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
           <div style={{ flex: "0 0 148px", borderLeft: "1px solid var(--card-border)", paddingLeft: 14 }}>
             {shortfall > 0 ? (
               <div style={{ background: "rgba(244,63,94,0.07)", border: "1px solid rgba(244,63,94,0.25)", borderRadius: "var(--radius-md)", padding: "7px 10px" }}>
-                <div style={{ color: "#f43f5e", fontSize: 11, fontWeight: 700 }}>Gap: {lakh(shortfall)}</div>
+                <div style={{ color: "var(--accent-danger)", fontSize: 11, fontWeight: 700 }}>Gap: {lakh(shortfall)}</div>
                 {suggestedSIP > 0 && <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 2 }}>~{cur(suggestedSIP)}/mo SIP</div>}
               </div>
             ) : (
@@ -856,7 +856,7 @@ function GoalCard({ goal, progress, goalColor, onEdit, onRemove, isMobile }) {
       {/* Shortfall or ✓ */}
       {shortfall > 0 ? (
         <div style={{ background: "rgba(244,63,94,0.07)", border: "1px solid rgba(244,63,94,0.25)", borderRadius: "var(--radius-md)", padding: "8px 10px" }}>
-          <div style={{ color: "#f43f5e", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
+          <div style={{ color: "var(--accent-danger)", fontSize: 11, fontWeight: 700, marginBottom: 2 }}>Shortfall: {lakh(shortfall)}</div>
           {suggestedSIP > 0 && (
             <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Add ~{cur(suggestedSIP)}/mo SIP to close gap</div>
           )}
@@ -890,7 +890,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
     return { ...DEFAULT_GOAL, id: Date.now(), targetDate: addYM(10), retirementDate: addYM(25) };
   });
   const upd = k => v => setGoal(p => ({ ...p, [k]: v }));
-  const MODAL_ACC = "#10b981";
+  const MODAL_ACC = "var(--color-green)";
 
   // ── Date ↔ duration helpers ──────────────────────────────────────────────
   const modalNow = new Date();
@@ -1013,7 +1013,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
         <div style={{ display: "flex", gap: 8, marginBottom: 20, marginTop: 4 }}>
           {[{ v: "target", label: "Target Amount" }, { v: "retirement", label: "Retirement Income" }].map(t => (
             <button key={t.v} onClick={() => upd("type")(t.v)}
-              style={{ flex: 1, padding: "10px 8px", borderRadius: "var(--radius-md)", fontWeight: 700, fontSize: 12, cursor: "pointer", border: `1.5px solid ${goal.type === t.v ? MODAL_ACC : "var(--input-border)"}`, background: goal.type === t.v ? MODAL_ACC : "var(--chip-bg)", color: goal.type === t.v ? "#fff" : "var(--text-secondary)" }}>
+              style={{ flex: 1, padding: "10px 8px", borderRadius: "var(--radius-md)", fontWeight: 700, fontSize: 12, cursor: "pointer", border: `1.5px solid ${goal.type === t.v ? MODAL_ACC : "var(--input-border)"}`, background: goal.type === t.v ? MODAL_ACC : "var(--chip-bg)", color: goal.type === t.v ? "var(--button-text)" : "var(--text-secondary)" }}>
               {t.label}
             </button>
           ))}
@@ -1064,7 +1064,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
                 const yrsToRet = remOf(goal.retirementDate) / 12;
                 return (
                   <span style={{ color: "var(--text-muted)", fontSize: 11, marginLeft: 6 }}>
-                    to sustain {cur((goal.monthlyIncome||0) * Math.pow(1+(goal.inflationRate||6)/100, yrsToRet))}/mo at retirement
+                    to sustain {cur(compoundGrowth(goal.monthlyIncome || 0, goal.inflationRate || 6, yrsToRet))}/mo at retirement
                     &nbsp;(today's {cur(goal.monthlyIncome)}/mo inflated {Math.round(yrsToRet)} yrs @ {goal.inflationRate||6}%)
                     &nbsp;for {goal.retirementYears} yrs
                   </span>
@@ -1096,10 +1096,10 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
               const overCap    = usedOther >= totalSh;
               return (
                 <div key={src.key}
-                  style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: allocSh > 0 ? "#f9731612" : "var(--chip-bg)", borderRadius: "var(--radius-md)", border: `1px solid ${allocSh > 0 ? "#f9731640" : "var(--input-border)"}` }}>
+                  style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9, padding: "9px 11px", background: allocSh > 0 ? "rgba(var(--color-orange-alt-rgb),0.07)" : "var(--chip-bg)", borderRadius: "var(--radius-md)", border: `1px solid ${allocSh > 0 ? "rgba(var(--color-orange-alt-rgb),0.25)" : "var(--input-border)"}` }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
-                    <div style={{ fontSize: 10, color: overCap ? "#f43f5e" : "var(--text-muted)", marginTop: 1 }}>
+                    <div style={{ fontSize: 10, color: overCap ? "var(--accent-danger)" : "var(--text-muted)", marginTop: 1 }}>
                       {src.purchaseDate && (() => { const [y, m] = src.purchaseDate.split("-"); return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m-1] + " " + y + " · "; })()}
                       {usedOther > 0
                         ? `${usedOther} sh used in other goals · ${maxAvail} sh available`
@@ -1109,7 +1109,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
                   <input type="range" min={0} max={maxAvail} step={1} value={allocSh}
                     disabled={overCap}
                     onChange={e => setAllocShares(src.id, Number(e.target.value))}
-                    style={{ width: 72, accentColor: "#f97316", flexShrink: 0, opacity: overCap ? 0.4 : 1 }} />
+                    style={{ width: 72, accentColor: "var(--color-orange-alt)", flexShrink: 0, opacity: overCap ? 0.4 : 1 }} />
                   <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
                     <input type="text" inputMode="numeric" value={allocSh || ""} placeholder="0"
                       disabled={overCap}
@@ -1132,7 +1132,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{src.label}</div>
                   {used > 0 && (
-                    <div style={{ fontSize: 10, color: overCap ? "#f43f5e" : "var(--text-muted)", marginTop: 1 }}>
+                    <div style={{ fontSize: 10, color: overCap ? "var(--accent-danger)" : "var(--text-muted)", marginTop: 1 }}>
                       {used}% used in other goals · {maxAvail}% available
                     </div>
                   )}
@@ -1177,7 +1177,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
             <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}>{progress.currentPct.toFixed(1)}% today · {progress.percent.toFixed(1)}% projected</span>
             {progress.shortfall > 0 ? (
-              <span style={{ color: "#f43f5e", fontSize: 11 }}>{lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
+              <span style={{ color: "var(--accent-danger)", fontSize: 11 }}>{lakh(progress.shortfall)} short · ~{cur(progress.suggestedSIP)}/mo SIP to close</span>
             ) : progress.totalCovered > 0 ? (
               <span style={{ color: "var(--accent-primary)", fontSize: 11, fontWeight: 700 }}>Fully funded</span>
             ) : null}
@@ -1200,7 +1200,7 @@ function GoalFormModal({ initialGoal, allGoals = [], sipItems, sipResults, holdi
         <button
           onClick={() => { if (goal.name.trim()) onSave(goal); }}
           disabled={!goal.name.trim()}
-          style={{ marginTop: 20, width: "100%", padding: "13px", borderRadius: "var(--radius-md)", fontWeight: 800, fontSize: 14, cursor: goal.name.trim() ? "pointer" : "not-allowed", border: "none", background: goal.name.trim() ? MODAL_ACC : "var(--chip-bg)", color: goal.name.trim() ? "#fff" : "var(--text-muted)" }}>
+          style={{ marginTop: 20, width: "100%", padding: "13px", borderRadius: "var(--radius-md)", fontWeight: 800, fontSize: 14, cursor: goal.name.trim() ? "pointer" : "not-allowed", border: "none", background: goal.name.trim() ? MODAL_ACC : "var(--chip-bg)", color: goal.name.trim() ? "var(--button-text)" : "var(--text-muted)" }}>
           {initialGoal ? "Save Changes" : "Add Goal"}
         </button>
       </div>
@@ -1290,7 +1290,7 @@ function PriorityModal({ goals, onConfirm, onClose }) {
                   border: `1.5px solid ${isFirst ? "var(--accent-primary)" : "var(--chip-border)"}`,
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize: 10, fontWeight: 800,
-                  color: isFirst ? "#fff" : "var(--text-muted)",
+                  color: isFirst ? "var(--button-text)" : "var(--text-muted)",
                   flexShrink: 0,
                 }}>{i + 1}</div>
                 {/* Colored accent bar */}
@@ -1510,7 +1510,7 @@ export function GoalSection({ goals, goalLimit = 8, onGoalsChange, sipItems, sip
           <button onClick={openNew}
             style={{ width: "100%", padding: "13px 16px", border: "2px dashed var(--input-border)", borderRadius: "var(--radius-md)", background: "transparent", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
             <span style={{ fontSize: 20, lineHeight: 1 }}>＋</span>
-            <span>Add Goal ({goals.length}/{goalLimit === Infinity ? "∞" : goalLimit})</span>
+            <span>Add Goal ({goals.length}/{goalLimit === Infinity ? "Unlimited" : goalLimit})</span>
           </button>
         )}
       </div>

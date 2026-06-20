@@ -105,7 +105,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               width: "100%",
               padding: "12px 14px",
               fontSize: "14px",
-              border: error ? "1.5px solid #ef4444" : "1.5px solid var(--input-border)",
+              border: error ? "1.5px solid var(--accent-danger)" : "1.5px solid var(--input-border)",
               borderRadius: "var(--radius-md)",
               background: "var(--input-bg)",
               color: "var(--text-primary)",
@@ -117,14 +117,14 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               if (!error) e.target.style.borderColor = "var(--accent-primary)";
             }}
             onBlur={(e) => {
-              e.target.style.borderColor = error ? "#ef4444" : "var(--input-border)";
+              e.target.style.borderColor = error ? "var(--accent-danger)" : "var(--input-border)";
             }}
           />
         </div>
 
         {error && (
           <div style={{
-            color: "#ef4444",
+            color: "var(--accent-danger)",
             fontSize: "12px",
             fontWeight: 600,
             marginBottom: 16,
@@ -184,7 +184,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               padding: "11px 16px",
               borderRadius: "var(--radius-md)",
               border: "none",
-              background: error ? "#ccc" : "var(--accent-primary)",
+              background: error ? "var(--chip-bg)" : "var(--accent-primary)",
               color: "var(--button-text)",
               fontWeight: 700,
               fontSize: 13,

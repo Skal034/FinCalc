@@ -240,7 +240,7 @@ export default function AIInsightsCard({
             display: "flex", alignItems: "center", justifyContent: "center",
             flexShrink: 0,
           }}>
-            <Sparkles size={16} color="#fff" />
+            <Sparkles size={16} color="var(--button-text)" />
           </div>
           <div>
             <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 15 }}>AI Financial Insights</div>
@@ -260,7 +260,7 @@ export default function AIInsightsCard({
           style={{
             background: btnDisabled ? "var(--chip-bg)" : DASH_GRAD,
             border: "none", borderRadius: "var(--radius-md)", padding: "9px 18px",
-            color: btnDisabled ? "var(--text-muted)" : "#ffffff",
+            color: btnDisabled ? "var(--text-muted)" : "var(--button-text)",
             fontSize: 13, fontWeight: 700,
             cursor: btnDisabled ? "not-allowed" : "pointer",
             transition: "all 0.2s", flexShrink: 0, minWidth: 120, textAlign: "center",

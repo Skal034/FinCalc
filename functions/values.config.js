@@ -4,7 +4,12 @@
 // constants are financial rates and caps shared between backend logic and frontend display.
 //
 // Admin limits are enforced the same way as pro/free — no bypasses.
+//
+// IMPORTANT: bump `configVersion` on EVERY edit to limits, proPlan, or constants.
+// The frontend stores the last-seen value in localStorage and force-reloads when it
+// changes, ensuring cached tier numbers/prices don't go stale (SKILL.md rule 3.iii).
 module.exports = {
+  configVersion: 2,
   free: {
     sip:            7,   // SIP / FD / RD items
     loan:           2,   // loan entries

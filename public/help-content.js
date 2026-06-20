@@ -319,7 +319,7 @@ export const LEARN_TABS = [
           },
           {
             heading: "Home Loan — Old Regime Advantages",
-            body: "A ₹40 lakh home loan at 8.5% in Mumbai:\n• §24B interest deduction: ₹2L/year → saves ₹62,000 in old regime (30% slab + surcharge)\n• §80C principal repayment: ~₹1.5L/year (counted within §80C cap)\n• §80EEA first-time buyer extra: ₹1.5L if eligible\n\nFor high-income borrowers this alone often makes the old regime better despite fewer deductions overall.",
+            body: "A ₹40 lakh home loan at 8.5% in Mumbai:\n• §24B interest deduction: ₹2L/year, saves ₹62,000 in old regime (30% slab + surcharge)\n• §80C principal repayment: ~₹1.5L/year (counted within §80C cap)\n• §80EEA first-time buyer extra: ₹1.5L if eligible\n\nFor high-income borrowers this alone often makes the old regime better despite fewer deductions overall.",
           },
         ],
       },
@@ -339,7 +339,7 @@ export const LEARN_TABS = [
         sections: [
           {
             heading: "Rule of 72",
-            body: "Quick mental math: divide 72 by your annual return rate to approximate how many years it takes to double your money.\n\nExamples: At 6% (FD) → 12 years. At 8% (EPF) → 9 years. At 12% (equity SIP) → 6 years. At 18% (small cap bull run) → 4 years.\n\nThis is why starting early in equity matters more than picking the 'best' fund.",
+            body: "Quick mental math: divide 72 by your annual return rate to approximate how many years it takes to double your money.\n\nExamples: At 6% (FD) takes 12 years. At 8% (EPF) takes 9 years. At 12% (equity SIP) takes 6 years. At 18% (small cap bull run) takes 4 years.\n\nThis is why starting early in equity matters more than picking the 'best' fund.",
           },
           {
             heading: "Rupee Cost Averaging",

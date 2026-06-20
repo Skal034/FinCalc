@@ -41,7 +41,7 @@ function Section({ heading, body, accent, defaultOpen = false }) {
 // ── Group of sections under a labelled heading ───────────────────────────────
 function SectionGroup({ group, accent }) {
   const sections       = group.key ? (HELP[group.key]?.sections || []) : (group.sections || []);
-  const resolvedAccent = "#10b981";
+  const resolvedAccent = "var(--color-green)";
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:22, marginBottom:8 }}>

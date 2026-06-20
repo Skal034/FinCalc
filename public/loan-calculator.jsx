@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
+import { computeEMI } from "./calc-engine.js";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell, ReferenceLine,
@@ -23,7 +24,7 @@ import {
   CollapsibleSection,
 } from "./shared-ui";
 import { HELP } from "./help-content";
-import { X, Pencil, TextCursorInput, ChevronRight, ChevronLeft } from "lucide-react";
+import { X, Pencil, TextCursorInput, ChevronRight, ChevronLeft, ArrowRight } from "lucide-react";
 
 const GRAD   = "var(--accent-primary)";
 const ACCENT = "var(--accent-primary)";
@@ -70,9 +71,8 @@ function calcEMI(s) {
   const n   = s.years * 12;
   const [sm, sy] = s.startDate.split("-").map(Number);
 
-  // Base EMI (constant, no prepayments)
-  const baseEmi = r === 0 ? s.loanAmount / n
-    : s.loanAmount * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+  // Base EMI (constant, no prepayments) — shared helper to keep formula in one place
+  const baseEmi = computeEMI(s.loanAmount, s.annualRate, n);
 
   const prepayments = s.extraPayments || [];
 
@@ -104,9 +104,7 @@ function calcEMI(s) {
       if (ep.mode === "reduce_emi") {
         const remEMIs = n - i - 1;
         if (remEMIs > 0 && balance > 0.005) {
-          currentEmi = r === 0
-            ? balance / remEMIs
-            : balance * r * Math.pow(1 + r, remEMIs) / (Math.pow(1 + r, remEMIs) - 1);
+          currentEmi = computeEMI(balance, s.annualRate, remEMIs);
         }
       }
       // "shorten" mode: keep currentEmi unchanged, loan ends earlier naturally
@@ -413,7 +411,7 @@ function LoanCalculator({ state, setState, onAddToDashboard, isEditing = false, 
                   <div style={{ color: "var(--text-muted)", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>Base EMI</div>
                   <div style={{ color: ACCENT, fontWeight: 800, fontSize: 18 }}>{cur(emi)}</div>
                   {currentEmi !== emi && (
-                    <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginTop: 2 }}>→ {cur(currentEmi)}</div>
+                    <div style={{ color: C_AMB, fontSize: 12, fontWeight: 700, marginTop: 2, display: "inline-flex", alignItems: "center", gap: 4 }}><ArrowRight size={12} /> {cur(currentEmi)}</div>
                   )}
                 </div>
                 <div>

@@ -1298,7 +1298,7 @@ export function UnifiedMenuPanel({ lightMode, setLightMode }) {
                           disabled={renewLoading}
                           style={{ width:"100%", padding:"9px 0", borderRadius:"var(--radius-md)", border:"1px solid var(--color-orange)", background:"transparent", color:"var(--color-orange)", fontWeight:700, fontSize:12, cursor: renewLoading ? "not-allowed" : "pointer", opacity: renewLoading ? 0.7 : 1 }}
                         >
-                          {renewLoading ? "Processing..." : `Renew Pro — ₹${proPlan?.priceINR ?? 99}`}
+                          {renewLoading ? "Processing..." : `Renew Pro — ₹${proPlan?.priceINR}`}
                         </button>
                       </div>
                     );
@@ -1440,8 +1440,9 @@ export function SmartTip({ type = "tip", children, style }) {
 // UPGRADE PROMPT — shown inline when a tier limit is hit ──────────────────────
 export function UpgradePrompt({ feature, freeLimit, proLimit }) {
   const { user, proPlan, refreshProStatus } = useAuth();
-  const price    = proPlan?.priceINR     ?? 99;
-  const duration = proPlan?.durationDays ?? 30;
+  // No hardcoded fallbacks — /api/me is awaited before render.
+  const price    = proPlan?.priceINR;
+  const duration = proPlan?.durationDays;
   const { initiateCheckout, loading, error } = useRazorpayCheckout({
     onSuccess: () => refreshProStatus(),
   });
@@ -1793,7 +1794,7 @@ export function MilestoneToast({ items, onDismiss }) {
             display: "flex", alignItems: "center", justifyContent: "center",
             margin: "0 auto 16px",
           }}>
-            <MilestoneIconLocal name={iconName} size={28} color="#fff" />
+            <MilestoneIconLocal name={iconName} size={28} color="var(--button-text)" />
           </div>
 
           <div style={{ fontSize: 10, fontWeight: 800, color: labelColor, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>
@@ -1868,7 +1869,7 @@ export function HabitToast({ items, onDismiss }) {
           display:"flex", alignItems:"center", justifyContent:"center",
           flexShrink:0,
         }}>
-          <Check size={18} color="#fff" />
+          <Check size={18} color="var(--button-text)" />
         </div>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:11, fontWeight:700, color:"var(--color-green)", textTransform:"uppercase", letterSpacing:"0.05em" }}>Habit Complete</div>
@@ -1999,7 +2000,7 @@ export function ImpactCelebration({ data, onDone }) {
                 <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>You invested</div>
                 <div style={{ color: "var(--text-primary)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{cur(data.amount)}</div>
               </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 22, fontWeight: 300, paddingBottom: 2 }}>→</div>
+              <div style={{ color: "var(--text-muted)", paddingBottom: 4 }}><ArrowRight size={20} /></div>
               <div>
                 <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 2 }}>Worth in {data.years} yr</div>
                 <div style={{ color: "var(--color-green)", fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{lakh(data.futureValue)}</div>

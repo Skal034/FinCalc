@@ -3,6 +3,21 @@
 // Returns a complete, self-contained HTML string for print-to-PDF export.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── HTML escape ──────────────────────────────────────────────────────────────
+// Every user-controlled string (instrument names, stock symbols, goal labels)
+// MUST go through this before being interpolated into the report HTML.
+// The report is rendered via document.write into a popup, so unescaped names
+// could execute arbitrary script (self-XSS) if a user pastes a hostile name.
+function esc(v) {
+  if (v == null) return "—";
+  return String(v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // ── Formatters ───────────────────────────────────────────────────────────────
 function fmt(n) {
   if (n == null || isNaN(n)) return "—";
@@ -294,7 +309,7 @@ function investmentsSection(data) {
           : (item.lumpsum ? fmt(item.lumpsum) + " + " : "") + (item.monthlySIP ? fmt(item.monthlySIP) + "/mo" : "—");
 
       return [
-        `<span class="bold">${item.name || "—"}</span>`,
+        `<span class="bold">${esc(item.name)}</span>`,
         modeLabel,
         catLabel,
         contribution,
@@ -315,7 +330,7 @@ function investmentsSection(data) {
       const res = swpResults[i] || {};
       const depletes = res.depletionYear ? `Depletes Yr ${res.depletionYear}` : `<span class="green">Survives ${item.years} yr</span>`;
       return [
-        `<span class="bold">${item.name || "—"}</span>`,
+        `<span class="bold">${esc(item.name)}</span>`,
         fmt(item.lumpsum || 0),
         fmt(item.monthlyWithdrawal || 0) + "/mo",
         item.years ? item.years + " yr" : "—",
@@ -339,7 +354,7 @@ function retiralsSection(data) {
     const origIdx = sipItems.indexOf(item);
     const res = sipResults[origIdx] || {};
     return [
-      `<span class="bold">${item.name || (item.id === "__epf_auto__" ? "EPF" : "NPS")}</span>`,
+      `<span class="bold">${esc(item.name || (item.id === "__epf_auto__" ? "EPF" : "NPS"))}</span>`,
       item.id === "__epf_auto__" ? "EPF" : "NPS",
       fmt(item.monthlySIP || 0) + "/mo",
       item.years ? item.years + " yr" : "—",
@@ -362,7 +377,7 @@ function loansSection(data) {
     totalEMI += emi;
     const interestSaved = res.interestSaved > 0 ? `<span class="green">${fmt(res.interestSaved)}</span>` : "—";
     return [
-      `<span class="bold">${item.name || "—"}</span>`,
+      `<span class="bold">${esc(item.name)}</span>`,
       fmt(item.loanAmount || 0),
       (item.annualRate || 0) + "% p.a.",
       (item.years || 0) + " yr",
@@ -447,7 +462,7 @@ function holdingsSection(data) {
       const costBasis = (st.avgCost || 0) * (st.units || 0);
       const gainLoss = currentVal != null ? currentVal - costBasis : null;
       return [
-        `<span class="bold">${st.symbol || "—"}</span>`,
+        `<span class="bold">${esc(st.symbol)}</span>`,
         (st.units || 0).toLocaleString("en-IN"),
         st.avgCost ? fmt(st.avgCost) : "—",
         price ? fmt(price) : `<span class="muted">Cached</span>`,
@@ -505,8 +520,8 @@ function policiesSection(data) {
     totalAnnualPremium += (pol.invAmount || 0) * annualFactor;
 
     return [
-      `<span class="bold">${pol.name || "—"}</span>`,
-      POLICY_TYPE_LABELS[pol.policyType] || pol.policyType || "—",
+      `<span class="bold">${esc(pol.name)}</span>`,
+      esc(POLICY_TYPE_LABELS[pol.policyType] || pol.policyType),
       `${fmt(pol.invAmount || 0)} / ${pol.frequency || "Yearly"}`,
       startStr,
       pol.invCount ? `${pol.invCount} premiums` : "—",
@@ -544,7 +559,7 @@ function goalsSection(data, opts) {
     const target = isRetirement ? (g.targetAmount || 0) : (g.targetAmount || 0);
     const dateStr = isRetirement ? g.retirementDate : g.targetDate;
     return [
-      `<span class="bold">${g.name || "—"}</span>`,
+      `<span class="bold">${esc(g.name)}</span>`,
       isRetirement ? "Retirement" : "Target",
       target > 0 ? fmt(target) : "—",
       dateStr ? fmtDate(dateStr) : "—",

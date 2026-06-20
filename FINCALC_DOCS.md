@@ -1062,30 +1062,89 @@ Reports are tracked: `reportGenCount` increments, `reportGenMonth` records the m
 
 ### 14.1 Tier Feature Matrix
 
-| Limit | Free | Pro |
-|---|---|---|
-| SIP / FD / RD entries | 6 | 50 |
-| Loan entries | 2 | 50 |
-| SWP entries | 2 | 50 |
-| Insurance policy entries | 2 | 50 |
-| Financial goals | 2 | 20 |
-| Stock holdings | 5 | 100 |
-| Crypto holdings | 2 | 15 |
-| AI calls / hour | 1 | 10 |
-| AI calls / month | 10 | 50 |
-| PDF reports / month | 1 | 10 |
-| Monthly records history | 12 months | 12 months |
-| Live price API calls / day | 20 | 100 |
+Source of truth: [functions/values.config.js](functions/values.config.js). The frontend reads these via `GET /api/me` — never hardcode them in `public/`.
+
+| Limit | Free | Pro | Admin |
+|---|---|---|---|
+| SIP / FD / RD entries | 7 | 25 | 50 |
+| Loan entries | 2 | 10 | 50 |
+| SWP entries | 2 | 10 | 50 |
+| Insurance policy entries | 2 | 10 | 50 |
+| Financial goals | 2 | 5 | 20 |
+| Stock holdings | 5 | 50 | 100 |
+| Crypto holdings | 2 | 5 | 15 |
+| Watchlist items | 10 | 20 | 30 |
+| AI calls / hour | 1 | 3 | 10 |
+| AI calls / month | 10 | 20 | 50 |
+| PDF reports / month | 1 | 5 | 10 |
+| Monthly records history | 12 months | 12 months | 12 months |
+| Live price API calls / day | 20 | 100 | 100 |
+
+**Pro plan:** ₹79 for 30 days (`proPlan.priceINR = 79`, `proPlan.durationDays = 30`). Paid via Razorpay one-time order — no recurring subscription.
 
 ### 14.2 Tier Detection
 
 On each API call that requires tier info, the Cloud Function:
-1. Verifies Firebase ID token.
-2. Reads `config/admins` and `config/pro` Firestore documents (cached 5 min in memory).
-3. Returns `{ isAdmin, isPro, limits }` to the frontend via `GET /api/me`.
-4. Admin status implies all Pro limits.
+1. Verifies Firebase ID token (`admin.auth().verifyIdToken`).
+2. Verifies App Check token (`x-firebase-appcheck` header) — skipped only in the local emulator.
+3. Reads `proAccess/{uid}` to determine Pro expiry (cached 5 min in-process).
+4. Returns `{ isAdmin, isPro, proExpiresAt, limits, tierLimits, proPlan, constants, configVersion }` via `GET /api/me`.
+5. Admin status implies Pro (admin tier has its own caps which are higher than Pro).
 
-Limits and financial constants are defined in [functions/values.config.js](functions/values.config.js) — a single file to edit without touching other code.
+### 14.3 Config Version & Cache Invalidation
+
+`values.config.js` exports a `configVersion` integer. The frontend stores the last-seen value in `localStorage.fc_config_version`. On every login `/api/me` call, if the version differs from the cached one, the app force-reloads (`window.location.reload()`) so cached limit numbers and prices never drift after a config change. Bump `configVersion` on every edit to `limits`, `proPlan`, or `constants`.
+
+### 14.4 Soft Enforcement on Pro Expiry
+
+When a Pro subscription lapses, existing items are NEVER deleted. The user can still view and edit them. Only the "Add" actions are gated — disabled when `count >= lim(key)`. Over-limit tooltips read: "N items preserved from your Pro plan — free limit is M. Upgrade to add more."
+
+---
+
+## 15. Payment System (Razorpay)
+
+### 15.1 Endpoints
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /api/razorpay/create-order` | Firebase ID + App Check | Creates a Razorpay order for `PRO_AMOUNT_PAISE`. Returns `{ order_id, amount, currency, keyId }`. The `keyId` is read from `RAZORPAY_KEY_ID` Secret Manager value — never hardcoded in the frontend. |
+| `POST /api/razorpay/verify-payment` | Firebase ID + App Check | Called by the browser after successful Razorpay checkout. Verifies HMAC signature, fetches the order from Razorpay to confirm `order.notes.uid === req.uid`, then atomically writes to `proAccess/{uid}` + `usedPayments/{paymentId}` in a single transaction. |
+| `POST /api/razorpay/webhook` | HMAC (X-Razorpay-Signature) | Receives `payment.captured` server-to-server. Same atomic write as verify-payment. Idempotent: existence of `usedPayments/{paymentId}` skips the grant. This is the fallback if the browser-side verify-payment never reaches the server (network drop, browser crash). |
+
+### 15.2 Security Properties
+
+- **Replay protection**: `usedPayments/{razorpay_payment_id}` is written inside the same transaction as the Pro grant. A second submission of the same payment is rejected with 409.
+- **Order-uid binding**: verify-payment fetches the order from Razorpay's API and asserts `order.notes.uid === req.uid` so a leaked `(orderId, paymentId, signature)` triple cannot be used to grant Pro to a different account.
+- **Rate limit**: 3 create-order calls per uid per 10 minutes, enforced via Firestore transaction (`orderRateLimit/{uid}`) so the cap holds across auto-scaled Cloud Function instances. Fails closed on Firestore error.
+- **No PAN/CVV stored**: only `expiresAt`, `grantedAt`, `lastPaymentId` written to `proAccess`.
+- **Webhook signature**: HMAC-SHA256 of the raw request body using `RAZORPAY_WEBHOOK_SECRET`. The route uses `express.raw()` before `express.json()` so the body is byte-exact for verification.
+
+### 15.3 Required Firebase Secrets
+
+Set via `firebase functions:secrets:set <NAME>`:
+
+- `RAZORPAY_KEY_ID` — live key id (starts `rzp_live_`)
+- `RAZORPAY_KEY_SECRET` — live key secret
+- `RAZORPAY_WEBHOOK_SECRET` — value configured in Razorpay Dashboard → Settings → Webhooks
+- `GEMINI_API_KEY`, `CRYPTO_NINJAS_KEY`, `GOLD_API_KEY` — third-party API keys for AI insights and live prices
+
+All six must be listed in the `secrets:` array of `exports.api = onRequest({...}, app)` in `functions/index.js`. Adding a new secret without updating that array means `secret.value()` returns `undefined` at runtime.
+
+---
+
+## 16. Client-Side Encryption
+
+`crypto-utils.jsx` derives an AES-256-GCM key from PBKDF2(passphrase, uid, **600,000** iterations, SHA-256). Iteration count was raised from 250,000 to 600,000 (OWASP 2026 guidance for PBKDF2-SHA256). Existing blobs encrypted at the legacy 250K count still decrypt transparently — `deriveKey` returns `{ current, legacy }` and `decryptData` tries `current` first then falls back to `legacy`. The next save re-encrypts at the new strength.
+
+Minimum passphrase length: 8 characters (raised from 4). The salt is the Firebase UID so identical passphrases on different accounts produce different keys. The key is non-exportable and lives only in memory — never sent to the server.
+
+---
+
+## 17. Developer Tools
+
+### 17.1 `tools/firestore-crypto.js`
+
+Standalone Node.js 18+ CLI (no npm deps) for offline decrypt/re-encrypt of a user's `clientEncryptedData` blob. Uses the same PBKDF2 + AES-256-GCM as the browser. See script header for usage. Output files (`*.json`, `*.b64`) are gitignored via `tools/.gitignore`.
 
 ### 14.3 Limit Enforcement
 

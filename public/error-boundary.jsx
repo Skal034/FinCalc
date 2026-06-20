@@ -21,6 +21,10 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (!this.state.error) return this.props.children;
 
+    // Hardcoded hex is intentional here (SKILL.md rule 2 exception):
+    // ErrorBoundary may render BEFORE the app's CSS loads or AFTER it's been
+    // unmounted by a fatal error. Relying on --token CSS vars would risk an
+    // unstyled white screen on top of the crash. Keep colors literal.
     return (
       <div style={{
         minHeight: "100vh",

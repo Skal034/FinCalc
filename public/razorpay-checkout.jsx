@@ -63,7 +63,9 @@ export function useRazorpayCheckout({ onSuccess, onError } = {}) {
           order_id:    order.order_id,
           name:        "FinCalc",
           description: `Pro Access — ${proPlan?.durationDays ?? 30} Days`,
-          theme:       { color: "#478b25" },
+          // Razorpay's theme.color must be a literal hex; resolve from --accent-primary at click time
+          // so it follows light/dark theme instead of being baked in.
+          theme:       { color: (getComputedStyle(document.documentElement).getPropertyValue("--accent-primary") || "#478b25").trim() },
           prefill:     { name, email },
 
           handler: async function (response) {

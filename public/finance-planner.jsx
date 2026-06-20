@@ -532,9 +532,9 @@ const CALCULATORS = [
   { id:"new-tax",  title:"Salary Calculator",     subtitle:"New Tax Regime",  description:"Evaluate your net salary under the simplified new tax slabs introduced in the Union Budget.",         color: "var(--color-blue)", icon:"wallet"  },
   { id:"old-tax",  title:"Salary Calculator",     subtitle:"Old Tax Regime",  description:"Compute your take-home salary with deductions under the classic 80C, HRA, and other exemptions.",   color: "var(--color-slate)", icon:"wallet"  },
   { id:"sip",      title:"Investment Calculator", subtitle:"SIP · FD · RD",   description:"Plan mutual fund SIPs with step-up, calculate Fixed Deposit maturity, or project Recurring Deposit returns — all in one unified calculator.",      color: "var(--accent-primary)", icon:"trending-up" },
-  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         color:"#f43f5e", icon:"banknote"       },
+  { id:"loan",     title:"Loan & EMI Calculator", subtitle:"",                description:"Break down your monthly EMI, total interest paid, and full repayment schedule for any loan.",         color:"var(--accent-danger)", icon:"banknote"       },
   { id:"swp",      title:"Investment Calculator", subtitle:"SWP",             description:"Plan your Systematic Withdrawal Plan — know how long your corpus lasts with regular payouts.",       color: "var(--color-orange)", icon:"trending-up"     },
-  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.", color:"#14b8a6", icon:"percent" },
+  { id:"returns",  title:"Returns Calculator",    subtitle:"",                description:"Calculate your XIRR across any mix of periodic investments, withdrawals, and a final maturity value.", color:"var(--color-teal)", icon:"percent" },
 ];
 
 const LP_ICONS = {
@@ -708,7 +708,10 @@ function genId() {
 function AppInner({ states, setters }) {
   const navigate = useNavigate();
   const { saveStates, user, isAdmin, limits, constants } = useAuth();
-  const MAX_SLOTS = limits?.sip ?? (isAdmin ? 50 : 10);
+  // Per-type capacity — never hardcode tier numbers (see SKILL.md rule 3).
+  // Fall back to 0 (deny) when limits haven't loaded yet so the UI never
+  // unlocks a higher tier silently. /api/me populates this before first render.
+  const slotsFor = (type) => limits?.[type] ?? 0;
   const [lightMode, setLightMode] = useState(() => localStorage.getItem("fc_theme") === "light");
 
   useEffect(() => {
@@ -787,8 +790,8 @@ function AppInner({ states, setters }) {
         }
         return newState;
       }
-      // New item — up to MAX_SLOTS instances each
-      if (prev[type].length >= MAX_SLOTS) return prev;
+      // New item — up to the per-type tier limit
+      if (prev[type].length >= slotsFor(type)) return prev;
       // Use custom name if provided, otherwise use auto-generated
       const itemName = customName || (() => {
         const labels = { sip: "SIP", swp: "SWP", loan: "Loan", policy: "Policy" };
@@ -814,7 +817,7 @@ function AppInner({ states, setters }) {
       policy: () => setters.setReturnsState(CALC_DEFAULTS.returns),
     };
     resetMap[type]?.();
-  }, [setters, MAX_SLOTS]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [setters, limits]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Wrapper that triggers the naming modal for multi-item calculators ─────
   const createAddToDashboardHandler = useCallback((type, isEditing) => {
@@ -1024,7 +1027,7 @@ function AppInner({ states, setters }) {
             <SIPCalculator
               state={states.sipState}
               setState={setters.setSipState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("sip", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.sip.length >= slotsFor("sip") ? "full" : createAddToDashboardHandler("sip", isEditing)) : false}
               isEditing={isEditing}
               onBack={() => {
                 setters.setSipState(CALC_DEFAULTS.sip);
@@ -1041,7 +1044,7 @@ function AppInner({ states, setters }) {
             <SWPCalculator
               state={states.swpState}
               setState={setters.setSwpState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("swp", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.swp.length >= slotsFor("swp") ? "full" : createAddToDashboardHandler("swp", isEditing)) : false}
               isEditing={isEditing}
               onBack={() => {
                 setters.setSwpState(CALC_DEFAULTS.swp);
@@ -1058,7 +1061,7 @@ function AppInner({ states, setters }) {
             <LoanCalculator
               state={states.loanState}
               setState={setters.setLoanState}
-              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("loan", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && states.dashboardState.loan.length >= slotsFor("loan") ? "full" : createAddToDashboardHandler("loan", isEditing)) : false}
               isEditing={isEditing}
               onBack={() => {
                 setters.setLoanState(CALC_DEFAULTS.loan);
@@ -1076,7 +1079,7 @@ function AppInner({ states, setters }) {
               state={states.returnsState}
               setState={setters.setReturnsState}
               isEditing={isEditing}
-              onAddToDashboard={user ? (!isEditing && (states.dashboardState.policy || []).length >= MAX_SLOTS ? "full" : createAddToDashboardHandler("policy", isEditing)) : false}
+              onAddToDashboard={user ? (!isEditing && (states.dashboardState.policy || []).length >= slotsFor("policy") ? "full" : createAddToDashboardHandler("policy", isEditing)) : false}
               lightMode={lightMode}
               setLightMode={setLightMode}
             />

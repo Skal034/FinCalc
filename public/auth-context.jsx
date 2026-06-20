@@ -531,8 +531,8 @@ export function AuthProvider({ children, onStatesLoaded }) {
     const { mode, pendingData } = cryptoPhase;
 
     if (mode !== "existing") {
-      if (pass.length < 4) {
-        setCryptoPhase(p => ({ ...p, error: "Passphrase must be at least 4 characters" }));
+      if (pass.length < 8) {
+        setCryptoPhase(p => ({ ...p, error: "Passphrase must be at least 8 characters" }));
         return;
       }
       if (pass !== confirm) {
@@ -594,7 +594,8 @@ export function AuthProvider({ children, onStatesLoaded }) {
     if (!userRef.current) return;
     setDataLoading(true);
     setLoadError(null);
-    apiFetch("/api/me").then(me => {
+    try {
+      const me = await apiFetch("/api/me");
       const admin = !!me?.isAdmin;
       setIsAdmin(admin);
       setIsPro(admin || !!me?.isPro); // admin always implies pro
@@ -603,7 +604,22 @@ export function AuthProvider({ children, onStatesLoaded }) {
       setLimits(me?.limits ?? null);
       setTierLimits(me?.tierLimits ?? null);
       setConstants(me?.constants ?? null);
-    }).catch(() => {});
+      // Config-version check — reload if server limits/constants changed
+      if (me?.configVersion != null) {
+        const cached = localStorage.getItem("fc_config_version");
+        if (cached != null && cached !== String(me.configVersion)) {
+          localStorage.setItem("fc_config_version", String(me.configVersion));
+          window.location.reload();
+          return;
+        }
+        localStorage.setItem("fc_config_version", String(me.configVersion));
+      }
+    } catch (err) {
+      authLog.error("/api/me failed:", err.message);
+      setDataLoading(false);
+      setLoadError("Could not load account info. Please check your connection and retry.");
+      return;
+    }
     try {
       const snap = await apiFetch("/api/state");
       if (!snap) {

@@ -5,6 +5,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
+import { stepUpAmount } from "./calc-engine.js";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer,
@@ -819,7 +820,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly SIP</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlySIP)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
-                Year-{s.years} SIP: {lakh(s.monthlySIP * Math.pow(1 + s.stepUp / 100, s.years - 1))} / mo
+                Year-{s.years} SIP: {lakh(stepUpAmount(s.monthlySIP, s.stepUp, s.years))} / mo
               </div>
             </div>
             )}

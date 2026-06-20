@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useCalcResult } from "./api";
 import { useIsMobile } from "./use-mobile";
+import { stepUpAmount } from "./calc-engine.js";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, ReferenceLine,
@@ -293,7 +294,7 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly Withdrawal</div>
               <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
               <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
-                Year-{s.years}: {lakh(s.monthlyWithdrawal * Math.pow(1 + s.stepUp / 100, s.years - 1))} / mo
+                Year-{s.years}: {lakh(stepUpAmount(s.monthlyWithdrawal, s.stepUp, s.years))} / mo
               </div>
             </div>
 

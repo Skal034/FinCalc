@@ -276,7 +276,7 @@ export default function TabInsightCard({
           style={{
             background: btnDisabled ? "var(--chip-bg)" : accentColor,
             border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px",
-            color: btnDisabled ? "var(--text-muted)" : "#ffffff",
+            color: btnDisabled ? "var(--text-muted)" : "var(--button-text)",
             fontSize: 12, fontWeight: 700,
             cursor: btnDisabled ? "not-allowed" : "pointer",
             transition: "all 0.2s", flexShrink: 0, minWidth: 110, textAlign: "center",

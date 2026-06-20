@@ -30,8 +30,10 @@ export default function PlansPage() {
   const { user, isPro, isAdmin, proExpiresAt, proPlan, tierLimits, refreshProStatus } = useAuth();
   const { initiateCheckout, loading, error } = useRazorpayCheckout({ onSuccess: () => refreshProStatus() });
 
-  const price    = proPlan?.priceINR     ?? 99;
-  const duration = proPlan?.durationDays ?? 30;
+  // No hardcoded price/duration fallbacks — these would lie when config changes.
+  // /api/me is awaited before rendering, so proPlan is always populated.
+  const price    = proPlan?.priceINR;
+  const duration = proPlan?.durationDays;
 
   const daysLeft     = proExpiresAt ? Math.ceil((new Date(proExpiresAt) - Date.now()) / 86_400_000) : null;
   const expiringSoon = daysLeft != null && daysLeft <= 7;

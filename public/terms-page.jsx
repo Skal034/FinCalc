@@ -40,7 +40,7 @@ Your financial data (SIPs, loans, goals, tax inputs, holdings) is stored in Fire
 
 Because of this end-to-end encryption: (a) FinCalc cannot read your financial data, and (b) if you forget your passphrase, your data cannot be recovered — there is no reset mechanism. Store your passphrase safely.
 
-You can permanently delete all your data at any time using the "Forgot passphrase → Delete all data" flow in the app.`,
+You can permanently delete all your data at any time using the "Forgot passphrase, Delete all data" flow in the app.`,
   },
   {
     title: "5. Data We Collect",
@@ -54,7 +54,7 @@ We do not sell, rent, or share your data with any third party for advertising or
   },
   {
     title: "6. Data Retention & Deletion",
-    body: `Your data is retained as long as your account exists. You may delete all stored data at any time from within the app (passphrase screen → "Forgot passphrase? Delete all saved data").
+    body: `Your data is retained as long as your account exists. You may delete all stored data at any time from within the app (passphrase screen, then "Forgot passphrase? Delete all saved data").
 
 Deleting your Google account will also result in the deletion of associated FinCalc data per Google's data retention policies.
 
@@ -157,7 +157,7 @@ export default function TermsPage() {
               color: "var(--text-primary)", fontWeight: 800, fontSize: 15,
               margin: "0 0 12px", display: "flex", alignItems: "center", gap: 10,
             }}>
-              <span style={{ width: 3, height: 18, background: `linear-gradient(135deg, ${ACCENT}, #059669)`,
+              <span style={{ width: 3, height: 18, background: `linear-gradient(135deg, ${ACCENT}, var(--color-green-dark))`,
                 borderRadius: "var(--radius-sm)", flexShrink: 0, display: "inline-block" }} />
               {s.title}
             </h2>

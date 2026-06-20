@@ -85,6 +85,15 @@ export function compoundGrowth(amount, annualRatePct, years) {
 }
 
 /**
+ * Year-N amount for a stepped-up SIP/SWP. Year 1 = base, Year 2 = base * (1+g), …
+ * Formula: base × (1 + g)^(year − 1)
+ */
+export function stepUpAmount(base, annualGrowthPct, year) {
+  if (!base || year <= 1) return base || 0;
+  return base * Math.pow(1 + annualGrowthPct / 100, year - 1);
+}
+
+/**
  * Future value of a regular SIP after `months` at `annualRatePct`% p.a.
  * Formula: monthly × ((1+r)^n − 1) / r  (annuity-due variant)
  */

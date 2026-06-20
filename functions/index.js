@@ -111,12 +111,15 @@ async function isProUid(uid) {
 // ─────────────────────────────────────────────────────────────────────────────
 const app = express();
 
-// ── CORS — restrict to Firebase Hosting domains only ──────────────────────────
+// ── CORS — explicit allowlist; never accept arbitrary *.web.app origins ──────
+const CORS_ALLOWLIST = new Set([
+  "https://finappcalc.web.app",
+  "https://finappcalc.firebaseapp.com",
+]);
 const CORS_ALLOWED = (origin, callback) => {
   if (!origin) return callback(null, true); // server-to-server / same-origin rewrites
   const ok =
-    origin.endsWith(".web.app") ||
-    origin.endsWith(".firebaseapp.com") ||
+    CORS_ALLOWLIST.has(origin) ||
     /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   callback(ok ? null : new Error("CORS: origin not allowed"), ok);
 };
@@ -260,12 +263,30 @@ async function checkPriceRateLimit(uid, isAdmin = false, isPro = false) {
     });
   } catch (err) {
     console.error("Price rate limit check failed:", err);
-    return true; // fail open
+    return false; // fail closed — paid third-party APIs must not be uncapped on Firestore outage
   }
 }
 
 // ── Auth Middleware ───────────────────────────────────────────────────────────
+// Verifies both the Firebase App Check token (proves request originates from a
+// legitimate, untampered app instance) and the Firebase ID token (proves user
+// identity). The webhook route bypasses this middleware by design — Razorpay
+// servers cannot present App Check tokens and are authenticated via HMAC instead.
 async function verifyAuth(req, res, next) {
+  // ── App Check (skipped in local emulator dev) ───────────────────────────────
+  if (!process.env.FUNCTIONS_EMULATOR) {
+    const appCheckToken = req.headers["x-firebase-appcheck"];
+    if (!appCheckToken) {
+      return res.status(401).json({ error: "Missing App Check token" });
+    }
+    try {
+      await admin.appCheck().verifyToken(appCheckToken);
+    } catch (err) {
+      console.warn("App Check verification failed:", err.message);
+      return res.status(401).json({ error: "Invalid App Check token" });
+    }
+  }
+
   const header = req.headers.authorization || "";
   if (!header.startsWith("Bearer ")) {
     return res.status(401).json({ error: "Missing or invalid Authorization header" });
@@ -561,7 +582,7 @@ app.get("/api/me", verifyAuth, (req, res) => {
   // Admin users get limits: null → frontend treats all caps as Infinity
   const limits = req.isAdmin ? VALUES.admin : req.isPro ? VALUES.pro : VALUES.free;
   const { pricePaise: _, ...clientProPlan } = VALUES.proPlan; // strip server-only pricePaise
-  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, proExpiresAt: req.proExpiresAt, limits, constants: VALUES.constants, proPlan: clientProPlan, tierLimits: { free: VALUES.free, pro: VALUES.pro } });
+  res.json({ uid: req.uid, isAdmin: req.isAdmin, isPro: req.isPro, proExpiresAt: req.proExpiresAt, limits, constants: VALUES.constants, proPlan: clientProPlan, tierLimits: { free: VALUES.free, pro: VALUES.pro }, configVersion: VALUES.configVersion });
 });
 
 app.post("/api/ai-insights", verifyAuth, async (req, res) => {
@@ -672,24 +693,38 @@ app.post("/api/state/reset", verifyAuth, async (req, res) => {
 // ── Razorpay payment endpoints ────────────────────────────────────────────────
 const PRO_AMOUNT_PAISE = VALUES.proPlan.pricePaise;
 
-// Simple in-memory rate limit: max 3 create-order calls per uid per 10 minutes.
-const _orderRateLimit = new Map(); // uid → { count, windowStart }
-function checkOrderRateLimit(uid) {
-  const now    = Date.now();
-  const window = 10 * 60 * 1000;
-  const entry  = _orderRateLimit.get(uid) || { count: 0, windowStart: now };
-  if (now - entry.windowStart > window) { entry.count = 0; entry.windowStart = now; }
-  if (entry.count >= 3) return false;
-  entry.count++;
-  _orderRateLimit.set(uid, entry);
-  return true;
+// Firestore-backed rate limit: max 3 create-order calls per uid per 10 minutes.
+// Backed by Firestore so the cap holds across Cloud Function instances (auto-scaled).
+// Fails closed — on Firestore error we deny the request rather than allow abuse.
+const ORDER_RATE_WINDOW_MS = 10 * 60 * 1000;
+const ORDER_RATE_MAX       = 3;
+async function checkOrderRateLimit(uid) {
+  const now = Date.now();
+  const ref = db.collection("orderRateLimit").doc(uid);
+  try {
+    return await db.runTransaction(async txn => {
+      const snap  = await txn.get(ref);
+      const data  = snap.exists ? snap.data() : {};
+      const start = data.windowStart ?? 0;
+      const count = (now - start > ORDER_RATE_WINDOW_MS) ? 0 : (data.count ?? 0);
+      if (count >= ORDER_RATE_MAX) return false;
+      txn.set(ref, {
+        count:       (now - start > ORDER_RATE_WINDOW_MS) ? 1 : count + 1,
+        windowStart: (now - start > ORDER_RATE_WINDOW_MS) ? now : start,
+      });
+      return true;
+    });
+  } catch (err) {
+    console.error("Order rate limit check failed:", err);
+    return false; // fail closed — never let a Firestore outage uncap payment-order creation
+  }
 }
 
 app.post("/api/razorpay/create-order", verifyAuth, async (req, res) => {
   if (req.isAdmin) {
     return res.status(400).json({ error: "Admins have Pro access by default" });
   }
-  if (!checkOrderRateLimit(req.uid)) {
+  if (!(await checkOrderRateLimit(req.uid))) {
     return res.status(429).json({ error: "Too many payment attempts. Please wait a few minutes." });
   }
   try {
@@ -719,13 +754,32 @@ app.post("/api/razorpay/verify-payment", verifyAuth, async (req, res) => {
   // ── Signature verification — proves Razorpay processed this exact payment ────
   const crypto    = require("crypto");
   const keySecret = RAZORPAY_KEY_SECRET.value() || process.env.RAZORPAY_KEY_SECRET;
-  const expected  = crypto
-    .createHmac("sha256", keySecret)
-    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-    .digest("hex");
-  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpay_signature))) {
+  // Guard against length mismatch so timingSafeEqual never throws synchronously
+  const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+  const expBuf = Buffer.from(
+    crypto.createHmac("sha256", keySecret).update(`${razorpay_order_id}|${razorpay_payment_id}`).digest("hex"),
+    "utf8",
+  );
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(expBuf, sigBuf)) {
     console.warn("Razorpay signature mismatch — uid:", req.uid, "order:", razorpay_order_id);
     return res.status(400).json({ error: "Payment verification failed — signature mismatch" });
+  }
+
+  // ── Defense in depth: confirm the order was originally created for this uid ──
+  // Even though signature verification proves authenticity, this prevents one
+  // user from "claiming" another user's payment if a triple ever leaks.
+  try {
+    const Razorpay = require("razorpay");
+    const keyId    = RAZORPAY_KEY_ID.value() || process.env.RAZORPAY_KEY_ID;
+    const rzp      = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const order    = await rzp.orders.fetch(razorpay_order_id);
+    if (order?.notes?.uid !== req.uid) {
+      console.warn("Razorpay order/uid mismatch — order uid:", order?.notes?.uid, "auth uid:", req.uid);
+      return res.status(403).json({ error: "Payment verification failed — order does not belong to you" });
+    }
+  } catch (err) {
+    console.error("Razorpay order fetch failed:", err.message || err);
+    return res.status(502).json({ error: "Could not verify order with payment provider — please retry" });
   }
 
   try {
@@ -765,7 +819,7 @@ app.post("/api/razorpay/verify-payment", verifyAuth, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.api = onRequest(
   {
-    secrets:  [GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET],
+    secrets:  [GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET],
     cors:     true,
     region:   "us-central1",
     invoker:  "public",
