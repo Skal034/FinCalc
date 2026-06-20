@@ -10,7 +10,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useRef, useState } from "react";
-import { auth } from "./firebase-config";
+import { getToken } from "firebase/app-check";
+import { auth, appCheck } from "./firebase-config";
 import { logger } from "./logger";
 
 const apiLog = logger.child("api");
@@ -23,11 +24,26 @@ const STREAM_TIMEOUT_MS = 90_000; // AI streaming responses can take 30–60 s
 const RETRY_DELAYS  = [400, 1600];
 
 // ── Build auth headers ────────────────────────────────────────────────────────
+// Attaches both the Firebase Auth ID token (Bearer) and the App Check token
+// (x-firebase-appcheck). The backend's verifyAuth middleware requires both.
 async function authHeaders() {
   const user = auth.currentUser;
-  const token = user ? await user.getIdToken() : null;
   const headers = { "Content-Type": "application/json" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  if (user) {
+    headers["Authorization"] = `Bearer ${await user.getIdToken()}`;
+  }
+
+  // App Check token — proves the request originates from this app instance.
+  // Swallow errors so a single token-fetch hiccup doesn't break the call;
+  // the backend will return 401 if the header is missing and the user can retry.
+  try {
+    const { token } = await getToken(appCheck, /* forceRefresh */ false);
+    if (token) headers["X-Firebase-AppCheck"] = token;
+  } catch (err) {
+    apiLog.warn("App Check token unavailable:", err.message);
+  }
+
   return headers;
 }
 

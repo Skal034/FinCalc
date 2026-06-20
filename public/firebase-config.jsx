@@ -36,7 +36,7 @@ if (isLocalDev) {
   self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
 }
 
-initializeAppCheck(app, {
+export const appCheck = initializeAppCheck(app, {
   provider: new ReCaptchaV3Provider("6LfjiI0sAAAAAIDBeh_rdUEDxXJ1sHc2yinoxvq7"),
   isTokenAutoRefreshEnabled: true,
 });
