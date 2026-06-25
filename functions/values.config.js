@@ -9,7 +9,7 @@
 // The frontend stores the last-seen value in localStorage and force-reloads when it
 // changes, ensuring cached tier numbers/prices don't go stale (SKILL.md rule 3.iii).
 module.exports = {
-  configVersion: 2,
+  configVersion: 3,
   free: {
     sip:            7,   // SIP / FD / RD items
     loan:           2,   // loan entries
@@ -22,8 +22,9 @@ module.exports = {
     aiPerMonth:     10,  // AI insight calls per calendar month
     reports:        1,   // PDF financial reports per calendar month
     history:        12,  // months of monthly-records history kept
-    pricePerDay:    20,  // live price API calls (stock/crypto/gold) per calendar day
     watchlistCount: 10,  // watchlist items (stocks, MF, crypto, gold)
+    // pricePerDay removed — price endpoints now serve from a shared Firestore cache.
+    // See functions/index.js refreshPriceCache + evictStalePriceCache.
   },
   pro: {
     sip:            25,
@@ -37,7 +38,6 @@ module.exports = {
     aiPerMonth:     20,
     reports:        5,
     history:        12,
-    pricePerDay:    100,
     watchlistCount: 20,
   },
   admin: {
@@ -52,7 +52,6 @@ module.exports = {
     aiPerMonth:     50,
     reports:        10,
     history:        12,
-    pricePerDay:    100,
     watchlistCount: 30,
   },
   proPlan: {

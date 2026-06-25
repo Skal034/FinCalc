@@ -17,6 +17,7 @@
 "use strict";
 
 const { onRequest }    = require("firebase-functions/v2/https");
+const { onSchedule }   = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const express          = require("express");
 const cors             = require("cors");
@@ -247,26 +248,6 @@ async function checkAiRateLimit(uid, isAdmin = false, isPro = false) {
   }
 }
 
-// ── Live price rate limiter (daily cap per tier) ───────────────────────────────
-// Protects paid third-party price APIs (Gold, Crypto, Stock) from abuse.
-async function checkPriceRateLimit(uid, isAdmin = false, isPro = false) {
-  const lim = (isAdmin ? VALUES.admin : isPro ? VALUES.pro : VALUES.free).pricePerDay;
-  const day = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
-  const ref = db.collection("priceUsage").doc(`${uid}_${day}`);
-  try {
-    return await db.runTransaction(async txn => {
-      const snap  = await txn.get(ref);
-      const count = snap.exists ? (snap.data().count ?? 0) : 0;
-      if (count >= lim) return false;
-      txn.set(ref, { count: count + 1 }, { merge: true });
-      return true;
-    });
-  } catch (err) {
-    console.error("Price rate limit check failed:", err);
-    return false; // fail closed — paid third-party APIs must not be uncapped on Firestore outage
-  }
-}
-
 // ── Auth Middleware ───────────────────────────────────────────────────────────
 // Verifies both the Firebase App Check token (proves request originates from a
 // legitimate, untampered app instance) and the Firebase ID token (proves user
@@ -408,71 +389,227 @@ app.post("/api/calc/dashboard", (req, res) => {
 // Get a free key at https://aistudio.google.com/app/apikey
 // ─────────────────────────────────────────────────────────────────────────────
 
-// ── Gold price proxy — goldapi.io → INR per troy ounce ───────────────────────
-// GET /api/gold/price
-// Returns spot price per troy ounce in INR. Duty and purity calculations are
-// done on the frontend. Rate-limited client-side (24h localStorage cache).
-// Secret: GOLD_API_KEY  (firebase functions:secrets:set GOLD_API_KEY)
-app.get("/api/gold/price", verifyAuth, async (req, res) => {
-  if (!await checkPriceRateLimit(req.uid, req.isAdmin, req.isPro)) {
-    return res.status(429).json({ error: "Daily price lookup limit reached. Upgrade to Pro for more." });
+// ═══════════════════════════════════════════════════════════════════════════════
+// PRICE PROXY ENDPOINTS — backed by a shared Firestore cache
+//
+// Every authenticated price request reads from `priceCache/{type}_{symbol}`
+// first. On miss, the backend hits the upstream API once, writes the result
+// into the cache, and returns it. Subsequent requests from any user serve from
+// the cache with no upstream call. A scheduled job (refreshPriceCache, twice
+// daily IST) re-fetches symbols that have been accessed in the last 7 days; a
+// separate eviction job (evictStalePriceCache, daily) deletes docs untouched
+// for 30 days.
+//
+// Trade-off: a returning user's first read of a dormant symbol may serve up to
+// ~14-day-old data. The next scheduled run refreshes it. This is acceptable
+// for FinCalc — net worth and goal projections do not require intraday prices.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ── Upstream fetchers — pure functions, no cache logic ────────────────────────
+// Each returns the same shape that the frontend already consumes, so caching
+// is transparent to consumers.
+
+const PRICE_DATE = () => new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+// Shared upstream fetch — enforces a hard timeout and gives one retry on transient
+// failures (network, 5xx). Throws on non-2xx, abort, or parse error. Used by every
+// upstream fetcher below so a single hung host can't stall the scheduler loop.
+const UPSTREAM_TIMEOUT_MS = 8000;
+const UPSTREAM_RETRY_DELAY_MS = 300;
+async function fetchWithTimeout(url, opts = {}, label = "upstream") {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      const resp = await fetch(url, { ...opts, signal: controller.signal });
+      if (!resp.ok) throw new Error(`${label} ${resp.status}`);
+      return await resp.json();
+    } catch (err) {
+      if (attempt === 2) throw err;
+      await new Promise(r => setTimeout(r, UPSTREAM_RETRY_DELAY_MS));
+    } finally {
+      clearTimeout(timer);
+    }
   }
+}
+
+// Frankfurter FX — throws on missing rate so the affected symbol is marked failed
+// rather than poisoned with a stale or unit fallback rate.
+async function fetchFxToINR(fromCurrency) {
+  const json = await fetchWithTimeout(
+    `https://api.frankfurter.app/latest?from=${encodeURIComponent(fromCurrency)}&to=INR`,
+    {}, "frankfurter"
+  );
+  const rate = json?.rates?.INR;
+  if (!rate || !Number.isFinite(rate)) throw new Error(`no FX rate for ${fromCurrency}->INR`);
+  return rate;
+}
+
+async function fetchGoldFromApi() {
+  const data = await fetchWithTimeout(
+    "https://www.goldapi.io/api/XAU/INR",
+    { headers: { "x-access-token": GOLD_API_KEY.value(), "Content-Type": "application/json" } },
+    "goldapi"
+  );
+  const pricePerOz = data.price;
+  if (!pricePerOz) throw new Error("no price data");
+  return {
+    pricePerOz,
+    priceGram24k: pricePerOz / 31.1035,
+    date: PRICE_DATE(),
+  };
+}
+
+async function fetchCryptoFromNinjas(sym) {
+  const pair = sym.endsWith("USD") ? sym : `${sym}USD`;
+  const data = await fetchWithTimeout(
+    `https://api.api-ninjas.com/v1/cryptoprice?symbol=${encodeURIComponent(pair)}`,
+    { headers: { "X-Api-Key": CRYPTO_NINJAS_KEY.value() } },
+    "api-ninjas"
+  );
+  const priceUSD = parseFloat(data.price);
+  if (!priceUSD) throw new Error("no price data");
+  const fxRate = await fetchFxToINR("USD");
+  return {
+    symbol: sym,
+    priceUSD,
+    priceINR: priceUSD * fxRate,
+    fxRate,
+    date: PRICE_DATE(),
+  };
+}
+
+async function fetchStockFromYahoo(symbol) {
+  const json = await fetchWithTimeout(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
+    { headers: { "User-Agent": "Mozilla/5.0" } },
+    "yahoo"
+  );
+  const meta = json?.chart?.result?.[0]?.meta;
+  if (!meta) throw new Error("no data");
+  let price    = meta.regularMarketPrice;
+  let currency = meta.currency;
+  if (currency === "GBp") { price = price / 100; currency = "GBP"; }
+  const fxRate = currency === "INR" ? 1 : await fetchFxToINR(currency);
+  return {
+    price, priceINR: price * fxRate, currency, fxRate,
+    name: meta.longName || meta.shortName || symbol,
+    exchange: meta.exchangeName || meta.fullExchangeName || "",
+    date: PRICE_DATE(),
+  };
+}
+
+// MF NAV — preserves the raw mfapi.in response shape because the frontend
+// (dashboard.jsx useNavData) extracts { nav, date, schemeName } from it directly.
+async function fetchMfNav(code) {
+  return fetchWithTimeout(
+    `https://api.mfapi.in/mf/${code}/latest`,
+    { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } },
+    "mfapi"
+  );
+}
+
+// Dispatcher used by the scheduled refresh job to re-fetch any cached doc.
+async function fetchUpstreamByType(type, symbol) {
+  if (type === "gold")   return fetchGoldFromApi();
+  if (type === "crypto") return fetchCryptoFromNinjas(symbol);
+  if (type === "stock")  return fetchStockFromYahoo(symbol);
+  if (type === "mf")     return fetchMfNav(symbol);
+  throw new Error(`Unknown price type: ${type}`);
+}
+
+// ── Cache helper — shared by all four price endpoints ─────────────────────────
+// On hit: return cached data immediately; touch lastAccessedAt in the background.
+// On miss: fetch upstream synchronously, write cache, return.
+// On upstream failure for a miss: propagate the error (no fallback data exists).
+async function getCachedOrFetch({ type, key, fetchUpstream }) {
+  const docId = `${type}_${key}`;
+  const ref   = db.collection("priceCache").doc(docId);
+  let snap;
   try {
-    const resp = await fetch("https://www.goldapi.io/api/XAU/INR", {
-      headers: { "x-access-token": GOLD_API_KEY.value(), "Content-Type": "application/json" },
-    });
-    if (!resp.ok) return res.status(502).json({ error: `goldapi ${resp.status}` });
-    const data = await resp.json();
-    const pricePerOz = data.price;
-    if (!pricePerOz) return res.status(502).json({ error: "no price data" });
-    res.json({
-      pricePerOz,
-      priceGram24k: pricePerOz / 31.1035,
-      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+    snap = await ref.get();
+  } catch (err) {
+    console.warn(`priceCache read failed for ${docId}, falling through to upstream:`, err.message);
+    snap = null;
+  }
+  if (snap && snap.exists) {
+    const cached = snap.data();
+    // Touch lastAccessedAt asynchronously — don't block the response.
+    ref.update({ lastAccessedAt: admin.firestore.FieldValue.serverTimestamp() })
+       .catch(err => console.warn(`priceCache touch failed for ${docId}:`, err.message));
+    return cached.data;
+  }
+  // Cache miss — fetch upstream, write back, return
+  const data = await fetchUpstream(); // throws on upstream failure → caller returns 502
+  try {
+    await ref.set({
+      type,
+      symbol: key === "global" ? null : key,
+      data,
+      fetchedAt:      admin.firestore.FieldValue.serverTimestamp(),
+      lastAccessedAt: admin.firestore.FieldValue.serverTimestamp(),
+      failedAt:       null,
     });
   } catch (err) {
-    console.error("Gold price proxy error:", err);
+    console.warn(`priceCache write failed for ${docId} (returning data anyway):`, err.message);
+  }
+  return data;
+}
+
+// ── Price endpoints ───────────────────────────────────────────────────────────
+
+// GET /api/gold/price — single global doc (no symbol)
+app.get("/api/gold/price", verifyAuth, async (req, res) => {
+  try {
+    const data = await getCachedOrFetch({ type: "gold", key: "global", fetchUpstream: fetchGoldFromApi });
+    res.json(data);
+  } catch (err) {
+    console.error("Gold price error:", err.message);
     res.status(502).json({ error: "fetch failed" });
   }
 });
 
-// ── Crypto price proxy — api-ninjas.com → USD → INR conversion ───────────────
 // GET /api/crypto/price?symbol=BTC
-// Rate-limited on the client side (24h localStorage cache per symbol).
-// Secret: CRYPTO_NINJAS_KEY  (firebase functions:secrets:set CRYPTO_NINJAS_KEY)
 app.get("/api/crypto/price", verifyAuth, async (req, res) => {
-  if (!await checkPriceRateLimit(req.uid, req.isAdmin, req.isPro)) {
-    return res.status(429).json({ error: "Daily price lookup limit reached. Upgrade to Pro for more." });
-  }
   const sym = (req.query.symbol || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!sym) return res.status(400).json({ error: "symbol required" });
-  const pair = sym.endsWith("USD") ? sym : `${sym}USD`;
   try {
-    const resp = await fetch(
-      `https://api.api-ninjas.com/v1/cryptoprice?symbol=${encodeURIComponent(pair)}`,
-      { headers: { "X-Api-Key": CRYPTO_NINJAS_KEY.value() } }
-    );
-    if (!resp.ok) return res.status(502).json({ error: `api-ninjas ${resp.status}` });
-    const data = await resp.json();
-    const priceUSD = parseFloat(data.price);
-    if (!priceUSD) return res.status(502).json({ error: "no price data" });
-    const fxResp = await fetch("https://api.frankfurter.app/latest?from=USD&to=INR");
-    const fxJson = await fxResp.json();
-    const fxRate = fxJson?.rates?.INR ?? 84;
-    res.json({
-      symbol: sym,
-      priceUSD,
-      priceINR: priceUSD * fxRate,
-      fxRate,
-      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
-    });
+    const data = await getCachedOrFetch({ type: "crypto", key: sym, fetchUpstream: () => fetchCryptoFromNinjas(sym) });
+    res.json(data);
   } catch (err) {
-    console.error("Crypto price proxy error:", err);
+    console.error(`Crypto price error (${sym}):`, err.message);
     res.status(502).json({ error: "fetch failed" });
   }
 });
 
-// ── Stock search proxy — bypasses Yahoo Finance CORS restriction ─────────────
+// GET /api/stock/price?symbol={ticker} — Yahoo, INR-converted
+app.get("/api/stock/price", verifyAuth, async (req, res) => {
+  const symbol = (req.query.symbol || "").trim();
+  if (!symbol) return res.status(400).json({ error: "symbol required" });
+  try {
+    const data = await getCachedOrFetch({ type: "stock", key: symbol.toUpperCase(), fetchUpstream: () => fetchStockFromYahoo(symbol) });
+    res.json(data);
+  } catch (err) {
+    console.error(`Stock price error (${symbol}):`, err.message);
+    res.status(502).json({ error: "fetch failed" });
+  }
+});
+
+// GET /api/mf/nav/:code — preserves raw mfapi.in response shape
+app.get("/api/mf/nav/:code", async (req, res) => {
+  const code = req.params.code.replace(/\D/g, "");
+  if (!code) return res.status(400).json({ error: "invalid code" });
+  try {
+    const data = await getCachedOrFetch({ type: "mf", key: code, fetchUpstream: () => fetchMfNav(code) });
+    res.json(data);
+  } catch (err) {
+    console.error(`MF NAV error (code=${code}):`, err.message);
+    res.status(502).json({ error: "fetch failed" });
+  }
+});
+
+// ── Search endpoints — NOT cached (query strings are too varied) ──────────────
+
 // GET /api/stock/search?q={query}
 app.get("/api/stock/search", async (req, res) => {
   const q = (req.query.q || "").trim();
@@ -492,79 +629,7 @@ app.get("/api/stock/search", async (req, res) => {
   }
 });
 
-// GET /api/stock/price?symbol={ticker}
-app.get("/api/stock/price", verifyAuth, async (req, res) => {
-  if (!await checkPriceRateLimit(req.uid, req.isAdmin, req.isPro)) {
-    return res.status(429).json({ error: "Daily price lookup limit reached. Upgrade to Pro for more." });
-  }
-  const symbol = (req.query.symbol || "").trim();
-  if (!symbol) return res.status(400).json({ error: "symbol required" });
-  try {
-    const resp = await fetch(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
-      { headers: { "User-Agent": "Mozilla/5.0" } }
-    );
-    const json = await resp.json();
-    const meta = json?.chart?.result?.[0]?.meta;
-    if (!meta) return res.status(502).json({ error: "no data" });
-    let price    = meta.regularMarketPrice;
-    let currency = meta.currency;
-    if (currency === "GBp") { price = price / 100; currency = "GBP"; }
-    let fxRate = 1;
-    if (currency !== "INR") {
-      const fxResp = await fetch(`https://api.frankfurter.app/latest?from=${currency}&to=INR`);
-      const fxJson = await fxResp.json();
-      fxRate = fxJson?.rates?.INR ?? 1;
-    }
-    res.json({
-      price, priceINR: price * fxRate, currency, fxRate,
-      name: meta.longName || meta.shortName || symbol,
-      exchange: meta.exchangeName || meta.fullExchangeName || "",
-      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
-    });
-  } catch (err) {
-    console.error("Stock price proxy error:", err);
-    res.status(502).json({ error: "fetch failed" });
-  }
-});
-
-// ── AMFI / mfapi.in proxy — bypasses CORS restriction ──────────────────────
-const MF_HEADERS = { "User-Agent": "Mozilla/5.0", "Accept": "application/json" };
-const MF_TIMEOUT_MS = 8000;
-
-async function mfFetch(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), MF_TIMEOUT_MS);
-  try {
-    const resp = await fetch(url, { headers: MF_HEADERS, signal: controller.signal });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    return await resp.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// GET /api/mf/nav/:code  →  https://api.mfapi.in/mf/{code}/latest
-app.get("/api/mf/nav/:code", async (req, res) => {
-  const code = req.params.code.replace(/\D/g, ""); // digits only, safety check
-  if (!code) return res.status(400).json({ error: "invalid code" });
-  // Try up to 2 attempts before giving up
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const json = await mfFetch(`https://api.mfapi.in/mf/${code}/latest`);
-      return res.json(json);
-    } catch (err) {
-      if (attempt === 2) {
-        console.error(`MF NAV proxy error (code=${code}):`, err.message);
-        return res.status(502).json({ error: "fetch failed" });
-      }
-      // brief pause before retry
-      await new Promise(r => setTimeout(r, 300));
-    }
-  }
-});
-
-// GET /api/mf/search?q={query}  →  https://api.mfapi.in/mf/search
+// GET /api/mf/search?q={query}
 app.get("/api/mf/search", async (req, res) => {
   const q = (req.query.q || "").trim();
   if (!q) return res.json([]);
@@ -813,6 +878,87 @@ app.post("/api/razorpay/verify-payment", verifyAuth, async (req, res) => {
     res.status(500).json({ error: "Payment verified but Pro activation failed — contact support" });
   }
 });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SCHEDULED FUNCTIONS — price cache lifecycle
+//
+// refreshPriceCache    — twice daily (09:00 + 16:00 IST). Re-fetches all cache
+//                        docs touched in the last 7 days from upstream APIs.
+// evictStalePriceCache — daily (03:00 IST). Deletes cache docs not accessed in
+//                        the last 30 days so the collection stays bounded.
+//
+// Telemetry written to priceCacheMeta/job for monitoring missed runs.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const PRICE_CACHE_REFRESH_WINDOW_DAYS = 7;
+const PRICE_CACHE_EVICT_AFTER_DAYS    = 30;
+
+exports.refreshPriceCache = onSchedule(
+  {
+    schedule:       "0 9,16 * * *", // 09:00 and 16:00 daily
+    timeZone:       "Asia/Kolkata",
+    secrets:        [CRYPTO_NINJAS_KEY, GOLD_API_KEY],
+    region:         "us-central1",
+    timeoutSeconds: 540,
+  },
+  async () => {
+    const cutoff = new Date(Date.now() - PRICE_CACHE_REFRESH_WINDOW_DAYS * 86_400_000);
+    const snap = await db.collection("priceCache")
+      .where("lastAccessedAt", ">=", admin.firestore.Timestamp.fromDate(cutoff))
+      .get();
+
+    let refreshed = 0, failed = 0;
+    const start = Date.now();
+    // Sequential to be polite to upstream rate limits; for ≤ few hundred docs the
+    // total time is well under the 9-minute timeout.
+    for (const doc of snap.docs) {
+      const { type, symbol } = doc.data();
+      try {
+        const fresh = await fetchUpstreamByType(type, symbol);
+        await doc.ref.update({
+          data:      fresh,
+          fetchedAt: admin.firestore.FieldValue.serverTimestamp(),
+          failedAt:  null,
+        });
+        refreshed++;
+      } catch (err) {
+        await doc.ref.update({ failedAt: admin.firestore.FieldValue.serverTimestamp() })
+          .catch(() => {/* swallow secondary write failure */});
+        failed++;
+        console.warn(`refreshPriceCache: ${doc.id} failed:`, err.message);
+      }
+    }
+
+    await db.collection("priceCacheMeta").doc("job").set({
+      lastScheduledRunAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastRefreshStats:   { refreshed, failed, durationMs: Date.now() - start, scanned: snap.size },
+    }, { merge: true });
+  }
+);
+
+exports.evictStalePriceCache = onSchedule(
+  {
+    schedule:       "0 3 * * *",
+    timeZone:       "Asia/Kolkata",
+    region:         "us-central1",
+    timeoutSeconds: 120,
+  },
+  async () => {
+    const cutoff = new Date(Date.now() - PRICE_CACHE_EVICT_AFTER_DAYS * 86_400_000);
+    const snap = await db.collection("priceCache")
+      .where("lastAccessedAt", "<", admin.firestore.Timestamp.fromDate(cutoff))
+      .get();
+    let evicted = 0;
+    for (const doc of snap.docs) {
+      await doc.ref.delete();
+      evicted++;
+    }
+    await db.collection("priceCacheMeta").doc("job").set({
+      lastEvictionRunAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastEvictionCount: evicted,
+    }, { merge: true });
+  }
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Export as Firebase Cloud Function v2

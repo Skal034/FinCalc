@@ -1078,7 +1078,8 @@ Source of truth: [functions/values.config.js](functions/values.config.js). The f
 | AI calls / month | 10 | 20 | 50 |
 | PDF reports / month | 1 | 5 | 10 |
 | Monthly records history | 12 months | 12 months | 12 months |
-| Live price API calls / day | 20 | 100 | 100 |
+
+> **Note**: The per-user `pricePerDay` cap was removed in `configVersion: 3`. Price endpoints (`/api/stock/price`, `/api/crypto/price`, `/api/gold/price`, `/api/mf/nav/:code`) now serve from a shared Firestore cache (see § 18) — no per-user rate limit needed.
 
 **Pro plan:** ₹79 for 30 days (`proPlan.priceINR = 79`, `proPlan.durationDays = 30`). Paid via Razorpay one-time order — no recurring subscription.
 
@@ -1145,6 +1146,63 @@ Minimum passphrase length: 8 characters (raised from 4). The salt is the Firebas
 ### 17.1 `tools/firestore-crypto.js`
 
 Standalone Node.js 18+ CLI (no npm deps) for offline decrypt/re-encrypt of a user's `clientEncryptedData` blob. Uses the same PBKDF2 + AES-256-GCM as the browser. See script header for usage. Output files (`*.json`, `*.b64`) are gitignored via `tools/.gitignore`.
+
+---
+
+## 18. Shared Price Cache (Firestore)
+
+The four price endpoints (`/api/stock/price`, `/api/crypto/price`, `/api/gold/price`, `/api/mf/nav/:code`) serve from a shared, cross-user Firestore cache. This eliminates redundant upstream API calls when multiple users hold the same symbols and caps total upstream cost at ~2 calls per active symbol per day regardless of user count.
+
+### 18.1 Request lifecycle
+
+1. **Browser localStorage** (24h TTL, per-symbol) — handled by `useStockData`/`useCryptoData`/`useGoldData`/`useNavData` hooks ([public/dashboard.jsx](public/dashboard.jsx)). Hit → return immediately, no network call.
+2. **Firestore cache** (`priceCache/{type}_{symbol}`) — checked by `getCachedOrFetch` in [functions/index.js](functions/index.js). Hit → return cached data, asynchronously touch `lastAccessedAt`.
+3. **Upstream API** — only called on full cache miss. Result is written back to Firestore before responding.
+
+### 18.2 Scheduled refresh — `refreshPriceCache`
+
+Runs at **09:00 and 16:00 IST daily**. For every cache doc with `lastAccessedAt >= now − 7 days`, re-fetches the upstream API and updates `data` + `fetchedAt`. The refresh deliberately does NOT touch `lastAccessedAt` — otherwise nothing would ever evict.
+
+### 18.3 Eviction — `evictStalePriceCache`
+
+Runs daily at **03:00 IST**. Deletes any `priceCache` doc with `lastAccessedAt < now − 30 days`.
+
+### 18.4 Stale-on-read policy
+
+A cache hit always serves the stored `data` regardless of `fetchedAt` age. Worst-case: a user returns after 14 days of dormancy → first read serves up to 14-day-old data; their request bumps `lastAccessedAt`, putting the symbol back in the refresh window; next scheduled run (within 12h) refreshes. This is acceptable for FinCalc — net-worth calculations do not need intraday accuracy.
+
+### 18.5 Schema
+
+```javascript
+// priceCache/{type}_{symbol}
+{
+  type:           "stock" | "crypto" | "mf" | "gold",
+  symbol:         "INFY",          // null for gold (single global doc)
+  data:           { /* same shape the endpoint returns */ },
+  fetchedAt:      Timestamp,
+  lastAccessedAt: Timestamp,
+  failedAt:       Timestamp | null,
+}
+
+// priceCacheMeta/job — telemetry, written by both scheduled jobs
+{
+  lastScheduledRunAt: Timestamp,
+  lastRefreshStats:   { refreshed, failed, durationMs, scanned },
+  lastEvictionRunAt:  Timestamp,
+  lastEvictionCount:  number,
+}
+```
+
+### 18.6 What's NOT cached
+
+- `/api/stock/search` and `/api/mf/search` — user-typed query strings, results too varied to share usefully.
+- AI prompts — different per-user financial state.
+
+### 18.7 Tuning knobs (in `functions/index.js`)
+
+- `PRICE_CACHE_REFRESH_WINDOW_DAYS` (default 7) — how recent `lastAccessedAt` must be for the scheduler to refresh a doc.
+- `PRICE_CACHE_EVICT_AFTER_DAYS` (default 30) — how old `lastAccessedAt` must be for eviction to delete a doc.
+- Schedule cron strings on `refreshPriceCache` and `evictStalePriceCache`.
 
 ### 14.3 Limit Enforcement
 

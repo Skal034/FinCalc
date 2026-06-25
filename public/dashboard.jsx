@@ -273,8 +273,11 @@ function usePersistentToggle(key, defaultValue = false) {
   return [val, toggle];
 }
 
-// ── Price hooks — 24 h localStorage cache for all asset types ────────────────
-const PRICE_CACHE_TTL = 24 * 60 * 60 * 1000;
+// ── Price hooks — 6 h localStorage cache for all asset types ─────────────────
+// Aligned to the server-side scheduler cadence (09:00 + 16:00 IST). A longer TTL
+// would serve stale prices past the next server refresh; a shorter one would
+// burn Firestore reads without freshness benefit.
+const PRICE_CACHE_TTL = 6 * 60 * 60 * 1000;
 function navCacheGet(code) {
   try {
     const raw = localStorage.getItem(`navCache_${code}`);
@@ -313,11 +316,12 @@ function cryptoCacheSet(symbol, entry) {
 }
 function useCryptoData(symbols) {
   const [cryptoMap,   setCryptoMap]   = useState({});
-  const [cryptoQuota, setCryptoQuota] = useState(false);
+  const [cryptoError, setCryptoError] = useState(false);
   const key = [...symbols].sort().join(",");
   useEffect(() => {
     if (!symbols.length) return;
     let alive = true;
+    setCryptoError(false);
     Promise.all(symbols.map(async symbol => {
       const cached = cryptoCacheGet(symbol);
       if (cached) return [symbol, cached];
@@ -327,12 +331,13 @@ function useCryptoData(symbols) {
         cryptoCacheSet(symbol, entry);
         return [symbol, entry];
       } catch (err) {
-        if (err?.status === 429) return false; // quota marker
+        // Backend now serves from the shared Firestore cache; errors here mean
+        // either a cold-cache miss with upstream down, or a network blip.
         return null;
       }
     })).then(results => {
       if (!alive) return;
-      if (results.some(r => r === false)) setCryptoQuota(true);
+      if (results.some(r => r === null)) setCryptoError(true);
       setCryptoMap(prev => {
         const next = { ...prev };
         results.forEach(r => { if (Array.isArray(r)) next[r[0]] = r[1]; });
@@ -341,7 +346,7 @@ function useCryptoData(symbols) {
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { cryptoMap, cryptoQuota };
+  return { cryptoMap, cryptoError };
 }
 const GOLD_TROY_TO_GRAM = 31.1035;
 function goldCacheGet() {
@@ -358,22 +363,23 @@ function goldCacheSet(entry) {
 }
 function useGoldData(enabled) {
   const [goldData,  setGoldData]  = useState(() => goldCacheGet());
-  const [goldQuota, setGoldQuota] = useState(false);
+  const [goldError, setGoldError] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     const cached = goldCacheGet();
     if (cached) { setGoldData(cached); return; }
     let alive = true;
+    setGoldError(false);
     apiFetch("/api/gold/price")
       .then(data => {
-        if (!alive || !data?.pricePerOz) return;
+        if (!alive || !data?.pricePerOz) { if (alive) setGoldError(true); return; }
         goldCacheSet(data);
         setGoldData(data);
       })
-      .catch(err => { if (alive && err?.status === 429) setGoldQuota(true); });
+      .catch(() => { if (alive) setGoldError(true); });
     return () => { alive = false; };
   }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { goldData, goldQuota };
+  return { goldData, goldError };
 }
 function useNavData(codes) {
   const [navMap,    setNavMap]    = useState({});
@@ -420,7 +426,6 @@ function useNavData(codes) {
 function useStockData(symbols) {
   const [stockMap,   setStockMap]   = useState({});
   const [stockError, setStockError] = useState(false);
-  const [stockQuota, setStockQuota] = useState(false);
   const key = [...symbols].sort().join(",");
   useEffect(() => {
     if (!symbols.length) return;
@@ -438,13 +443,11 @@ function useStockData(symbols) {
         stockCacheSet(symbol, entry);
         return [symbol, entry];
       } catch (err) {
-        if (err?.status === 429) return false; // quota marker
         dashLog.warn(`Stock fetch failed for ${symbol}`, err.message);
       }
       return null;
     })).then(results => {
       if (!alive) return;
-      if (results.some(r => r === false)) setStockQuota(true);
       const failed = results.some(r => r === null);
       if (failed) setStockError(true);
       setStockMap(prev => {
@@ -455,7 +458,7 @@ function useStockData(symbols) {
     });
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { stockMap, stockError, stockQuota };
+  return { stockMap, stockError };
 }
 
 // bankCurrentValue and effectiveMonthlyRate are imported from ./calc-engine.js
@@ -4299,7 +4302,7 @@ function BudgetSummaryCard({ newR, oldR, sipItems, swpItems, loanItems = [], loa
 // ══════════════════════════════════════════════════════════════════════════════
 // WATCHLIST CARD
 // ══════════════════════════════════════════════════════════════════════════════
-function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}, navMap = {}, goldData, priceHistory = {}, priceQuotaExceeded, onWatchlistChange, isMobile, limits, goldImportDuty = 1.15 }) {
+function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}, navMap = {}, goldData, priceHistory = {}, pricesUnavailable, onWatchlistChange, isMobile, limits, goldImportDuty = 1.15 }) {
   const limW = (key) => !limits ? Infinity : (limits[key] ?? Infinity);
 
   const [modalOpen,     setModalOpen]     = useState(false);
@@ -4503,9 +4506,9 @@ function WatchlistCard({ watchlist = [], stockPriceMap = {}, cryptoPriceMap = {}
         </div>
       </div>
 
-      {priceQuotaExceeded && (
+      {pricesUnavailable && (
         <div style={{ background: "rgba(var(--accent-warning-rgb),0.08)", border: "1px solid var(--color-orange)", borderRadius: "var(--radius-md)", padding: "8px 12px", fontSize: 12, color: "var(--text-muted)" }}>
-          Daily price lookup limit reached. Showing last cached prices.
+          Live price data unavailable. Showing last cached prices.
         </div>
       )}
 
@@ -4875,10 +4878,13 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
   const linkedCryptoSymbols    = useMemo(() => [...new Set([...(holdings.cryptos||[]).map(c=>c.symbol), ...watchlistCryptoSymbols].filter(Boolean))],                   [holdings.cryptos, watchlistCryptoSymbols]);
   const hasGoldHoldings        = (holdings.golds || []).length > 0 || hasGoldWatch;
   const { navMap, navError, navLoading }                   = useNavData(linkedCodes);
-  const { stockMap: stockPriceMap, stockError, stockQuota } = useStockData(linkedSymbols);
-  const { cryptoMap: cryptoPriceMap, cryptoQuota }          = useCryptoData(linkedCryptoSymbols);
-  const { goldData, goldQuota }                             = useGoldData(hasGoldHoldings);
-  const priceQuotaExceeded = stockQuota || cryptoQuota || goldQuota;
+  const { stockMap: stockPriceMap, stockError } = useStockData(linkedSymbols);
+  const { cryptoMap: cryptoPriceMap, cryptoError } = useCryptoData(linkedCryptoSymbols);
+  const { goldData, goldError }                    = useGoldData(hasGoldHoldings);
+  // Aggregate "any live-price feed failed" flag. Cache-backed since the
+  // Firestore price cache rollout — errors only happen on cold-cache + upstream
+  // outage, or transient network blips.
+  const pricesUnavailable = stockError || cryptoError || goldError;
 
   function handleRemoveStock(stockId) {
     setDashboardState(p => ({
@@ -5731,13 +5737,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
       )}
 
       <CalcStatusBar loading={dashLoading} error={dashError} />
-      {priceQuotaExceeded && !dashError && (
-        <div style={{ background:"rgba(var(--accent-danger-rgb),0.06)", borderBottom:"1px solid rgba(var(--accent-danger-rgb),0.18)", padding:"6px 24px", fontSize:12, color:"var(--accent-danger)", fontWeight:600, display:"flex", alignItems:"center", gap:6 }}>
-          <AlertTriangle size={13} />
-          Daily price lookup limit reached — showing cached values.{!isPro && " Upgrade to Pro for more."}
-        </div>
-      )}
-      {(navError || stockError) && !priceQuotaExceeded && !dashError && (
+      {(navError || pricesUnavailable) && !dashError && (
         <div style={{ background:"rgba(var(--color-orange-rgb),0.07)", borderBottom:"1px solid rgba(var(--color-orange-rgb),0.15)", padding:"6px 24px", fontSize:12, color:"var(--color-orange)", fontWeight:600, display:"flex", alignItems:"center", gap:6 }}>
           <AlertTriangle size={13} />
           Live price data unavailable — showing last cached values
@@ -6234,7 +6234,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                 navMap={navMap}
                 goldData={goldData}
                 priceHistory={priceHistory}
-                priceQuotaExceeded={priceQuotaExceeded}
+                pricesUnavailable={pricesUnavailable}
                 onWatchlistChange={newList => setDashboardState(p => ({ ...p, watchlist: newList }))}
                 isMobile={isMobile}
                 limits={limits}
