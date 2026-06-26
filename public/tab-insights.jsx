@@ -17,12 +17,12 @@ function AiText({ text }) {
   const renderBold = (str) =>
     str.split(/\*\*(.*?)\*\*/g).map((p, j) =>
       j % 2 === 1
-        ? <strong key={j} style={{ color: "var(--text-primary)", fontWeight: 800 }}>{p}</strong>
+        ? <strong key={j} style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)" }}>{p}</strong>
         : p
     );
 
   return (
-    <div style={{ fontSize: 13, lineHeight: 1.8, color: "var(--text-secondary)" }}>
+    <div style={{ fontSize: "var(--fs-text)", lineHeight: 1.8, color: "var(--text-secondary)" }}>
       {text.split("\n").map((line, i) => {
         const t = line.trim();
         if (!t) return <div key={i} style={{ height: 8 }} />;
@@ -31,7 +31,7 @@ function AiText({ text }) {
           const content = t.replace(/^#{1,3}\s/, "");
           return (
             <div key={i} style={{
-              color: "var(--text-primary)", fontWeight: 800, fontSize: 13,
+              color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)",
               marginTop: i > 0 ? 16 : 0, marginBottom: 5,
               paddingBottom: 5, borderBottom: "1px solid var(--row-border)",
             }}>{renderBold(content)}</div>
@@ -43,7 +43,7 @@ function AiText({ text }) {
           const rest = t.replace(/^\d+\.\s/, "");
           return (
             <div key={i} style={{ display: "flex", gap: 8, marginTop: 6 }}>
-              <span style={{ color: "var(--text-muted)", fontWeight: 700, flexShrink: 0, minWidth: 16 }}>{num}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: "var(--fw-bold)", flexShrink: 0, minWidth: 16 }}>{num}</span>
               <span>{renderBold(rest)}</span>
             </div>
           );
@@ -68,14 +68,14 @@ function AiText({ text }) {
 function ProfileSelect({ label, value, onChange, options }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-      <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600, whiteSpace: "nowrap" }}>
+      <span style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", fontWeight: "var(--fw-bold)", whiteSpace: "nowrap" }}>
         {label}
       </span>
       <select
         value={value || ""}
         onChange={e => onChange(e.target.value || null)}
         style={{
-          fontSize: 11, padding: "3px 8px",
+          fontSize: "var(--fs-subtext)", padding: "3px 8px",
           borderRadius: "var(--radius-md)",
           border: "1px solid var(--input-border)",
           background: "var(--input-bg)",
@@ -258,9 +258,9 @@ export default function TabInsightCard({
         flexWrap: "wrap", gap: 10,
       }}>
         <div>
-          <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 14 }}>{title}</div>
+          <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{title}</div>
           {description && (
-            <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+            <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", marginTop: 2 }}>
               {description}
               {cachedAt && !loading && (
                 <span style={{ marginLeft: 6, opacity: 0.7 }}>· Generated {ageStr}</span>
@@ -275,7 +275,7 @@ export default function TabInsightCard({
             background: btnDisabled ? "var(--chip-bg)" : accentColor,
             border: "none", borderRadius: "var(--radius-md)", padding: "8px 16px",
             color: btnDisabled ? "var(--text-muted)" : "var(--color-white)",
-            fontSize: 12, fontWeight: 700,
+            fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
             cursor: btnDisabled ? "not-allowed" : "pointer",
             transition: "all 0.2s", flexShrink: 0, minWidth: 110, textAlign: "center",
           }}
@@ -308,7 +308,7 @@ export default function TabInsightCard({
 
       {/* ── Spinner before first chunk ── */}
       {loading && !insights && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0 4px", color: "var(--text-muted)", fontSize: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0 4px", color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>
           <div style={{
             width: 14, height: 14, border: "2px solid var(--accent-primary)",
             borderTopColor: "transparent", borderRadius: "50%",
@@ -342,7 +342,7 @@ export default function TabInsightCard({
         <div style={{
           background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)",
           borderRadius: "var(--radius-md)", padding: "10px 12px", marginTop: 10,
-          color: "var(--accent-danger)", fontSize: 12, lineHeight: 1.6,
+          color: "var(--accent-danger)", fontSize: "var(--fs-subtext)", lineHeight: 1.6,
         }}>
           &#9888; {error}
         </div>

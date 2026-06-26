@@ -25,11 +25,11 @@ function Section({ heading, body, accent, defaultOpen = false }) {
           background:open ? "rgba(16,185,129,0.06)" : "transparent",
           userSelect:"none" }}
       >
-        <span style={{ color:"var(--text-primary)", fontWeight:600, fontSize:13, flex:1, paddingRight:8 }}>{heading}</span>
+        <span style={{ color:"var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", flex:1, paddingRight:8 }}>{heading}</span>
         <span style={{ color:"var(--text-muted)", flexShrink:0 }}>{open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}</span>
       </div>
       {open && (
-        <div style={{ padding:"14px 16px", color:"var(--text-primary)", fontSize:14, lineHeight:1.8,
+        <div style={{ padding:"14px 16px", color:"var(--text-primary)", fontSize: "var(--fs-text)", lineHeight:1.8,
           whiteSpace:"pre-line", borderTop:`1px solid ${accent}25`, opacity:0.88 }}>
           {body}
         </div>
@@ -46,7 +46,7 @@ function SectionGroup({ group, accent }) {
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:22, marginBottom:8 }}>
         <div style={{ width:2, height:12, borderRadius: "var(--radius-md)", background: "var(--accent-primary)", flexShrink:0 }} />
-        <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase", letterSpacing:0.5,
+        <div style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", letterSpacing:0.5,
           color:"var(--text-secondary)" }}>{group.title}</div>
       </div>
       <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
@@ -82,8 +82,8 @@ export default function LearnPage() {
           <ChevronLeft size={18} />
         </button>
         <div style={{ flex:1 }}>
-          <div style={{ fontSize:16, fontWeight:800, color:"var(--text-primary)" }}>Finance Concepts</div>
-          <div style={{ fontSize:11, color:"var(--text-secondary)" }}>Glossary & plain-language guides</div>
+          <div style={{ fontSize: "var(--fs-subheading)", fontWeight: "var(--fw-bold)", color:"var(--text-primary)" }}>Finance Concepts</div>
+          <div style={{ fontSize: "var(--fs-subtext)", color:"var(--text-secondary)" }}>Glossary & plain-language guides</div>
         </div>
       </div>
 
@@ -98,7 +98,7 @@ export default function LearnPage() {
               onClick={() => setActiveTab(t.id)}
               style={{ display:"flex", alignItems:"center", gap:7,
                 padding:"11px 16px", border:"none", background:"none", cursor:"pointer",
-                fontSize:13, fontWeight:isActive ? 700 : 500,
+                fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
                 color:isActive ? "var(--accent-primary)" : "var(--text-secondary)",
                 borderBottom:isActive ? "2px solid var(--accent-primary)" : "2px solid transparent",
                 whiteSpace:"nowrap", transition:"all 0.15s", flexShrink:0 }}>
@@ -115,7 +115,7 @@ export default function LearnPage() {
         {/* Tab intro */}
         <div style={{ marginTop:22, marginBottom:4, padding:"14px 16px",
           background:"rgba(16,185,129,0.06)", border:"1px solid rgba(16,185,129,0.15)",
-          borderRadius: "var(--radius-md)", fontSize:14, lineHeight:1.75, color:"var(--text-secondary)" }}>
+          borderRadius: "var(--radius-md)", fontSize: "var(--fs-text)", lineHeight:1.75, color:"var(--text-secondary)" }}>
           {tab.intro}
         </div>
 

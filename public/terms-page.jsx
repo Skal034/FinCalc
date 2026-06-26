@@ -126,8 +126,8 @@ export default function TermsPage() {
         <ChevronLeft size={18} />
         </button>
         <div>
-          <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 16 }}>Terms of Service &amp; Privacy Policy</div>
-          <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 1 }}>Last updated: March 2026</div>
+          <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subheading)" }}>Terms of Service &amp; Privacy Policy</div>
+          <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 1 }}>Last updated: March 2026</div>
         </div>
       </div>
 
@@ -140,7 +140,7 @@ export default function TermsPage() {
         }}>
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
             <AlertCircle size={20} color={ACCENT} style={{ flexShrink: 0, marginTop: 2 }} />
-            <p style={{ margin: 0, color: "var(--text-primary)", fontSize: 13, lineHeight: 1.7, opacity: 0.9 }}>
+            <p style={{ margin: 0, color: "var(--text-primary)", fontSize: "var(--fs-text)", lineHeight: 1.7, opacity: 0.9 }}>
               <strong>Plain-English summary:</strong> FinCalc is a free personal finance calculator. It is <strong>not financial advice</strong>. Your data is end-to-end encrypted — we cannot read it. We do not sell your data. You can delete everything at any time.
             </p>
           </div>
@@ -154,7 +154,7 @@ export default function TermsPage() {
             borderRadius: "var(--radius-lg)", padding: "22px 24px", marginBottom: 16,
           }}>
             <h2 style={{
-              color: "var(--text-primary)", fontWeight: 800, fontSize: 15,
+              color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subheading)",
               margin: "0 0 12px", display: "flex", alignItems: "center", gap: 10,
             }}>
               <span style={{ width: 3, height: 18, background: `linear-gradient(135deg, ${ACCENT}, var(--color-green-dark))`,
@@ -162,7 +162,7 @@ export default function TermsPage() {
               {s.title}
             </h2>
             <p style={{
-              color: "var(--text-primary)", fontSize: 13, lineHeight: 1.8,
+              color: "var(--text-primary)", fontSize: "var(--fs-text)", lineHeight: 1.8,
               margin: 0, opacity: 0.88, whiteSpace: "pre-line",
             }}>
               {s.body}
@@ -171,12 +171,12 @@ export default function TermsPage() {
         ))}
 
         {/* Footer note */}
-        <div style={{ textAlign: "center", color: "var(--text-muted)", fontSize: 12, marginTop: 32, lineHeight: 1.6 }}>
+        <div style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 32, lineHeight: 1.6 }}>
           FinCalc · Personal Finance Planner · Not financial advice<br />
           <button
             onClick={() => navigate(-1)}
             style={{ background: "none", border: "none", cursor: "pointer",
-              color: "var(--text-muted)", fontSize: 12, textDecoration: "underline",
+              color: "var(--text-muted)", fontSize: "var(--fs-text)", textDecoration: "underline",
               padding: 0, marginTop: 8 }}
           >
           Back

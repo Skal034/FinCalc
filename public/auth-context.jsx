@@ -224,27 +224,27 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
         `}</style>
         <div style={overlayStyle}>
           <div style={cardStyle}>
-            <AlertTriangle size={48} color="var(--text-danger)" />
+            <AlertTriangle size={48} color="var(--accent-danger)" />
             <div>
-              <div style={{ color: "var(--text-primary)", fontSize: 16, fontWeight: 700, marginBottom: 6 }}>
+              <div style={{ color: "var(--text-primary)", fontSize: "var(--fs-subheading)", fontWeight: "var(--fw-bold)", marginBottom: 6 }}>
                 Could not connect
               </div>
-              <div style={{ color: "var(--text-secondary)", fontSize: 13, lineHeight: 1.6 }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-text)", lineHeight: 1.6 }}>
                 Your saved data could not be loaded. Check your internet connection and try again.
               </div>
             </div>
-            <div style={{ background: "rgba(var(--accent-danger-rgb),0.08)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontSize: 11, color: "var(--accent-danger)", fontWeight: 500, width: "100%", wordBreak: "break-word" }}>
+            <div style={{ background: "rgba(var(--accent-danger-rgb),0.08)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontSize: "var(--fs-subtext)", color: "var(--accent-danger)", fontWeight: "var(--fw-bold)", width: "100%", wordBreak: "break-word" }}>
               {error}
             </div>
             <button
               onClick={onRetry}
-              style={{ width: "100%", padding: "13px 0", borderRadius: "var(--radius-md)", border: "none", background: "linear-gradient(135deg,var(--accent-primary),var(--color-green-dark))", color: "var(--button-text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+              style={{ width: "100%", padding: "13px 0", borderRadius: "var(--radius-md)", border: "none", background: "linear-gradient(135deg,var(--accent-primary),var(--color-green-dark))", color: "var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer" }}
             >
               Retry
             </button>
             <button
               onClick={onContinue}
-              style={{ width: "100%", padding: "11px 0", borderRadius: "var(--radius-md)", border: "1px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
+              style={{ width: "100%", padding: "11px 0", borderRadius: "var(--radius-md)", border: "1px solid var(--card-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer" }}
             >
               Continue without saved data
             </button>
@@ -269,7 +269,7 @@ function LoadingOverlay({ error, onRetry, onContinue }) {
             borderRadius: "50%",
             animation: "_fc_spin 0.75s linear infinite",
           }} />
-          <div style={{ color: "var(--text-secondary)", fontSize: 14, fontWeight: 600 }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)" }}>
             Loading your data
           </div>
         </div>
@@ -325,7 +325,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
 
   const overlay = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" };
   const card    = { background: "var(--card-bg)", borderRadius: "var(--radius-lg)", padding: "32px 28px", maxWidth: 430, width: "90%", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" };
-  const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: 14, outline: "none", boxSizing: "border-box" };
+  const inp     = { display: "block", width: "100%", padding: "12px 14px", marginBottom: 12, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "var(--input-bg)", color: "var(--text-primary)", fontSize: "var(--fs-text)", outline: "none", boxSizing: "border-box" };
 
   // ── Forgot step 1: warning ─────────────────────────────────────────────────
   if (forgotStep === "warn") {
@@ -333,24 +333,24 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
       <div style={overlay}>
         <div style={card}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-            <AlertTriangle size={28} color="var(--text-danger)" />
-            <h2 style={{ color: "var(--text-danger)", margin: 0, fontSize: 19, fontWeight: 800 }}>Permanently delete all data?</h2>
+            <AlertTriangle size={28} color="var(--accent-danger)" />
+            <h2 style={{ color: "var(--accent-danger)", margin: 0, fontSize: "var(--fs-display)", fontWeight: "var(--fw-bold)" }}>Permanently delete all data?</h2>
           </div>
-          <p style={{ color: "var(--text-primary)", fontSize: 14, lineHeight: 1.65, margin: "0 0 10px" }}>
+          <p style={{ color: "var(--text-primary)", fontSize: "var(--fs-text)", lineHeight: 1.65, margin: "0 0 10px" }}>
             This will <strong>permanently wipe</strong> all your saved financial data from the server — all SIPs, loans, holdings, goals, tax info, and dashboard settings.
           </p>
-          <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 24px" }}>
-            This action <strong style={{ color: "var(--text-danger)" }}>cannot be undone</strong>. There is no backup. Your data is end-to-end encrypted and if you have forgotten your passphrase, it is unrecoverable.
+          <p style={{ color: "var(--text-muted)", fontSize: "var(--fs-text)", lineHeight: 1.6, margin: "0 0 24px" }}>
+            This action <strong style={{ color: "var(--accent-danger)" }}>cannot be undone</strong>. There is no backup. Your data is end-to-end encrypted and if you have forgotten your passphrase, it is unrecoverable.
           </p>
           <button
             onClick={() => { setForgotStep("math"); setMathInput(""); }}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "1.5px solid var(--text-danger)", background: "rgba(239,68,68,0.08)", color: "var(--text-danger)", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "1.5px solid var(--accent-danger)", background: "rgba(239,68,68,0.08)", color: "var(--accent-danger)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer", marginBottom: 12 }}
           >
             I understand — continue to verification
           </button>
           <button
             onClick={() => setForgotStep(null)}
-            style={{ display: "block", width: "100%", padding: 11, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+            style={{ display: "block", width: "100%", padding: 11, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer" }}
           >
             Cancel — go back
           </button>
@@ -366,15 +366,15 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
       <div style={overlay}>
         <div style={card}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-            <AlertTriangle size={28} color="var(--text-danger)" />
-            <h2 style={{ color: "var(--text-danger)", margin: 0, fontSize: 19, fontWeight: 800 }}>Verify before deleting</h2>
+            <AlertTriangle size={28} color="var(--accent-danger)" />
+            <h2 style={{ color: "var(--accent-danger)", margin: 0, fontSize: "var(--fs-display)", fontWeight: "var(--fw-bold)" }}>Verify before deleting</h2>
           </div>
-          <p style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6, margin: "0 0 20px" }}>
+          <p style={{ color: "var(--text-muted)", fontSize: "var(--fs-text)", lineHeight: 1.6, margin: "0 0 20px" }}>
             Solve this to confirm you really want to delete everything. This prevents accidental data loss.
           </p>
           <div style={{ background: "var(--chip-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "18px 20px", marginBottom: 20, textAlign: "center" }}>
-            <div style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>What is</div>
-            <div style={{ color: "var(--text-primary)", fontSize: 28, fontWeight: 900, letterSpacing: 2 }}>
+            <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>What is</div>
+            <div style={{ color: "var(--text-primary)", fontSize: "var(--fs-display)", fontWeight: "var(--fw-bold)", letterSpacing: 2 }}>
               {mathChallenge.a} + {mathChallenge.b} = ?
             </div>
           </div>
@@ -385,18 +385,18 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
             value={mathInput}
             onChange={e => setMathInput(e.target.value)}
             autoFocus
-            style={{ ...inp, marginBottom: 16, border: `1.5px solid ${answered ? "var(--color-green)" : "var(--input-border)"}`, textAlign: "center", fontSize: 18, fontWeight: 700 }}
+            style={{ ...inp, marginBottom: 16, border: `1.5px solid ${answered ? "var(--color-green)" : "var(--input-border)"}`, textAlign: "center", fontSize: "var(--fs-heading)", fontWeight: "var(--fw-bold)" }}
           />
           <button
             disabled={!answered}
             onClick={onForgot}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: answered ? "var(--accent-danger)" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: 700, fontSize: 14, cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: answered ? "var(--accent-danger)" : "var(--chip-bg)", color: answered ? "#fff" : "var(--text-muted)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: answered ? "pointer" : "not-allowed", marginBottom: 12, transition: "background 0.2s, color 0.2s" }}
           >
             Delete all my data permanently
           </button>
           <button
             onClick={() => setForgotStep(null)}
-            style={{ display: "block", width: "100%", padding: 11, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: 600, fontSize: 14, cursor: "pointer" }}
+            style={{ display: "block", width: "100%", padding: 11, borderRadius: "var(--radius-md)", border: "1.5px solid var(--input-border)", background: "transparent", color: "var(--text-secondary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer" }}
           >
             Cancel — go back
           </button>
@@ -409,10 +409,10 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
   return (
     <div style={overlay}>
       <div style={card}>
-        <h2 style={{ color: "var(--text-primary)", margin: "0 0 8px", fontSize: 20, fontWeight: 800 }}>
+        <h2 style={{ color: "var(--text-primary)", margin: "0 0 8px", fontSize: "var(--fs-display)", fontWeight: "var(--fw-bold)" }}>
           {mode === "existing" ? "Unlock your data" : mode === "migrate" ? "Upgrade to E2E encryption" : "Protect your data"}
         </h2>
-        <p style={{ color: "var(--text-muted)", fontSize: 13, margin: "0 0 20px", lineHeight: 1.6 }}>
+        <p style={{ color: "var(--text-muted)", fontSize: "var(--fs-text)", margin: "0 0 20px", lineHeight: 1.6 }}>
           {mode === "existing"
             ? "Enter your passphrase to decrypt your saved financial data."
             : mode === "migrate"
@@ -422,8 +422,8 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
         {/* Show stored hint in existing mode */}
         {mode === "existing" && hint && (
           <div style={{ background: "var(--chip-bg)", border: "1px solid var(--chip-border)", borderRadius: "var(--radius-md)", padding: "10px 14px", marginBottom: 16 }}>
-            <div style={{ color: "var(--accent-primary)", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
-            <div style={{ color: "var(--text-primary)", fontSize: 14 }}>{hint}</div>
+            <div style={{ color: "var(--accent-primary)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>Your hint</div>
+            <div style={{ color: "var(--text-primary)", fontSize: "var(--fs-text)" }}>{hint}</div>
           </div>
         )}
         <form onSubmit={handle}>
@@ -443,7 +443,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
                 <div style={{ height: 4, borderRadius: "var(--radius-sm)", background: "var(--chip-bg)", overflow: "hidden" }}>
                   <div style={{ height: "100%", width: `${st.pct}%`, background: st.color, borderRadius: "var(--radius-sm)", transition: "width 0.3s, background 0.3s" }} />
                 </div>
-                <div style={{ fontSize: 11, color: st.color, fontWeight: 700, marginTop: 4 }}>{st.label}</div>
+                <div style={{ fontSize: "var(--fs-subtext)", color: st.color, fontWeight: "var(--fw-bold)", marginTop: 4 }}>{st.label}</div>
               </div>
             ) : null;
           })()}
@@ -467,11 +467,11 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
               />
             </>
           )}
-          {error && <p style={{ color: "var(--accent-danger)", fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
+          {error && <p style={{ color: "var(--accent-danger)", fontSize: "var(--fs-text)", margin: "0 0 12px" }}>{error}</p>}
           <button
             type="submit"
             disabled={busy}
-            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-primary)", color: "var(--button-text)", fontWeight: 700, fontSize: 15, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
+            style={{ display: "block", width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none", background: "var(--accent-primary)", color: "var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subheading)", cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.7 : 1, marginBottom: onForgot ? 14 : 0 }}
           >
             {busy ? "Processing…" : mode === "existing" ? "Unlock" : "Set Passphrase & Continue"}
           </button>
@@ -479,7 +479,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
         {onForgot && (
           <button
             onClick={() => setForgotStep("warn")}
-            style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0 }}
+            style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "var(--fs-text)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
           >
             Forgot passphrase? Delete all saved data and start fresh
           </button>
@@ -487,7 +487,7 @@ function PassphraseModal({ mode, error, hint, onSubmit, onForgot, onLogout }) {
         {onLogout && (
           <button
             onClick={onLogout}
-            style={{ background: "none", border: "none", color: "var(--text-faint)", fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0, marginTop: 8, display: "block" }}
+            style={{ background: "none", border: "none", color: "var(--text-faint)", fontSize: "var(--fs-text)", cursor: "pointer", textDecoration: "underline", padding: 0, marginTop: 8, display: "block" }}
           >
             Sign out
           </button>
@@ -742,7 +742,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
         <div style={{
           position:"fixed", bottom:24, left:"50%", transform:"translateX(-50%)",
           background: "rgba(var(--accent-danger-rgb),0.95)", color: "var(--button-text)", borderRadius: "var(--radius-md)",
-          padding:"12px 20px", fontSize:13, fontWeight:600,
+          padding:"12px 20px", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
           boxShadow:"0 8px 32px rgba(0,0,0,0.35)", zIndex:9999,
           display:"flex", alignItems:"center", gap:10, maxWidth:"90vw",
           animation:"_fincalc_fadein 0.2s ease",
@@ -751,7 +751,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
           <span>{saveError}</span>
           <button
             onClick={() => setSaveError(null)}
-            style={{ background:"none", border:"none", color:"rgba(255,255,255,0.7)", cursor:"pointer", fontSize:16, lineHeight:1, padding:"0 0 0 6px" }}
+            style={{ background:"none", border:"none", color:"rgba(255,255,255,0.7)", cursor:"pointer", fontSize: "var(--fs-subheading)", lineHeight:1, padding:"0 0 0 6px" }}
           ><X size={18} /></button>
         </div>
       )}

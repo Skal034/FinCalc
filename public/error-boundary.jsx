@@ -42,13 +42,13 @@ export class ErrorBoundary extends React.Component {
           <div style={{ marginBottom: 20 }}>
             <AlertTriangle size={48} color="#f59e0b" />
           </div>
-          <h1 style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 22, margin: "0 0 10px" }}>
+          <h1 style={{ color: "#f1f5f9", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)", margin: "0 0 10px" }}>
             Something went wrong
           </h1>
-          <p style={{ color: "#94a3b8", fontSize: 14, lineHeight: 1.65, margin: "0 0 28px" }}>
+          <p style={{ color: "#94a3b8", fontSize: "var(--fs-text)", lineHeight: 1.65, margin: "0 0 28px" }}>
             FinCalc encountered an unexpected error. Your saved data is safe — it is encrypted on the server and unaffected by this issue.
           </p>
-          <p style={{ color: "var(--color-slate)", fontSize: 12, lineHeight: 1.6, margin: "0 0 24px",
+          <p style={{ color: "var(--color-slate)", fontSize: "var(--fs-subtext)", lineHeight: 1.6, margin: "0 0 24px",
             background: "rgba(0,0,0,0.25)", borderRadius: "var(--radius-md)", padding: "10px 12px",
             textAlign: "left", fontFamily: "monospace", wordBreak: "break-word" }}>
             {this.state.error?.message || "Unknown error"}
@@ -58,7 +58,7 @@ export class ErrorBoundary extends React.Component {
             style={{
               width: "100%", padding: 13, borderRadius: "var(--radius-md)", border: "none",
               background: "var(--accent-primary)",
-              color: "var(--button-text)", fontWeight: 700, fontSize: 14, cursor: "pointer",
+              color: "var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer",
               marginBottom: 12,
             }}
           >
@@ -69,7 +69,7 @@ export class ErrorBoundary extends React.Component {
             style={{
               width: "100%", padding: 11, borderRadius: "var(--radius-md)",
               border: "1px solid rgba(255,255,255,0.12)", background: "transparent",
-              color: "#94a3b8", fontWeight: 600, fontSize: 13, cursor: "pointer",
+              color: "#94a3b8", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer",
             }}
           >
             Go to Home

@@ -21,7 +21,6 @@ const FEATURE_ROWS = [
   { label: "Watchlist items",             key: "watchlistCount" },
   { label: "AI insights per hour",        key: "aiPerHour" },
   { label: "AI insights per month",       key: "aiPerMonth" },
-  { label: "Price refreshes per day",     key: "pricePerDay" },
   { label: "Reports per month",           key: "reports" },
 ];
 
@@ -95,8 +94,8 @@ export default function PlansPage() {
           <ChevronLeft size={18} />
         </button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)" }}>Plans</div>
-          <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>Free vs Pro — feature comparison</div>
+          <div style={{ fontSize: "var(--fs-subheading)", fontWeight: "var(--fw-bold)", color: "var(--text-primary)" }}>Plans</div>
+          <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-secondary)" }}>Free vs Pro — feature comparison</div>
         </div>
       </div>
 
@@ -114,7 +113,7 @@ export default function PlansPage() {
           <div style={{ flex: 1 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <span style={{
-                fontSize: 9, fontWeight: 800, letterSpacing: 0.8, padding: "2px 7px",
+                fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", letterSpacing: 0.8, padding: "2px 7px",
                 borderRadius: "var(--radius-full)",
                 background: badgeBg, color: "var(--button-text)",
               }}>
@@ -122,7 +121,7 @@ export default function PlansPage() {
               </span>
               {expiringSoon && <Crown size={14} color="var(--color-orange)" />}
             </div>
-            <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+            <div style={{ fontSize: "var(--fs-text)", color: "var(--text-secondary)", lineHeight: 1.55 }}>
               {statusLine}
             </div>
           </div>
@@ -136,7 +135,7 @@ export default function PlansPage() {
                 border: "none",
                 background: loading ? "var(--text-muted)" : "var(--accent-primary)",
                 color: "var(--button-text)",
-                fontWeight: 700, fontSize: 13, cursor: loading ? "not-allowed" : "pointer",
+                fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: loading ? "not-allowed" : "pointer",
               }}
             >
               {loading ? "Processing..." : isPro ? `Renew — ₹${price}` : `Upgrade — ₹${price}`}
@@ -146,7 +145,7 @@ export default function PlansPage() {
 
         {error && (
           <div style={{
-            fontSize: 12, color: "var(--accent-danger)", marginBottom: 14,
+            fontSize: "var(--fs-subtext)", color: "var(--accent-danger)", marginBottom: 14,
             padding: "8px 12px",
             background: "rgba(var(--accent-danger-rgb),0.08)",
             borderRadius: "var(--radius-md)",
@@ -164,14 +163,14 @@ export default function PlansPage() {
 
           {/* Column headers */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 88px 88px", borderBottom: "1px solid var(--card-border)" }}>
-            <div style={{ padding: "11px 16px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6, color: "var(--text-muted)" }}>
+            <div style={{ padding: "11px 16px", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.6, color: "var(--text-muted)" }}>
               Feature
             </div>
-            <div style={{ padding: "11px 0", textAlign: "center", fontSize: 12, fontWeight: 700, color: "var(--text-secondary)" }}>
+            <div style={{ padding: "11px 0", textAlign: "center", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color: "var(--text-secondary)" }}>
               Free
             </div>
             <div style={{
-              padding: "11px 0", textAlign: "center", fontSize: 12, fontWeight: 800,
+              padding: "11px 0", textAlign: "center", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)",
               color: "var(--accent-primary)",
               background: "rgba(var(--accent-primary-rgb),0.07)",
               borderLeft: "1px solid rgba(var(--accent-primary-rgb),0.15)",
@@ -193,17 +192,17 @@ export default function PlansPage() {
                   borderBottom: isLast ? "none" : "1px solid var(--row-border)",
                 }}
               >
-                <div style={{ padding: "11px 16px", fontSize: 13, color: "var(--text-primary)", display: "flex", alignItems: "center" }}>
+                <div style={{ padding: "11px 16px", fontSize: "var(--fs-text)", color: "var(--text-primary)", display: "flex", alignItems: "center" }}>
                   {row.label}
                 </div>
                 <div style={{
-                  padding: "11px 0", textAlign: "center", fontSize: 13, fontWeight: 600,
+                  padding: "11px 0", textAlign: "center", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
                   color: "var(--text-secondary)", display: "flex", alignItems: "center", justifyContent: "center",
                 }}>
                   {fVal == null ? "—" : fVal}
                 </div>
                 <div style={{
-                  padding: "11px 0", textAlign: "center", fontSize: 13, fontWeight: 700,
+                  padding: "11px 0", textAlign: "center", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
                   color: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center",
                   background: "rgba(var(--accent-primary-rgb),0.04)",
                   borderLeft: "1px solid rgba(var(--accent-primary-rgb),0.12)",
@@ -216,7 +215,7 @@ export default function PlansPage() {
         </div>
 
         {/* ── Pricing note ─────────────────────────────────────────────────── */}
-        <div style={{ marginTop: 14, fontSize: 12, color: "var(--text-muted)", textAlign: "center", lineHeight: 1.7 }}>
+        <div style={{ marginTop: 14, fontSize: "var(--fs-subtext)", color: "var(--text-muted)", textAlign: "center", lineHeight: 1.7 }}>
           {`₹${price} for ${duration} days · No subscription · Pay only when you need it`}
         </div>
 
@@ -232,7 +231,7 @@ export default function PlansPage() {
                 width: "100%", padding: "14px 0",
                 borderRadius: "var(--radius-md)", border: "none",
                 background: loading ? "var(--text-muted)" : "var(--accent-primary)",
-                color: "var(--button-text)", fontWeight: 800, fontSize: 15,
+                color: "var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subheading)",
                 cursor: loading ? "not-allowed" : "pointer",
               }}
             >

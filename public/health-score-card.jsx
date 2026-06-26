@@ -80,7 +80,7 @@ function HabitBoard({ habits, onHabitTick }) {
   const checked = habits?.checked ?? [];
   return (
     <Card style={{ marginBottom: 14 }}>
-      <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)", marginBottom: 14 }}>
+      <div style={{ fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", color: "var(--text-primary)", marginBottom: 14 }}>
         This Week's Habits
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 8 }}>
@@ -111,10 +111,10 @@ function HabitBoard({ habits, onHabitTick }) {
                 {done && <CheckCircle size={11} color="var(--button-text)" strokeWidth={3} />}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: done ? "var(--text-primary)" : "var(--text-secondary)", lineHeight: 1.3 }}>
+                <div style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color: done ? "var(--text-primary)" : "var(--text-secondary)", lineHeight: 1.3 }}>
                   {h.label}
                 </div>
-                <div style={{ fontSize: 10, color: "var(--text-muted)", lineHeight: 1.4, marginTop: 2 }}>
+                <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", lineHeight: 1.4, marginTop: 2 }}>
                   {h.autoTrigger ? "Auto" : "Tap to mark"} · {h.description}
                 </div>
               </div>
@@ -122,10 +122,10 @@ function HabitBoard({ habits, onHabitTick }) {
           );
         })}
       </div>
-      <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10 }}>
+      <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", marginTop: 10 }}>
         {checked.length} of {HABITS.length} habits this week
         {habits?.perfectWeekCount > 0 && (
-          <span style={{ marginLeft: 8, color: "var(--color-green)", fontWeight: 700 }}>
+          <span style={{ marginLeft: 8, color: "var(--color-green)", fontWeight: "var(--fw-bold)" }}>
             · {habits.perfectWeekCount} perfect week{habits.perfectWeekCount !== 1 ? "s" : ""}
           </span>
         )}
@@ -139,7 +139,7 @@ function ProximityChallenges({ hints }) {
   if (!hints?.length) return null;
   return (
     <Card style={{ marginBottom: 14 }}>
-      <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)", marginBottom: 10 }}>
+      <div style={{ fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", color: "var(--text-primary)", marginBottom: 10 }}>
         Almost There
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -153,7 +153,7 @@ function ProximityChallenges({ hints }) {
               <MilestoneIcon name={h.iconName} size={14} color="var(--accent-secondary)" />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>{h.message}</div>
+              <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-secondary)", marginBottom: 4 }}>{h.message}</div>
               <div style={{ height: 4, borderRadius: 2, background: "var(--chip-bg)", overflow: "hidden" }}>
                 <div style={{
                   width: `${Math.round(h.progress * 100)}%`, height: "100%",
@@ -162,7 +162,7 @@ function ProximityChallenges({ hints }) {
                 }} />
               </div>
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-secondary)", flexShrink: 0 }}>
+            <div style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color: "var(--accent-secondary)", flexShrink: 0 }}>
               {Math.round(h.progress * 100)}%
             </div>
           </div>
@@ -176,20 +176,20 @@ function ProximityChallenges({ hints }) {
 function StreakRow({ streakDays, perfectWeekCount = 0 }) {
   return (
     <Card style={{ marginBottom: 14 }}>
-      <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)", marginBottom: 12 }}>Active Streaks</div>
+      <div style={{ fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", color: "var(--text-primary)", marginBottom: 12 }}>Active Streaks</div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Flame size={18} color={streakDays >= 7 ? "var(--color-orange-alt)" : "var(--text-muted)"} />
           <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>{streakDays}</div>
-            <div style={{ fontSize: 10, color: "var(--text-muted)" }}>day login streak</div>
+            <div style={{ fontSize: "var(--fs-subheading)", fontWeight: "var(--fw-bold)", color: "var(--text-primary)" }}>{streakDays}</div>
+            <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)" }}>day login streak</div>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Trophy size={18} color={perfectWeekCount >= 4 ? "var(--accent-primary)" : "var(--text-muted)"} />
           <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text-primary)" }}>{perfectWeekCount}</div>
-            <div style={{ fontSize: 10, color: "var(--text-muted)" }}>perfect week streak</div>
+            <div style={{ fontSize: "var(--fs-subheading)", fontWeight: "var(--fw-bold)", color: "var(--text-primary)" }}>{perfectWeekCount}</div>
+            <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)" }}>perfect week streak</div>
           </div>
         </div>
       </div>
@@ -215,7 +215,7 @@ function MilestoneCard({ earned, def, isSealed }) {
         opacity: 0.45, display: "flex", alignItems: "center", gap: 10, minHeight: 80,
       }}>
         <Lock size={14} color="var(--text-muted)" />
-        <span style={{ fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>
+        <span style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", fontStyle: "italic" }}>
           A resilience milestone is waiting here.
         </span>
       </div>
@@ -229,26 +229,26 @@ function MilestoneCard({ earned, def, isSealed }) {
         <div style={{ width: 26, height: 26, borderRadius: "var(--radius-sm)", flexShrink: 0, background: iconBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <MilestoneIcon name={def.iconName} size={13} color={iconColor} />
         </div>
-        <span style={{ fontSize: 12, fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.3 }}>{def.name}</span>
+        <span style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color: "var(--text-primary)", lineHeight: 1.3 }}>{def.name}</span>
       </div>
       {/* Category badge + date + FY badge */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-full)", background: cc.bg, color: cc.color, flexShrink: 0 }}>
+        <span style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", padding: "2px 7px", borderRadius: "var(--radius-full)", background: cc.bg, color: cc.color, flexShrink: 0 }}>
           {CATEGORY_LABELS[def.category] ?? def.category}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
           {earned.fy && (
-            <span style={{ fontSize: 9, fontWeight: 700, color: "var(--text-muted)", background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: 4, padding: "1px 5px" }}>
+            <span style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color: "var(--text-muted)", background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: 4, padding: "1px 5px" }}>
               FY {earned.fy}
             </span>
           )}
           {earned.earnedAt && (
-            <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{fmtDate(earned.earnedAt)}</span>
+            <span style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)" }}>{fmtDate(earned.earnedAt)}</span>
           )}
         </div>
       </div>
       {/* Narrative — clamped to 2 lines */}
-      <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+      <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
         {def.narrative}
       </div>
     </div>
@@ -274,7 +274,7 @@ function JourneyGallery({ milestones, allMilestones }) {
 
   if (!items.length) {
     return (
-      <div style={{ background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", padding: "24px 16px", textAlign: "center", fontSize: 12, color: "var(--text-muted)", fontStyle: "italic", lineHeight: 1.6 }}>
+      <div style={{ background: "var(--chip-bg)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", padding: "24px 16px", textAlign: "center", fontSize: "var(--fs-subtext)", color: "var(--text-muted)", fontStyle: "italic", lineHeight: 1.6 }}>
         Your financial journey starts here. Every milestone will appear in this gallery.
       </div>
     );
@@ -375,8 +375,8 @@ export function JourneyTab({
       <Card>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 13, color: "var(--text-primary)" }}>Journey Gallery</div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+            <div style={{ fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", color: "var(--text-primary)" }}>Journey Gallery</div>
+            <div style={{ fontSize: "var(--fs-subtext)", color: "var(--text-muted)", marginTop: 2 }}>
               {milestones.length} milestone{milestones.length !== 1 ? "s" : ""} earned
             </div>
           </div>

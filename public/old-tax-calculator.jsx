@@ -74,7 +74,7 @@ function BonusPanel({ bonuses=[], setBonuses, accent, maxBonuses=5 }) {
 
   return (
     <div style={{ background:"var(--card-bg-subtle)", borderRadius:"var(--radius-md)", padding:"12px 14px", border:"1px solid var(--row-border)", marginTop:16 }}>
-      <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>
+      <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", marginBottom:8 }}>
         Optional Annual Bonuses (Max {maxBonuses})
       </div>
       {bonuses.length < maxBonuses && (
@@ -86,11 +86,11 @@ function BonusPanel({ bonuses=[], setBonuses, accent, maxBonuses=5 }) {
               onKeyDown={e=>e.key==="Enter"&&add()}
               onFocus={e=>e.target.style.borderColor=accent}
               onBlur={e=>e.target.style.borderColor="var(--input-border)"}
-              style={{ ...inputBase, flex:1, minWidth:0, padding:"8px 10px", fontSize:13 }}
+              style={{ ...inputBase, flex:1, minWidth:0, padding:"8px 10px", fontSize: "var(--fs-text)" }}
             />
             <select
               value={fiscalMonth} onChange={e=>setFiscalMonth(Number(e.target.value))}
-              style={{ ...inputBase, flex:"0 0 110px", width:"110px", padding:"8px 10px", fontSize:13 }}
+              style={{ ...inputBase, flex:"0 0 110px", width:"110px", padding:"8px 10px", fontSize: "var(--fs-text)" }}
             >
               {BONUS_FISCAL_MONTHS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
@@ -103,34 +103,34 @@ function BonusPanel({ bonuses=[], setBonuses, accent, maxBonuses=5 }) {
               onKeyDown={e=>e.key==="Enter"&&add()}
               onFocus={e=>e.target.style.borderColor=accent}
               onBlur={e=>e.target.style.borderColor="var(--input-border)"}
-              style={{ ...inputBase, flex:1, minWidth:0, padding:"8px 10px", fontSize:13 }}
+              style={{ ...inputBase, flex:1, minWidth:0, padding:"8px 10px", fontSize: "var(--fs-text)" }}
             />
-            <button onClick={add} style={{ padding:"0 16px", background:accent, color:"var(--button-text)", border:"none", borderRadius:"var(--radius-md)", fontWeight:700, cursor:"pointer", fontSize:18, flexShrink:0 }}>+</button>
+            <button onClick={add} style={{ padding:"0 16px", background:accent, color:"var(--button-text)", border:"none", borderRadius:"var(--radius-md)", fontWeight: "var(--fw-bold)", cursor:"pointer", fontSize: "var(--fs-heading)", flexShrink:0 }}>+</button>
           </div>
         </div>
       )}
       {bonuses.length > 0 ? (
         <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
           {bonuses.map(b => (
-            <div key={b.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", fontSize:12 }}>
+            <div key={b.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", fontSize: "var(--fs-subtext)" }}>
               <span style={{ color:"var(--text-secondary)" }}>
                 {b.label}
-                {b.fiscalMonth != null && <span style={{ marginLeft:6, color:"var(--text-muted)", fontSize:10 }}>({BONUS_FISCAL_MONTHS.find(o=>o.value===b.fiscalMonth)?.label ?? ""})</span>}
+                {b.fiscalMonth != null && <span style={{ marginLeft:6, color:"var(--text-muted)", fontSize: "var(--fs-subtext)" }}>({BONUS_FISCAL_MONTHS.find(o=>o.value===b.fiscalMonth)?.label ?? ""})</span>}
               </span>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{ fontWeight:600 }}>{lakh(b.amount)}</span>
+                <span style={{ fontWeight: "var(--fw-bold)" }}>{lakh(b.amount)}</span>
                 <button onClick={()=>remove(b.id)} style={{ color:"var(--accent-danger)", background:"transparent", border:"none", cursor:"pointer" }}><X size={20}/></button>
               </div>
             </div>
           ))}
           <div style={{ height:1, background:"var(--row-border)", margin:"4px 0" }} />
-          <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, fontWeight:700 }}>
+          <div style={{ display:"flex", justifyContent:"space-between", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)" }}>
             <span>Total Bonus</span>
             <span style={{ color:accent }}>{lakh(totalBonus)}</span>
           </div>
         </div>
       ) : (
-        <div style={{ fontSize:11, color:"var(--text-faint)", fontStyle:"italic" }}>No bonuses added. Tax will be calculated at your marginal rate.</div>
+        <div style={{ fontSize: "var(--fs-subtext)", color:"var(--text-faint)", fontStyle:"italic" }}>No bonuses added. Tax will be calculated at your marginal rate.</div>
       )}
     </div>
   );
@@ -193,7 +193,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
             <div style={{ gridColumn:"1 / -1" }}>
               <div style={{ display:"flex", gap:3, background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding:4, width:"fit-content" }}>
                 {[["ctc","CTC-based (Private)"],["basic","Basic-based (Govt/PSU)"]].map(([v,lbl])=>(
-                  <button key={v} onClick={()=>set("salaryMode")(v)} style={{ padding:"6px 16px", borderRadius: "var(--radius-md)", border:"none", cursor:"pointer", fontWeight:700, fontSize:12, background:(s.salaryMode??"ctc")===v?GRAD:"transparent", color:(s.salaryMode??"ctc")===v?"var(--button-text)":"var(--text-muted)", transition:"all 0.2s" }}>{lbl}</button>
+                  <button key={v} onClick={()=>set("salaryMode")(v)} style={{ padding:"6px 16px", borderRadius: "var(--radius-md)", border:"none", cursor:"pointer", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", background:(s.salaryMode??"ctc")===v?GRAD:"transparent", color:(s.salaryMode??"ctc")===v?"var(--button-text)":"var(--text-muted)", transition:"all 0.2s" }}>{lbl}</button>
                 ))}
               </div>
             </div>
@@ -205,15 +205,15 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
                   {[["DA Component (Annual)",r.daAmount],["HRA Component (Annual)",r.hra],["TA + Allowances (Annual)",r.flex]].map(([lbl,val])=>(
                     <div key={lbl} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding:"12px 14px" }}>
-                      <div style={{ color:"var(--text-muted)", fontSize:11, marginBottom:5, fontWeight:600 }}>{lbl}</div>
-                      <div style={{ color:"var(--color-green)", fontWeight:700, fontSize:14 }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ yr</span></div>
-                      <div style={{ color:"var(--color-blue)", fontWeight:600, fontSize:12, marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ mo</span></div>
+                      <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", marginBottom:5, fontWeight: "var(--fw-bold)" }}>{lbl}</div>
+                      <div style={{ color:"var(--color-green)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize: "var(--fs-subtext)" }}>/ yr</span></div>
+                      <div style={{ color:"var(--color-blue)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize: "var(--fs-subtext)" }}>/ mo</span></div>
                     </div>
                   ))}
                 </div>
                 <div style={{ background:"rgba(var(--accent-primary-rgb),0.07)", border:"1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding:"12px 16px", marginTop:12, display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:16 }}>
-                  <div><div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Annual Gross</div><div style={{ color:"var(--color-green)", fontWeight:800, fontSize:20 }}>{lakh(r.beforeTax)}</div></div>
-                  <div><div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Monthly Gross</div><div style={{ color:"var(--color-blue)", fontWeight:800, fontSize:20 }}>{lakh(r.beforeTax/12)}</div></div>
+                  <div><div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", marginBottom:4 }}>Annual Gross</div><div style={{ color:"var(--color-green)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)" }}>{lakh(r.beforeTax)}</div></div>
+                  <div><div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", marginBottom:4 }}>Monthly Gross</div><div style={{ color:"var(--color-blue)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)" }}>{lakh(r.beforeTax/12)}</div></div>
                 </div>
               </Card>
               {/* Allowances */}
@@ -228,14 +228,14 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <Card>
                 <SectionTitle accent={ACCENT}>EPF / NPS &amp; HRA</SectionTitle>
                 <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
-                <div style={{ background:"rgba(var(--color-slate-rgb),0.07)", border:"1px solid rgba(var(--color-slate-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", margin:"8px 0", fontSize:12, color:"var(--text-secondary)", lineHeight:1.6 }}>
-                  <span style={{ color:ACCENT, fontWeight:700 }}>NPS (Central Govt):</span> Set Employer EPF % to 0. Claim employer NPS (14% of basic) under §80CCD(2) in Step 1.
+                <div style={{ background:"rgba(var(--color-slate-rgb),0.07)", border:"1px solid rgba(var(--color-slate-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", margin:"8px 0", fontSize: "var(--fs-subtext)", color:"var(--text-secondary)", lineHeight:1.6 }}>
+                  <span style={{ color:ACCENT, fontWeight: "var(--fw-bold)" }}>NPS (Central Govt):</span> Set Employer EPF % to 0. Claim employer NPS (14% of basic) under §80CCD(2) in Step 1.
                 </div>
                 <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
                 <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} tip="Exemption = min(actual HRA received, 50%/40% of basic, rent paid − 10% of basic). Pay slip + rent receipts required." />
                 {s.rentPaid>0 && (
                   <div style={{ background:"rgba(var(--accent-primary-rgb),0.07)", border:"1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding:"11px 14px", marginTop:4 }}>
-                    <div style={{ color:"var(--color-green)", fontSize:12, fontWeight:700, marginBottom:8 }}>HRA Exemption Breakdown</div>
+                    <div style={{ color:"var(--color-green)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:8 }}>HRA Exemption Breakdown</div>
                     <Row label={`(i) ${s.hraP>=24?"50":"40"}% of Basic`}     value={cur(r.actualBase*(s.hraP>=24?0.5:0.4))} />
                     <Row label="(ii) HRA Received"                             value={cur(r.hra)} />
                     <Row label="(iii) Rent Paid – 10% of Basic"               value={cur(Math.max(0,s.rentPaid-r.actualBase*0.1))} />
@@ -251,9 +251,9 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr 1fr", gap:12, marginTop:4 }}>
                   {[["Actual Base (incl. DA)",r.actualBase],["HRA Component",r.hra],["Flexible Benefits",r.flex]].map(([label,val])=>(
                     <div key={label} style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--row-border)", borderRadius: "var(--radius-md)", padding:"12px 14px" }}>
-                      <div style={{ color:"var(--text-muted)", fontSize:11, marginBottom:5, fontWeight:600 }}>{label}</div>
-                      <div style={{ color:"var(--color-green)", fontWeight:700, fontSize:14 }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ yr</span></div>
-                      <div style={{ color:"var(--color-blue)", fontWeight:600, fontSize:12, marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize:10 }}>/ mo</span></div>
+                      <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", marginBottom:5, fontWeight: "var(--fw-bold)" }}>{label}</div>
+                      <div style={{ color:"var(--color-green)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{cur(val)} <span style={{ color:"var(--text-faint)", fontSize: "var(--fs-subtext)" }}>/ yr</span></div>
+                      <div style={{ color:"var(--color-blue)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", marginTop:3 }}>{cur(val/12)} <span style={{ color:"var(--text-faint)", fontSize: "var(--fs-subtext)" }}>/ mo</span></div>
                     </div>
                   ))}
                 </div>
@@ -264,7 +264,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 <Input label="HRA % of CTC (H)" value={s.hraP} onChange={v => set("hraP")(Math.max(0, Math.min(100, v)))} prefix="" suffix="%" hint="typically 20–25%" accent={ACCENT} />
                 <ReadOnlyField label="Flexible Benefits % of CTC" value={`${r.flexP.toFixed(2)}%`} formulaHint="100 − B − H − (B×PF%)" accent={ACCENT} />
                 {r.flexP < 0 && (
-                  <div style={{ color:"var(--accent-danger)", fontSize:12, marginTop:6, padding:"7px 10px", background:"rgba(var(--accent-danger-rgb),0.08)", borderRadius: "var(--radius-md)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)", display:"flex", alignItems:"center", gap:6 }}>
+                  <div style={{ color:"var(--accent-danger)", fontSize: "var(--fs-subtext)", marginTop:6, padding:"7px 10px", background:"rgba(var(--accent-danger-rgb),0.08)", borderRadius: "var(--radius-md)", border: "1px solid rgba(var(--accent-danger-rgb),0.2)", display:"flex", alignItems:"center", gap:6 }}>
                     <AlertTriangle size={13} /> Component percentages exceed 100% — reduce Base % or HRA %.
                   </div>
                 )}
@@ -272,15 +272,15 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <Card>
                 <SectionTitle accent={ACCENT}>EPF &amp; HRA</SectionTitle>
                 <EPFDropdown value={s.empEPFp} onChange={set("empEPFp")} accent={ACCENT} />
-                <div style={{ background:"rgba(var(--color-slate-rgb),0.07)", border:"1px solid rgba(var(--color-slate-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", margin:"8px 0", fontSize:12, color:"var(--text-secondary)", lineHeight:1.6 }}>
-                  <span style={{ color:ACCENT, fontWeight:700 }}>NPS (Private/PSU):</span> Set Employer EPF % to 0. Claim employer NPS (up to 10% of basic) under §80CCD(2) in Step 1.
+                <div style={{ background:"rgba(var(--color-slate-rgb),0.07)", border:"1px solid rgba(var(--color-slate-rgb),0.18)", borderRadius: "var(--radius-md)", padding:"10px 13px", margin:"8px 0", fontSize: "var(--fs-subtext)", color:"var(--text-secondary)", lineHeight:1.6 }}>
+                  <span style={{ color:ACCENT, fontWeight: "var(--fw-bold)" }}>NPS (Private/PSU):</span> Set Employer EPF % to 0. Claim employer NPS (up to 10% of basic) under §80CCD(2) in Step 1.
                 </div>
                 <div style={{ height:1, background:"var(--row-border)", margin:"8px 0" }} />
                 <Input label="Annual Rent Paid" value={s.rentPaid} onChange={set("rentPaid")} hint="0 if not renting" accent={ACCENT} tip="Exemption = min(actual HRA received, 50%/40% of basic, rent paid − 10% of basic). Pay slip + rent receipts required." />
                 <Toggle label="Metro City? (Mumbai / Delhi / Chennai / Kolkata)" value={s.isMetro} onChange={set("isMetro")} accent={ACCENT} />
                 {s.rentPaid>0 && (
                   <div style={{ background:"rgba(var(--accent-primary-rgb),0.07)", border:"1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding:"11px 14px", marginTop:4 }}>
-                    <div style={{ color:"var(--color-green)", fontSize:12, fontWeight:700, marginBottom:8 }}>HRA Exemption Breakdown</div>
+                    <div style={{ color:"var(--color-green)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:8 }}>HRA Exemption Breakdown</div>
                     <Row label={`(i) ${s.isMetro?"50":"40"}% of Basic`}       value={cur(r.actualBase*(s.isMetro?0.5:0.4))} />
                     <Row label="(ii) HRA Received"                             value={cur(r.hra)} />
                     <Row label="(iii) Rent Paid – 10% of Basic"               value={cur(Math.max(0,s.rentPaid-r.actualBase*0.1))} />
@@ -288,9 +288,9 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   </div>
                 )}
                 <div style={{ background:"rgba(var(--color-slate-rgb),0.08)", border:"1px solid rgba(var(--color-slate-rgb),0.2)", borderRadius: "var(--radius-md)", padding:"11px 14px", marginTop:8 }}>
-                  <div style={{ color:"var(--color-slate)", fontSize:12, fontWeight:700, marginBottom:3 }}>Before-Tax Gross</div>
-                  <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:18 }}>{lakh(r.beforeTax)}</div>
-                  <div style={{ color:"var(--text-muted)", fontSize:12 }}>CTC – Employer EPF</div>
+                  <div style={{ color:"var(--color-slate)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:3 }}>Before-Tax Gross</div>
+                  <div style={{ color:"var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-heading)" }}>{lakh(r.beforeTax)}</div>
+                  <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)" }}>CTC – Employer EPF</div>
                 </div>
               </Card>
             </>)}
@@ -298,7 +298,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
             <div style={{ gridColumn:"1 / -1" }}>
               <Card>
                  <SectionTitle accent={ACCENT}>Optional Annual Bonuses</SectionTitle>
-                 <div style={{ fontSize:12, color:"var(--text-secondary)", marginBottom:4, lineHeight:1.4 }}>
+                 <div style={{ fontSize: "var(--fs-subtext)", color:"var(--text-secondary)", marginBottom:4, lineHeight:1.4 }}>
                     Add irregular income components (e.g., Performance Bonus). These are taxed at your highest slab rate (Marginal Tax).
                  </div>
                  <BonusPanel bonuses={s.bonuses||[]} setBonuses={v => set("bonuses")(v)} accent={ACCENT} maxBonuses={maxBonuses} />
@@ -316,10 +316,10 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               {/* 80C with breakdown panel */}
               <CappedInput label="Section 80C" value={s.sec80C} onChange={set("sec80C")} limit={150000} hint="Max ₹1.5L — see breakdown below" accent={ACCENT} tip="Combined ₹1.5 lakh cap. Covers: EPF (auto-counted), PPF, ELSS, LIC premium, home loan principal, NSC, children's tuition." />
               <details style={{ marginBottom:16 }}>
-                <summary style={{ cursor:"pointer", fontSize:12, fontWeight:700, color:"var(--text-muted)", letterSpacing:0.3, userSelect:"none", listStyle:"none", display:"flex", alignItems:"center", gap:6 }}>
-                  <span style={{ fontSize:14 }}>ℹ️</span> What counts under Section 80C?
+                <summary style={{ cursor:"pointer", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color:"var(--text-muted)", letterSpacing:0.3, userSelect:"none", listStyle:"none", display:"flex", alignItems:"center", gap:6 }}>
+                  <span style={{ fontSize: "var(--fs-text)" }}>ℹ️</span> What counts under Section 80C?
                 </summary>
-                <div style={{ marginTop:8, background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:"12px 14px", fontSize:12, color:"var(--text-secondary)", lineHeight:1.8 }}>
+                <div style={{ marginTop:8, background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:"12px 14px", fontSize: "var(--fs-subtext)", color:"var(--text-secondary)", lineHeight:1.8 }}>
                   {[
                     ["Employee PF (EPF/GPF)",        "Auto-included in your PF deduction"],
                     ["PPF (Public Provident Fund)",   "Up to ₹1.5L/year into PPF account"],
@@ -333,11 +333,11 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                     ["Tuition fees (2 children)",    "Full-time education in India"],
                   ].map(([item, note]) => (
                     <div key={item} style={{ display:"flex", gap:8, borderBottom:"1px solid var(--row-border)", paddingBottom:4, marginBottom:4 }}>
-                      <span style={{ color:ACCENT, fontWeight:700, minWidth:8 }}>-</span>
+                      <span style={{ color:ACCENT, fontWeight: "var(--fw-bold)", minWidth:8 }}>-</span>
                       <span><b style={{ color:"var(--text-primary)" }}>{item}</b> — {note}</span>
                     </div>
                   ))}
-                  <div style={{ marginTop:6, color:"var(--text-muted)", fontSize:11 }}>Combined ceiling across all items: ₹1,50,000. Employee PF and GPF are auto-deducted by your employer and already reduce your take-home — include them here only if not already reflected in your CTC structure above.</div>
+                  <div style={{ marginTop:6, color:"var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Combined ceiling across all items: ₹1,50,000. Employee PF and GPF are auto-deducted by your employer and already reduce your take-home — include them here only if not already reflected in your CTC structure above.</div>
                 </div>
               </details>
               <CappedInput label="Section 80CCD(1B) — Additional NPS (Self)" value={s.sec80CCD} onChange={set("sec80CCD")} limit={50000} hint="Extra ₹50K over & above the ₹1.5L 80C limit" accent={ACCENT} tip="Exclusive extra ₹50,000 deduction strictly beyond the ₹1.5L §80C cap. Available even if §80C is fully used." />
@@ -348,7 +348,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <CappedInput label="Section 80CCD(2) — Employer NPS" value={s.sec80CCD2} onChange={set("sec80CCD2")} limit={r.d80CCD2Limit} hint={s.govtEmployee ? "up to 14% of basic (govt employees)" : "up to 10% of basic (private sector — select govt above for 14%)"} accent={ACCENT} />
 
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:14, marginBottom:16 }}>
-                <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80D — Mediclaim</div>
+                <div style={{ color:"var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80D — Mediclaim</div>
                 <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"2fr 2fr", gap:isMobile?"10px 0":"0 12px", marginBottom:10 }}>
                   <Select label="Self/Family age" value={s.selfSenior?"senior":"below60"} onChange={v=>set("selfSenior")(v==="senior")} options={[["below60","Below 60"],["senior","Senior (60+)"]]} accent={ACCENT} />
                   <CappedInput label="" value={s.sec80DSelf} onChange={set("sec80DSelf")} limit={r.selfLimit} accent={ACCENT} />
@@ -358,7 +358,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               </div>
 
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:14, marginBottom:16 }}>
-                <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80DD — Handicapped Dependent</div>
+                <div style={{ color:"var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80DD — Handicapped Dependent</div>
                 <Toggle label="Severely handicapped? (80% or more)" value={s.ddSevere} onChange={set("ddSevere")} accent={ACCENT} />
                 <CappedInput label="" value={s.sec80DD} onChange={set("sec80DD")} limit={r.d80DDLimit} accent={ACCENT} />
               </div>
@@ -367,13 +367,13 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
             <Card>
               <SectionTitle accent={ACCENT}>Additional Deductions</SectionTitle>
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:14, marginBottom:16 }}>
-                <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80DDB — Specified Diseases</div>
+                <div style={{ color:"var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80DDB — Specified Diseases</div>
                 <Toggle label="Patient is senior citizen (60+)?" value={s.ddbSenior} onChange={set("ddbSenior")} accent={ACCENT} />
                 <CappedInput label="" value={s.sec80DDB} onChange={set("sec80DDB")} limit={r.d80DDBLimit} accent={ACCENT} />
               </div>
               <Input label="Section 80E — Education Loan Interest" value={s.sec80E} onChange={set("sec80E")} hint="no upper limit" accent={ACCENT} />
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:14, marginBottom:16 }}>
-                <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80U — Physically Handicapped (Self)</div>
+                <div style={{ color:"var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 80U — Physically Handicapped (Self)</div>
                 <Toggle label="Severe disability (80% or more)?" value={s.uSevere} onChange={set("uSevere")} accent={ACCENT} />
                 <CappedInput label="" value={s.sec80U} onChange={set("sec80U")} limit={r.d80ULimit} accent={ACCENT} />
               </div>
@@ -391,7 +391,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <Input label="Section 80GGA — Donation to Charity" value={s.sec80GGA} onChange={set("sec80GGA")} hint="scientific research" accent={ACCENT} />
               <Input label="Section 80GGC — Donation to Political Party" value={s.sec80GGC} onChange={set("sec80GGC")} accent={ACCENT} />
               <div style={{ background:"var(--card-bg-subtle)", border:"1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding:14, marginBottom:16 }}>
-                <div style={{ color:"var(--text-secondary)", fontSize:12, fontWeight:700, marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 24B — Home Loan Interest</div>
+                <div style={{ color:"var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:10, textTransform:"uppercase", letterSpacing:0.5 }}>Section 24B — Home Loan Interest</div>
                 <Select label="Property type" value={s.loanType} onChange={set("loanType")} options={[["selfoccupied","Self-occupied (max ₹2L)"],["repair","Repair/Renewal (max ₹30K)"],["letout","Let-out (no limit)"]]} accent={ACCENT} />
                 <CappedInput label="Interest paid" value={s.sec24B} onChange={set("sec24B")} limit={r.b24BLimit} accent={ACCENT} />
               </div>
@@ -408,7 +408,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <Input label="Other Deductions"        value={s.addDed} onChange={setFlex("addDed")} accent={ACCENT} />
               {!isBasic && <FlexBar used={r.flexUsed} total={r.flex} grad={GRAD} accent={ACCENT} />}
               <div style={{ marginTop:16, background:"rgba(var(--color-orange-rgb),0.07)", border:"1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding:"11px 14px" }}>
-                <div style={{ color:"var(--color-orange)", fontSize:12, fontWeight:700, marginBottom:6 }}>Auto-applied Deductions</div>
+                <div style={{ color:"var(--color-orange)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:6 }}>Auto-applied Deductions</div>
                 <Row label="Standard Deduction"  value={cur(r.stdDed)} sub />
                 {r.hraExempt>0 && <Row label="HRA Exemption" value={cur(r.hraExempt)} sub />}
               </div>
@@ -423,7 +423,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               {isBasic && <Input label="GPF — General PF (Annual)" value={s.gpf ?? 0} onChange={set("gpf")} hint="govt employees only · earns 7.1%, counts within ₹1.5L §80C" accent={ACCENT} />}
               <Input label="Own NPS §80CCD(1) (Annual)" value={s.empNPSSelf ?? 0} onChange={set("empNPSSelf")}
                 hint={`max ₹${Math.round((r.actualBase||0)*0.10/100)*100 || "10% of basic"} · deducted within ₹1.5L §80C ceiling`} accent={ACCENT} />
-              <div style={{ fontSize:11, color:"var(--text-muted)", marginBottom:10, lineHeight:1.5 }}>
+              <div style={{ fontSize: "var(--fs-subtext)", color:"var(--text-muted)", marginBottom:10, lineHeight:1.5 }}>
                 §80CCD(1B) additional NPS (₹50K extra) is set in Step 1 and auto-included in take-home deduction.
               </div>
               <Input label="Professional Tax (Annual)" value={s.profTax}      onChange={set("profTax")}      accent={ACCENT} />
@@ -435,9 +435,9 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <Input label="Other Payroll Deductions (Annual)" value={s.otherPayrollDed ?? 0} onChange={set("otherPayrollDed")}
                 hint="ESPP, salary advance recovery, club membership, or any other employer-deducted amount" accent={ACCENT} />
               <div style={{ background:"rgba(var(--accent-primary-rgb),0.08)", border:"1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding:"12px 14px", marginTop:8 }}>
-                <div style={{ color:"var(--color-green)", fontSize:12, fontWeight:700, marginBottom:4 }}>Estimated Monthly In-Hand</div>
-                <div style={{ color:"var(--text-primary)", fontWeight:800, fontSize:24 }}>{lakh(r.monthly.finalInHand)}</div>
-                <div style={{ color:"var(--text-muted)", fontSize:12 }}>After all deductions & taxes</div>
+                <div style={{ color:"var(--color-green)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom:4 }}>Estimated Monthly In-Hand</div>
+                <div style={{ color:"var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)" }}>{lakh(r.monthly.finalInHand)}</div>
+                <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)" }}>After all deductions & taxes</div>
               </div>
             </Card>
           </div>
@@ -466,7 +466,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                       {pieData.map((_,i)=><Cell key={i} fill={PIE_COLORS[i]} />)}
                     </Pie>
                     <Tooltip content={<SimpleTooltip />} />
-                    <Legend wrapperStyle={{ paddingTop:10 }} formatter={v=><span style={{ color:"var(--text-secondary)", fontSize:11 }}>{v}</span>} />
+                    <Legend wrapperStyle={{ paddingTop:10 }} formatter={v=><span style={{ color:"var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>{v}</span>} />
                   </PieChart>
                 </ResponsiveContainer>
               </Card>
@@ -475,7 +475,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                 <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
                   <BarChart data={r.slabBreakdown} margin={{ top:10, right:10, left:-20, bottom:5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-                    <XAxis dataKey="name" tick={{ ...AXIS_TICK, fontSize:9 }} />
+                    <XAxis dataKey="name" tick={{ ...AXIS_TICK, fontSize: "var(--fs-subtext)" }} />
                     <YAxis tickFormatter={yFmt} tick={AXIS_TICK} />
                     <Tooltip content={<SimpleTooltip />} />
                     <Bar dataKey="tax" name="Tax" fill={ACCENT} radius={BAR_RADIUS} />
@@ -488,7 +488,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
               <SectionTitle accent={ACCENT}>Full Salary Breakdown</SectionTitle>
               <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:isMobile?0:"0 40px" }}>
                 <div>
-                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Salary Structure</div>
+                  <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Salary Structure</div>
                   {isBasic ? (<>
                     <Row label="Annual Basic Pay"                             value={lakh(r.actualBase)} />
                     {r.daAmount > 0 && <Row label="Dearness Allowance (DA)"  value={cur(r.daAmount)} />}
@@ -505,7 +505,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                     <Row label="Before-Tax Gross"                             value={lakh(r.beforeTax)} bold />
                   </>)}
                   <div style={{ height:12 }} />
-                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Deductions Summary</div>
+                  <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Deductions Summary</div>
                   <Row label="Standard Deduction"                           value={cur(r.stdDed)} />
                   <Row label="HRA Exemption"                                value={cur(r.hraExempt)} muted={r.hraExempt===0} />
                   <Row label="80C"                                          value={cur(r.c80C)} muted={r.c80C===0} sub />
@@ -517,7 +517,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   <Row label="Taxable Income"                               value={lakh(r.taxableIncome)} bold highlight="red" />
                 </div>
                 <div style={{ marginTop:isMobile?16:0 }}>
-                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Tax Computation</div>
+                  <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Tax Computation</div>
                   {r.slabBreakdown.filter(sb=>sb.tax>0).map((sb,i)=><Row key={i} label={`Slab @ ${sb.rate}%`} value={cur(sb.tax)} />)}
                   <Row label="Rebate u/s 87A"   value={r.rebate>0?`– ${cur(r.rebate)}`:"|Nil"} muted={r.rebate===0} />
                   <Row label="Marginal Relief"  value={r.marginal_relief>0?`– ${cur(r.marginal_relief)}`:"|Nil"} muted={!r.marginal_relief||r.marginal_relief===0} />
@@ -525,7 +525,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
                   <Row label="Cess (4%)"        value={cur(r.cess)} />
                   <Row label="Total Tax"        value={lakh(r.totalTax)} bold highlight="red" />
                   <div style={{ height:12 }} />
-                  <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Take-Home</div>
+                  <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Take-Home</div>
                   <Row label="Income After Tax"    value={lakh(r.incomeAfterTax)} />
                   <Row label="Employee PF"         value={`– ${cur(r.empPF)}`} />
                   {(r.vpf ?? 0) > 0 && <Row label="VPF (Voluntary PF)" value={`– ${cur(r.vpf)}`} />}
@@ -540,7 +540,7 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
 
                   <Row label="Annual In-Hand (Regular)"       value={lakh(r.finalInHand)} bold highlight="green" />
                   <div style={{ background:"rgba(var(--accent-primary-rgb),0.04)", border:"1px solid rgba(var(--accent-primary-rgb),0.15)", borderRadius:"var(--radius-md)", padding:"10px 12px", marginTop:8 }}>
-                    <div style={{ color:"var(--text-muted)", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Monthly Payslip Estimate</div>
+                    <div style={{ color:"var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", letterSpacing:0.5, marginBottom:8 }}>Monthly Payslip Estimate</div>
                     <Row label="Gross Monthly"              value={cur(r.beforeTax / 12)} />
                     <Row label="Income Tax"                 value={`– ${cur(r.monthly.totalTax)}`}          highlight="red" sub />
                     <Row label="Employee PF"                value={`– ${cur(r.empPF / 12)}`}                sub />
@@ -558,29 +558,29 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
 
                   {r.totalBonus > 0 && (
                     <div style={{ marginTop:12, padding:"10px 12px", background:"rgba(var(--accent-primary-rgb),0.06)", border:"1px solid rgba(var(--accent-primary-rgb),0.15)", borderRadius:"var(--radius-md)" }}>
-                      <div style={{ color:"var(--color-green)", fontSize:11, fontWeight:700, textTransform:"uppercase", marginBottom:8 }}>Bonus Breakdown</div>
+                      <div style={{ color:"var(--color-green)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform:"uppercase", marginBottom:8 }}>Bonus Breakdown</div>
                       <div style={{ overflowX:"auto" }}>
-                        <table style={{ width:"100%", borderCollapse:"collapse", fontSize:11 }}>
+                        <table style={{ width:"100%", borderCollapse:"collapse", fontSize: "var(--fs-subtext)" }}>
                           <thead>
                             <tr>{["Bonus","Month","Gross","TDS","Net In-Hand"].map(h=>(
-                              <th key={h} style={{ textAlign:"left", padding:"4px 6px", color:"var(--text-muted)", fontWeight:700, fontSize:10, textTransform:"uppercase", borderBottom:"1px solid rgba(var(--accent-primary-rgb),0.2)" }}>{h}</th>
+                              <th key={h} style={{ textAlign:"left", padding:"4px 6px", color:"var(--text-muted)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", textTransform:"uppercase", borderBottom:"1px solid rgba(var(--accent-primary-rgb),0.2)" }}>{h}</th>
                             ))}</tr>
                           </thead>
                           <tbody>
                             {(r.bonuses||[]).map((b,i)=>(
                               <tr key={b.id??i}>
                                 <td style={{ padding:"5px 6px", color:"var(--text-secondary)" }}>{b.label}</td>
-                                <td style={{ padding:"5px 6px", color:"var(--text-muted)", fontSize:10 }}>{b.fiscalMonth!=null?INC_MONTHS_SHORT[b.fiscalMonth-1]:"-"}</td>
+                                <td style={{ padding:"5px 6px", color:"var(--text-muted)", fontSize: "var(--fs-subtext)" }}>{b.fiscalMonth!=null?INC_MONTHS_SHORT[b.fiscalMonth-1]:"-"}</td>
                                 <td style={{ padding:"5px 6px" }}>{cur(b.amount)}</td>
                                 <td style={{ padding:"5px 6px", color:"var(--accent-danger)" }}>–{cur(b.tdsAmount??0)}</td>
-                                <td style={{ padding:"5px 6px", color:"var(--color-green)", fontWeight:700 }}>{cur(b.netAmount??b.amount)}</td>
+                                <td style={{ padding:"5px 6px", color:"var(--color-green)", fontWeight: "var(--fw-bold)" }}>{cur(b.netAmount??b.amount)}</td>
                               </tr>
                             ))}
                             <tr style={{ borderTop:"1px solid rgba(var(--accent-primary-rgb),0.2)" }}>
-                              <td colSpan={2} style={{ padding:"5px 6px", fontWeight:700, color:"var(--text-secondary)" }}>Total</td>
-                              <td style={{ padding:"5px 6px", fontWeight:700 }}>{cur(r.totalBonus)}</td>
-                              <td style={{ padding:"5px 6px", fontWeight:700, color:"var(--accent-danger)" }}>–{cur(r.bonusTax)}</td>
-                              <td style={{ padding:"5px 6px", fontWeight:800, color:"var(--color-green)" }}>{cur(r.netBonus)}</td>
+                              <td colSpan={2} style={{ padding:"5px 6px", fontWeight: "var(--fw-bold)", color:"var(--text-secondary)" }}>Total</td>
+                              <td style={{ padding:"5px 6px", fontWeight: "var(--fw-bold)" }}>{cur(r.totalBonus)}</td>
+                              <td style={{ padding:"5px 6px", fontWeight: "var(--fw-bold)", color:"var(--accent-danger)" }}>–{cur(r.bonusTax)}</td>
+                              <td style={{ padding:"5px 6px", fontWeight: "var(--fw-bold)", color:"var(--color-green)" }}>{cur(r.netBonus)}</td>
                             </tr>
                           </tbody>
                         </table>
@@ -596,11 +596,11 @@ function OldTaxCalculator({ state, setState, onAddToDashboard, onBack, isEditing
 
         <div className="flex-row-lock" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:22, gap:10 }}>
           <button onClick={()=>setStep(Math.max(0,step-1))} disabled={step===0}
-            style={{ padding:"11px 26px", borderRadius: "var(--radius-md)", border:"1.5px solid var(--input-border)", background:"var(--card-bg)", color:step===0?"var(--text-disabled)":"var(--text-secondary)", fontWeight:700, fontSize:14, cursor:step===0?"not-allowed":"pointer", flexShrink:0 }}>Back</button>
+            style={{ padding:"11px 26px", borderRadius: "var(--radius-md)", border:"1.5px solid var(--input-border)", background:"var(--card-bg)", color:step===0?"var(--text-disabled)":"var(--text-secondary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor:step===0?"not-allowed":"pointer", flexShrink:0 }}>Back</button>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"flex-end" }}>
             {step<3
-              ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius: "var(--radius-md)", border:"none", background:GRAD, color:"var(--button-text)", fontWeight:700, fontSize:14, cursor:"pointer", boxShadow:"0 4px 16px rgba(var(--color-slate-rgb),0.3)" }}>Next</button>
-              :<button onClick={()=>setStep(0)} style={{ padding:"11px 26px", borderRadius: "var(--radius-md)", border:"none", background:GRAD, color:"var(--button-text)", fontWeight:700, fontSize:14, cursor:"pointer" }}>Edit Inputs</button>
+              ?<button onClick={()=>setStep(step+1)} style={{ padding:"11px 30px", borderRadius: "var(--radius-md)", border:"none", background:GRAD, color:"var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor:"pointer", boxShadow:"0 4px 16px rgba(var(--color-slate-rgb),0.3)" }}>Next</button>
+              :<button onClick={()=>setStep(0)} style={{ padding:"11px 26px", borderRadius: "var(--radius-md)", border:"none", background:GRAD, color:"var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor:"pointer" }}>Edit Inputs</button>
             }
           </div>
         </div>

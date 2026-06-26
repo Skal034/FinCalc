@@ -107,6 +107,25 @@ import { Wallet, TrendingUp, Banknote, Percent, UserLock, Shield } from "lucide-
 import { useOnlineStatus, useSWUpdate } from "./pwa-utils";
 
 const THEME_STYLE = `
+  /* ── Typography tokens (theme-independent) ───────────────────────────── */
+  /* Only these five sizes and two weights are allowed across the app.    */
+  /* Mapping policy (round-up):                                           */
+  /*   10/11/12 → --fs-subtext   13/14 → --fs-text                        */
+  /*   15/16    → --fs-subheading 17/18 → --fs-heading                    */
+  /*   19+ / clamp hero → --fs-display                                    */
+  /* Weights: 300/400 → --fw-normal · 500–800 → --fw-bold                 */
+  /* Exception: native <input>/<select>/<button> stay at literal 16px in  */
+  /* index.html to prevent iOS Safari from auto-zooming on focus.         */
+  :root {
+    --fs-subtext:    11px;
+    --fs-text:       14px;
+    --fs-subheading: 16px;
+    --fs-heading:    18px;
+    --fs-display:    clamp(18px, 5vw, 24px);
+    --fw-normal:     300;
+    --fw-bold:       500;
+  }
+
   /* ── Dark theme (default) ────────────────────────────────────────────── */
   :root, [data-theme="dark"] {
     --app-bg:          #0a0a0a;
@@ -261,106 +280,14 @@ const THEME_STYLE = `
   }
 
   /* ════════════════════════════════════════════════════════════════════ */
-  /* UNIFIED BUTTON STYLES ────────────────────────────────────────────── */
+  /* NATIVE INPUT / SELECT / RANGE DEFAULTS ──────────────────────────── */
+  /* Applied via element selectors — every <input>/<select>/<textarea>  */
+  /* picks these up unless overridden inline. Class-based "unified"     */
+  /* button/label/wrapper helpers were removed (never used in JSX —     */
+  /* the app uses <PrimaryButton>/<SecondaryButton> from shared-ui.jsx  */
+  /* and inline styles backed by --accent-primary, --card-bg, etc.).    */
   /* ════════════════════════════════════════════════════════════════════ */
 
-  /* Primary action button */
-  .button-primary {
-    background: var(--accent-primary);
-    border: none;
-    color: var(--button-text);
-    padding: 11px 22px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .button-primary:hover { opacity: 0.85; }
-  .button-primary:active { opacity: 0.7; }
-
-  /* Secondary button */
-  .button-secondary {
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    color: var(--text-secondary);
-    padding: 11px 22px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .button-secondary:hover { border-color: var(--card-border-hover); }
-
-  /* Danger button (remove/delete) */
-  .button-danger {
-    background: rgba(244, 63, 94, 0.1);
-    border: 1px solid rgba(244, 63, 94, 0.25);
-    color: #f43f5e;
-    padding: 11px 22px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .button-danger:hover { border-color: #f43f5e; opacity: 0.8; }
-
-  /* Small pill button */
-  .button-pill-small {
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    color: var(--text-secondary);
-    padding: 6px 13px;
-    border-radius: var(--radius-full);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .button-pill-small:hover { border-color: var(--card-border-hover); }
-
-  /* Icon button square */
-  .button-icon-square {
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    color: var(--text-secondary);
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    font-size: 18px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s;
-  }
-  .button-icon-square:hover { border-color: var(--card-border-hover); }
-
-  /* Icon button circular */
-  .button-icon-circle {
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    color: var(--text-secondary);
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    font-size: 16px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s;
-  }
-  .button-icon-circle:hover { border-color: var(--card-border-hover); }
-
-  /* ════════════════════════════════════════════════════════════════════ */
-  /* UNIFIED INPUT STYLES ─────────────────────────────────────────────── */
-  /* ════════════════════════════════════════════════════════════════════ */
-
-  /* Base input/select/textarea */
-  .input-base,
   input[type="text"],
   input[type="number"],
   input[type="email"],
@@ -376,8 +303,8 @@ const THEME_STYLE = `
     border: 1.5px solid var(--input-border);
     border-radius: var(--radius-md);
     color: var(--input-text);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--fs-text);
+    font-weight: var(--fw-bold);
     outline: none;
     transition: border-color 0.2s;
   }
@@ -407,53 +334,7 @@ const THEME_STYLE = `
     cursor: not-allowed;
   }
 
-  /* Input label */
-  .input-label {
-    display: block;
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: 5px;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-  }
-
-  /* Input wrapper container */
-  .input-wrapper {
-    position: relative;
-    margin-bottom: 16px;
-  }
-
-  /* Input prefix text */
-  .input-prefix {
-    position: absolute;
-    left: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 700;
-    z-index: 1;
-  }
-
-  /* Input with prefix - add left padding */
-  .input-with-prefix {
-    padding-left: 42px !important;
-  }
-
-  /* Input suffix text */
-  .input-suffix {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 600;
-    z-index: 1;
-  }
-
-  /* Select dropdown arrow */
+  /* Custom dropdown chevron on native <select> */
   select {
     appearance: none;
     -webkit-appearance: none;
@@ -465,47 +346,12 @@ const THEME_STYLE = `
     padding: 11px 40px 11px 13px;
   }
 
-  /* ════════════════════════════════════════════════════════════════════ */
-  /* UNIFIED SLIDER STYLES ────────────────────────────────────────────── */
-  /* ════════════════════════════════════════════════════════════════════ */
-
-  .slider-container {
-    margin-bottom: 18px;
-  }
-
-  .slider-label {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 6px;
-  }
-
-  .slider-label-text {
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-  }
-
-  .slider-label-value {
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 700;
-  }
-
+  /* Range slider — used by goal-planner, shared-ui, finance-planner */
   input[type="range"] {
     width: 100%;
     height: 4px;
     cursor: pointer;
     accent-color: var(--accent-primary);
-  }
-
-  .slider-range-text {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 3px;
-    color: var(--text-faint);
-    font-size: 10px;
   }
 
   /* ════════════════════════════════════════════════════════════════════ */
@@ -576,14 +422,14 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
             style={{ height: "50px", width: "auto", display: "block" }}
           />
         </div>
-        <h1 style={{ margin: "0 0 0px", fontSize: "clamp(1rem,5vw,1.5rem)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.15, letterSpacing: -1 }}>
+        <h1 style={{ margin: "0 0 0px", fontSize: "var(--fs-display)", fontWeight: "var(--fw-bold)", color: "var(--text-primary)", lineHeight: 1.15, letterSpacing: -1 }}>
           Your Financial Toolkit,<br />
           <span style={{ color: "var(--accent-primary)" }}>All in One Place</span>
         </h1>
 
         {/* Logged-in welcome note */}
         {user && (
-          <p style={{ marginTop: 14, color: "var(--text-secondary)", fontSize: 13 }}>
+          <p style={{ marginTop: 14, color: "var(--text-secondary)", fontSize: "var(--fs-text)" }}>
             Welcome, <b style={{ color: "var(--text-primary)" }}>{user.displayName?.split(" ")[0]}</b>!
           </p>
         )}
@@ -601,7 +447,7 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
       {/* ── Calculator cards ─────────────────────────────────────────────── */}
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px 8px" }}>
         <div style={{
-          fontSize: 24, fontWeight: 700, letterSpacing: 0.8,
+          fontSize: "var(--fs-display)", fontWeight: "var(--fw-bold)", letterSpacing: 0.8,
           textTransform: "uppercase", color: "var(--text-heading)",
           marginBottom: 16,
         }}>Calculators</div>
@@ -630,17 +476,17 @@ function LandingPage({ onNavigate, lightMode, setLightMode, newTaxState, oldTaxS
                   return <IconComponent size={32} />;
                 })()}
               </div>
-              <h2 style={{ margin: "0 0 2px", color: "var(--text-heading)", fontSize: "1rem", fontWeight: 700 }}>{calc.title}</h2>
+              <h2 style={{ margin: "0 0 2px", color: "var(--text-heading)", fontSize: "var(--fs-subheading)", fontWeight: "var(--fw-bold)" }}>{calc.title}</h2>
               {calc.subtitle && (
-                <div style={{ color: "var(--text-primary)", fontWeight: 600, fontSize: "0.88rem", marginBottom: 4 }}>{calc.subtitle}</div>
+                <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subheading)", marginBottom: 4 }}>{calc.subtitle}</div>
               )}
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", lineHeight: 1.6, margin: "8px 0 16px" }}>{calc.description}</p>
+              <p style={{ color: "var(--text-secondary)", fontSize: "var(--fs-text)", lineHeight: 1.6, margin: "8px 0 16px" }}>{calc.description}</p>
             </div>
           );
         })}
       </div>
 
-      <div style={{ textAlign: "center", marginTop: 56, color: "var(--text-disabled)", fontSize: 13 }}>
+      <div style={{ textAlign: "center", marginTop: 56, color: "var(--text-disabled)", fontSize: "var(--fs-text)" }}>
         Personal Finance Planner · {new Date().getFullYear()}
       </div>
     </div>
@@ -671,10 +517,10 @@ function LoginRequired() {
         <div style={{ width: 52, height: 52, borderRadius: "var(--radius-md)", background: "rgba(var(--accent-primary-rgb),0.1)", border: "1px solid rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, marginLeft: "auto", marginRight: "auto" }}>
             <Shield size={18} color="var(--accent-primary)" />
         </div>
-        <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
+        <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-heading)", marginBottom: 8 }}>
           Sign in to view your Dashboard
         </div>
-        <div style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.65, marginBottom: 28 }}>
+        <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-text)", lineHeight: 1.65, marginBottom: 28 }}>
           Your dashboard is personal and encrypted. Sign in with Google to access your saved calculations.
         </div>
         <button
@@ -683,7 +529,7 @@ function LoginRequired() {
             display: "inline-flex", alignItems: "center", justifyContent: "center",
             gap: 10, width: "100%", padding: "12px 0", borderRadius: "var(--radius-md)", border: "none",
             background: "var(--accent-primary)", color: "var(--button-text)",
-            fontWeight: 700, fontSize: 14, cursor: "pointer",
+            fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer",
           }}
         >
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width={16} height={16} alt="" />
@@ -693,7 +539,7 @@ function LoginRequired() {
           onClick={() => navigate("/")}
           style={{
             marginTop: 14, background: "none", border: "none", cursor: "pointer",
-            color: "var(--text-muted)", fontSize: 13, fontWeight: 600,
+            color: "var(--text-muted)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
           }}
         >
           Back to Home
@@ -892,7 +738,7 @@ function AppInner({ states, setters }) {
           padding: "8px 16px",
           paddingTop: "calc(8px + env(safe-area-inset-top))",
           display: "flex", alignItems: "center", gap: 8,
-          fontSize: 12, fontWeight: 600, color: "var(--accent-warning)",
+          fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", color: "var(--accent-warning)",
         }}>
           <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
             <line x1="1" y1="1" x2="23" y2="23" />
@@ -915,7 +761,7 @@ function AppInner({ states, setters }) {
           borderRadius: "var(--radius-md)", padding: "12px 14px",
           boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
           display: "flex", alignItems: "center", gap: 10,
-          maxWidth: 300, fontSize: 12, color: "var(--text-secondary)",
+          maxWidth: 300, fontSize: "var(--fs-subtext)", color: "var(--text-secondary)",
         }}>
           <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
             <polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" />
@@ -924,7 +770,7 @@ function AppInner({ states, setters }) {
           <span style={{ flex: 1 }}>New version available</span>
           <button
             onClick={applyUpdate}
-            style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "5px 10px", fontSize: 11, fontWeight: 700, color: "var(--button-text)", cursor: "pointer", flexShrink: 0 }}
+            style={{ background: "var(--accent-primary)", border: "none", borderRadius: "var(--radius-sm)", padding: "5px 10px", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", color: "var(--button-text)", cursor: "pointer", flexShrink: 0 }}
           >
             Restart
           </button>
@@ -1138,7 +984,7 @@ function ConsentBanner() {
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 400,
       background: 'var(--header-bg)', borderTop: '1px solid var(--card-border)',
       padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 16,
-      flexWrap: 'wrap', fontSize: 13, color: 'var(--text-secondary)',
+      flexWrap: 'wrap', fontSize: "var(--fs-text)", color: 'var(--text-secondary)',
     }}>
       <span style={{ flex: 1, minWidth: 200 }}>
         FinCalc uses Firebase for sign-in (session cookie). No tracking cookies.
@@ -1149,7 +995,7 @@ function ConsentBanner() {
         onClick={dismiss}
         style={{
           background: 'var(--accent-primary)', color: 'var(--button-text)', border: 'none',
-          borderRadius: "var(--radius-sm)", padding: '6px 18px', cursor: 'pointer', fontWeight: 700, fontSize: 13,
+          borderRadius: "var(--radius-sm)", padding: '6px 18px', cursor: 'pointer', fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)",
         }}
       >Got it</button>
     </div>

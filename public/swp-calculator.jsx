@@ -48,7 +48,7 @@ const DEFAULT_SWP_RESULT = {
 // ── Extra Withdrawals UI ─────────────────────────────────────────────────────
 const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
 
@@ -79,7 +79,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const yOpts = Array.from({ length: years }, (_, i) => [String(i + 1), String(startY + i)]);
   const mOpts = MONTH_NAMES.map((mn, i) => [String(i + 1), mn]);
   const tabStyle = active => ({
-    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
+    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", cursor: "pointer",
     background: active ? accent : "var(--chip-bg)", color: active ? "var(--button-text)" : "var(--text-secondary)", border: "none",
   });
 
@@ -94,7 +94,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
       <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
         {[["withdrawal", "Withdrawal"], ["investment", "Investment"]].map(([v, l]) => (
           <button key={v} onClick={() => setKind(v)} style={{
-            flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
+            flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", cursor: "pointer", border: "none",
             background: kind === v ? (v === "withdrawal" ? C_RED : C_GRN) : "transparent",
             color: kind === v ? "var(--button-text)" : "var(--text-secondary)",
             transition: "all 0.15s",
@@ -114,13 +114,13 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
         {tab === "onetime" ? (
           <>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Year</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>Year</div>
               <select value={form.year} onChange={e => sf("year")(+e.target.value)} style={selStyle}>
                 {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.month} onChange={e => sf("month")(+e.target.value)} style={selStyle}>
                 {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
@@ -129,19 +129,19 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
         ) : (
           <>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.recMonth} onChange={e => sf("recMonth")(+e.target.value)} style={selStyle}>
                 {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
               <select value={form.fromYear} onChange={e => sf("fromYear")(+e.target.value)} style={selStyle}>
                 {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
               <select value={form.toYear} onChange={e => sf("toYear")(+e.target.value)} style={selStyle}>
                 {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
@@ -152,9 +152,9 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
       {/* Row 2: amount + add */}
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+          <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
           <div style={{ position: "relative" }}>
-            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+            <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", zIndex: 1 }}>₹</span>
             <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
               onChange={e => {
                 const stripped = e.target.value.replace(/,/g, "");
@@ -173,7 +173,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+          <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer" }}>+ Add</button>
         </div>
       </div>
 
@@ -188,19 +188,19 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 borderLeft: `3px solid ${col}` }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <span style={{ background: e.type === "onetime" ? "rgba(var(--color-slate-muted-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.15)",
-                    color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
+                    color: e.type === "onetime" ? C_BLUE : C_PUR, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", padding: "2px 7px", borderRadius: "var(--radius-md)" }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
-                  <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  <span style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                     {e.type === "onetime"
                       ? `${MONTH_NAMES[e.month - 1]} ${startY + e.year - 1}`
                       : `Every ${MONTH_NAMES[e.recMonth - 1]}, ${startY + e.fromYear - 1}–${startY + e.toYear - 1}`}
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isW ? "–" : "+"}{cur(e.amount)}</span>
+                  <span style={{ color: col, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{isW ? "–" : "+"}{cur(e.amount)}</span>
                   <button onClick={() => isW ? removeWdr(e.id) : removeInv(e.id)}
-                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
+                    style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "var(--fs-subheading)", lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
                 </div>
               </div>
             );
@@ -265,10 +265,10 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         <div style={{ background: corpusHealthy ? "rgba(var(--accent-primary-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)",
           border: `1px solid ${corpusHealthy ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
           borderRadius: "var(--radius-md)", padding: "12px 20px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ fontSize: 22 }}>{corpusHealthy ? <CheckCircle size={22} color={C_GRN} /> : <AlertTriangle size={22} color={C_RED} />}</div>
+          <div style={{ fontSize: "var(--fs-display)" }}>{corpusHealthy ? <CheckCircle size={22} color={C_GRN} /> : <AlertTriangle size={22} color={C_RED} />}</div>
           <div>
-            <div style={{ color: corpusHealthy ? C_GRN : C_RED, fontWeight: 700, fontSize: 14 }}>{depletionMsg}</div>
-            <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
+            <div style={{ color: corpusHealthy ? C_GRN : C_RED, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{depletionMsg}</div>
+            <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 2 }}>
               {corpusHealthy
                 ? `Final corpus: ${lakh(finalValue)} (infl.-adj.: ${lakh(finalInflAdj)})`
                 : "Adjust withdrawal amount, return rate, or reduce duration."}
@@ -283,17 +283,17 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <Input label="Monthly Withdrawal"         value={s.monthlyWithdrawal}  onChange={set("monthlyWithdrawal")} accent={ACCENT} tip="Keep this below the monthly return on your corpus to avoid depleting the fund over time." />
             <MonthYearPicker label="SWP Start Date" value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
             <div style={{ background: "rgba(var(--color-orange-rgb),0.08)", border: "1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4, marginBottom: 8 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Equivalent withdrawal in today's money</div>
-              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(inflWithdrawal)}</div>
+              <div style={{ color: ACCENT, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom: 6 }}>Equivalent withdrawal in today's money</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)" }}>{cur(inflWithdrawal)}</div>
             </div>
             <Slider label="Step-up % per Year"         value={s.stepUp}        onChange={set("stepUp")}        min={0}  max={20} step={0.5} suffix="%" accent={ACCENT} tip="Annual increase in withdrawal to match inflation and maintain your purchasing power over time." />
             <Slider label="Expected Rate of Return"    value={s.returnRate}    onChange={set("returnRate")}    min={1}  max={20} step={0.5} suffix="%" accent={ACCENT} tip="Expected annual CAGR from your portfolio. Conservative: 8–10%. Equity-heavy: 12–14%. Keep above step-up to preserve corpus." />
             <Slider label="Rate of Inflation"          value={s.inflationRate} onChange={set("inflationRate")} min={1}  max={15} step={0.5} suffix="%" accent={ACCENT} />
             <Slider label="Withdrawal Duration"        value={s.years}         onChange={set("years")}         min={1}  max={40} step={1}   suffix=" yrs" accent={ACCENT} />
             <div style={{ background: "rgba(var(--color-orange-rgb),0.08)", border: "1px solid rgba(var(--color-orange-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly Withdrawal</div>
-              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlyWithdrawal)}</div>
-              <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
+              <div style={{ color: ACCENT, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom: 6 }}>Year-1 Monthly Withdrawal</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)" }}>{cur(s.monthlyWithdrawal)}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 2 }}>
                 Year-{s.years}: {lakh(stepUpAmount(s.monthlyWithdrawal, s.stepUp, s.years))} / mo
               </div>
             </div>
@@ -312,29 +312,29 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <div style={{ marginTop: 12, background: corpusDelta >= 0 ? "rgba(var(--accent-primary-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)",
                 border: `1px solid ${corpusDelta >= 0 ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
                 borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
-                <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
+                <div style={{ color: corpusDelta >= 0 ? C_GRN : C_RED, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", marginBottom: 4 }}>
                   {corpusDelta >= 0 ? "+" : "−"} Extra transactions impact
                 </div>
                 {extraWdrTotal > 0 && (
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                     Extra withdrawn: <b style={{ color: C_RED }}>–{lakh(extraWdrTotal)}</b>
                   </div>
                 )}
                 {extraInvTotal > 0 && (
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                     Extra invested: <b style={{ color: C_GRN }}>+{lakh(extraInvTotal)}</b>
                   </div>
                 )}
-                <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                   Corpus impact: <b style={{ color: corpusDelta >= 0 ? C_GRN : C_RED }}>{corpusDelta >= 0 ? "+" : ""}{lakh(corpusDelta)}</b>
                 </div>
                 {baseline.depletionYear === null && depletionYear !== null && (
-                  <div style={{ color: C_RED, fontSize: 12, fontWeight: 700, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                  <div style={{ color: C_RED, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
                     <AlertTriangle size={13} /> Extra withdrawals cause depletion in Year {depletionYear}
                   </div>
                 )}
                 {baseline.depletionYear !== null && depletionYear !== null && baseline.depletionYear !== depletionYear && (
-                  <div style={{ color: C_RED, fontSize: 12, fontWeight: 700, marginTop: 4 }}>
+                  <div style={{ color: C_RED, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginTop: 4 }}>
                     Depletion moves from Year {baseline.depletionYear} to Year {depletionYear}
                   </div>
                 )}
@@ -363,11 +363,11 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 <linearGradient id="swpWithdrawn" x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor={C_GRN}  stopOpacity={0.3} /><stop offset="95%" stopColor={C_GRN}  stopOpacity={0.02} /></linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-              <XAxis dataKey="year" tick={{ ...AXIS_TICK, fontSize: 11 }} />
+              <XAxis dataKey="year" tick={{ ...AXIS_TICK, fontSize: "var(--fs-subtext)" }} />
               <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={85} />
               <Tooltip content={<ChartTooltip labelPrefix="Year" />} />
-              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
-              {zeroYear && <ReferenceLine x={zeroYear} stroke={C_RED} strokeDasharray="4 3" label={{ value: "Depleted", fill: C_RED, fontSize: 11 }} />}
+              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>{v}</span>} />
+              {zeroYear && <ReferenceLine x={zeroYear} stroke={C_RED} strokeDasharray="4 3" label={{ value: "Depleted", fill: C_RED, fontSize: "var(--fs-subtext)" }} />}
               <ReferenceLine y={0} stroke="var(--refline-stroke)" />
               <Area type="monotone" dataKey="Corpus Value"    stroke={ACCENT} strokeWidth={2.5} fill="url(#swpCorpus)" />
               <Area type="monotone" dataKey="Inflation Adj."  stroke={C_PUR}  strokeWidth={2}   fill="url(#swpInflAdj)"   strokeDasharray="4 3" />
@@ -380,10 +380,10 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
         <Card>
           <SectionTitle accent={ACCENT}>Year-by-Year Breakdown</SectionTitle>
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-text)" }}>
               <thead>
                 <tr>{["Year", "Monthly Withdrawal", ...(hasExtras ? ["Extra"] : []), "Opening Balance", "Closing Balance", "Inflation-Adj.", "Total Withdrawn"].map(h => (
-                  <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
+                  <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                 ))}</tr>
               </thead>
               <tbody>
@@ -393,17 +393,17 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   const extraDisplay = row.extraWdrThisYear > 0 && row.extraInvThisYear > 0
                     ? <><span style={{ color: C_RED }}>–{cur(row.extraWdrThisYear)}</span> <span style={{ color: C_GRN }}>+{cur(row.extraInvThisYear)}</span></>
                     : row.extraWdrThisYear > 0
-                      ? <span style={{ color: C_RED, fontWeight: 700 }}>–{cur(row.extraWdrThisYear)}</span>
+                      ? <span style={{ color: C_RED, fontWeight: "var(--fw-bold)" }}>–{cur(row.extraWdrThisYear)}</span>
                       : row.extraInvThisYear > 0
-                        ? <span style={{ color: C_GRN, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
+                        ? <span style={{ color: C_GRN, fontWeight: "var(--fw-bold)" }}>+{cur(row.extraInvThisYear)}</span>
                         : "—";
                   return (
                     <tr key={row.year} style={{ background: depleted ? "rgba(var(--accent-danger-rgb),0.06)" : hasRowExtra ? "rgba(var(--color-orange-rgb),0.05)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: 700 }}>{row.year}{depleted && <AlertTriangle size={12} style={{ marginLeft: 4, verticalAlign: "middle" }} />}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : "var(--text-secondary)", fontWeight: "var(--fw-bold)" }}>{row.year}{depleted && <AlertTriangle size={12} style={{ marginLeft: 4, verticalAlign: "middle" }} />}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlyWithdrawal)}</td>
                       {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : ACCENT, fontWeight: "var(--fw-bold)" }}>{lakh(row.endValue)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: depleted ? C_RED : C_BLUE }}>{lakh(row.inflAdj)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: C_GRN }}>{lakh(row.totalWithdrawn)}</td>
                     </tr>
@@ -412,10 +412,10 @@ function SWPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: "2px solid var(--input-border)" }}>
-                  <td colSpan={hasExtras ? 4 : 3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Final Summary</td>
-                  <td style={{ padding: "11px 14px", textAlign: "right", color: corpusHealthy ? ACCENT : C_RED, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
-                  <td style={{ padding: "11px 14px", textAlign: "right", color: C_BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
-                  <td style={{ padding: "11px 14px", textAlign: "right", color: C_GRN, fontWeight: 700 }}>{lakh(totalWithdrawn)}</td>
+                  <td colSpan={hasExtras ? 4 : 3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Final Summary</td>
+                  <td style={{ padding: "11px 14px", textAlign: "right", color: corpusHealthy ? ACCENT : C_RED, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{lakh(finalValue)}</td>
+                  <td style={{ padding: "11px 14px", textAlign: "right", color: C_BLUE, fontWeight: "var(--fw-bold)" }}>{lakh(finalInflAdj)}</td>
+                  <td style={{ padding: "11px 14px", textAlign: "right", color: C_GRN, fontWeight: "var(--fw-bold)" }}>{lakh(totalWithdrawn)}</td>
                 </tr>
               </tfoot>
             </table>

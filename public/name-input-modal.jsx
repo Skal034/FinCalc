@@ -74,8 +74,8 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
         <h2 style={{
           margin: "0 0 8px",
           color: "var(--text-primary)",
-          fontSize: "1.25rem",
-          fontWeight: 700,
+          fontSize: "var(--fs-display)",
+          fontWeight: "var(--fw-bold)",
           lineHeight: 1.2,
         }}>
           {title}
@@ -83,7 +83,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
         <p style={{
           margin: "0 0 20px",
           color: "var(--text-secondary)",
-          fontSize: "0.9rem",
+          fontSize: "var(--fs-text)",
           lineHeight: 1.5,
         }}>
           Give this item a meaningful name for your dashboard
@@ -104,7 +104,7 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
             style={{
               width: "100%",
               padding: "12px 14px",
-              fontSize: "14px",
+              fontSize: "var(--fs-text)",
               border: error ? "1.5px solid var(--accent-danger)" : "1.5px solid var(--input-border)",
               borderRadius: "var(--radius-md)",
               background: "var(--input-bg)",
@@ -125,8 +125,8 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
         {error && (
           <div style={{
             color: "var(--accent-danger)",
-            fontSize: "12px",
-            fontWeight: 600,
+            fontSize: "var(--fs-subtext)",
+            fontWeight: "var(--fw-bold)",
             marginBottom: 16,
             display: "flex",
             alignItems: "center",
@@ -139,8 +139,8 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
         <span style={{
           display: "block",
           color: "var(--text-muted)",
-          fontSize: "11px",
-          fontWeight: 600,
+          fontSize: "var(--fs-subtext)",
+          fontWeight: "var(--fw-bold)",
           marginBottom: 20,
           textTransform: "uppercase",
           letterSpacing: 0.5,
@@ -161,8 +161,8 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               border: "1.5px solid var(--card-border)",
               background: "transparent",
               color: "var(--text-secondary)",
-              fontWeight: 700,
-              fontSize: 13,
+              fontWeight: "var(--fw-bold)",
+              fontSize: "var(--fs-text)",
               cursor: "pointer",
               transition: "all 0.2s",
             }}
@@ -186,8 +186,8 @@ export function NameInputModal({ isOpen, title = "Name Your Item", placeholder =
               border: "none",
               background: error ? "var(--chip-bg)" : "var(--accent-primary)",
               color: "var(--button-text)",
-              fontWeight: 700,
-              fontSize: 13,
+              fontWeight: "var(--fw-bold)",
+              fontSize: "var(--fs-text)",
               cursor: error ? "not-allowed" : "pointer",
               transition: "all 0.2s",
               opacity: error ? 0.6 : 1,

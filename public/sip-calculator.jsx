@@ -116,7 +116,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
   const oneOffMOpts = form.year === todayY ? mOpts.filter(([v]) => +v >= todayM) : mOpts;
 
   const tabStyle = active => ({
-    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer",
+    padding: "5px 14px", borderRadius: "var(--radius-md)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", cursor: "pointer",
     background: active ? accent : "var(--chip-bg)",
     color: active ? "var(--button-text)" : "var(--text-secondary)",
     border: "none",
@@ -134,7 +134,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
       <div style={{ display: "flex", gap: 6, marginBottom: 10, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
         {[["investment", "Investment"], ["withdrawal", "Withdrawal"]].map(([v, l]) => (
           <button key={v} onClick={() => setKind(v)} style={{
-            flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
+            flex: 1, padding: "6px 0", borderRadius: "var(--radius-md)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", cursor: "pointer", border: "none",
             background: kind === v ? (v === "investment" ? ACCENT : "var(--accent-danger)") : "transparent",
             color: kind === v ? "var(--button-text)" : "var(--text-secondary)",
             transition: "all 0.15s",
@@ -154,13 +154,13 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
         {tab === "onetime" ? (
           <>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Year</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>Year</div>
               <select value={form.year} onChange={e => { const y = +e.target.value; sf("year")(y); if (y === todayY && form.month < todayM) sf("month")(todayM); }} style={selStyle}>
                 {oneOffYOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.month} onChange={e => sf("month")(+e.target.value)} style={selStyle}>
                 {oneOffMOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
@@ -169,19 +169,19 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
         ) : (
           <>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Month</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>Month</div>
               <select value={form.recMonth} onChange={e => sf("recMonth")(+e.target.value)} style={selStyle}>
                 {mOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>From Yr</div>
               <select value={form.fromYear} onChange={e => sf("fromYear")(+e.target.value)} style={selStyle}>
                 {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 4 }}>To Yr</div>
               <select value={form.toYear} onChange={e => sf("toYear")(+e.target.value)} style={selStyle}>
                 {yOpts.map(([v, l]) => <option key={v} value={v} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{l}</option>)}
               </select>
@@ -197,7 +197,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
             {[["amount", "₹ Amount"], ["units", "# Units"]].map(([v, l]) => (
               <button key={v} onClick={() => { sf("inputMode")(v); setRawAmt(""); setRawUnits(""); }}
                 style={{
-                  flex: 1, padding: "4px 10px", borderRadius: "var(--radius-sm)", fontSize: 11, fontWeight: 700, cursor: "pointer", border: "none",
+                  flex: 1, padding: "4px 10px", borderRadius: "var(--radius-sm)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", cursor: "pointer", border: "none",
                   background: form.inputMode === v ? ACCENT : "transparent",
                   color: form.inputMode === v ? "var(--button-text)" : "var(--text-secondary)",
                   transition: "all 0.15s",
@@ -212,7 +212,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           {form.inputMode === "units" && hasScheme ? (
             /* Units input */
             <div style={{ flex: 1 }}>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Units</div>
+              <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Units</div>
               <div style={{ position: "relative" }}>
                 <input type="text" inputMode="decimal" placeholder="0" value={rawUnits}
                   onChange={e => {
@@ -233,7 +233,7 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                   style={{ ...inputBase, padding: "11px 13px", width: "100%" }} />
               </div>
               {currentNAV && (
-                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
+                <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 4 }}>
                   @ ₹{currentNAV.nav.toFixed(4)}/unit = {cur(form.amount)}
                 </div>
               )}
@@ -241,9 +241,9 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
           ) : (
             /* Amount input */
             <div style={{ flex: 1 }}>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
+              <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 5 }}>Amount</div>
               <div style={{ position: "relative" }}>
-                <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: 14, fontWeight: 700, zIndex: 1 }}>₹</span>
+                <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)", zIndex: 1 }}>₹</span>
                 <input type="text" inputMode="decimal" placeholder="0" value={rawAmt}
                   onChange={e => {
                     const stripped = e.target.value.replace(/,/g, "");
@@ -263,14 +263,14 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                   style={{ ...inputBase, padding: "11px 13px 11px 28px" }} />
               </div>
               {hasScheme && currentNAV && form.amount > 0 && (
-                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 4 }}>
+                <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 4 }}>
                   ≈ {(form.amount / currentNAV.nav).toFixed(4)} units @ ₹{currentNAV.nav.toFixed(4)}
                 </div>
               )}
             </div>
           )}
           <div style={{ display: "flex", alignItems: "flex-end" }}>
-            <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "var(--button-text)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Add</button>
+            <button onClick={addEntry} style={{ padding: "11px 16px", borderRadius: "var(--radius-md)", border: "none", background: kindCol, color: "var(--button-text)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer" }}>+ Add</button>
           </div>
         </div>
       </div>
@@ -288,35 +288,35 @@ function ExtraTransactionsPanel({ investments, setInvestments, withdrawals, setW
                 borderLeft: `3px solid ${col}` }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "flex-start", flex: 1 }}>
                   <span style={{ background: e.type === "onetime" ? "rgba(var(--color-slate-muted-rgb),0.15)" : "rgba(var(--accent-primary-rgb),0.15)",
-                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: "var(--radius-md)", flexShrink: 0, marginTop: 2 }}>
+                    color: e.type === "onetime" ? BLUE : PURPLE, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", padding: "2px 7px", borderRadius: "var(--radius-md)", flexShrink: 0, marginTop: 2 }}>
                     {e.type === "onetime" ? "ONE-OFF" : "RECURRING"}
                   </span>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-                    <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    <span style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                       {e.type === "onetime"
                         ? `${MONTH_NAMES[e.month - 1]} ${e.year}`
                         : `Every ${MONTH_NAMES[e.recMonth - 1]}, ${e.fromYear}–${e.toYear}`}
                     </span>
                     {hasUnits && (
-                      <span style={{ color: "var(--text-muted)", fontSize: 10 }}>
+                      <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>
                         {e.units.toFixed(4)} units
                       </span>
                     )}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
-                  <span style={{ color: col, fontWeight: 700, fontSize: 13 }}>{isI ? "+" : "–"}{cur(e.amount)}</span>
+                  <span style={{ color: col, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{isI ? "+" : "–"}{cur(e.amount)}</span>
                   {/* Expense-linked entries can only be removed from the budget
                       (the budget removal cascades back to clear this entry).
                       Show a disabled X with a tooltip explaining how. */}
                   {e.expenseId ? (
                     <span title="Linked to a budget expense — remove from the budget to clear this"
-                      style={{ color: "var(--text-disabled)", fontSize: 16, lineHeight: 1, padding: "0 2px", cursor: "not-allowed" }}>
+                      style={{ color: "var(--text-disabled)", fontSize: "var(--fs-subheading)", lineHeight: 1, padding: "0 2px", cursor: "not-allowed" }}>
                       <X size={20} />
                     </span>
                   ) : (
                     <button onClick={() => isI ? removeInv(e.id) : removeWdr(e.id)}
-                      style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
+                      style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "var(--fs-subheading)", lineHeight: 1, padding: "0 2px" }}><X size={20} /></button>
                   )}
                 </div>
               </div>
@@ -345,7 +345,7 @@ function navCacheSet(code, entry) {
 
 const selStyle = {
   width: "100%", background: "var(--input-bg)", border: "1.5px solid var(--input-border)",
-  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 13, fontWeight: 600,
+  borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)",
   padding: "8px 10px", outline: "none", cursor: "pointer",
 };
 
@@ -498,16 +498,16 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* ── Mode selector: SIP · RD · FD · PPF (hidden for auto EPF/NPS) ── */}
             {isAutoInstrument ? (
               <div style={{ marginBottom: 14, padding: "10px 14px", background: "rgba(var(--accent-primary-rgb),0.07)", border: "1.5px solid rgba(var(--accent-primary-rgb),0.3)", borderRadius: "var(--radius-md)" }}>
-                <div style={{ color: "var(--accent-primary)", fontWeight: 700, fontSize: 12, marginBottom: 3 }}>
+                <div style={{ color: "var(--accent-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", marginBottom: 3 }}>
                   {isEPF ? "Salary EPF — Auto Instrument" : "Salary NPS — Auto Instrument"}
                 </div>
-                <div style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>
                   Managed automatically from your saved salary. Monthly contribution and rate are locked. Edit starting balance, start year, years{isNPS ? ", and return rate" : ""} below.
                 </div>
               </div>
             ) : (
               <div style={{ marginBottom: 16 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Calculator Mode</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 6, background: "var(--chip-bg)", borderRadius: "var(--radius-md)", padding: 4 }}>
                   {[
                     { value: "sip", label: "SIP",  sub: "Mutual Fund", modeVal: "sip",  iType: undefined },
@@ -528,10 +528,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         padding: "8px 4px", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer",
                         background: isActive ? ACCENT : "transparent",
                         color: isActive ? "var(--button-text)" : "var(--text-secondary)",
-                        fontWeight: 700, fontSize: 11, lineHeight: 1.3, transition: "all 0.15s",
+                        fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", lineHeight: 1.3, transition: "all 0.15s",
                       }}>
                         <div>{opt.label}</div>
-                        <div style={{ fontSize: 9, fontWeight: 600, opacity: 0.85 }}>{opt.sub}</div>
+                        <div style={{ fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", opacity: 0.85 }}>{opt.sub}</div>
                       </button>
                     );
                   })}
@@ -542,7 +542,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Fund category selector — SIP only */}
             {!isBankMode && !isAutoInstrument && (
             <div style={{ marginBottom: 14 }}>
-              <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Fund Category</div>
+              <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Fund Category</div>
               <select
                 value={s.category ?? "index"}
                 onChange={e => set("category")(e.target.value)}
@@ -556,11 +556,11 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 return (
                   <div style={{ marginTop: 8, padding: "9px 12px", background: "var(--card-bg-subtle)", border: `1px solid ${cat.riskCol}33`, borderRadius: "var(--radius-md)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <div style={{ flex: 1 }}>
-                      <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontWeight: 700, fontSize: 10, padding: "2px 8px", borderRadius: "var(--radius-md)", marginRight: cat.hint ? 7 : 0 }}>RISK: {cat.risk}</span>
-                      {cat.hint && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{cat.hint}</span>}
+                      <span style={{ background: cat.riskCol + "22", color: cat.riskCol, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", padding: "2px 8px", borderRadius: "var(--radius-md)", marginRight: cat.hint ? 7 : 0 }}>RISK: {cat.risk}</span>
+                      {cat.hint && <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>{cat.hint}</span>}
                     </div>
                     {cat.typicalReturn != null && s.returnRate !== cat.typicalReturn && (
-                      <button onClick={() => set("returnRate")(cat.typicalReturn)} style={{ padding: "4px 11px", borderRadius: "var(--radius-md)", border: `1px solid ${cat.riskCol}55`, background: cat.riskCol + "18", color: cat.riskCol, fontWeight: 700, fontSize: 11, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+                      <button onClick={() => set("returnRate")(cat.typicalReturn)} style={{ padding: "4px 11px", borderRadius: "var(--radius-md)", border: `1px solid ${cat.riskCol}55`, background: cat.riskCol + "18", color: cat.riskCol, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
                         Use {cat.typicalReturn}%
                       </button>
                     )}
@@ -573,10 +573,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Monthly amount — not for FD, read-only for auto instruments */}
             {!isFD && (isAutoInstrument ? (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Monthly Contribution</div>
-                <div style={{ padding: "8px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontWeight: 700, fontSize: 14 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Monthly Contribution</div>
+                <div style={{ padding: "8px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>
                   {cur(s.monthlySIP || 0)}
-                  <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: 11, marginLeft: 8 }}>locked — set by salary</span>
+                  <span style={{ color: "var(--text-muted)", fontWeight: "var(--fw-normal)", fontSize: "var(--fs-subtext)", marginLeft: 8 }}>locked — set by salary</span>
                 </div>
                 {isEPF && (s._empEPFMonthly > 0 || s._empPFMonthly > 0 || s._vpfMonthly > 0) && (
                   <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
@@ -585,8 +585,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                       { label: "Employee EPF", val: s._empPFMonthly  },
                       { label: "VPF",          val: s._vpfMonthly    },
                     ].filter(x => (x.val ?? 0) > 0).map(({ label, val }) => (
-                      <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-muted)" }}>
-                        <span>{label}</span><span style={{ fontWeight: 600 }}>{cur(val)}/mo</span>
+                      <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--fs-subtext)", color: "var(--text-muted)" }}>
+                        <span>{label}</span><span style={{ fontWeight: "var(--fw-bold)" }}>{cur(val)}/mo</span>
                       </div>
                     ))}
                   </div>
@@ -603,8 +603,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 />
                 {isPPF && (
                   <div style={{ marginTop: -8, marginBottom: 10, padding: "7px 12px", background: "rgba(var(--accent-primary-rgb),0.06)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)" }}>
-                    <span style={{ color: "var(--accent-primary)", fontWeight: 700, fontSize: 11 }}>§80C: </span>
-                    <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                    <span style={{ color: "var(--accent-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)" }}>§80C: </span>
+                    <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>
                       ₹{Math.min((s.monthlySIP || 0) * 12, 150000).toLocaleString("en-IN")} / yr eligible · Annual limit ₹1,50,000 · EEE — fully tax-exempt
                     </span>
                   </div>
@@ -644,20 +644,20 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <div style={{ marginBottom: 14, padding: "10px 12px", background: "rgba(var(--accent-primary-rgb),0.07)", border: "1px solid rgba(var(--accent-primary-rgb),0.25)", borderRadius: "var(--radius-md)" }}>
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ color: "var(--text-muted)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", marginBottom: 3 }}>Linked Scheme</div>
-                        <div style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: 12, lineHeight: 1.4 }}>
+                        <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", marginBottom: 3 }}>Linked Scheme</div>
+                        <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", lineHeight: 1.4 }}>
                           {currentNAV?.schemeName || `Code: ${s.schemeCode}`}
                         </div>
                         {currentNAV && (
-                          <div style={{ color: "var(--accent-primary)", fontSize: 11, marginTop: 3, fontWeight: 600 }}>
+                          <div style={{ color: "var(--accent-primary)", fontSize: "var(--fs-subtext)", marginTop: 3, fontWeight: "var(--fw-bold)" }}>
                             NAV ₹{currentNAV.nav.toFixed(4)} · {currentNAV.date}
                           </div>
                         )}
-                        {navLoading && <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 3 }}>Fetching NAV…</div>}
+                        {navLoading && <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 3 }}>Fetching NAV…</div>}
                       </div>
                       <button
                         onClick={() => setState(p => ({ ...p, schemeCode: null, units: 0 }))}
-                        style={{ background: "none", border: "1px solid rgba(var(--accent-danger-rgb),0.3)", borderRadius: "var(--radius-sm)", padding: "3px 9px", color: "var(--accent-danger)", fontSize: 11, cursor: "pointer", flexShrink: 0 }}>
+                        style={{ background: "none", border: "1px solid rgba(var(--accent-danger-rgb),0.3)", borderRadius: "var(--radius-sm)", padding: "3px 9px", color: "var(--accent-danger)", fontSize: "var(--fs-text)", cursor: "pointer", flexShrink: 0 }}>
                         Unlink
                       </button>
                     </div>
@@ -666,10 +666,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <div style={{ marginBottom: 14 }}>
                     <button
                       onClick={() => setSchemeSearch({ query: "", results: [], loading: false })}
-                      style={{ background: "none", border: "1px solid rgba(var(--accent-primary-rgb),0.35)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--accent-primary)", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+                      style={{ background: "none", border: "1px solid rgba(var(--accent-primary-rgb),0.35)", borderRadius: "var(--radius-md)", padding: "6px 14px", color: "var(--accent-primary)", fontSize: "var(--fs-text)", cursor: "pointer", fontWeight: "var(--fw-bold)" }}>
                       <Link2 size={12} style={{ marginRight: 4, verticalAlign: "middle" }} />Link to mutual fund scheme (optional)
                     </button>
-                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
+                    <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 4 }}>
                       Link a scheme to get live NAV — units × NAV will sync with Starting Balance.
                     </div>
                   </div>
@@ -683,27 +683,27 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                         onKeyDown={e => e.key === "Escape" && setSchemeSearch(null)}
                         placeholder="Search AMFI scheme name…"
                         autoFocus
-                        style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 12, fontWeight: 600, padding: "6px 10px", outline: "none" }}
+                        style={{ flex: 1, background: "var(--input-bg)", border: "1.5px solid var(--input-border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", padding: "6px 10px", outline: "none" }}
                       />
-                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "4px 10px", color: "var(--text-muted)", fontSize: 13, cursor: "pointer" }}><X size={18} /></button>
+                      <button onClick={() => setSchemeSearch(null)} style={{ background: "none", border: "1px solid var(--input-border)", borderRadius: "var(--radius-md)", padding: "4px 10px", color: "var(--text-muted)", fontSize: "var(--fs-text)", cursor: "pointer" }}><X size={18} /></button>
                     </div>
-                    {schemeSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Searching…</div>}
+                    {schemeSearch.loading && <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Searching…</div>}
                     {!schemeSearch.loading && schemeSearch.query.length > 1 && schemeSearch.results.length === 0 && (
-                      <div style={{ color: "var(--text-muted)", fontSize: 11 }}>No schemes found. Try a different name.</div>
+                      <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>No schemes found. Try a different name.</div>
                     )}
                     {schemeSearch.results.length > 0 && (
                       <div style={{ border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", overflow: "hidden", maxHeight: 180, overflowY: "auto" }}>
                         {schemeSearch.results.map(r => (
                           <button key={r.schemeCode}
                             onClick={() => { setState(p => ({ ...p, schemeCode: r.schemeCode })); setSchemeSearch(null); }}
-                            style={{ width: "100%", textAlign: "left", padding: "8px 12px", background: "var(--card-bg)", border: "none", borderBottom: "1px solid var(--row-border)", color: "var(--text-primary)", fontSize: 12, cursor: "pointer", display: "block" }}>
-                            <span style={{ color: "var(--text-muted)", fontSize: 10, marginRight: 6 }}>#{r.schemeCode}</span>
+                            style={{ width: "100%", textAlign: "left", padding: "8px 12px", background: "var(--card-bg)", border: "none", borderBottom: "1px solid var(--row-border)", color: "var(--text-primary)", fontSize: "var(--fs-text)", cursor: "pointer", display: "block" }}>
+                            <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginRight: 6 }}>#{r.schemeCode}</span>
                             {r.schemeName}
                           </button>
                         ))}
                       </div>
                     )}
-                    <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 5 }}>Data via mfapi.in · source: AMFI</div>
+                    <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 5 }}>Data via mfapi.in · source: AMFI</div>
                   </div>
                 )}
               </>
@@ -712,16 +712,16 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Start date — EPF/NPS: year-only (April locked); others: full picker */}
             {isAutoInstrument ? (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Start Year (April)</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Start Year (April)</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}>April</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)" }}>April</span>
                   <input type="number" min="2000" max="2060" placeholder={new Date().getFullYear()}
                     value={s.startDate ? parseInt(s.startDate.split("-")[1]) : new Date().getFullYear()}
                     onChange={e => set("startDate")(`3-${e.target.value}`)}
                     style={{ ...selStyle, width: 90, textAlign: "center" }}
                   />
                 </div>
-                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 3 }}>Month locked to April — EPF/NPS compounds annually in March.</div>
+                <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 3 }}>Month locked to April — EPF/NPS compounds annually in March.</div>
               </div>
             ) : (
               <MonthYearPicker label={isFD ? "FD Start Date" : (isRD ? (isPPF ? "PPF Start Date" : "RD Start Date") : "SIP Start Date")} value={s.startDate || "0-2026"} onChange={set("startDate")} accent={ACCENT} yearCount={60} />
@@ -731,7 +731,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Compounding frequency — FD only (PPF/EPF/NPS locked to yearly) */}
             {isFD && (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Compounding Frequency</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Compounding Frequency</div>
                 <select value={s.compounding ?? "quarterly"} onChange={e => set("compounding")(e.target.value)} style={selStyle}>
                   {[{ value: "monthly", label: "Monthly" }, { value: "quarterly", label: "Quarterly (Standard)" }, { value: "halfyearly", label: "Half-Yearly" }, { value: "yearly", label: "Yearly" }].map(opt => <option key={opt.value} value={opt.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{opt.label}</option>)}
                 </select>
@@ -739,7 +739,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             )}
             {(isPPF || isEPF) && (
               <div style={{ marginBottom: 14, padding: "6px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)" }}>
-                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Compounding: <b style={{ color: "var(--text-secondary)" }}>Yearly</b> (locked)</span>
+                <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Compounding: <b style={{ color: "var(--text-secondary)" }}>Yearly</b> (locked)</span>
               </div>
             )}
 
@@ -748,11 +748,11 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Annual interest / return rate */}
             {isEPF ? (
               <div style={{ marginBottom: 14, padding: "6px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)" }}>
-                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Interest Rate: <b style={{ color: "var(--text-secondary)" }}>8.25% p.a.</b> (locked — EPF rate set by EPFO)</span>
+                <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Interest Rate: <b style={{ color: "var(--text-secondary)" }}>8.25% p.a.</b> (locked — EPF rate set by EPFO)</span>
               </div>
             ) : isPPF ? (
               <div style={{ marginBottom: 14, padding: "6px 12px", background: "var(--card-bg-subtle)", border: "1px solid var(--row-border)", borderRadius: "var(--radius-md)" }}>
-                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>Interest Rate: <b style={{ color: "var(--text-secondary)" }}>7.1% p.a.</b> (current PPF rate, tax-free)</span>
+                <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Interest Rate: <b style={{ color: "var(--text-secondary)" }}>7.1% p.a.</b> (current PPF rate, tax-free)</span>
               </div>
             ) : null}
             {!isEPF && !isPPF && (() => {
@@ -763,8 +763,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               return (
                 <div style={{ marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
-                    <span style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{rateLabel}</span>
-                    <span style={{ color: ACCENT, fontWeight: 800, fontSize: 13 }}>{s.returnRate}%</span>
+                    <span style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5 }}>{rateLabel}</span>
+                    <span style={{ color: ACCENT, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{s.returnRate}%</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <input
@@ -784,8 +784,8 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                       }}
                       style={{ ...selStyle, width: 80, textAlign: "right", flexShrink: 0 }}
                     />
-                    <span style={{ color: "var(--text-muted)", fontSize: 13, fontWeight: 600 }}>% p.a.</span>
-                    {rateTip && <span style={{ color: "var(--text-muted)", fontSize: 10, flex: 1 }}>{rateTip}</span>}
+                    <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-text)", fontWeight: "var(--fw-bold)" }}>% p.a.</span>
+                    {rateTip && <span style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", flex: 1 }}>{rateTip}</span>}
                   </div>
                 </div>
               );
@@ -793,7 +793,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
 
             {/* ── Fund Costs Disclaimer — SIP only ──────────────────────── */}
             {!isBankMode && (
-              <div style={{ marginBottom: 14, padding: "9px 13px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", fontSize: 11, lineHeight: 1.5 }}>
+              <div style={{ marginBottom: 14, padding: "9px 13px", background: "var(--card-bg-subtle)", border: "1px solid var(--card-border)", borderRadius: "var(--radius-md)", color: "var(--text-muted)", fontSize: "var(--fs-subtext)", lineHeight: 1.5 }}>
                 <b>Note:</b> These projections do not account for expense ratio (TER) or exit loads, which will reduce real-world returns. Index funds typically have 0.1–0.2% TER; active funds 0.5–2%. Most equity funds charge 1% exit load if redeemed within 12 months.
               </div>
             )}
@@ -801,11 +801,11 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Duration — years + months (PPF: 15/20/25/30 only) */}
             {isPPF ? (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Duration</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Duration</div>
                 <select value={s.years ?? 15} onChange={e => set("years")(+e.target.value)} style={selStyle}>
                   {[15, 20, 25, 30].map(y => <option key={y} value={y} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{y} years{y === 15 ? " (min)" : ""}</option>)}
                 </select>
-                <div style={{ color: "var(--text-muted)", fontSize: 10, marginTop: 3 }}>PPF matures at 15 years; can be extended in 5-year blocks.</div>
+                <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 3 }}>PPF matures at 15 years; can be extended in 5-year blocks.</div>
               </div>
             ) : (() => {
               const durLabel = isBankMode ? "Deposit Duration" : "Investment Duration";
@@ -813,10 +813,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               const mos = s.extraMonths ?? 0;
               return (
                 <div style={{ marginBottom: 14 }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>{durLabel}</div>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>{durLabel}</div>
                   <div style={{ display: "flex", gap: 10 }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Years</div>
+                      <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginBottom: 3 }}>Years</div>
                       <select value={yrs} onChange={e => set("years")(+e.target.value)} style={selStyle}>
                         {Array.from({ length: isAutoInstrument ? 41 : isBankMode ? 41 : 51 }, (_, i) => (
                           <option key={i} value={i} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{i} {i === 1 ? "year" : "years"}</option>
@@ -824,7 +824,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                       </select>
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 3 }}>Months</div>
+                      <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginBottom: 3 }}>Months</div>
                       <select value={mos} onChange={e => set("extraMonths")(+e.target.value)} style={selStyle}>
                         {Array.from({ length: 12 }, (_, i) => (
                           <option key={i} value={i} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{i} {i === 1 ? "month" : "months"}</option>
@@ -833,7 +833,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                     </div>
                   </div>
                   {(yrs > 0 || mos > 0) && (
-                    <div style={{ color: "var(--text-muted)", fontSize: 11, marginTop: 4 }}>
+                    <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 4 }}>
                       Total: {yrs > 0 ? `${yrs} yr${yrs !== 1 ? "s" : ""}` : ""}{yrs > 0 && mos > 0 ? " " : ""}{mos > 0 ? `${mos} month${mos !== 1 ? "s" : ""}` : ""}
                     </div>
                   )}
@@ -844,7 +844,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Tax slab — FD/RD only (PPF is EEE — no tax on interest) */}
             {isBankMode && !isPPF && (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ color: "var(--text-secondary)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Income Tax Slab (for interest)</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>Income Tax Slab (for interest)</div>
                 <select value={s.taxSlab ?? 30} onChange={e => set("taxSlab")(+e.target.value)} style={selStyle}>
                   {[{ value: 0, label: "Nil (0%) — below taxable limit / Form 15G/H" }, { value: 5, label: "5% slab" }, { value: 10, label: "10% slab" }, { value: 20, label: "20% slab" }, { value: 30, label: "30% slab" }].map(opt => <option key={opt.value} value={opt.value} style={{ background: "var(--tooltip-bg)", color: "var(--text-primary)" }}>{opt.label}</option>)}
                 </select>
@@ -854,9 +854,9 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             {/* Year-1 summary box — SIP only */}
             {!isBankMode && (
             <div style={{ background: "rgba(var(--accent-primary-rgb),0.08)", border: "1px solid rgba(var(--accent-primary-rgb),0.2)", borderRadius: "var(--radius-md)", padding: "11px 14px", marginTop: 4 }}>
-              <div style={{ color: ACCENT, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Year-1 Monthly SIP</div>
-              <div style={{ color: "var(--text-primary)", fontWeight: 800, fontSize: 20 }}>{cur(s.monthlySIP)}</div>
-              <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 2 }}>
+              <div style={{ color: ACCENT, fontSize: "var(--fs-subtext)", fontWeight: "var(--fw-bold)", marginBottom: 6 }}>Year-1 Monthly SIP</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-display)" }}>{cur(s.monthlySIP)}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 2 }}>
                 Year-{s.years} SIP: {lakh(stepUpAmount(s.monthlySIP, s.stepUp, s.years))} / mo
               </div>
             </div>
@@ -880,20 +880,20 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <div style={{ marginTop: 12, background: corpusBoost >= 0 ? "rgba(var(--accent-primary-rgb),0.08)" : "rgba(var(--accent-danger-rgb),0.08)",
                 border: `1px solid ${corpusBoost >= 0 ? "rgba(var(--accent-primary-rgb),0.3)" : "rgba(var(--accent-danger-rgb),0.3)"}`,
                 borderRadius: "var(--radius-md)", padding: "11px 14px" }}>
-                <div style={{ color: corpusBoost >= 0 ? ACCENT : "var(--accent-danger)", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
+                <div style={{ color: corpusBoost >= 0 ? ACCENT : "var(--accent-danger)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", marginBottom: 4 }}>
                   {corpusBoost >= 0 ? "+" : "−"} Extra transactions impact
                 </div>
                 {extraInvTotal > 0 && (
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                     Extra invested: <b style={{ color: ACCENT }}>+{lakh(extraInvTotal)}</b>
                   </div>
                 )}
                 {extraWdrTotal > 0 && (
-                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                     Extra withdrawn: <b style={{ color: "var(--accent-danger)" }}>–{lakh(extraWdrTotal)}</b>
                   </div>
                 )}
-                <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>
                   Corpus impact: <b style={{ color: corpusBoost >= 0 ? ACCENT : "var(--accent-danger)" }}>{corpusBoost >= 0 ? "+" : ""}{lakh(corpusBoost)}</b>
                 </div>
               </div>
@@ -937,10 +937,10 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 <linearGradient id="gInflAdj"  x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor={PURPLE}  stopOpacity={0.25}/><stop offset="95%" stopColor={PURPLE}  stopOpacity={0.02} /></linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" />
-              <XAxis dataKey={isBankMode ? "month" : "year"} tick={{ ...AXIS_TICK, fontSize: 11 }} label={{ value: isBankMode ? "Month" : "Year", fill: "var(--text-muted)", fontSize: 11, position: "insideBottom", offset: -2 }} />
+              <XAxis dataKey={isBankMode ? "month" : "year"} tick={{ ...AXIS_TICK, fontSize: "var(--fs-subtext)" }} label={{ value: isBankMode ? "Month" : "Year", fill: "var(--text-muted)", fontSize: "var(--fs-subtext)", position: "insideBottom", offset: -2 }} />
               <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
               <Tooltip content={<ChartTooltip labelPrefix={isBankMode ? "Month" : "Year"} />} />
-              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
+              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>{v}</span>} />
               <Area type="monotone" dataKey="Corpus Value"        stroke={ACCENT}  strokeWidth={2.5} fill="url(#gCorpus)" />
               <Area type="monotone" dataKey={investedKey}         stroke={BLUE}    strokeWidth={2}   fill="url(#gInvested)" strokeDasharray="5 3" />
               <Area type="monotone" dataKey="Inflation Adjusted"  stroke={PURPLE}  strokeWidth={2}   fill="url(#gInflAdj)"  strokeDasharray="3 3" />
@@ -957,7 +957,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
               <XAxis dataKey={isBankMode ? "month" : "year"} tick={AXIS_TICK} />
               <YAxis tickFormatter={v => lakh(v)} tick={AXIS_TICK} width={80} />
               <Tooltip content={<ChartTooltip labelPrefix={isBankMode ? "Month" : "Year"} />} />
-              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>{v}</span>} />
+              <Legend formatter={v => <span style={{ color: "var(--text-secondary)", fontSize: "var(--fs-subtext)" }}>{v}</span>} />
               <Bar dataKey={investedKey}     fill={BLUE}   radius={BAR_RADIUS} opacity={0.85} />
               <Bar dataKey="Corpus Value"    fill={ACCENT} radius={BAR_RADIUS} opacity={0.85} />
             </BarChart>
@@ -970,7 +970,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
           <div style={{ overflowX: "auto", maxHeight: isBankMode ? 420 : undefined, overflowY: isBankMode ? "auto" : undefined }}>
             {isBankMode ? (
               /* ── FD / RD monthly table ── */
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-text)" }}>
                 <thead style={{ position: "sticky", top: 0, zIndex: 1, background: "var(--card-bg)" }}>
                   <tr>{[
                     "Month",
@@ -980,16 +980,16 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                     isFD ? "Principal" : "Total Deposited",
                     "Inflation-Adj.",
                   ].map(h => (
-                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
+                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
                   {bankMonthlyTableRows.map((row, i) => (
                     <tr key={row.month} style={{ background: i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700, whiteSpace: "nowrap" }}>{row.label}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: "var(--fw-bold)", whiteSpace: "nowrap" }}>{row.label}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
-                      <td style={{ padding: "9px 14px", textAlign: "right", color: G2, fontWeight: 600 }}>{cur(row.monthInterest)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: "var(--fw-bold)" }}>{lakh(row.endValue)}</td>
+                      <td style={{ padding: "9px 14px", textAlign: "right", color: G2, fontWeight: "var(--fw-bold)" }}>{cur(row.monthInterest)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: G2 }}>{lakh(row.cumInterest)}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--accent-danger)" }}>{row.taxThisMonth > 0 ? cur(row.taxThisMonth) : <span style={{ color: "var(--text-muted)" }}>—</span>}</td>
                       <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--color-orange)" }}>{lakh(row.totalInvested)}</td>
@@ -999,22 +999,22 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 </tbody>
                 <tfoot style={{ position: "sticky", bottom: 0, background: "var(--card-bg)" }}>
                   <tr style={{ borderTop: "2px solid var(--input-border)" }}>
-                    <td colSpan={2} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Total / Final</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: 700 }}>{lakh(totalBankInterest)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: 700 }}>{lakh(totalBankInterest)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: "var(--accent-danger)", fontWeight: 700 }}>{lakh(totalBankInterestTax)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: "var(--color-orange)", fontWeight: 700 }}>{lakh(totalInvested)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
+                    <td colSpan={2} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Total / Final</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{lakh(finalValue)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: "var(--fw-bold)" }}>{lakh(totalBankInterest)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: G2, fontWeight: "var(--fw-bold)" }}>{lakh(totalBankInterest)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: "var(--accent-danger)", fontWeight: "var(--fw-bold)" }}>{lakh(totalBankInterestTax)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: "var(--color-orange)", fontWeight: "var(--fw-bold)" }}>{lakh(totalInvested)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: "var(--fw-bold)" }}>{lakh(finalInflAdj)}</td>
                   </tr>
                 </tfoot>
               </table>
             ) : (
               /* ── SIP table ── */
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-text)" }}>
                 <thead>
                   <tr>{["Year", "Monthly SIP", ...(hasExtras ? ["Extra"] : []), "Opening Value", "Closing Value", "Inflation-Adj.", "Total Invested", ...(extraWdrTotal > 0 ? ["Cap. Gains Tax"] : [])].map(h => (
-                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: 700, fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
+                    <th key={h} style={{ padding: "10px 14px", textAlign: "right", color: "var(--text-muted)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-subtext)", letterSpacing: 0.5, textTransform: "uppercase", borderBottom: "1px solid var(--chip-bg)", whiteSpace: "nowrap" }}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
@@ -1023,27 +1023,27 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                     const extraDisplay = row.extraInvThisYear > 0 && row.extraWdrThisYear > 0
                       ? <><span style={{ color: ACCENT }}>+{cur(row.extraInvThisYear)}</span> <span style={{ color: "var(--accent-danger)" }}>–{cur(row.extraWdrThisYear)}</span></>
                       : row.extraInvThisYear > 0
-                        ? <span style={{ color: ACCENT, fontWeight: 700 }}>+{cur(row.extraInvThisYear)}</span>
+                        ? <span style={{ color: ACCENT, fontWeight: "var(--fw-bold)" }}>+{cur(row.extraInvThisYear)}</span>
                         : row.extraWdrThisYear > 0
-                          ? <span style={{ color: "var(--accent-danger)", fontWeight: 700 }}>–{cur(row.extraWdrThisYear)}</span>
+                          ? <span style={{ color: "var(--accent-danger)", fontWeight: "var(--fw-bold)" }}>–{cur(row.extraWdrThisYear)}</span>
                           : "—";
                     return (
                       <tr key={row.year} style={{ background: hasRowExtra ? "rgba(var(--accent-primary-rgb),0.06)" : i % 2 === 0 ? "var(--row-stripe)" : "transparent" }}>
-                        <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: 700 }}>{row.year}</td>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-secondary)", fontWeight: "var(--fw-bold)" }}>{row.year}</td>
                         <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-primary)" }}>{cur(row.monthlySIP)}</td>
                         {hasExtras && <td style={{ padding: "9px 14px", textAlign: "right" }}>{extraDisplay}</td>}
                         <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--text-muted)" }}>{lakh(row.startValue)}</td>
-                        <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: 700 }}>{lakh(row.endValue)}</td>
+                        <td style={{ padding: "9px 14px", textAlign: "right", color: ACCENT, fontWeight: "var(--fw-bold)" }}>{lakh(row.endValue)}</td>
                         <td style={{ padding: "9px 14px", textAlign: "right", color: BLUE }}>{lakh(row.inflAdj)}</td>
                         <td style={{ padding: "9px 14px", textAlign: "right", color: "var(--color-orange)" }}>{lakh(row.totalInvested)}</td>
                         {extraWdrTotal > 0 && (
                           <td style={{ padding: "9px 14px", textAlign: "right" }}>
                             {row.extraWdrThisYear > 0
                               ? cgIsDebt
-                                ? <span style={{ color: "var(--color-orange)", fontSize: 11 }}>Slab·{cur(row.cgLTCGGain + row.cgSTCGGain)} gain</span>
+                                ? <span style={{ color: "var(--color-orange)", fontSize: "var(--fs-subtext)" }}>Slab·{cur(row.cgLTCGGain + row.cgSTCGGain)} gain</span>
                                 : row.cgTax > 0
-                                  ? <span style={{ color: "var(--accent-danger)", fontWeight: 700 }}>{cur(row.cgTax)}</span>
-                                  : <span style={{ color: ACCENT, fontSize: 11 }}>₹0 (exempt)</span>
+                                  ? <span style={{ color: "var(--accent-danger)", fontWeight: "var(--fw-bold)" }}>{cur(row.cgTax)}</span>
+                                  : <span style={{ color: ACCENT, fontSize: "var(--fs-subtext)" }}>₹0 (exempt)</span>
                               : <span style={{ color: "var(--text-muted)" }}>—</span>}
                           </td>
                         )}
@@ -1053,12 +1053,12 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 </tbody>
                 <tfoot>
                   <tr style={{ borderTop: "2px solid var(--input-border)" }}>
-                    <td colSpan={hasExtras ? 4 : 3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: 12 }}>Final Summary</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: 800, fontSize: 14 }}>{lakh(finalValue)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: 700 }}>{lakh(finalInflAdj)}</td>
-                    <td style={{ padding: "11px 14px", textAlign: "right", color: "var(--color-orange)", fontWeight: 700 }}>{lakh(totalInvested)}</td>
+                    <td colSpan={hasExtras ? 4 : 3} style={{ padding: "11px 14px", color: "var(--text-muted)", fontSize: "var(--fs-subtext)" }}>Final Summary</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: ACCENT, fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)" }}>{lakh(finalValue)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: BLUE, fontWeight: "var(--fw-bold)" }}>{lakh(finalInflAdj)}</td>
+                    <td style={{ padding: "11px 14px", textAlign: "right", color: "var(--color-orange)", fontWeight: "var(--fw-bold)" }}>{lakh(totalInvested)}</td>
                     {extraWdrTotal > 0 && (
-                      <td style={{ padding: "11px 14px", textAlign: "right", color: cgIsDebt ? "var(--color-orange)" : "var(--accent-danger)", fontWeight: 700 }}>
+                      <td style={{ padding: "11px 14px", textAlign: "right", color: cgIsDebt ? "var(--color-orange)" : "var(--accent-danger)", fontWeight: "var(--fw-bold)" }}>
                         {cgIsDebt ? "Slab rate" : cur(totalCGTax)}
                       </td>
                     )}
@@ -1079,7 +1079,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                 <StatCard label={`Est. Tax (${s.taxSlab ?? 30}% slab)`} value={cur(totalBankInterestTax)} col="var(--accent-danger)" bg="rgba(var(--accent-danger-rgb),0.08)" border="rgba(var(--accent-danger-rgb),0.25)" sub="Interest taxed as income each year" />
                 <StatCard label="Post-Tax Maturity" value={lakh(finalValue - totalBankInterestTax)} col={PURPLE} bg="rgba(var(--accent-primary-rgb),0.08)" border="rgba(var(--accent-primary-rgb),0.25)" sub="Approx. after income tax on interest" />
               </div>
-              <div style={{ background: "rgba(var(--color-slate-muted-rgb),0.08)", border: "1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
+              <div style={{ background: "rgba(var(--color-slate-muted-rgb),0.08)", border: "1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontSize: "var(--fs-subtext)", color: "var(--text-muted)" }}>
                 <b style={{ color: "var(--text-secondary)" }}>Note:</b> FD/RD interest is taxed as income every year at your slab rate. Banks deduct TDS at 10% if annual interest exceeds ₹40,000 (₹50,000 for seniors). You may owe additional tax at filing if your slab is higher. This estimate uses a simple accrual model — not tax advice.
               </div>
             </div>
@@ -1092,11 +1092,11 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
             <SectionTitle accent={ACCENT}>Capital Gains Tax Estimate</SectionTitle>
             {cgIsDebt ? (
               <div style={{ background: "rgba(var(--color-orange-rgb),0.08)", border: "1px solid rgba(var(--color-orange-rgb),0.25)", borderRadius: "var(--radius-md)", padding: "14px 16px" }}>
-                <div style={{ color: "var(--color-orange)", fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Debt Fund — Slab Rate Taxation</div>
-                <div style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+                <div style={{ color: "var(--color-orange)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-text)", marginBottom: 6 }}>Debt Fund — Slab Rate Taxation</div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "var(--fs-text)" }}>
                   Total withdrawal gains: <b style={{ color: "var(--text-primary)" }}>{cur(totalLTCGGain + totalSTCGGain)}</b>
                 </div>
-                <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 8 }}>
+                <div style={{ color: "var(--text-muted)", fontSize: "var(--fs-subtext)", marginTop: 8 }}>
                   Debt fund gains are taxed at your income tax slab rate — not a flat rate. Consult a tax advisor for your exact liability.
                 </div>
               </div>
@@ -1107,7 +1107,7 @@ function SIPCalculator({ state, setState, onAddToDashboard, isEditing = false, o
                   <StatCard label="STCG Gains"  value={cur(totalSTCGGain)} col="var(--color-orange)" bg="rgba(var(--color-orange-rgb),0.08)"  border="rgba(var(--color-orange-rgb),0.25)" sub="<12 months · flat 20%" />
                   <StatCard label="Est. CG Tax" value={cur(totalCGTax)}    col="var(--accent-danger)" bg="rgba(var(--accent-danger-rgb),0.08)"   border="rgba(var(--accent-danger-rgb),0.25)"  sub="₹1.25L exemption applied/yr" />
                 </div>
-                <div style={{ background: "rgba(var(--color-slate-muted-rgb),0.08)", border: "1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontSize: 12, color: "var(--text-muted)" }}>
+                <div style={{ background: "rgba(var(--color-slate-muted-rgb),0.08)", border: "1px solid var(--chip-bg)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontSize: "var(--fs-subtext)", color: "var(--text-muted)" }}>
                   <b style={{ color: "var(--text-secondary)" }}>Note:</b> Estimated using weighted-average cost basis with a portfolio-age LTCG/STCG split. ₹1.25L LTCG exemption applied per calendar year. Actual tax depends on specific unit purchase dates and all other equity transactions in the year. Not tax advice.
                 </div>
               </div>

@@ -266,8 +266,8 @@ export const HELP = {
         body: "The Net Worth tab holds all your asset and liability entries:\n\nManual Holdings: Property, gold, fixed deposits, stocks, ETFs, crypto, and other assets. Each entry has a name, current value, and an optional annual growth rate used for goal projections.\n\nSIP Corpus: Auto-computed from your pinned SIPs using current NAV data where available.\n\nRetirals: EPF, VPF, GPF, and NPS balances (entered manually or projected from your salary inputs).\n\nLoan Liabilities: Outstanding balances estimated from your loan start date and the current month, updated automatically as time passes.\n\nNet Worth = sum of all assets minus sum of all outstanding liabilities. The figure updates live as you adjust any input.",
       },
       {
-        heading: "Financial Snapshot",
-        body: "The Financial Snapshot panel at the top of the Dashboard provides a quick high-level summary:\n\n- Total net worth broken down into investment assets, physical assets, and liabilities.\n- Monthly surplus (income minus total expenses for the current month).\n- Year-to-date savings rate.\n- Projected annual investment growth based on your current SIP and EPF contributions.\n\nThese figures use the same underlying data as the full calculators — no separate input is needed.",
+        heading: "Net Worth",
+        body: "The Net Worth panel at the top of the Dashboard provides a quick high-level summary:\n\n- Total net worth broken down into investment assets, physical assets, and liabilities.\n- Monthly surplus (income minus total expenses for the current month).\n- Year-to-date savings rate.\n- Projected annual investment growth based on your current SIP and EPF contributions.\n\nThese figures use the same underlying data as the full calculators — no separate input is needed.",
       },
       {
         heading: "Goal Planner",
