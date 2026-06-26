@@ -36,10 +36,19 @@ if (isLocalDev) {
   self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
 }
 
-export const appCheck = initializeAppCheck(app, {
-  provider: new ReCaptchaV3Provider("6LfjiI0sAAAAAIDBeh_rdUEDxXJ1sHc2yinoxvq7"),
-  isTokenAutoRefreshEnabled: true,
-});
+// Lazy AppCheck init — ReCAPTCHA v3 script load adds 500–1500 ms on cold start,
+// and blocking app boot on it delays the passphrase modal. Defer until the first
+// API call needs a token; memoised so subsequent calls reuse the same instance.
+let _appCheck = null;
+export function getAppCheck() {
+  if (!_appCheck) {
+    _appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider("6LfjiI0sAAAAAIDBeh_rdUEDxXJ1sHc2yinoxvq7"),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
+  return _appCheck;
+}
 
 export { app };
 export const auth           = getAuth(app);

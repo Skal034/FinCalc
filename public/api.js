@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getToken } from "firebase/app-check";
-import { auth, appCheck } from "./firebase-config";
+import { auth, getAppCheck } from "./firebase-config";
 import { logger } from "./logger";
 
 const apiLog = logger.child("api");
@@ -38,7 +38,7 @@ async function authHeaders() {
   // Swallow errors so a single token-fetch hiccup doesn't break the call;
   // the backend will return 401 if the header is missing and the user can retry.
   try {
-    const { token } = await getToken(appCheck, /* forceRefresh */ false);
+    const { token } = await getToken(getAppCheck(), /* forceRefresh */ false);
     if (token) headers["X-Firebase-AppCheck"] = token;
   } catch (err) {
     apiLog.warn("App Check token unavailable:", err.message);

@@ -594,8 +594,15 @@ export function AuthProvider({ children, onStatesLoaded }) {
     if (!userRef.current) return;
     setDataLoading(true);
     setLoadError(null);
+    // Fire both requests in parallel — they're independent and the sequential
+    // wait was adding ~1–2 s before the passphrase modal could render.
+    const mePromise    = apiFetch("/api/me");
+    const statePromise = apiFetch("/api/state");
+    // Suppress unhandled-rejection warning if /api/me throws before we await this;
+    // the real error will surface when the second try-block awaits it.
+    statePromise.catch(() => {});
     try {
-      const me = await apiFetch("/api/me");
+      const me = await mePromise;
       const admin = !!me?.isAdmin;
       setIsAdmin(admin);
       setIsPro(admin || !!me?.isPro); // admin always implies pro
@@ -621,7 +628,7 @@ export function AuthProvider({ children, onStatesLoaded }) {
       return;
     }
     try {
-      const snap = await apiFetch("/api/state");
+      const snap = await statePromise;
       if (!snap) {
         setCryptoPhase({ mode: "new", pendingData: null, error: null });
       } else if (snap.clientEncryptedData) {

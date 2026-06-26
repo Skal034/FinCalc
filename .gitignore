@@ -419,3 +419,4 @@ dist/
 *.msix
 *.msm
 *.msp
+.vscode/settings.json

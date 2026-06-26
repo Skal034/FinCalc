@@ -686,7 +686,7 @@ function RegimeCard({ label, r, grad, acc, wins, onEdit, onRemove }) {
   return (
     <Card style={{
       position: "relative", overflow: "hidden",
-      ...(isLoser ? { opacity: 0.75 } : {}),
+      ...(isLoser ? { opacity: 1 } : {}),
     }}>
       {/* Card header */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
@@ -6177,7 +6177,7 @@ export default function Dashboard({ dashboardState, setDashboardState, onSyncAut
                         borderRadius: "var(--radius-lg)", padding: "16px 20px", marginBottom: 16,
                         display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                         <div style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", background: winnerGrad, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <Trophy size={20} />
+                          <Trophy size={20} color="var(--button-text)" />
                         </div>
                         <div>
                           <div style={{ color: winnerAcc, fontWeight: 800, fontSize: 15 }}>{winnerLabel} is better for you</div>

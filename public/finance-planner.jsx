@@ -181,6 +181,8 @@ const THEME_STYLE = `
     --color-slate-dark:      #475569;
     /* Google-brand gradient used for Gemini AI surfaces — not a semantic token */
     --gemini-gradient: linear-gradient(135deg, #34A853 0%, #427ae4 30%, #3859be 70%, #EA4335 90%, #FBBC04 100%);
+    --color-white: #f7f7f7;
+    --color-black: #0a0a0a;
   }
   /* ── Light theme ─────────────────────────────────────────────────────── */
   [data-theme="light"] {
@@ -254,6 +256,8 @@ const THEME_STYLE = `
     --color-resilience:      #22c55e;
     --color-resilience-dark: #16a34a;
     --color-slate-dark:      #475569;
+    --color-white: #f7f7f7;
+    --color-black: #0a0a0a;
   }
 
   /* ════════════════════════════════════════════════════════════════════ */
