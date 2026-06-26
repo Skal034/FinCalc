@@ -634,7 +634,11 @@ app.get("/api/mf/search", async (req, res) => {
   const q = (req.query.q || "").trim();
   if (!q) return res.json([]);
   try {
-    const json = await mfFetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`);
+    const json = await fetchWithTimeout(
+      `https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`,
+      { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" } },
+      "mfapi"
+    );
     res.json(json);
   } catch (err) {
     console.error("MF search proxy error:", err.message);
