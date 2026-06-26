@@ -18,7 +18,7 @@
 10. [Goal Planner](#10-goal-planner)
 11. [AI Insights (Gemini)](#11-ai-insights-gemini)
 12. [Gamification System](#12-gamification-system)
-13. [Financial Health Score & Reports](#13-financial-health-score--reports)
+13. [Reports](#13-reports)
 14. [Subscription Tiers & Limits](#14-subscription-tiers--limits)
 15. [Backend API Reference](#15-backend-api-reference)
 16. [Live Price Feeds](#16-live-price-feeds)
@@ -194,9 +194,6 @@ Scores: ≤2 = Weak, ≤4 = Fair, ≤5 = Good, 6 = Strong.
     hasGeneratedReport: <boolean>,
     reportGenCount:     <number>,
     reportGenMonth:     <string | null>,
-
-    // ── Health score history ─────────────────────────────────────────────
-    healthScoreHistory: [ { date, score }, ... ],
 
     // ── User profile ──────────────────────────────────────────────────────
     ageGroup:      "under30" | "30s" | "40s" | "50plus",
@@ -1003,7 +1000,7 @@ A **Perfect Week** is when all 4 habits are completed in the same calendar week.
 
 ### 12.5 Proximity Challenges
 
-The health score card shows "Almost There" progress bars for milestones within reach:
+The Journey tab shows "Almost There" progress bars for milestones within reach:
 - Net worth: X% to next threshold.
 - SIP total: X% to next SIP milestone.
 - Emergency months: X% to 3/6/12 months.
@@ -1012,30 +1009,9 @@ These are computed as `(current / target) × 100%` and capped at 99% (only shown
 
 ---
 
-## 13. Financial Health Score & Reports
+## 13. Reports
 
-### 13.1 Health Score Card
-
-**Component**: [health-score-card.jsx](public/health-score-card.jsx)
-
-The health score is a **net worth percentile** estimate calibrated against Indian household wealth distribution:
-
-| Net Worth Range | Percentile |
-|---|---|
-| < ₹1 lakh | Bottom 50% |
-| ₹1L – ₹5L | Top 40% |
-| ₹5L – ₹10L | Top 30% |
-| ₹10L – ₹25L | Top 20% |
-| ₹25L – ₹50L | Top 15% |
-| ₹50L – ₹1Cr | Top 10% |
-| ₹1Cr – ₹2Cr | Top 5% |
-| ₹2Cr – ₹5Cr | Top 2% |
-| ₹5Cr – ₹10Cr | Top 1% |
-| > ₹10Cr | Top 0.5% |
-
-Each tier displays a motivational message. History of scores is stored in `healthScoreHistory[]` for sparkline display.
-
-### 13.2 Report Generator
+### 13.1 Report Generator
 
 **Module**: [report-generator.js](public/report-generator.js)
 
@@ -1390,7 +1366,7 @@ FinCalc/
 │   ├── returns-calculator.jsx     ← XIRR/returns calculator (standalone page)
 │   ├── goal-planner.jsx           ← Goal planner (embedded in dashboard)
 │   ├── ai-insights.jsx            ← Gemini AI insights panel
-│   ├── health-score-card.jsx      ← Habit board, milestones, streaks
+│   ├── journey-tab.jsx            ← Habit board, milestones, streaks
 │   ├── report-generator.js        ← HTML report builder (PDF export)
 │   ├── shared-ui.jsx              ← Reusable UI components (Button, Card, Input, etc.)
 │   ├── auth-context.jsx           ← Auth + global state + encryption + debounced save

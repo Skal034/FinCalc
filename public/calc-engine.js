@@ -213,8 +213,8 @@ export function loanCurrentBalance(item, loanResult, now = new Date()) {
 
 /**
  * Aggregate a user's complete net worth picture from already-fetched live data.
- * One source of truth for: HoldingsCard (visible net worth), hsNetWorth
- * (health score input), and milestones (per-category breakdown).
+ * One source of truth for: HoldingsCard (visible net worth) and milestones
+ * (per-category breakdown).
  *
  * Returns:
  *   sipCurrentValues  - per-item current value (in same order as sipItems)

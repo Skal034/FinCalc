@@ -26,7 +26,7 @@ import {
 } from "./shared-ui";
 import { GoalSection, computeRetirementCorpora, computeGoalProgress } from "./goal-planner";
 import { MilestoneToast, ImpactCelebration, HabitToast } from "./shared-ui";
-import { JourneyTab } from "./health-score-card.jsx";
+import { JourneyTab } from "./journey-tab.jsx";
 import AIInsightsCard from "./ai-insights.jsx";
 import TabInsightCard from "./tab-insights.jsx";
 import { checkNewMilestones, updateStreak, updateExpenseStreak, HABITS, getNetworthPercentile, getISOWeekMonday, getCurrentFY } from "./progression.js";
@@ -230,7 +230,7 @@ function OnboardingWizard({ steps, open, onToggle, onDismiss, setActiveTab }) {
 }
 
 
-// ── Insurance type options (for expense tagging + health score) ───────────────
+// ── Insurance type options (for expense tagging) ─────────────────────────────
 const INSURANCE_TYPES = [
   { value: "health",  label: "Health"     },
   { value: "life",    label: "Life/Term"  },

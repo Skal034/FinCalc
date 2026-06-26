@@ -114,7 +114,7 @@ The six core calculators are the canonical computation engine for FinCalc:
 
 ### 6.i. Data Source Rule
 
-Whenever any financial projection or current value is displayed anywhere in the app (dashboard net worth, goal funding, health score, AI prompt data, report generator), the value must come from a calculation made by one of these six calculators — either a fresh API call to the corresponding `/api/calc/*` endpoint or from a server-side stored result.
+Whenever any financial projection or current value is displayed anywhere in the app (dashboard net worth, goal funding, AI prompt data, report generator), the value must come from a calculation made by one of these six calculators — either a fresh API call to the corresponding `/api/calc/*` endpoint or from a server-side stored result.
 
 ### 6.ii. No Inline Formula Re-implementation
 

@@ -243,7 +243,7 @@ export const HELP = {
       {
         heading: "What is the Dashboard?",
         defaultOpen: true,
-        body: "The Dashboard is your personal finance command centre. It brings together everything in one place: monthly and yearly budget tracking, all pinned SIPs, loans, and SWPs, net worth with live stock prices, goal planning, a financial health score, and AI-generated insights — all secured with end-to-end encryption.\n\nAll data is encrypted with AES-256-GCM before it leaves your browser. Your passphrase is never transmitted; even the server cannot read your numbers.",
+        body: "The Dashboard is your personal finance command centre. It brings together everything in one place: monthly and yearly budget tracking, all pinned SIPs, loans, and SWPs, net worth with live stock prices, goal planning, and AI-generated insights — all secured with end-to-end encryption.\n\nAll data is encrypted with AES-256-GCM before it leaves your browser. Your passphrase is never transmitted; even the server cannot read your numbers.",
       },
       {
         heading: "First-Time Setup",
