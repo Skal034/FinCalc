@@ -902,7 +902,7 @@ exports.refreshPriceCache = onSchedule(
     schedule:       "0 9,16 * * *", // 09:00 and 16:00 daily
     timeZone:       "Asia/Kolkata",
     secrets:        [CRYPTO_NINJAS_KEY, GOLD_API_KEY],
-    region:         "us-central1",
+    region:         "asia-south1",
     timeoutSeconds: 540,
   },
   async () => {
@@ -944,7 +944,7 @@ exports.evictStalePriceCache = onSchedule(
   {
     schedule:       "0 3 * * *",
     timeZone:       "Asia/Kolkata",
-    region:         "us-central1",
+    region:         "asia-south1",
     timeoutSeconds: 120,
   },
   async () => {
@@ -971,7 +971,7 @@ exports.api = onRequest(
   {
     secrets:  [GEMINI_API_KEY, CRYPTO_NINJAS_KEY, GOLD_API_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET],
     cors:     true,
-    region:   "us-central1",
+    region:   "asia-south1",
     invoker:  "public",
   },
   app
