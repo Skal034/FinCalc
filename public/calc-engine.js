@@ -125,24 +125,32 @@ export function stepUpAmount(base, annualGrowthPct, year) {
  * extras from rollover/auto-apply (which would over-project if grown for the
  * full original term).
  *
- *   future = currentValue × (1+r)^n + monthlySIP × ((1+r)^n − 1) / r
- *
- * Where n is the REMAINING months to maturity (not the full duration).
+ * Each month grows the existing corpus and adds the currently scheduled
+ * monthly contribution. If an annual step-up is configured, the monthly SIP
+ * amount increases once per year.
  *
  * @param {number} currentValue   Today's corpus (units × NAV for MF; lumpsum+applied for unlinked)
  * @param {number} monthlySIP     Recurring monthly contribution (₹)
  * @param {number} annualRatePct  Expected return rate, e.g. 12 for 12% p.a.
  * @param {number} remainingMonths  Months from now to maturity
+ * @param {number} annualStepUpPct  Annual increase in the monthly SIP amount, e.g. 10 for 10% p.a.
  */
-export function projectFromCurrentValue(currentValue, monthlySIP, annualRatePct, remainingMonths) {
+export function projectFromCurrentValue(currentValue, monthlySIP, annualRatePct, remainingMonths, annualStepUpPct = 0) {
   if (!remainingMonths || remainingMonths <= 0) return currentValue || 0;
+  let balance = currentValue || 0;
   const r = (annualRatePct || 0) / 100 / 12;
-  const cv = currentValue || 0;
   const ms = monthlySIP || 0;
-  if (r === 0) return cv + ms * remainingMonths;
-  const lumpsumFV = cv * Math.pow(1 + r, remainingMonths);
-  const sipFV     = ms * (Math.pow(1 + r, remainingMonths) - 1) / r;
-  return lumpsumFV + sipFV;
+  const stepUpPct = annualStepUpPct || 0;
+
+  if (!ms && !balance) return 0;
+  if (r === 0 && stepUpPct === 0) return balance + ms * remainingMonths;
+
+  for (let month = 0; month < remainingMonths; month++) {
+    const yearIndex = Math.floor(month / 12);
+    const adjustedMonthlySIP = ms * Math.pow(1 + stepUpPct / 100, yearIndex);
+    balance = balance * (1 + r) + adjustedMonthlySIP;
+  }
+  return balance;
 }
 
 /**

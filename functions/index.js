@@ -121,7 +121,9 @@ const CORS_ALLOWED = (origin, callback) => {
   if (!origin) return callback(null, true); // server-to-server / same-origin rewrites
   const ok =
     CORS_ALLOWLIST.has(origin) ||
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+    /^https:\/\/finappcalc--[a-z0-9-]+\.web\.app$/.test(origin) ||
+    /^https:\/\/finappcalc--[a-z0-9-]+\.firebaseapp\.com$/.test(origin);
   callback(ok ? null : new Error("CORS: origin not allowed"), ok);
 };
 app.use(cors({ origin: CORS_ALLOWED, credentials: true }));

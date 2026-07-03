@@ -224,7 +224,7 @@ export function computeAutoAllocateAll({ goals, sipItems, sipResults, holdingIte
     const isBank = item.mode === "fd" || item.mode === "rd";
     if (!isBank) {
       const currentValue = sipCurrentValues[idx] ?? 0;
-      return projectFromCurrentValue(currentValue, item.monthlySIP || 0, item.returnRate || 0, Math.round(yearsAway * 12));
+      return projectFromCurrentValue(currentValue, item.monthlySIP || 0, item.returnRate || 0, Math.round(yearsAway * 12), item.stepUp || 0);
     }
     const [sM, sY] = (item.startDate || "0-2026").split("-").map(Number);
     const elapsed   = Math.max(0, (now.getFullYear() - sY) * 12 + (now.getMonth() - sM));
@@ -434,7 +434,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         // from startDate so we keep sipNetValueAtYear for them.
         if (!isBank) {
           const goalMonths = Math.round(goalYears * 12);
-          grossValue = projectFromCurrentValue(currentGross, sipItem.monthlySIP || 0, sipItem.returnRate || 0, goalMonths);
+          grossValue = projectFromCurrentValue(currentGross, sipItem.monthlySIP || 0, sipItem.returnRate || 0, goalMonths, sipItem.stepUp || 0);
         } else {
           const [sM, sY] = (sipItem.startDate || "0-2026").split("-").map(Number);
           const elapsed   = Math.max(0, (snapshotNow.getFullYear() - sY) * 12 + (snapshotNow.getMonth() - sM));
@@ -460,7 +460,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         const epfItem = sipItems[epfIdx];
         currentGross = sipCurrentValues[epfIdx] ?? pfCurrentValue ?? 0;
         const goalMonths = Math.round(goalYears * 12);
-        grossValue   = projectFromCurrentValue(currentGross, epfItem.monthlySIP || 0, epfItem.returnRate || 0, goalMonths);
+        grossValue   = projectFromCurrentValue(currentGross, epfItem.monthlySIP || 0, epfItem.returnRate || 0, goalMonths, epfItem.stepUp || 0);
       } else {
         grossValue   = pfCorpus  || 0;
         currentGross = pfCurrentValue ?? pfCorpus ?? 0;
@@ -474,7 +474,7 @@ export function computeGoalProgress(goal, sipItems, sipResults, holdingItems, st
         const npsItem = sipItems[npsIdx];
         currentGross = sipCurrentValues[npsIdx] ?? npsCurrentValue ?? 0;
         const goalMonths = Math.round(goalYears * 12);
-        grossValue   = projectFromCurrentValue(currentGross, npsItem.monthlySIP || 0, npsItem.returnRate || 0, goalMonths);
+        grossValue   = projectFromCurrentValue(currentGross, npsItem.monthlySIP || 0, npsItem.returnRate || 0, goalMonths, npsItem.stepUp || 0);
       } else {
         grossValue   = npsCorpus || 0;
         currentGross = npsCurrentValue ?? npsCorpus ?? 0;
